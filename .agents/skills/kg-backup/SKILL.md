@@ -9,7 +9,7 @@ triggers:
 
 Использовать перед любой операцией, способной уничтожить данные, и при разборе отказа «команда заблокирована, нет свежего бэкапа».
 
-Выведено из: `scripts/devops/backup-personal.ps1`, `scripts/devops/guard-personal-data.py`, `.claude/settings.json`, `docs/operations/BACKUP.md`. При их изменении скилл проверить.
+Выведено из: `scripts/devops/backup-personal.ps1`, `scripts/devops/guard-personal-data.py`, `.devin/hooks.v1.json`, `docs/operations/BACKUP.md`. При их изменении скилл проверить.
 
 ## Что защищается
 
@@ -38,7 +38,7 @@ Linux и Mac: `scripts/devops/backup-personal.sh`.
 
 ## Почему команда может быть заблокирована
 
-У Claude Code стоит хук `PreToolUse`, вызывающий `scripts/devops/guard-personal-data.py`. Он разбирает команду перед выполнением и отказывает, если она способна уничтожить данные Personal-стека, а свежего бэкапа нет.
+У Devin хук `PreToolUse` в `.devin/hooks.v1.json` вызывает `scripts/devops/guard-personal-data.py`. Он разбирает команду перед выполнением и отказывает, если она способна уничтожить данные Personal-стека, а свежего бэкапа нет. У DeepSeek Harness механизма хуков нет: там барьер мягкий — режим approval «ask» (человек подтверждает команды) плюс эта норма, поэтому агент dsh обязан проверять свежесть бэкапа сам перед любой деструктивной командой.
 
 Что считается деструктивным:
 
