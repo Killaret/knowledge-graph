@@ -14,7 +14,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const guard = join(here, "check-commit-authorship.mjs");
 
 const DEVIN = "Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>";
-const CLAUDE = "Claude Opus 5 <noreply@anthropic.com>";
+const DEEPSEEK = "DeepSeek <noreply@deepseek.com>";
 const OWNER = "Yaroslav <owner@test.local>";
 
 function git(repo, args) {
@@ -32,7 +32,7 @@ try {
     mkdirSync(join(repo, "docs"), { recursive: true });
     writeFileSync(
         join(repo, "docs/AI_AGENT_PROTOCOL.md"),
-        `| Agent | Signature |\n|---|---|\n| Devin | \`${DEVIN}\` |\n| Claude Code | \`${CLAUDE}\` |\n`,
+        `| Agent | Signature |\n|---|---|\n| Devin | \`${DEVIN}\` |\n| DeepSeek | \`${DEEPSEEK}\` |\n`,
         "utf8",
     );
     writeFileSync(join(repo, "docs/AI_LOG.md"), "# Log\n\n| Дата | Агент | Что | Статус | Где |\n|---|---|---|---|---|\n", "utf8");
@@ -54,23 +54,23 @@ try {
             expectExit: 0,
         },
         {
-            name: "Devin journal row authored by Claude",
-            author: CLAUDE,
+            name: "Devin journal row authored by DeepSeek",
+            author: DEEPSEEK,
             files: () => appendLogRow("Devin"),
             expectExit: 1,
             stderrIncludes: "claims agent: Devin",
         },
         {
-            name: "Claude journal row authored by Claude",
-            author: CLAUDE,
-            files: () => appendLogRow("Claude Code"),
+            name: "DeepSeek journal row authored by DeepSeek",
+            author: DEEPSEEK,
+            files: () => appendLogRow("DeepSeek"),
             expectExit: 0,
         },
         {
             // DOC-REORG-1 moved files and rewrote link targets inside old
             // journal rows — the row itself is unchanged, so this is not a
             // new claim and must not require the row's agent as author.
-            name: "link rewrite inside Claude row authored by Devin",
+            name: "link rewrite inside DeepSeek row authored by Devin",
             author: DEVIN,
             files: () => ({
                 "docs/AI_LOG.md": readFileSync(join(repo, "docs/AI_LOG.md"), "utf8")
@@ -79,18 +79,18 @@ try {
             expectExit: 0,
         },
         {
-            name: "edited Claude row text authored by Devin",
+            name: "edited DeepSeek row text authored by Devin",
             author: DEVIN,
             files: () => ({
                 "docs/AI_LOG.md": readFileSync(join(repo, "docs/AI_LOG.md"), "utf8")
-                    .replace(/\| Claude Code \| row \d+/, "| Claude Code | edited row"),
+                    .replace(/\| DeepSeek \| row \d+/, "| DeepSeek | edited row"),
             }),
             expectExit: 1,
-            stderrIncludes: "claims agent: Claude Code",
+            stderrIncludes: "claims agent: DeepSeek",
         },
         {
-            name: "Devin read-marker update authored by Claude",
-            author: CLAUDE,
+            name: "Devin read-marker update authored by DeepSeek",
+            author: DEEPSEEK,
             files: () => ({ "docs/AI_HANDOFF.md": "Прочитано: Devin — 2026-09-22 — abcdef1\n" }),
             expectExit: 1,
             stderrIncludes: "claims agent: Devin",
