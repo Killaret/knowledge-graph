@@ -8,22 +8,23 @@ The authoritative rules for AI-assisted development are in [`.windsurfrules`](..
 
 | Role | Tool | Scope |
 |------|------|-------|
-| Primary implementation agent | Windsurf SWE 1.7 Max | Code, refactoring, tests, repository navigation, commits |
-| Strategic advisor | DeepSeek | Architecture, Roadmap planning, prompt design, high-level review |
-| CLI repository agent | Devin | Audits, implementation, verification, and automation through the project skill |
+| Implementation agent | Devin | Implementation, verification, review of the other agent's work, audits |
+| Implementation agent | DeepSeek (Harness) | Implementation, verification, review; strategic analysis |
+| Browser advisor (no repo access) | any model via `.devin/prompts/` | Architecture, roadmap, prompt design — proposals verified against the code before adoption |
 | Runtime semantic analysis | Python NLP service | Embeddings, keyword extraction, similarity, recommendations |
 
-Cursor, Continue/Koda, GitHub Copilot, and GitHub custom-agent configurations are not used in this repository.
+Cursor, Continue/Koda, GitHub Copilot, Windsurf, and Claude Code are not used in this repository anymore; their configuration was removed in AGENTS-1 (2026-11-28).
 
 ## Instruction Files
 
 | File | Purpose |
 |------|---------|
 | [`.windsurfrules`](../.windsurfrules) | Normative project rules |
+| [`../AGENTS.md`](../AGENTS.md) | Entry instruction read natively by both agents |
+| [`.agents/skills/`](../.agents/skills) | Shared skills (kg-work, kg-backup, kg-regression, kg-graph-3d, kg-layers) |
 | [`.devin/skills/knowledge-graph/SKILL.md`](../.devin/skills/knowledge-graph/SKILL.md) | Devin-specific navigation and workflow |
-| [`.devin/prompts/MASTER_PROMPT.md`](../.devin/prompts/MASTER_PROMPT.md) | Shared master prompt for Claude, DeepSeek, and Windsurf |
+| [`.devin/prompts/MASTER_PROMPT.md`](../.devin/prompts/MASTER_PROMPT.md) | Master prompt for browser chats without repository access |
 | [`.devin/prompts/ANALYSIS_PROMPT.md`](../.devin/prompts/ANALYSIS_PROMPT.md) | Strategic analysis prompt for architecture and roadmap |
-| [`.windsurf/rules.md`](../.windsurf/rules.md) | Pointer to the normative rules |
 | [`ARCHITECTURE_SUMMARY.md`](architecture/ARCHITECTURE_SUMMARY.md) | Architecture reference |
 | [`TESTING.md`](operations/TESTING.md) | Test environments and commands |
 | [`REGRESSION_TEST_PLAN.md`](operations/REGRESSION_TEST_PLAN.md) | Canonical regression sequence |

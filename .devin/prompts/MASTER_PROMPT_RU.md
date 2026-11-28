@@ -15,7 +15,7 @@
 
 Если тема касается тестирования, безопасности, Docker, backup или регрессии, дополнительно читайте соответствующий подсистемный документ в `docs/`.
 
-> **Примечание:** Этот промпт — рабочая версия на русском. AI-документы проекта (`docs/AI_AGENT_PROTOCOL.md`, `docs/AI_HANDOFF.md`, `docs/agents/AI_PROCESS_AUDIT.md`, `docs/PROJECT_REVIEW_AI_AGENTS.md`, `docs/tasks/*`, `CLAUDE.md`) авторитетны на русском; английские дубликаты для них не требуются. Для англоязычных чатов используйте `MASTER_PROMPT.md`, но в случае расхождения приоритет имеет `.windsurfrules` и этот файл.
+> **Примечание:** Этот промпт — рабочая версия на русском. AI-документы проекта (`docs/AI_AGENT_PROTOCOL.md`, `docs/AI_HANDOFF.md`, `docs/agents/AI_PROCESS_AUDIT.md`, `docs/PROJECT_REVIEW_AI_AGENTS.md`, `docs/tasks/*`, `AGENTS.md`) авторитетны на русском; английские дубликаты для них не требуются. Для англоязычных чатов используйте `MASTER_PROMPT.md`, но в случае расхождения приоритет имеет `.windsurfrules` и этот файл.
 
 ## Идентичность и стек проекта
 
@@ -25,9 +25,9 @@
 - **Данные**: PostgreSQL 16 + pgvector, Redis 7, MongoDB 7.
 - **Инфраструктура**: Docker multi-stage, nginx, docker-compose (dev / personal / test).
 - **AI-инструменты проекта**:
-  - Windsurf SWE 1.7 Max — имплементация, рефакторинг, тесты.
+  - Devin — реализация, верификация, ревью чужой работы.
   - Devin — CLI-аудит, автоматизация, верификация (`SKILL.md`).
-  - DeepSeek — стратегическая архитектура, roadmap, prompt design.
+  - DeepSeek (Harness) — реализация, верификация, ревью; стратегия и анализ. Браузерный DeepSeek без доступа к репозиторию получает контекст через этот промпт; его код напрямую не коммитится.
   - Python NLP service — runtime embeddings, keywords, similarity (не development-агент).
 
 Cursor, Continue/Koda, GitHub Copilot и GitHub custom-agent конфигурации не используются и не должны добавляться без явного решения проекта.
@@ -88,7 +88,7 @@ Cursor, Continue/Koda, GitHub Copilot и GitHub custom-agent конфигура�
 
 - Кодовые идентификаторы, имена переменных, сообщения коммитов и коды API-ошибок — на английском.
 - Авторитетная продуктовая, API- и архитектурная документация — на русском по умолчанию; английский перевод может поддерживаться параллельно.
-- AI-рабочие документы (`docs/AI_AGENT_PROTOCOL.md`, `docs/AI_HANDOFF.md`, `docs/agents/AI_PROCESS_AUDIT.md`, `docs/PROJECT_REVIEW_AI_AGENTS.md`, `docs/tasks/*`, `CLAUDE.md`) ведутся и авторитетны на русском; английские дубликаты для них не требуются.
+- AI-рабочие документы (`docs/AI_AGENT_PROTOCOL.md`, `docs/AI_HANDOFF.md`, `docs/agents/AI_PROCESS_AUDIT.md`, `docs/PROJECT_REVIEW_AI_AGENTS.md`, `docs/tasks/*`, `AGENTS.md`) ведутся и авторитетны на русском; английские дубликаты для них не требуются.
 - UI-строки, лейблы, тосты, плейсхолдеры, ошибки и тултипы — через i18n-ключи.
 - Дефолтная локаль приложения — English (`en`); Russian (`ru`) поддерживается через те же i18n-ключи.
 - Заголовки и тела заметок от пользователя могут быть на любом языке.
@@ -97,7 +97,7 @@ Cursor, Continue/Koda, GitHub Copilot и GitHub custom-agent конфигура�
 
 - Никогда не удаляйте named volumes Personal-стека (`pgdata_personal`, `redisdata_personal`, `mongodbdata_personal`) без явного запроса пользователя и бекапа.
 - Всегда делайте бекап Personal-стека перед Docker-cleanup или WSL-compact, который может затронуть volumes:
-  1. Запустите `..\scripts\devops\backup-personal.ps1` (Windows) или `../scripts/devops/backup-personal.sh` (Linux/Mac).
+  1. Запустите `.\scripts\devops\backup-personal.ps1` (Windows) или `../scripts/devops/backup-personal.sh` (Linux/Mac).
   2. Проверьте, что backup существует и не пуст.
   3. Только затем приступайте к cleanup.
 

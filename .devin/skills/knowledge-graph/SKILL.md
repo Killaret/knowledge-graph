@@ -34,23 +34,24 @@ Knowledge Graph is a note-management system with graph relationships and NLP-pow
 
 ## Project Skills
 
-Stored once under `.devin/skills/`; `.claude/skills/` holds pointers to the same text.
+Shared skills live in `.agents/skills/` (read natively by both Devin and DeepSeek Harness):
 
+- `kg-work` — entry point, session modes, handoff discipline
 - `kg-graph-3d` — 3D subsystem map and its traps
 - `kg-regression` — test stack and the full regression cycle
 - `kg-backup` — Personal stack data safety
 - `kg-layers` — layer boundaries and how to check them
 
-### Note type taxonomy
+How to write new ones: `docs/AI_AGENT_PROTOCOL.md`, section «Как писать скиллы». A skill is written after an incident, must cite real artifacts, and never duplicates the norm.
+
+## Note type taxonomy
 
 - The canonical note type order (largest to smallest) is: `galaxy`, `nebula`, `blackhole`, `star`, `planet`, `moon`, `comet`, `satellite`, `asteroid`, `dust`, `debris`.
-- System/non-UI types (`technical`, `unknown`, and anomalies) must not appear in ordinary user selectors.
+- System/non-UI types — `technical`, `unknown`, `reality_rift`, `chromatic_maw`, `void_whisper`, `cosmic_abomination` — must not appear in ordinary user selectors. Normative definition: `.windsurfrules`, section "System Note Types".
 - Backend source of truth: `backend/internal/domain/note/type.go` (`NoteType`, `NewType`, `DefaultNoteType`).
 - Frontend source of truth: `frontend/src/entities/shared/model/celestial-body.ts` (`CelestialBody.UI_TYPES`, sorted by `scaleRank`).
 - OpenAPI and all DTO `oneof` lists must stay synchronized with the canonical order.
 - Default creation type is `star`; import/bookmark default remains `asteroid` unless product changes it.
-
-How to write new ones: `docs/AI_AGENT_PROTOCOL.md`, section «Как писать скиллы». A skill is written after an incident, must cite real artifacts, and never duplicates the norm.
 
 ## Devin Workflow
 
@@ -80,7 +81,7 @@ New surfaces require two phases of coverage; the second is not optional:
 1. **Retrospective coverage** — positive and obvious-negative tests against the current implementation.
 2. **Adversarial phase** — tests written to fail, based on knowledge of the implementation, the OpenAPI contract, and the invariants that should hold. Categories: length boundaries (0, 1, max, max+1), enum validity and fallbacks, empty and maximal arrays, ownership / IDOR, duplicate ids and links, side effects (post-processing, metadata, `source_url`).
 
-Adversarial tests carry no special name or marker; a test earns its place by failing on broken code. What is recorded is **what the phase found** — list the defects in the task file, as `tasks/BATCH-TEST-1-strategy.md` does.
+Adversarial tests carry no special name or marker; a test earns its place by failing on broken code. What is recorded is **what the phase found** — list the defects in the task file, as `docs/tasks/BATCH-TEST-1-strategy.md` does.
 
 ## Task Routing
 
@@ -136,7 +137,7 @@ cd nlp-service; pytest tests/ -v
 
 | Trigger | Action |
 |---|---|
-| `/kg-work` | Отдельный skill `.devin/skills/kg-work`. Единственная проектная команда: прочитать `docs/AI_HANDOFF.md`, выбрать режим по доске (есть непроверенная работа Claude Code → ревью и только оно; иначе — своя очередь «На Devin» сверху вниз). Самопроверка запрещена. По окончании обновить доску и `docs/AI_LOG.md`. |
+| `/kg-work` | Общий skill `.agents/skills/kg-work`. Единственная проектная команда: прочитать `docs/AI_HANDOFF.md`, выбрать режим по доске (есть чужая непроверенная работа в статусе `на ревью` → ревью и только оно; иначе — своя очередь сверху вниз). Самопроверка запрещена. По окончании обновить доску и `docs/AI_LOG.md`. |
 
 ## Priority
 

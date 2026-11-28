@@ -39,7 +39,7 @@ for (const arg of args) {
 repoRoot = resolve(repoRoot);
 if (!boardPath) boardPath = join(repoRoot, "docs", "AI_HANDOFF.md");
 
-const AGENT_SECTIONS = ["На Devin", "На Claude Code"];
+const AGENT_SECTIONS = ["На Devin", "На DeepSeek"];
 const OWNER_SECTION = "На человеке";
 const BACKLOG_SECTION = "Бэклог";
 const UNTRACKED_SECTIONS = ["Обмен репликами", "Архив", "Решения владельца"];

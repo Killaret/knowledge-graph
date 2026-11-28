@@ -23,9 +23,9 @@ If the topic touches testing, security, Docker, backup, or regression, also read
 - **Data**: PostgreSQL 16 + pgvector, Redis 7, MongoDB 7.
 - **Infra**: Docker multi-stage builds, nginx gateway, docker-compose (dev / personal / test).
 - **AI tooling in this project**:
-  - Windsurf SWE 1.7 Max — implementation, refactoring, tests.
+  - Devin — implementation, verification, review of the other agent's work.
   - Devin — CLI audits, automation, verification (`SKILL.md`).
-  - DeepSeek — strategic architecture, roadmap, prompt design.
+  - DeepSeek (Harness) — implementation, verification, review; strategic architecture and analysis. Browser-only DeepSeek chats without repository access receive context through this prompt; their code is never committed directly.
   - Python NLP service — runtime embeddings, keywords, similarity (not a development agent).
 
 Cursor, Continue/Koda, GitHub Copilot, and GitHub custom-agent configurations are not used and must not be reintroduced without an explicit project decision.
@@ -86,7 +86,7 @@ Cursor, Continue/Koda, GitHub Copilot, and GitHub custom-agent configurations ar
 
 - Code identifiers, variable names, commit messages, and API error codes are in English.
 - Authoritative product, API, and architecture documentation is in Russian by default; English translations may be maintained alongside.
-- AI working documents (`docs/AI_AGENT_PROTOCOL.md`, `docs/AI_HANDOFF.md`, `docs/agents/AI_PROCESS_AUDIT.md`, `docs/PROJECT_REVIEW_AI_AGENTS.md`, `docs/tasks/*`, `CLAUDE.md`) are maintained and authoritative in Russian; no English counterpart is required for them. For Russian-language chats, use `MASTER_PROMPT_RU.md`.
+- AI working documents (`docs/AI_AGENT_PROTOCOL.md`, `docs/AI_HANDOFF.md`, `docs/agents/AI_PROCESS_AUDIT.md`, `docs/PROJECT_REVIEW_AI_AGENTS.md`, `docs/tasks/*`, `AGENTS.md`) are maintained and authoritative in Russian; no English counterpart is required for them. For Russian-language chats, use `MASTER_PROMPT_RU.md`.
 - UI strings, labels, toasts, placeholders, errors, and tooltips use i18n keys.
 - The committed default locale is English (`en`); Russian (`ru`) is supported through the same i18n keys.
 - User-created note titles and bodies may use any language.
@@ -95,7 +95,7 @@ Cursor, Continue/Koda, GitHub Copilot, and GitHub custom-agent configurations ar
 
 - Never delete named volumes of the Personal stack (`pgdata_personal`, `redisdata_personal`, `mongodbdata_personal`) unless the user explicitly requests it and a backup has been made.
 - Always back up the Personal stack before Docker cleanup or WSL compact that may affect volumes:
-  1. Run `..\scripts\devops\backup-personal.ps1` (Windows) or `../scripts/devops/backup-personal.sh` (Linux/Mac).
+  1. Run `.\scripts\devops\backup-personal.ps1` (Windows) or `../scripts/devops/backup-personal.sh` (Linux/Mac).
   2. Verify the backup exists and is non-empty.
   3. Only then proceed with cleanup.
 

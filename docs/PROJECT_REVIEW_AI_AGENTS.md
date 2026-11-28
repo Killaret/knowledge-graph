@@ -1416,3 +1416,34 @@ interfaces/api/  → Gin handlers, middleware, DTOs
 2026-09-17 — исполнено Devin, на ревью у Claude Code. Корень: `readonly` (режим `community` для анонима) в `event-bridge.ts` ранним `return` отсекал не только редактирование, но и все view-взаимодействия — публичный граф нельзя было зумить и панорамировать. Семантика исправлена: readonly = «не редактируется, но интерактивен» — pan инициализируется сразу в `handleMouseDown` до детекта узлов, zoom/dblclick/touch больше не отсекаются; защита сохранена для выбора узла, контекстного меню, клавиатуры, drag узлов и ghost-ноды. `GraphTopBar` получил вариант `floating`: анониму доступны view-контролы (reset/search-open/focus/fog) и `top-bar-sign-in`/`top-bar-register`; поиск, фильтры типов/связей и переключатель personal/community — только авторизованным. В `GraphCanvas` guard `dataKey === lastDataKey && simState.isRunning` упрощён до `dataKey === lastDataKey` — эффект пересоздавал остановленную симуляцию и сбрасывал состояние.
 
 Верификация: 1436 unit-тестов PASS (139 файлов), svelte-check PASS, lint 0 ошибок; Playwright `chromium-real-auth` `tests/cockpit-canvas-controls.spec.ts` — 7/7 PASS на изолированном стеке `SKIP_AUTH=false`. Ограничение среды: `nlp-test` не собирался — диск D: почти полон, модель ~4.4 ГБ рушила containerd (SIGBUS); для canvas-тестов NLP не нужен, DNS-имя закрыто stub-контейнером.
+
+---
+
+## 39. AGENTS-1 — перестройка обвязки под пару Devin + DeepSeek Harness (2026-11-28)
+
+Второй агент с доступом к репозиторию — DeepSeek Harness вместо Claude Code
+(решения 59–61). Обвязка перестроена агент-нейтрально:
+
+- **Общие скиллы — в `.agents/skills/`** (стандарт agents.md, читается обеими
+  платформами нативно): kg-work v2, kg-backup, kg-regression, kg-graph-3d, kg-layers.
+  В `.devin/skills/` остался только devin-специфичный `knowledge-graph`.
+  Пользовательские collab/verify-by-spec — в `~/.agents/skills`.
+- **kg-work v2 агент-нейтрален**: режим выбирается по позиции в задаче («строки
+  `на ревью`, автор которых — не ты»), а не по имени инструмента. Впитаны
+  дисциплины work-entry (синхронизация без force/reset), board-summary (read-only
+  сводка) и chat-handoff (критерии нового чата, «вне репозитория ничего не
+  остаётся»).
+- **Корневой `AGENTS.md`** — входная инструкция, читается обеими платформами
+  нативно; `CLAUDE.md`, `.claude/`, `.devin/config.yml`, `.windsurf/` удалены.
+- **Хук guard-personal-data** перенесён в `.devin/hooks.v1.json` с двуформатным
+  выводом (нативный `decision: block` + Claude-формат); проверен исполнением —
+  деструктивная команда блокируется, безобидная проходит, 39 юнит-проверок зелёны.
+  У DeepSeek Harness хуков нет — барьер мягкий (решение 60).
+- **Доска**: раздел «На DeepSeek», подпись `DeepSeek <noreply@deepseek.com>`;
+  сторожа обновлены. Модель проверки — A+C: ревьюер — второй агент, сторожа общие.
+- **Вводный курс обвязки** — `docs/agents/SCAFFOLDING.md`.
+
+Постановка и критерии приёмки — `docs/tasks/AGENTS-1-agent-infrastructure-restructure.md`.
+Верификация: `check-docs-links`, `check-board-limits` зелёны; единая точка входа
+проверена перезагрузкой скиллов — платформа подхватила `.agents/skills/` вживую.
+
