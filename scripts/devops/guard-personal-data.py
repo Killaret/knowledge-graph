@@ -208,8 +208,13 @@ def newest_backup(backup_dir: Path) -> tuple[Path | None, float, int]:
 
 
 def deny(reason: str) -> None:
+    # Dual-format output: "decision"/"reason" is the native Devin CLI hook
+    # protocol; "hookSpecificOutput.permissionDecision" is the Claude Code
+    # format. Each consumer reads its own keys and ignores the rest.
     json.dump(
         {
+            "decision": "block",
+            "reason": reason,
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
                 "permissionDecision": "deny",

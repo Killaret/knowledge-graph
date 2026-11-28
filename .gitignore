@@ -53,7 +53,7 @@ go.work
 !.devin/prompts/
 !.devin/prompts/**
 !.devin/config.json
-!.devin/config.yml
+!.devin/hooks.v1.json
 *.swp
 *.swo
 *~
