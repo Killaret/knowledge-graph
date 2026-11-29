@@ -48,6 +48,8 @@ DeepSeek: постановки задач, документация, конфи�
 - `kg-work` — [прочитать доску и сделать свою часть](.devin/skills/kg-work/SKILL.md)
 - `knowledge-graph` — [базовый workflow Devin](.devin/skills/knowledge-graph/SKILL.md)
 - `verify-by-spec` — [доказательное тестирование по спецификации](.devin/skills/verify-by-spec/SKILL.md)
+- `collab` — [формат взаимодействия и ревью](.devin/skills/collab/SKILL.md)
+- `ux-principles` — [оценка интерфейсов и потоков](.devin/skills/ux-principles/SKILL.md)
 
 Правила написания новых — в [протоколе](docs/AI_AGENT_PROTOCOL.md), раздел «Как писать скиллы». Коротко: скилл пишется задним числом, обязан ссылаться на реальные артефакты и не дублирует норму.
 
