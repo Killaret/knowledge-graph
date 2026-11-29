@@ -150,3 +150,33 @@ KG-BOARD-1 возвращает счётчик к 5/5, но критерий 8 �
 5. Мелочь 1: либо формат «в том же виде», либо запись в постановке — это правка постановки, её
    делает постановщик, а не исполнитель.
 6. Перед повторной сдачей — `check-all.ps1` без `-Quick` и перегенерированный индекс (критерий 8).
+
+## Дополнение 2026-11-30 — прогон `check-all` после отправки ревью
+
+Вердикт не меняется; нашлось то, что не было видно без полного прогона (в ревью я его не запускал,
+потому что вердикт — «отклонено»):
+
+1. 🔴 **Сторож `Core workflow sync` красный.** Шаги из `core-checks.tsv` без шага в
+   `.github/workflows/_core-checks.yml`:
+
+   ```
+   node scripts/testing/check-core-workflow-sync.mjs scripts/testing/core-checks.tsv .github/workflows/_core-checks.yml
+   Core-check workflow drift detected.
+   Local-only steps: frontend-checks::Run board status summary tests, frontend-checks::Run board and journal lint, frontend-checks::Run board lint tests
+   exit 1
+   ```
+
+   `board-status-tests` добавлен этой работой (`dc71eb1`) — п. 9 постановки требует строку в
+   `core-checks.tsv`, она есть, но сторож синхронизации требует ещё и шаг CI: иначе Core Checks
+   проверяет меньше, чем локальный `check-all`, и расхождение копится молча. `board-lint` и
+   `board-lint-tests` — из OVERLAY-1, тот же долг.
+
+2. **Моя ошибка при сдаче ревью:** файл этого разбора не был внесён в реестр
+   [`SPEC-AUDIT-1-register.md`](SPEC-AUDIT-1-register.md), сторож `spec-audit-1-register` был красный
+   из-за него. Исправлено 2026-11-30 в том же коммите: 233 файла, все в реестре.
+
+Остальные красные `check-all` на `ddfb39d` — вне этой работы и подтверждены отдельно:
+`home-page.svelte.test.ts` («switches views») — FREEZE-3D-1 в бэклоге; `backend-integration` —
+таймаут reaper testcontainers, пакет `notehandler` на повторном прогоне зелёный (23,6 с);
+`hooks-active` и `board-lint-tests` — среда: в новом worktree нет `.husky/_`, `sh` в PATH — после
+активации хука и запуска через Git Bash обе фазы зелёные.
