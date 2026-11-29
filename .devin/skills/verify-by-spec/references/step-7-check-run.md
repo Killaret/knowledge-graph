@@ -4,7 +4,7 @@
 версия проверяющего, код тестов из коммита, сухая пара, итоги и что ловит скрипт, аудит по `ref`.
 
 ```bash
-python .devin/skills/verify-by-spec/scripts/check-run.py <инварианты.md> <run.jsonl> [<run2.jsonl> …] \
+python .devin/skills/scripts/verify/check-run.py <инварианты.md> <run.jsonl> [<run2.jsonl> …] \
   --spec <спецификация.md> --tests <каталог тестов> --baseline <прошлый run.jsonl> \
   --forbid <чужие объекты из профиля> --level <full|base> --out <проверка.md>
 ```

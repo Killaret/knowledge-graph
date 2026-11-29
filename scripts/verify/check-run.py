@@ -21,7 +21,13 @@ import argparse, collections, datetime, hashlib, json, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCHEMA_FILE = os.path.join(HERE, 'run-schema.json')
-SKILL_FILE = os.path.join(HERE, '..', 'SKILL.md')
+# knowledge-graph layout: scripts live in scripts/verify/, the skill in .devin/skills/.
+# The export layout (scripts inside the skill) is kept as a fallback so the file stays portable.
+_candidates = [
+    os.path.join(HERE, '..', '..', '.devin', 'skills', 'verify-by-spec', 'SKILL.md'),
+    os.path.join(HERE, '..', 'SKILL.md'),
+]
+SKILL_FILE = next((c for c in _candidates if os.path.isfile(os.path.abspath(c))), _candidates[-1])
 CODE_EXT = ('.js', '.ts', '.py', '.mjs')
 
 ID_RE = r'[A-Z][A-Z0-9]*-(?:\d+|[A-Z]+)(?:-AC\d+)?-I\d+'

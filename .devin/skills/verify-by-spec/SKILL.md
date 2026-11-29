@@ -127,7 +127,7 @@ AC допускает два прочтения, повторяет другой
 
 ## 5. Журнал прогона
 
-JSON Lines по контракту `verify-by-spec/scripts/run-schema.json`; пишет тест — до assert, чтобы падение не теряло
+JSON Lines по контракту `scripts/verify/run-schema.json`; пишет тест — до assert, чтобы падение не теряло
 наблюдения. Поля записей и правила перезапуска — `references/step-5-run-log.md`. Обязательно:
 
 - в `start` — `tests`: хеш коммита тестов, закоммиченных до прогона (`+wt` — нарушение); `registry`,
@@ -154,7 +154,7 @@ JSON Lines по контракту `verify-by-spec/scripts/run-schema.json`; п�
 
 ## 7. Проверка журнала — скриптом
 
-Вывод делает `verify-by-spec/scripts/check-run.py` по журналу, а не assert теста. Команда, ключи, итоги и что
+Вывод делает `scripts/verify/check-run.py` по журналу, а не assert теста. Команда, ключи, итоги и что
 ловит скрипт — `references/step-7-check-run.md`. Обязательно:
 
 - `--level base` — для базового уровня; `--forbid` — список чужих объектов из профиля, а не от
@@ -164,7 +164,7 @@ JSON Lines по контракту `verify-by-spec/scripts/run-schema.json`; п�
 - до ревью — сухая пара: обвязка с заглушками стенда, журнал с `"dry": true`, вывод — в постановку;
 - итог — только из вывода скрипта: `доказано: подтверждено`, `доказано: опровергнуто`,
   `нестабильно`, `не доказано`, `не проверено`, `вопрос к спецификации`;
-- выдуманное наблюдение скрипт не поймает — его ловит аудит по `ref` (`verify-by-spec/scripts/reread.py`,
+- выдуманное наблюдение скрипт не поймает — его ловит аудит по `ref` (`scripts/verify/reread.py`,
   `references/audit.md`); правила скриптов меняет не тот, чей прогон они оценивают.
 
 ## 8. Итог и ревью
@@ -187,7 +187,7 @@ JSON Lines по контракту `verify-by-spec/scripts/run-schema.json`; п�
    профиль `references/profile-<система>.md`: окна и писатели, каталог поломок, ловушки, время.
    Образец — `references/profile-alpha.md`.
 2. **Файл инвариантов** — по шагу 2: шапка `Писатели:` и `Ревью инвариантов:`, номера по формату.
-3. **Журнал** пишет обвязка по `verify-by-spec/scripts/run-schema.json`; метка окна в каждом `obs` — код из
+3. **Журнал** пишет обвязка по `scripts/verify/run-schema.json`; метка окна в каждом `obs` — код из
    `Писатели:`; `skill` в `start` — версия этого файла.
 4. **Первый прогон — сразу через `check-run.py`.** «Подтверждено» в отчёте, коммите и на доске —
    только из его вывода. Собственный раннер трека — обвязка, а не проверяющий.
@@ -208,5 +208,5 @@ JSON Lines по контракту `verify-by-spec/scripts/run-schema.json`; п�
   `step-5-run-log.md`, `step-7-check-run.md`. Правило шага меняется в ядре и справочнике одним
   коммитом.
 - Пример профиля — `references/profile-alpha.md`; аудит — `references/audit.md`; источники —
-  `references/sources.md`; `verify-by-spec/scripts/check-run.py`, `verify-by-spec/scripts/reread.py` и их тесты;
-  `verify-by-spec/scripts/run-schema.json` — схема журнала.
+  `references/sources.md`; `scripts/verify/check-run.py`, `scripts/verify/reread.py` и их тесты;
+  `scripts/verify/run-schema.json` — схема журнала.
