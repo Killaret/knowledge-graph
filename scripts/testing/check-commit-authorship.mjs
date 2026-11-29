@@ -53,7 +53,7 @@ function extractEmail(identity) {
 }
 
 // Load agent signatures from the protocol table. The table has rows like:
-// || Claude Code | `Claude Opus 5 <noreply@anthropic.com>` |
+// || DeepSeek | `DeepSeek <noreply@deepseek.com>` |
 const protocolPath = resolve(repoRoot, "docs/AI_AGENT_PROTOCOL.md");
 const protocol = readFileSync(protocolPath, "utf8").replace(/\r\n/g, "\n");
 const agentRows = [...protocol.matchAll(/^\|\s*([^|\n]+?)\s*\|\s*`([^`]+<[^`]+>)`\s*\|/gm)];

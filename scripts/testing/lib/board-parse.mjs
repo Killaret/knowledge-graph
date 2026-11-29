@@ -9,7 +9,7 @@
 //   firstStatusWord(cell) -> status dictionary word of a status cell
 //   STATUS_WORDS, AGENT_SECTIONS, OWNER_SECTION, BACKLOG_SECTION, REPLIES_SECTION
 
-export const AGENT_SECTIONS = ["На Devin", "На Claude Code"];
+export const AGENT_SECTIONS = ["На Devin", "На DeepSeek"];
 export const OWNER_SECTION = "На человеке";
 export const BACKLOG_SECTION = "Бэклог";
 export const REPLIES_SECTION = "Обмен репликами";
@@ -137,7 +137,7 @@ export function specFileOf(row) {
 
 // Holder: the name right after the dash in the status text, skipping the
 // "1.0 ·" / "после 1.0 ·" prefix when present (decision 116).
-// Returns "Devin" | "Claude Code" | "владелец" | null.
+// Returns "Devin" | "DeepSeek" | "владелец" | null.
 export function holderOf(row) {
     const cell = (row.parts[row.parts.length - 2] ?? "").replace(/\*\*/g, "");
     const dash = cell.indexOf("—");
@@ -146,7 +146,7 @@ export function holderOf(row) {
     rest = rest.replace(/^(после\s+)?1\.0\s*·\s*/, "");
     // No \b here: in JavaScript regexes it is ASCII-only and does not see a
     // boundary after a Cyrillic word — «владелец:» would never match.
-    const m = rest.match(/^(Devin|Claude Code|владелец)(?=[\s:·—]|$)/u);
+    const m = rest.match(/^(Devin|DeepSeek|владелец)(?=[\s:·—]|$)/u);
     return m ? m[1] : null;
 }
 

@@ -59,20 +59,20 @@ check("base: DEV-3 exactly at deadline, no mark", /DEV-3 — на ревью, 1 
     check("base: read markers fresh", !r.out.includes("давно не читал"), r.out.match(/Прочитано.*/g)?.join(" | "));
 
     // очереди бэклога по держателю (решение 116)
-    const claudeQueue = r.out.match(/очередь Claude Code \((\d+)\)/);
+    const claudeQueue = r.out.match(/очередь DeepSeek \((\d+)\)/);
     const devinQueue = r.out.match(/очередь Devin \((\d+)\)/);
     const ownerQueue = r.out.match(/очередь владелец \((\d+)\)/);
-    check("base: Claude Code queue has 1", claudeQueue?.[1] === "1", claudeQueue?.[0]);
+    check("base: DeepSeek queue has 1", claudeQueue?.[1] === "1", claudeQueue?.[0]);
     check("base: Devin queue has 1 (1.0 · prefix skipped)", devinQueue?.[1] === "1", devinQueue?.[0]);
     check("base: владелец queue has 1 (после 1.0 · skipped)", ownerQueue?.[1] === "1", ownerQueue?.[0]);
     check("base: holderless counted", /без держателя: 1/.test(r.out), r.out.match(/без держателя.*/)?.[0]);
 
-    // BL-1 попадает в очередь Claude Code, а не Devin — держатель из текста статуса
-    const claudeSection = r.out.slice(r.out.indexOf("очередь Claude Code"), r.out.indexOf("очередь Devin") === -1 ? undefined : r.out.indexOf("очередь Devin"));
-    check("base: BL-1 in Claude queue", /очередь Claude Code[\s\S]*?BL-1/.test(r.out), "BL-1 not after Claude queue heading");
+    // BL-1 попадает в очередь DeepSeek, а не Devin — держатель из текста статуса
+    const claudeSection = r.out.slice(r.out.indexOf("очередь DeepSeek"), r.out.indexOf("очередь Devin") === -1 ? undefined : r.out.indexOf("очередь Devin"));
+    check("base: BL-1 in DeepSeek queue", /очередь DeepSeek[\s\S]*?BL-1/.test(r.out), "BL-1 not after DeepSeek queue heading");
 
     // реплики — только заголовки
-    check("base: replies listed", /Devin → Claude, 2026-11-15, DEV-1/.test(r.out), "reply heading missing");
+    check("base: replies listed", /Devin → DeepSeek, 2026-11-15, DEV-1/.test(r.out), "reply heading missing");
 }
 
 // --- stale read marker -------------------------------------------------------
@@ -80,9 +80,9 @@ check("base: DEV-3 exactly at deadline, no mark", /DEV-3 — на ревью, 1 
     const r = run([".", "--board=" + join(fixtures, "stale-read-marker.md"), "--today=" + TODAY, "--no-fetch"]);
     check("stale-marker: exit 0", r.code === 0, r.err);
     const devinLine = (r.out.match(/Прочитано: Devin.*/) ?? [""])[0];
-    const claudeLine = (r.out.match(/Прочитано: Claude Code.*/) ?? [""])[0];
+    const claudeLine = (r.out.match(/Прочитано: DeepSeek.*/) ?? [""])[0];
     check("stale-marker: Devin 4 days — давно не читал", devinLine.includes("давно не читал"), devinLine);
-    check("stale-marker: Claude 1 day — fresh", !claudeLine.includes("давно не читал"), claudeLine);
+    check("stale-marker: DeepSeek 1 day — fresh", !claudeLine.includes("давно не читал"), claudeLine);
 }
 
 // --- archive search ----------------------------------------------------------

@@ -1,4 +1,4 @@
-# Knowledge Graph — точка входа для Claude Code
+# Knowledge Graph — точка входа для агентов
 
 Указатель, а не свод правил. Правила живут в перечисленных ниже файлах и дублировать их здесь нельзя: копия разойдётся с оригиналом.
 
@@ -10,15 +10,15 @@
 4. [`docs/DECISIONS.md`](docs/DECISIONS.md) — решения владельца: что решили, когда и где разбор.
 5. [`docs/PROJECT_REVIEW_AI_AGENTS.md`](docs/PROJECT_REVIEW_AI_AGENTS.md) — состояние проекта, недавние правки, известные риски.
 
-Пункты 2–5 живут в ветке `ai-agents` и читаются в каталоге Claude Code `D:\knowledge-graph-review` после синхронизации с `origin/ai-agents` (карта — [`docs/agents/WORKTREES.md`](docs/agents/WORKTREES.md), решение 111). Сессия открыта в `D:\knowledge-graph` (`main`) — доска там отстаёт: сказать об этом и читать из своего каталога.
+Пункты 2–5 живут в ветке `ai-agents` и читаются в каталоге DeepSeek `D:\knowledge-graph-review` после синхронизации с `origin/ai-agents` (карта — [`docs/agents/WORKTREES.md`](docs/agents/WORKTREES.md), решение 111). Сессия открыта в `D:\knowledge-graph` (`main`) — доска там отстаёт: сказать об этом и читать из своего каталога.
 
 По теме задачи дополнительно: [`docs/architecture/ARCHITECTURE_SUMMARY.md`](docs/architecture/ARCHITECTURE_SUMMARY.md), [`docs/operations/TESTING.md`](docs/operations/TESTING.md), [`docs/operations/REGRESSION_TEST_PLAN.md`](docs/operations/REGRESSION_TEST_PLAN.md), [`docs/operations/BACKUP.md`](docs/operations/BACKUP.md), [`docs/operations/ARGOS.md`](docs/operations/ARGOS.md).
 
 Актуальный аудит обвязки и цепочки верификации — [`docs/agents/AI_PROCESS_AUDIT.md`](docs/agents/AI_PROCESS_AUDIT.md).
 
-## Роль Claude Code
+## Роль DeepSeek
 
-Постановки задач, документация, конфигурация агентов, верификация на живом стеке и ревью чужих изменений. Реализацию кода ведёт Devin. Подробности и исключения — в протоколе.
+DeepSeek: постановки задач, документация, конфигурация агентов, верификация на живом стеке и ревью чужих изменений. Реализацию кода ведёт Devin. Подробности и исключения — в протоколе.
 
 ## Обязательное в этом репозитории
 
@@ -38,7 +38,7 @@
 
 ## Проектные скиллы
 
-Хранятся в одном экземпляре в [`.devin/skills/`](.devin/skills), в `.claude/skills/` — указатели на них.
+Хранятся в одном экземпляре в [`.devin/skills/`](.devin/skills), в `.claude/skills/` — указатели на них (перенос в `.agents/skills` — этап OVERLAY-1).
 
 - `kg-graph-3d` — [подсистема 3D и её ловушки](.devin/skills/kg-graph-3d/SKILL.md)
 - `kg-regression` — [тест-стек и полный цикл](.devin/skills/kg-regression/SKILL.md)

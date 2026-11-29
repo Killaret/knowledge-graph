@@ -32,8 +32,8 @@ const BOARD_PATH = "docs/AI_HANDOFF.md";
 // Days without movement per status before a row is overdue (decision 112).
 const STALE_DAYS = { "в работе": 2, отклонено: 2, "на ревью": 1, "решает владелец": 3 };
 const READ_MARKER_STALE_DAYS = 3;
-const HOLDERS = ["Devin", "Claude Code", "владелец"];
-const SECTION_ORDER = ["На Devin", "На Claude Code", "На человеке"];
+const HOLDERS = ["Devin", "DeepSeek", "владелец"];
+const SECTION_ORDER = ["На Devin", "На DeepSeek", "На человеке"];
 
 const args = process.argv.slice(2);
 let repoRoot = ".";
