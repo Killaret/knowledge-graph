@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "verify-by-spec/run-schema.json",
+  "title": "Журнал прогона verify-by-spec: run-*.jsonl, одна запись JSON на строку",
+  "description": "Контракт журнала — шаг 5 SKILL.md. Первая запись прогона — start, дальше — записи случаев. check-run.py сверяет журнал с этой схемой (поддерживаемое подмножество: type, const, enum, required, properties, items, format date-time). Поля сверх схемы допустимы.",
+  "version": 1,
+  "$defs": {
+    "start": {
+      "type": "object",
+      "required": ["type", "run", "tests", "build", "order", "registry", "changes"],
+      "properties": {
+        "type": {"const": "start"},
+        "run": {"type": "string"},
+        "tests": {"type": "string", "description": "хеш коммита тестов; «+wt» — рабочая копия с правками, нарушение"},
+        "build": {"type": "string"},
+        "order": {"type": ["string", "array", "object"]},
+        "registry": {"type": "array", "items": {"type": "object", "required": ["title", "id", "hash"]}},
+        "changes": {"type": "array", "items": {"type": "object", "required": ["title", "why"]}},
+        "skill": {"type": "string", "description": "версия скилла, по которой писались тесты (B2)"},
+        "ts": {"type": "string", "format": "date-time"},
+        "n": {"type": "integer"}
+      }
+    },
+    "case": {
+      "type": "object",
+      "required": ["run", "tests", "id", "case", "expected", "actual", "obs", "ref", "verdict"],
+      "properties": {
+        "type": {"const": "case"},
+        "run": {"type": "string"},
+        "tests": {"type": "string"},
+        "id": {"type": "string"},
+        "case": {"enum": ["прямой", "обратный", "контроль", "статика", "сбой"], "description": "сбой — случай не завершился (исключение обвязки): verdict not-checked, причина в reason; это не наблюдение"},
+        "expected": {},
+        "actual": {},
+        "obs": {"type": "array", "items": {"type": "string"}, "description": "сырые наблюдения, каждое начинается с кода окна из строки «Писатели:»"},
+        "ref": {"type": "array", "items": {"type": "object", "required": ["src"],
+                "properties": {"src": {"type": "string"}, "req": {"type": "string"}, "value": {"type": "string"},
+                               "headers": {"type": "object"}, "temp": {"type": "boolean", "description": "объект удаляется после прогона — перечитать нельзя (M4)"}}}},
+        "verdict": {"enum": ["confirmed", "refuted", "not-checked", "question"]},
+        "canary": {"type": ["object", "string", "null"]},
+        "attempts": {"type": ["integer", "null"]},
+        "reason": {"type": ["string", "null"]},
+        "ts": {"type": "string", "format": "date-time", "description": "время наблюдения, ISO-8601 (B7)"},
+        "n": {"type": "integer"}
+      }
+    }
+  }
+}
