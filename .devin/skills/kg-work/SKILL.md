@@ -23,6 +23,14 @@ node scripts/testing/check-agent-session-tree.mjs .
 
 ## 1. Прочитать
 
+Сначала сводка доски скриптом (KG-BOARD-1) — она отвечает «что в работе, чья очередь, что просрочено» и не зависит от того, как ты прочитал таблицу глазами:
+
+```
+node scripts/testing/board-status.mjs
+```
+
+Затем сами документы:
+
 - `.windsurfrules` — норма.
 - `.devin/skills/knowledge-graph/SKILL.md` — базовый workflow.
 - `docs/AI_HANDOFF.md` — доска.

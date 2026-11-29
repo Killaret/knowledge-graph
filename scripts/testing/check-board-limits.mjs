@@ -14,7 +14,9 @@
 // Rules (spec table):
 //   1. The first bold word of a row's status must come from the status
 //      dictionary, in agent sections, "На человеке", and the backlog.
-//   2. `в работе` + `отклонено` per agent section <= 3.
+//   2. `в работе` + `отклонено` per agent section <= 3; since KG-BOARD-1 the
+//      same statuses are an error in "Бэклог" and "На человеке" - the row
+//      belongs in the holder's section (decision 112, spec п. 5).
 //   3. `на ревью` across the whole board <= 5.
 //   4. `бэклог` and `решает владелец` statuses are forbidden inside agent
 //      sections - they belong in "Бэклог" / "На человеке".
@@ -23,12 +25,29 @@
 //   7. Reply retention (BOARD-3, owner decision 68): a reply in
 //      "Обмен репликами" is at most 600 characters and at most three days
 //      old by the date in its heading. Tests pin "today" via --today=YYYY-MM-DD.
+//   8. Staleness (KG-BOARD-1, decision 112) — warnings only, never errors:
+//      rows without movement past their status deadline and "Прочитано"
+//      markers older than 3 days. Movement is the later of the "Обновлено"
+//      column and the last commit of the spec file at HEAD.
 //
 // Terminal-row retention is not duplicated here; check-decisions.mjs owns it.
 // The archive itself is a directory - docs/archive/board/ - not a section.
 
 import { readFileSync } from "node:fs";
 import { resolve, join } from "node:path";
+import { execFileSync } from "node:child_process";
+import {
+    parseBoard,
+    firstStatusWord,
+    specFileOf,
+    updatedOf,
+    parseReadMarkers,
+    STATUS_WORDS,
+    AGENT_SECTIONS,
+    OWNER_SECTION,
+    BACKLOG_SECTION,
+    REPLIES_SECTION,
+} from "./lib/board-parse.mjs";
 
 const args = process.argv.slice(2);
 let repoRoot = ".";
@@ -46,21 +65,6 @@ for (const arg of args) {
 repoRoot = resolve(repoRoot);
 if (!boardPath) boardPath = join(repoRoot, "docs", "AI_HANDOFF.md");
 
-const AGENT_SECTIONS = ["На Devin", "На Claude Code"];
-const OWNER_SECTION = "На человеке";
-const BACKLOG_SECTION = "Бэклог";
-const REPLIES_SECTION = "Обмен репликами";
-const UNTRACKED_SECTIONS = ["Обмен репликами", "Решения владельца"];
-
-const STATUS_WORDS = [
-    "в работе",
-    "на ревью",
-    "отклонено",
-    "принято",
-    "отменено",
-    "бэклог",
-    "решает владелец",
-];
 const BACKLOG_ONLY_STATUSES = ["бэклог", "решает владелец"];
 
 const MAX_ACTIVE_PER_AGENT = 3;
@@ -71,53 +75,19 @@ const MAX_REPLY_CHARS = 600;
 const MAX_REPLY_AGE_DAYS = 3;
 const REPLY_DATE_RE = /\d{4}-\d{2}-\d{2}/;
 
+// Days without movement per status before a row is overdue (decision 112).
+const STALE_DAYS = { "в работе": 2, отклонено: 2, "на ревью": 1, "решает владелец": 3 };
+const READ_MARKER_STALE_DAYS = 3;
+
 const errors = [];
 const warnings = [];
 
-function firstStatusWord(statusCell) {
-    const plain = statusCell
-        .replace(/\*\*/g, "")
-        .replace(/[`*_]/g, "")
-        .trim()
-        .toLowerCase();
-    for (const word of STATUS_WORDS) {
-        if (plain === word || plain.startsWith(word + " ") || plain.startsWith(word + " ")
-            || plain.startsWith(word + "(")) {
-            return word;
-        }
-    }
-    return plain.split(/\s|—|-/)[0] ?? "";
-}
-
 // ---------------------------------------------------------------------------
-// Parse the board into sections
+// Parse the board into sections (shared parser, KG-BOARD-1)
 // ---------------------------------------------------------------------------
 
 const text = readFileSync(boardPath, "utf8");
-const lines = text.split(/\r?\n/);
-
-const sections = {}; // name -> [{lineNo, line, parts}]
-let currentSection = null;
-for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const heading = line.match(/^##\s+(.+?)\s*$/);
-    if (heading) {
-        currentSection = heading[1];
-        continue;
-    }
-    if (currentSection === null) continue;
-    if (UNTRACKED_SECTIONS.includes(currentSection)) continue;
-    if (!line.startsWith("|")) continue;
-    if (/^\|[-\s|]+\|/.test(line)) continue; // separator
-    const parts = line
-        .replace(/^\|+/, "")
-        .replace(/\|+$/, "")
-        .split("|")
-        .map((s) => s.trim());
-    if (parts.length < 4) continue;
-    if (parts.some((p) => /^статус$/i.test(p))) continue; // header row
-    (sections[currentSection] ??= []).push({ lineNo: i + 1, line, parts });
-}
+const { lines, sections } = parseBoard(text);
 
 function statusWord(row) {
     return firstStatusWord(row.parts[row.parts.length - 2] ?? "");
@@ -145,7 +115,8 @@ for (const [section, rows] of Object.entries(sections)) {
 }
 
 // ---------------------------------------------------------------------------
-// Rule 2: active work per agent <= MAX_ACTIVE_PER_AGENT
+// Rule 2: active work per agent <= MAX_ACTIVE_PER_AGENT; active statuses in
+// Бэклог / На человеке are an error (KG-BOARD-1, п. 5)
 // ---------------------------------------------------------------------------
 
 for (const section of AGENT_SECTIONS) {
@@ -157,6 +128,18 @@ for (const section of AGENT_SECTIONS) {
                 `limit is ${MAX_ACTIVE_PER_AGENT}: ` +
                 active.map(shortRow).join("; "),
         );
+    }
+}
+
+for (const section of [BACKLOG_SECTION, OWNER_SECTION]) {
+    for (const row of sections[section] ?? []) {
+        const word = statusWord(row);
+        if (["в работе", "отклонено"].includes(word)) {
+            errors.push(
+                `${section}: ${shortRow(row)}: status "${word}" is not for this ` +
+                    `section - move the row to the holder's section`,
+            );
+        }
     }
 }
 
@@ -229,7 +212,7 @@ const repliesThreshold = today ? new Date(today) : new Date();
 repliesThreshold.setHours(0, 0, 0, 0);
 repliesThreshold.setDate(repliesThreshold.getDate() - MAX_REPLY_AGE_DAYS);
 
-function extractReplies() {
+function extractRepliesLocal() {
     const start = lines.findIndex((l) => /^##\s+Обмен репликами/.test(l));
     if (start === -1) return [];
     const replies = [];
@@ -258,7 +241,7 @@ function extractReplies() {
     return replies;
 }
 
-for (const reply of extractReplies()) {
+for (const reply of extractRepliesLocal()) {
     const label = `line ${reply.lineNo} (${reply.date})`;
     if ([...reply.text].length > MAX_REPLY_CHARS) {
         errors.push(
@@ -271,6 +254,58 @@ for (const reply of extractReplies()) {
         errors.push(
             `${REPLIES_SECTION}: ${label}: reply is older than ` +
                 `${MAX_REPLY_AGE_DAYS} days - its trace stays in AI_LOG.md and git`,
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Rule 8: staleness warnings (KG-BOARD-1, decision 112) - never errors
+// ---------------------------------------------------------------------------
+
+const now = today ? new Date(today + "T00:00:00") : new Date();
+now.setHours(0, 0, 0, 0);
+const DAY = 86400000;
+
+function gitDateOfSpec(spec) {
+    try {
+        const out = execFileSync(
+            "git",
+            ["-C", repoRoot, "log", "-1", "--format=%cs", "HEAD", "--", `docs/${spec}`],
+            { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+        ).trim();
+        return out || null;
+    } catch {
+        return null;
+    }
+}
+
+for (const [section, rows] of Object.entries(sections)) {
+    for (const row of rows) {
+        const word = statusWord(row);
+        if (STALE_DAYS[word] === undefined) continue;
+        const updated = updatedOf(row);
+        let best = /^\d{4}-\d{2}-\d{2}$/.test(updated) ? updated : null;
+        const spec = specFileOf(row);
+        if (spec) {
+            const cs = gitDateOfSpec(spec);
+            if (cs && (!best || cs > best)) best = cs;
+        }
+        if (!best) continue;
+        const age = Math.floor((now - new Date(best + "T00:00:00")) / DAY);
+        if (age > STALE_DAYS[word]) {
+            warnings.push(
+                `${section}: ${shortRow(row)}: no movement for ${age} days, ` +
+                    `"${word}" allows ${STALE_DAYS[word]} - overdue by ${age - STALE_DAYS[word]}`,
+            );
+        }
+    }
+}
+
+for (const m of parseReadMarkers(lines)) {
+    const age = Math.floor((now - new Date(m.date + "T00:00:00")) / DAY);
+    if (age > READ_MARKER_STALE_DAYS) {
+        warnings.push(
+            `Прочитано: ${m.agent} — ${m.date}: ${age} days without reading the board`,
         );
     }
 }
