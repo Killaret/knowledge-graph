@@ -28,7 +28,7 @@ cd frontend; npx playwright test --project=visual --project=visual-real-auth
 .\scripts\testing\stop-test.ps1
 ```
 
-Полный цикл одной командой — `.\scripts\testing\run-full-test-cycle.ps1`. Он сам останавливает и восстанавливает стеки, снимает снимки состояния в `scripts/testing/temp/snapshots/` и печатает пофазный отчёт.
+Полный цикл одной командой — `.\scripts\testing\run-full-test-cycle.ps1`. Он сам останавливает и восстанавливает стеки, снимает снимки состояния в `scripts/testing/temp/snapshots/<прогон>/` и печатает пофазный отчёт.
 
 ## Порты тест-стека
 

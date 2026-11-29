@@ -38,13 +38,16 @@ DeepSeek: постановки задач, документация, конфи�
 
 ## Проектные скиллы
 
-Хранятся в одном экземпляре в [`.devin/skills/`](.devin/skills), в `.claude/skills/` — указатели на них (перенос в `.agents/skills` — этап OVERLAY-1).
+Хранятся в одном экземпляре в [`.devin/skills/`](.devin/skills), в `.agents/skills/` и `.claude/skills/` — указатели на них.
 
 - `kg-graph-3d` — [подсистема 3D и её ловушки](.devin/skills/kg-graph-3d/SKILL.md)
 - `kg-regression` — [тест-стек и полный цикл](.devin/skills/kg-regression/SKILL.md)
 - `kg-backup` — [сохранность данных Personal-стека](.devin/skills/kg-backup/SKILL.md)
 - `kg-layers` — [границы слоёв](.devin/skills/kg-layers/SKILL.md)
 - `kg-new-chat` — [пора ли новая сессия и передача дел](.devin/skills/kg-new-chat/SKILL.md)
+- `kg-work` — [прочитать доску и сделать свою часть](.devin/skills/kg-work/SKILL.md)
+- `knowledge-graph` — [базовый workflow Devin](.devin/skills/knowledge-graph/SKILL.md)
+- `verify-by-spec` — [доказательное тестирование по спецификации](.devin/skills/verify-by-spec/SKILL.md)
 
 Правила написания новых — в [протоколе](docs/AI_AGENT_PROTOCOL.md), раздел «Как писать скиллы». Коротко: скилл пишется задним числом, обязан ссылаться на реальные артефакты и не дублирует норму.
 
