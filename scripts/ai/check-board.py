@@ -34,14 +34,15 @@ JOURNAL_PROTECT_DAYS = 14
 AGENTS = ("Devin", "DeepSeek")
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--repo", default=".")
+ap.add_argument("repo_pos", nargs="?", default=None)
+ap.add_argument("--repo", default=None)
 ap.add_argument("--board-file", default=None)
 ap.add_argument("--log-file", default=None)
 ap.add_argument("--log-base-file", default=None, help="прежняя версия журнала (HEAD); без неё проверки 2-3 пропускаются")
 ap.add_argument("--today", default=None, help="YYYY-MM-DD для тестов")
 args = ap.parse_args()
 
-repo = os.path.abspath(args.repo)
+repo = os.path.abspath(args.repo or args.repo_pos or ".")
 board_path = args.board_file or os.path.join(repo, "docs", "AI_HANDOFF.md")
 log_path = args.log_file or os.path.join(repo, "docs", "AI_LOG.md")
 today = (datetime.date.fromisoformat(args.today) if args.today else datetime.date.today())
