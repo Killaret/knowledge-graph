@@ -44,6 +44,12 @@ const cases = [
         stderrIncludes: ["does not belong in an agent section", "DEV-2"],
     },
     {
+        name: "active status inside the backlog section",
+        fixture: "m9-active-in-backlog.md",
+        expectExit: 1,
+        stderrIncludes: ["is not for this section", "BL-1"],
+    },
+    {
         name: "backlog row over 500 bytes",
         fixture: "m5-backlog-row-501.md",
         expectExit: 1,

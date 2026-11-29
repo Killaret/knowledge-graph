@@ -11,6 +11,8 @@
 |---|---|---|---|
 | **DEV-1:** свежая работа | [`tasks/DEV-1.md`](tasks/DEV-1.md) | **в работе** — Devin | 2026-11-14 |
 | **DEV-2:** просроченная работа | [`tasks/DEV-2.md`](tasks/DEV-2.md) | **в работе** — Devin | 2026-11-11 |
+| **DEV-7:** свежая по коммиту постановки | [`tasks/KG-BOARD-1-board-summary-and-staleness.md`](tasks/KG-BOARD-1-board-summary-and-staleness.md) | **в работе** — Devin | 2026-11-01 |
+| **DEV-8:** ревью просрочено | [`tasks/DEV-8.md`](tasks/DEV-8.md) | **на ревью** — Claude Code | 2026-11-13 |
 | **DEV-3:** ровно на сроке | [`tasks/DEV-3.md`](tasks/DEV-3.md) | **на ревью** — Claude Code | 2026-11-14 |
 | **DEV-4:** срок в тексте прошёл | [`tasks/DEV-4.md`](tasks/DEV-4.md) | **в работе** — Devin: срок 31.10 | 2026-11-14 |
 | **DEV-5:** срок завтра | [`tasks/DEV-5.md`](tasks/DEV-5.md) | **в работе** — Devin: к 16.11 | 2026-11-14 |

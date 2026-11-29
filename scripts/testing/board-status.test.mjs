@@ -46,7 +46,9 @@ function check(name, cond, detail) {
     check("base: DEV-2 overdue by 2", /DEV-2 — в работе, 4 дн\. · просрочено 2 дн\./.test(r.out), r.out.match(/DEV-2.*/)?.[0]);
 
     // граница: DEV-3 на ревью ровно 1 день — ровно на сроке, пометки нет
-    check("base: DEV-3 exactly at deadline, no mark", /DEV-3 — на ревью, 1 дн\./.test(r.out) && !/DEV-3.*(просрочено|срок)/.test(r.out), r.out.match(/DEV-3.*/)?.[0]);
+    check("base: DEV-7 fresh via spec commit date", /DEV-7/.test(r.out) && !/DEV-7.*просрочено/.test(r.out), r.out.match(/DEV-7.*/)?.[0]);
+check("base: DEV-8 review overdue by 1", /DEV-8.*просрочено 1 дн\./.test(r.out), r.out.match(/DEV-8.*/)?.[0]);
+check("base: DEV-3 exactly at deadline, no mark", /DEV-3 — на ревью, 1 дн\./.test(r.out) && !/DEV-3.*(просрочено|срок)/.test(r.out), r.out.match(/DEV-3.*/)?.[0]);
 
     // срок в тексте статуса
     check("base: DEV-4 deadline passed", /DEV-4.*срок прошёл/.test(r.out), r.out.match(/DEV-4.*/)?.[0]);
