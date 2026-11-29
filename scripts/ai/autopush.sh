@@ -99,10 +99,10 @@ if git -C "$AN" rev-parse -q --verify HEAD >/dev/null 2>&1 \
     fi
 fi
 
-folders=$(ls -d /d/kg-deepseek*/ 2>/dev/null | wc -l)
-mlog "run: папок agentb* найдено: $folders"
+folders=$(ls -d /d/kg-deepseek*/ /d/kg-devin*/ 2>/dev/null | wc -l)
+mlog "run: папок агентов найдено: $folders"
 
-for d in /d/kg-deepseek*/; do
+for d in /d/kg-deepseek*/ /d/kg-devin*/; do
     [ -d "$d" ] || continue
     LOG="${d}.autopush.log"
 

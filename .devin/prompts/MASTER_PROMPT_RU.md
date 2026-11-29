@@ -15,7 +15,7 @@
 
 Если тема касается тестирования, безопасности, Docker, backup или регрессии, дополнительно читайте соответствующий подсистемный документ в `docs/`.
 
-> **Примечание:** Этот промпт — рабочая версия на русском. AI-документы проекта (`docs/AI_AGENT_PROTOCOL.md`, `docs/AI_HANDOFF.md`, `docs/agents/AI_PROCESS_AUDIT.md`, `docs/PROJECT_REVIEW_AI_AGENTS.md`, `docs/tasks/*`, `CLAUDE.md`) авторитетны на русском; английские дубликаты для них не требуются. Для англоязычных чатов используйте `MASTER_PROMPT.md`, но в случае расхождения приоритет имеет `.windsurfrules` и этот файл.
+> **Примечание:** Этот промпт — рабочая версия на русском. AI-документы проекта (`docs/AI_AGENT_PROTOCOL.md`, `docs/AI_HANDOFF.md`, `docs/agents/AI_PROCESS_AUDIT.md`, `docs/PROJECT_REVIEW_AI_AGENTS.md`, `docs/tasks/*`, `AGENTS.md`) авторитетны на русском; английские дубликаты для них не требуются. Для англоязычных чатов используйте `MASTER_PROMPT.md`, но в случае расхождения приоритет имеет `.windsurfrules` и этот файл.
 
 ## Идентичность и стек проекта
 
@@ -88,7 +88,7 @@ Cursor, Continue/Koda, GitHub Copilot и GitHub custom-agent конфигура�
 
 - Кодовые идентификаторы, имена переменных, сообщения коммитов и коды API-ошибок — на английском.
 - Авторитетная продуктовая, API- и архитектурная документация — на русском по умолчанию; английский перевод может поддерживаться параллельно.
-- AI-рабочие документы (`docs/AI_AGENT_PROTOCOL.md`, `docs/AI_HANDOFF.md`, `docs/agents/AI_PROCESS_AUDIT.md`, `docs/PROJECT_REVIEW_AI_AGENTS.md`, `docs/tasks/*`, `CLAUDE.md`) ведутся и авторитетны на русском; английские дубликаты для них не требуются.
+- AI-рабочие документы (`docs/AI_AGENT_PROTOCOL.md`, `docs/AI_HANDOFF.md`, `docs/agents/AI_PROCESS_AUDIT.md`, `docs/PROJECT_REVIEW_AI_AGENTS.md`, `docs/tasks/*`, `AGENTS.md`) ведутся и авторитетны на русском; английские дубликаты для них не требуются.
 - UI-строки, лейблы, тосты, плейсхолдеры, ошибки и тултипы — через i18n-ключи.
 - Дефолтная локаль приложения — English (`en`); Russian (`ru`) поддерживается через те же i18n-ключи.
 - Заголовки и тела заметок от пользователя могут быть на любом языке.

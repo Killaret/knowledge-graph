@@ -6,7 +6,7 @@
 #   sh scripts/session-claim.sh <agents> <session-id>
 # Идентификатор устойчив в пределах сессии: Devin — любая метка, сгенерированная
 # в начале сессии и переиспользуемая при каждом вызове; DeepSeek — имя своей папки
-# (`project-agentb-<трек>` — у каждого чата своя).
+# (`kg-deepseek-<трек>` — у каждого чата своя).
 # Маркер — файл .session-<agents> в корне worktree (в .gitignore):
 #   <unixtime> <ISO-8601> <session-id>
 #
@@ -36,8 +36,8 @@ TTL=5400  # 90 минут
 ROOT_DIR=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 MARK="$ROOT_DIR/.session-$AGENT"
 case "$AGENT" in
-    DeepSeek) OWN="project-agentb-<трек>" ;;
-    *)        OWN="project-agenta-<трек>" ;;
+    DeepSeek) OWN="kg-deepseek-<трек>" ;;
+    *)        OWN="kg-devin-<трек>" ;;
 esac
 
 # Папка аналитика — не место агента (housekeeping-28, 28.10): основная рабочая копия репозитория,

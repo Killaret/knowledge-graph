@@ -1,0 +1,455 @@
+#!/bin/sh
+# Негативные и позитивные проверки сторожей контура — переносимая часть интеграционного
+# набора проекта-источника: всё, что строит собственные временные репозитории или читает
+# фикстуры. Проверки живого окружения проекта-источника (ветки, корень репозитория, eol
+# индекса) сюда не вошли — они не переносимы.
+#
+# Запуск из корня выгрузки (git-репозиторий не нужен):
+#   sh scripts/test-guards.sh
+# Код выхода: 0 — все проверки прошли; 1 — хотя бы одна упала.
+
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+export KG_BASE_BRANCH=main  # тесты моделируют целевую модель — пуш в main
+cd "$ROOT" || exit 1
+HOOK="$ROOT/.githooks/pre-commit"
+FIX="$ROOT/scripts/ai/tests/fixtures"
+FAIL=0
+
+# expect <ожидаемый-exit> <описание> — код берётся из $? последней команды,
+# поэтому вызывается сразу после проверяемого действия.
+expect() {
+    want="$1"; desc="$2"; got="$3"
+    if [ "$got" = "$want" ]; then
+        echo "ok   $desc (exit $got)"
+    else
+        echo "FAIL $desc — ожидали exit $want, получили $got"
+        FAIL=1
+    fi
+}
+
+echo "== pre-commit: техническая логика =="
+
+# Устаревшие сторожа в папке агента — отказ. Временный репозиторий:
+# v1 — папка агента, v2 — origin/main с новым check-board.py. Переменные GIT_* сброшены, чтобы
+# не задеть настоящий репозиторий.
+T="$(mktemp -d)"
+G() { env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE git "$@"; }
+HOOKRUN() { ( cd "$1" && env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE \
+    GIT_AUTHOR_NAME="AgentA" GIT_AUTHOR_EMAIL=agenta@project.local \
+    GIT_COMMITTER_NAME="AgentA" GIT_COMMITTER_EMAIL=agenta@project.local \
+    sh .githooks/pre-commit >/dev/null 2>&1 ); }
+G -C "$T" init -q && mkdir -p "$T/.githooks" "$T/scripts/ai" \
+    && cp "$HOOK" "$T/.githooks/pre-commit" && cp scripts/ai/check-board.py "$T/scripts/ai/" \
+    && G -C "$T" add -A && G -C "$T" -c user.name=t -c user.email=t@t commit -qm v1
+V1="$(G -C "$T" rev-parse HEAD)"
+echo "# v2" >> "$T/scripts/ai/check-board.py"
+G -C "$T" -c user.name=t -c user.email=t@t commit -qam v2 && G -C "$T" update-ref refs/remotes/origin/main HEAD
+G -C "$T" worktree add -q --detach "$T-wt" "$V1" 2>/dev/null
+HOOKRUN "$T-wt"
+expect 1 "устаревшие сторожа в папке агента — отказ" "$?"
+G -C "$T-wt" checkout -q --detach refs/remotes/origin/main
+HOOKRUN "$T-wt"
+expect 0 "папка агента синхронизирована с origin/main — проходит" "$?"
+echo "# своя правка" >> "$T-wt/.githooks/pre-commit"
+G -C "$T-wt" -c user.name=t -c user.email=t@t commit -qam own --no-verify
+HOOKRUN "$T-wt"
+expect 0 "своя правка сторожей поверх свежего main — проходит" "$?"
+G -C "$T" checkout -q --detach "$V1"
+HOOKRUN "$T"
+expect 0 "папка аналитика со старыми сторожами — только предупреждение" "$?"
+cp scripts/ai/session-claim.sh "$T/scripts/ai/"
+OUT="$( cd "$T" && env -u GIT_DIR -u GIT_WORK_TREE sh "$T/scripts/ai/session-claim.sh" AgentA t0 2>&1 )"; RC=$?
+[ "$RC" = 1 ] && echo "$OUT" | grep -q "папка аналитика" && [ ! -e "$T/.session-AgentA" ] \
+    && echo "ok   session-claim: в папке аналитика (основная копия с папками агентов) — отказ" \
+    || { echo "FAIL session-claim не отказал в папке аналитика: $RC $OUT"; FAIL=1; }
+OUT="$( cd "$T-wt" && G checkout -q --detach "$V1" && env -u GIT_DIR -u GIT_WORK_TREE sh "$T/scripts/ai/session-claim.sh" AgentB t1 2>&1 )"
+echo "$OUT" | grep -q "отстаёт от origin/main" && echo "$OUT" | grep -q "scripts/ai/check-board.py" \
+    && echo "ok   session-claim: папка отстала — сказано при старте, со списком изменившихся сторожей" \
+    || { echo "FAIL session-claim не сообщил об отставании папки"; FAIL=1; }
+printf '# Доска\n' > "$T/b.md"
+OUT="$(cd "$T-wt" && env -u GIT_DIR -u GIT_WORK_TREE python scripts/ai/check-board.py --integrity-only --board-file "$T/b.md" 2>&1)"
+echo "$OUT" | grep -q "check-board.py устарел" \
+    && echo "ok   check-board: устаревшая версия сама об этом говорит" \
+    || { echo "FAIL check-board не заметил, что устарел"; FAIL=1; }
+# Перемотка папок агентов автопушем (ff-agent-folders.sh): чистая отставшая — перематывается;
+# грязная, с замком прогона или со своим коммитом — нет.
+cp scripts/ai/ff-agent-folders.sh "$T/scripts/ai/"
+FFR() { env -u GIT_DIR -u GIT_WORK_TREE sh "$T/scripts/ai/ff-agent-folders.sh" "$T-wt" >/dev/null 2>&1; G -C "$T-wt" rev-parse HEAD; }
+V2="$(G -C "$T" rev-parse refs/remotes/origin/main)"
+G -C "$T-wt" checkout -q --detach "$V1"; echo x > "$T-wt/dirty.txt"
+[ "$(FFR)" = "$V1" ] && echo "ok   ff: незакоммиченные правки — папка не тронута" || { echo "FAIL ff тронул грязную папку"; FAIL=1; }
+rm -f "$T-wt/dirty.txt"; touch "$T-wt/.run-lock"; printf '.run-lock\n.session-*\n' >> "$T/.git/info/exclude"   # в репозитории — .gitignore
+[ "$(FFR)" = "$V1" ] && echo "ok   ff: идёт прогон (.run-lock) — папка не тронута" || { echo "FAIL ff перемотал папку с замком прогона"; FAIL=1; }
+rm -f "$T-wt/.run-lock"
+[ "$(FFR)" = "$V2" ] && echo "ok   ff: чистая отставшая папка — перемотана на origin/main" || { echo "FAIL ff не перемотал чистую папку"; FAIL=1; }
+G -C "$T-wt" checkout -q --detach "$V1"; echo own > "$T-wt/own.txt"; G -C "$T-wt" add own.txt
+G -C "$T-wt" -c user.name=t -c user.email=t@t commit -qm own --no-verify; OWN="$(G -C "$T-wt" rev-parse HEAD)"
+[ "$(FFR)" = "$OWN" ] && echo "ok   ff: свой непушенный коммит — папка не тронута" || { echo "FAIL ff перемотал папку со своим коммитом"; FAIL=1; }
+# Застрявшие папки: причина — с отставанием и файлами; дольше суток — «застряла», раз в сутки;
+# session-claim показывает список; перемотанная — выпадает из списка.
+FFS() { env -u GIT_DIR -u GIT_WORK_TREE FF_STATE="$T/.git/ff-stuck" FF_NOW="$1" sh "$T/scripts/ai/ff-agent-folders.sh" "$T-wt" 2>&1; }
+B=$(( $(date +%s) - 200000 ))
+G -C "$T-wt" checkout -q --detach "$V1"; echo x > "$T-wt/dirty.txt"
+OUT="$(FFS "$B")"
+echo "$OUT" | grep -q "отстаёт на 1): dirty.txt" && ! echo "$OUT" | grep -q "застряла" \
+    && echo "ok   ff: отложенная папка — причина с отставанием и файлами, в первые сутки без «застряла»" \
+    || { echo "FAIL ff: нет причины с отставанием или «застряла» раньше суток: $OUT"; FAIL=1; }
+OUT="$(FFS $((B + 90000)))"; OUT2="$(FFS $((B + 90060)))"
+echo "$OUT" | grep -q "застряла с" && ! echo "$OUT2" | grep -q "застряла" \
+    && echo "ok   ff: дольше суток — «застряла», не чаще раза в сутки" \
+    || { echo "FAIL ff: «застряла» не сказано или повторяется"; FAIL=1; }
+OUT="$(cd "$T-wt" && env -u GIT_DIR -u GIT_WORK_TREE sh "$T/scripts/ai/session-claim.sh" AgentB t1 2>&1)"
+echo "$OUT" | grep -q "не перематываются дольше суток" && echo "$OUT" | grep -q "dirty.txt" \
+    && echo "ok   session-claim: папка, застрявшая дольше суток, показана при старте" \
+    || { echo "FAIL session-claim не показал застрявшую папку"; FAIL=1; }
+rm -f "$T-wt/dirty.txt"; FFS $((B + 90120)) >/dev/null
+[ ! -s "$T/.git/ff-stuck" ] && echo "ok   ff: перемотанная папка выпала из списка застрявших" \
+    || { echo "FAIL ff: перемотанная папка осталась в списке застрявших"; FAIL=1; }
+# Новый хук + старый check-board без --board-archive-file: коммит доски
+# в папке аналитика не отказывает. Временный репозиторий — основной worktree, не папка агента.
+T3="$(mktemp -d)"
+G -C "$T3" init -q && mkdir -p "$T3/.githooks" "$T3/scripts/ai" "$T3/docs" \
+    && cp "$HOOK" "$T3/.githooks/pre-commit" \
+    && python -c "import sys; t=open(sys.argv[1],encoding='utf-8').read(); t=t.replace('    p.add_argument(\"--board-archive-file\")\n','').replace('args.board_archive_file','None'); open(sys.argv[2],'w',encoding='utf-8').write(t)" scripts/ai/check-board.py "$T3/scripts/ai/check-board.py" \
+    && cp scripts/ai/tests/fixtures/board/base.md "$T3/docs/AI_HANDOFF.md" \
+    && G -C "$T3" add -A && G -C "$T3" -c user.name=t -c user.email=t@t commit -qm v1 --no-verify
+sed -i 's/20\.10/21.10/' "$T3/docs/AI_HANDOFF.md"; G -C "$T3" add docs/AI_HANDOFF.md
+( cd "$T3" && env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE GIT_AUTHOR_NAME="AgentA" GIT_AUTHOR_EMAIL=agenta@project.local \
+    GIT_COMMITTER_NAME="AgentA" GIT_COMMITTER_EMAIL=agenta@project.local sh .githooks/pre-commit >/dev/null 2>&1 )
+expect 0 "pre-commit: новый хук со старым check-board (без архива доски) — коммит доски не отказан" "$?"
+rm -rf "$T3"
+# Брошенный cherry-pick в папке аналитика (heal-analyst-folder.sh): моложе 30 мин —
+# не трогаем; старше — снят, правки сохранены в .git/aborted-*.patch.
+T4="$(mktemp -d)"
+G -C "$T4" init -q && printf 'a\n' > "$T4/f.txt" && G -C "$T4" add f.txt \
+    && G -C "$T4" -c user.name=t -c user.email=t@t commit -qm base --no-verify
+B4=$(G -C "$T4" rev-parse --abbrev-ref HEAD)
+G -C "$T4" checkout -qb side && printf 'b\n' > "$T4/f.txt" && G -C "$T4" -c user.name=t -c user.email=t@t commit -qam side --no-verify
+SIDE=$(G -C "$T4" rev-parse HEAD); G -C "$T4" checkout -q "$B4"
+printf 'c\n' > "$T4/f.txt" && G -C "$T4" -c user.name=t -c user.email=t@t commit -qam main --no-verify
+G -C "$T4" -c user.name=t -c user.email=t@t cherry-pick "$SIDE" >/dev/null 2>&1; G -C "$T4" add f.txt
+HEALR() { env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE HEAL_NOW="$1" sh scripts/ai/heal-analyst-folder.sh "$T4"; }
+OUT="$(HEALR "$(date +%s)")"
+[ -e "$T4/.git/CHERRY_PICK_HEAD" ] && echo "$OUT" | grep -q "ждём" \
+    && echo "ok   heal: свежий cherry-pick в папке аналитика не тронут" \
+    || { echo "FAIL heal тронул свежую операцию: $OUT"; FAIL=1; }
+OUT="$(HEALR $(( $(date +%s) + 3600 )))"
+[ ! -e "$T4/.git/CHERRY_PICK_HEAD" ] && echo "$OUT" | grep -q "снят брошенный cherry-pick" \
+    && ls "$T4"/.git/aborted-cherry-pick-*.patch >/dev/null 2>&1 && [ -z "$(G -C "$T4" status --porcelain)" ] \
+    && echo "ok   heal: брошенный cherry-pick снят, копия правок сохранена" \
+    || { echo "FAIL heal: брошенный cherry-pick не снят: $OUT"; FAIL=1; }
+rm -rf "$T4"
+rm -rf "$T" "$T-wt"
+
+echo "== pre-commit: идентичность (временный репозиторий) =="
+
+# AGENT-IDENTITY: агентская идентичность на ветке main — отказ (это папка аналитика);
+# идентичность аналитика — только в основном worktree; generic — отказ везде.
+T9="$(mktemp -d)"
+G -C "$T9" init -q && mkdir -p "$T9/.githooks" "$T9/scripts/ai" "$T9/docs/tasks" \
+    && cp "$HOOK" "$T9/.githooks/pre-commit" && cp scripts/ai/check-board.py scripts/ai/check-skills.py "$T9/scripts/ai/" \
+    && cp scripts/ai/tests/fixtures/board/base.md "$T9/docs/AI_HANDOFF.md" \
+    && printf '# Журнал\n' > "$T9/docs/AI_LOG.md" \
+    && G -C "$T9" add -A && G -C "$T9" -c user.name=t -c user.email=t@t commit -qm v1 --no-verify \
+    && G -C "$T9" branch -m main 2>/dev/null
+IDR() { ( cd "$1" && env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE \
+    GIT_AUTHOR_NAME="$2" GIT_AUTHOR_EMAIL="$3" GIT_COMMITTER_NAME="$2" GIT_COMMITTER_EMAIL="$3" \
+    sh .githooks/pre-commit >/dev/null 2>&1 ); }
+IDR "$T9" Devin devin@project.local
+expect 1 "агентская идентичность на ветке main — отказ" "$?"
+G -C "$T9" checkout -q --detach HEAD
+IDR "$T9" Devin devin@project.local
+expect 0 "агентская идентичность на detached HEAD — проходит" "$?"
+IDR "$T9" Developer developer@example.com
+expect 1 "generic Developer@example.com — отказ" "$?"
+IDR "$T9" "Ivan Petrov" ivan@example.com
+expect 1 "любой *@example.com — отказ" "$?"
+IDR "$T9" Аналитик noreply@project.local
+expect 0 "«Аналитик» в основной папке — проходит" "$?"
+G -C "$T9" worktree add -q --detach "$T9-wt" HEAD 2>/dev/null
+( cd "$T9-wt" && env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE \
+    GIT_AUTHOR_NAME="Аналитик" GIT_AUTHOR_EMAIL=noreply@project.local \
+    GIT_COMMITTER_NAME="Аналитик" GIT_COMMITTER_EMAIL=noreply@project.local \
+    sh "$T9-wt/.githooks/pre-commit" >/dev/null 2>&1 )
+expect 1 "«Аналитик» в папке агента (linked worktree) — отказ" "$?"
+rm -rf "$T9" "$T9-wt"
+
+echo "== pre-push: смоук =="
+
+T8="$(mktemp -d)"
+G -C "$T8" init -q && mkdir -p "$T8/.githooks" && cp "$ROOT/.githooks/pre-push" "$T8/.githooks/" \
+    && printf 'x\n' > "$T8/f" && G -C "$T8" add f && G -C "$T8" -c user.name=t -c user.email=t@t commit -qm v1 --no-verify
+HEAD_SHA="$(G -C "$T8" rev-parse HEAD)"
+( cd "$T8" && env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE sh -c \
+    "printf 'refs/heads/main $HEAD_SHA refs/heads/main $HEAD_SHA\n' | sh .githooks/pre-push origin >/dev/null 2>&1" )
+expect 0 "pre-push с пустым диапазоном выходит чисто" "$?"
+rm -rf "$T8"
+
+echo "== verify-by-spec: тесты скриптов скилла =="
+
+# Правка check-run.py или reread.py не проходит без их тестов.
+VBS="$ROOT/scripts/verify"
+python "$VBS/test_check_run.py" >/dev/null 2>&1
+expect 0 "verify-by-spec: test_check_run.py" "$?"
+python "$VBS/test_reread.py" >/dev/null 2>&1
+expect 0 "verify-by-spec: test_reread.py (локальный сервер журнала)" "$?"
+
+# Секция board-status.py проекта-источника не перенесена: в KG сводка доски —
+# scripts/testing/board-status.mjs (KG-BOARD-1), свой набор тестов board-status.test.mjs.
+
+echo "== session-claim: базовые заявки =="
+
+# session-claim: одна сессия = одна папка; тот же session-id проходит
+CLAIM_DIR="$(mktemp -d)"
+( cd "$CLAIM_DIR" && env -u GIT_DIR -u GIT_WORK_TREE sh "$ROOT/scripts/ai/session-claim.sh" AgentA s1 >/dev/null 2>&1 )
+expect 0 "session-claim: первая заявка ставится (exit 0)" "$?"
+( cd "$CLAIM_DIR" && env -u GIT_DIR -u GIT_WORK_TREE sh "$ROOT/scripts/ai/session-claim.sh" AgentA s1 >/dev/null 2>&1 )
+expect 0 "session-claim: та же сессия обновляет заявку (exit 0)" "$?"
+( cd "$CLAIM_DIR" && env -u GIT_DIR -u GIT_WORK_TREE sh "$ROOT/scripts/ai/session-claim.sh" AgentA s2 >/dev/null 2>&1 )
+expect 1 "session-claim: другая сессия отклоняется — папка занята (exit 1)" "$?"
+( cd "$CLAIM_DIR" && env -u GIT_DIR -u GIT_WORK_TREE sh "$ROOT/scripts/ai/session-claim.sh" AgentA release >/dev/null 2>&1 \
+    && env -u GIT_DIR -u GIT_WORK_TREE sh "$ROOT/scripts/ai/session-claim.sh" AgentA s2 >/dev/null 2>&1 )
+expect 0 "session-claim: после release заявка снова ставится (exit 0)" "$?"
+grep -q 'session' "$ROOT/.gitignore" 2>/dev/null
+expect 0 ".session-* в .gitignore — маркер не коммитится" "$?"
+rm -rf "$CLAIM_DIR"
+
+# право удаления — session-claim предупреждает, когда пробный файл не удаляется
+CLAIM_DIR="$(mktemp -d)"
+OUT="$(cd "$CLAIM_DIR" && env -u GIT_DIR -u GIT_WORK_TREE sh "$ROOT/scripts/ai/session-claim.sh" AgentA p1 2>&1)"
+echo "$OUT" | grep -q "нет права удалять" \
+    && { echo "FAIL session-claim: ложное предупреждение о праве удаления"; FAIL=1; } \
+    || echo "ok   session-claim: удаление работает — предупреждения нет"
+OUT="$(cd "$CLAIM_DIR" && CLAIM_PROBE_RM=false env -u GIT_DIR -u GIT_WORK_TREE sh "$ROOT/scripts/ai/session-claim.sh" AgentA p1 2>&1)"
+echo "$OUT" | grep -q "нет права удалять" \
+    && echo "ok   session-claim: удаление не работает — предупреждение на старте" \
+    || { echo "FAIL session-claim: нет предупреждения о праве удаления: $OUT"; FAIL=1; }
+rm -rf "$CLAIM_DIR"
+CLAIM_DIR="$(mktemp -d)"
+( cd "$CLAIM_DIR" && env -u GIT_DIR -u GIT_WORK_TREE git init -q . \
+    && printf 'keep\n' > .claim-probe && printf 'keep\n' > .git/.claim-probe \
+    && env -u GIT_DIR -u GIT_WORK_TREE sh "$ROOT/scripts/ai/session-claim.sh" AgentA p2 >/dev/null 2>&1 \
+    && [ "$(cat .claim-probe)" = "keep" ] && [ "$(cat .git/.claim-probe)" = "keep" ] \
+    && [ -z "$(ls -a . .git | grep '^\.claim-probe\.')" ] )
+expect 0 "session-claim: существующий .claim-probe в папке и в .git не затёрт, проба за собой убрана" "$?"
+rm -rf "$CLAIM_DIR"
+# проба права удаления — граничные случаи: оставшийся .claim-probe.<N>, GIT_DIR linked worktree,
+# неопределённая служебная папка, сообщение на каждую папку, чистота после прогона
+OUT="$(sh scripts/ai/tests/claim-probe-check.sh 2>&1)"
+echo "$OUT" | grep '^ok   \|^FAIL '
+echo "$OUT" | grep -q '^claim-probe: проверено 5 случаев, упало 0$' \
+    || { echo "FAIL claim-probe-check: не все случаи прошли"; FAIL=1; }
+
+# Секция rotate-log не перенесена: ротация журнала в KG — удаление в git-историю
+# (модель владельца), инструмент не принят.
+
+echo "== merge=union =="
+
+# журнал сливается без конфликта (merge=union), доска — нет
+UN="$(mktemp -d)"
+( cd "$UN" && env -u GIT_DIR -u GIT_WORK_TREE sh -c '
+    git init -q && git config user.name t && git config user.email t@t.t
+    mkdir -p docs && cp "'"$ROOT"'/.gitattributes" .
+    printf "# Журнал\n\n## 2026-11-05\n- база\n" > docs/AI_LOG.md
+    printf "| Что |\n|---|\n| строка |\n" > docs/AI_HANDOFF.md
+    git add -A && git commit -qm base && BASE=$(git rev-parse --abbrev-ref HEAD) && git branch other
+    sed -i "s/^## 2026-11-05$/## 2026-11-05\n- запись A/" docs/AI_LOG.md
+    sed -i "s/^| строка |$/| строка A |/" docs/AI_HANDOFF.md
+    git commit -qam A && git checkout -q other
+    sed -i "s/^## 2026-11-05$/## 2026-11-05\n- запись B/" docs/AI_LOG.md
+    git commit -qam B && git rebase -q "$BASE" >/dev/null 2>&1
+    grep -q "запись A" docs/AI_LOG.md && grep -q "запись B" docs/AI_LOG.md && ! grep -q "<<<<<<<" docs/AI_LOG.md
+' ) >/dev/null 2>&1
+expect 0 "merge=union: две записи журнала в один день сливаются при rebase без конфликта" "$?"
+grep -q "AI_HANDOFF.md *merge=union\|skill-candidates.md *merge=union\|chats.md *merge=union" "$ROOT/.gitattributes"
+expect 1 "merge=union: доска, кандидаты и реестр чатов не сливаются union" "$?"
+rm -rf "$UN"
+
+echo "== check-board: целостность доски и журнала (фикстуры) =="
+
+BF="$FIX/board"
+python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$BF/glued.md" >/dev/null 2>&1
+expect 1 "check-board: склеенные строки (потерян перенос) отклоняются" "$?"
+python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$BF/leading-pipe.md" >/dev/null 2>&1
+expect 1 "check-board: лишний «|» в начале строки отклоняется" "$?"
+python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$BF/lost.md" --base-file "$BF/base.md" --strict-lost >/dev/null 2>&1
+expect 1 "check-board: пропавшая строка в папке агента отклоняется" "$?"
+OUT="$(python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$BF/lost.md" --base-file "$BF/base.md" 2>&1)"
+expect 0 "check-board: пропавшая строка в папке аналитика — не блокирует" "$?"
+echo "$OUT" | grep -q "строка пропала" \
+    && echo "ok   ...но предупреждение выведено" \
+    || { echo "FAIL пропавшая строка без предупреждения в папке аналитика"; FAIL=1; }
+python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$BF/moved.md" --base-file "$BF/base.md" --strict-lost >/dev/null 2>&1
+expect 0 "check-board: перенос в «Архив», переименование «было:» и правка кандидата проходят" "$?"
+python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$BF/lost.md" --base-file "$BF/base.md" --board-archive-file "$BF/archive-ok.md" --strict-lost >/dev/null 2>&1
+expect 0 "check-board: закрытая строка ушла в архив-файл доски — проходит" "$?"
+python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$BF/lost.md" --base-file "$BF/base.md" --board-archive-file "$BF/archive-open.md" --strict-lost >/dev/null 2>&1
+expect 1 "check-board: в архив-файл ушла незакрытая строка — отклоняется" "$?"
+python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$BF/ref-reuse.md" --base-file "$BF/base.md" --strict-lost >/dev/null 2>&1
+expect 1 "check-board: строка удалена под общей ссылкой на постановку — отклоняется" "$?"
+python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$BF/bad-status.md" --base-file "$BF/base.md" --strict-lost >/dev/null 2>&1
+expect 1 "check-board: статус вне словаря в изменённой строке — отклоняется" "$?"
+python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$BF/other-change.md" --base-file "$BF/base-bad-status.md" --strict-lost >/dev/null 2>&1
+expect 0 "check-board: чужая старая ошибка статуса не блокирует правку другой строки" "$?"
+
+# «принято»/«отменено» в рабочих секциях доски — предупреждение (строке место в архиве);
+# секция «Архив» — её законное место, не флагается.
+OUT="$(python scripts/ai/check-board.py --board-file "$BF/closed-status.md" 2>&1)"
+echo "$OUT" | grep -q "статусом «принято» на доске" \
+    && echo "ok   check-board: закрытая строка в рабочей секции — предупреждение" \
+    || { echo "FAIL check-board: закрытая строка на доске не замечена — $OUT"; FAIL=1; }
+OUT="$(python scripts/ai/check-board.py --board-file "$BF/base.md" 2>&1)"
+echo "$OUT" | grep -q "статусом «принято» на доске" \
+    && { echo "FAIL check-board: «принято» в секции «Архив» — лишнее предупреждение: $OUT"; FAIL=1; } \
+    || echo "ok   check-board: «принято» в секции «Архив» — без предупреждения"
+# «на ревью» в секции «Бэклог» — ровно одно предупреждение
+OUT="$(python scripts/ai/check-board.py --board-file "$BF/backlog-review.md" 2>&1)"
+[ "$(echo "$OUT" | grep -c 'Бэклог: строка со статусом «на ревью»')" = 1 ] \
+    && echo "$OUT" | grep -q 'Бэклог: строка со статусом «на ревью».*Задача Б' \
+    && echo "ok   check-board: «на ревью» в «Бэклоге» — ровно одно предупреждение" \
+    || { echo "FAIL check-board: «на ревью» в «Бэклоге» — $OUT"; FAIL=1; }
+# корневые папки агентов (без суффикса «-<трек>») в сверке worktree не участвуют; трековые — проверяются
+T7="$(mktemp -d)"; mkdir -p "$T7/repo"
+G -C "$T7/repo" init -q
+G -C "$T7/repo" config user.name t; G -C "$T7/repo" config user.email t@t
+printf '# Доска\n\n## На Devin\n\n| Что | Трек | Статус | Обновлено |\n|-----|------|--------|-----------|\n| Задача А | alpha | в работе — Devin | 27.10 |\n' > "$T7/repo/board.md"
+G -C "$T7/repo" add board.md && G -C "$T7/repo" commit -qm base
+for d in kg-deepseek kg-devin kg-deepseek-beta kg-devin-gamma project-legacy-alpha; do
+    G -C "$T7/repo" worktree add -q --detach "$T7/$d" HEAD
+done
+OUT="$(python scripts/ai/check-board.py --repo "$T7/repo" --board-file "$T7/repo/board.md" 2>&1)"
+[ "$(echo "$OUT" | grep -c 'нет строки на доске')" = 2 ] \
+    && echo "$OUT" | grep -q 'kg-deepseek-beta: нет строки на доске' \
+    && echo "$OUT" | grep -q 'kg-devin-gamma: нет строки на доске' \
+    && ! echo "$OUT" | grep -q 'worktree kg-deepseek:' \
+    && ! echo "$OUT" | grep -q 'project-legacy-alpha' \
+    && ! echo "$OUT" | grep -q 'worktree kg-devin:' \
+    && echo "ok   check-board: worktree — корневые папки агентов пропускаются, трековые проверяются" \
+    || { echo "FAIL check-board: сверка worktree неверна — $OUT"; FAIL=1; }
+rm -rf "$T7"
+# Журнал пишется сверху: запись в конец файла или правка старой — отказ в папке агента.
+LOGF() { python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$BF/base.md" \
+    --log-file "$BF/$1" --log-base-file "$BF/log-base.md" $2 >/dev/null 2>&1; }
+LOGF log-top.md --strict-lost
+expect 0 "check-board: журнал — запись в секцию сегодня или вчера проходит" "$?"
+LOGF log-tail.md --strict-lost
+expect 1 "check-board: журнал — запись в конец файла отклоняется в папке агента" "$?"
+LOGF log-tail.md ""
+expect 0 "check-board: журнал — запись в конец файла у аналитика — только предупреждение" "$?"
+LOGF log-edit.md --strict-lost
+expect 1 "check-board: журнал — правка старой записи отклоняется" "$?"
+LOGF log-moved.md --strict-lost
+expect 0 "check-board: журнал — перенос записи без правки проходит" "$?"
+LOGF log-empty.md --strict-lost
+expect 1 "check-board: журнал — пустой журнал отклоняется" "$?"
+LOGF log-archived.md --strict-lost
+expect 1 "check-board: журнал — секция убрана без архива — отклоняется" "$?"
+LOGF log-archived.md "--strict-lost --log-archive-file $BF/log-archive.md"
+expect 0 "check-board: журнал — секция перенесена в архив — проходит" "$?"
+# сторож длины: статус > 250 символов, запись журнала > 4 строк или 480 символов —
+# предупреждение, не отказ; только новые и изменённые строки.
+OUT="$(python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$BF/long-status.md" --base-file "$BF/base.md" --strict-lost 2>&1)"; RC=$?
+[ "$RC" = 0 ] && echo "$OUT" | grep -q "Первая задача" && echo "$OUT" | grep -q "символов > 250" \
+    && echo "ok   check-board: длинный статус изменённой строки — предупреждение, не отказ" \
+    || { echo "FAIL check-board: длинный статус — $OUT"; FAIL=1; }
+OUT="$(python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$BF/long-status.md" --base-file "$BF/long-status.md" --strict-lost 2>&1)"
+echo "$OUT" | grep -q "символов > 250" \
+    && { echo "FAIL check-board: длинный статус неизменённой строки — лишнее предупреждение"; FAIL=1; } \
+    || echo "ok   check-board: старый длинный статус не мешает чужому коммиту"
+LOGW() { python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$BF/base.md" \
+    --log-file "$BF/$1" --log-base-file "$BF/log-base.md" --strict-lost 2>&1; }
+OUT="$(LOGW log-long.md)"; RC=$?
+[ "$RC" = 0 ] && echo "$OUT" | grep -q "запись 5 стр\." \
+    && echo "ok   check-board: журнал — новая запись длиннее 4 строк — предупреждение" \
+    || { echo "FAIL check-board: длинная запись журнала — $OUT"; FAIL=1; }
+OUT="$(LOGW log-long-line.md)"
+echo "$OUT" | grep -q "запись 1 стр\., [0-9]* символов" \
+    && echo "ok   check-board: журнал — однострочный пересказ длиннее 480 символов — предупреждение" \
+    || { echo "FAIL check-board: однострочный пересказ не замечен — $OUT"; FAIL=1; }
+OUT="$(LOGW log-top.md)"
+echo "$OUT" | grep -q "запись [0-9]* стр\." \
+    && { echo "FAIL check-board: короткие записи и старая двухстрочная — лишнее предупреждение: $OUT"; FAIL=1; } \
+    || echo "ok   check-board: журнал — короткие и старые записи без предупреждения"
+
+echo "== check-board: реестр чатов =="
+
+# открытые строки реестра: старая открытая (5 дн.), две открытые одного трека и агента;
+# свежая и закрытые — без предупреждений. Код возврата не меняется.
+CH="$FIX/board/chats.md"
+OUT="$(python scripts/ai/check-board.py --integrity-only --board-file "$FIX/board/status.md" --chats-file "$CH" --today 06.11.2026 2>&1)"; RC=$?
+expect 0 "check-board: реестр чатов — предупреждения не меняют код возврата" "$RC"
+echo "$OUT" | grep -q "открытая строка 5 дн\..*«2026-11-01 · beta · старый открытый»" \
+    && echo "ok   check-board: реестр чатов — открытая строка старше 2 дней — предупреждение с названием" \
+    || { echo "FAIL check-board: старая открытая строка не замечена — $OUT"; FAIL=1; }
+echo "$OUT" | grep "открытых строк трека инфраструктура у DeepSeek: 2" | grep "повод посмотреть, не ошибка" \
+    | grep "«2026-11-06 · инфраструктура · первый»" | grep -q "«2026-11-05 · инфраструктура · второй»" \
+    && echo "ok   check-board: реестр чатов — две открытые строки трека и агента — оба названия, «не ошибка»" \
+    || { echo "FAIL check-board: две открытые строки трека не замечены — $OUT"; FAIL=1; }
+echo "$OUT" | grep -q "ровно два дня\|закрытый\|трека gamma\|трека beta\|5 дн\..*инфраструктура" \
+    && { echo "FAIL check-board: реестр чатов — лишнее предупреждение (свежая, закрытая или одиночная строка): $OUT"; FAIL=1; } \
+    || echo "ok   check-board: реестр чатов — свежая открытая (2 дня) и закрытые без предупреждения"
+[ "$(echo "$OUT" | grep -c "chats.md:")" = 2 ] \
+    && echo "ok   check-board: реестр чатов — ровно два предупреждения" \
+    || { echo "FAIL check-board: реестр чатов — число предупреждений не 2: $OUT"; FAIL=1; }
+
+echo "== check-skills: карта скиллов =="
+
+python scripts/ai/check-skills.py --root "$FIX/skills-bad" >/dev/null 2>&1
+expect 1 "check-skills: битая фикстура даёт код 1" "$?"
+SKB="$FIX/skills-bad"
+OUT="$(python scripts/ai/check-skills.py --root "$SKB" 2>&1)"
+echo "$OUT" | grep -q "bad/SKILL.md.*name" && echo "$OUT" | grep -q "ghost без оригинала" \
+    && echo "ok   check-skills: неверный name, пропуски README/AGENTS, призрак — адресные ошибки" \
+    || { echo "FAIL check-skills: нет адресных ошибок: $OUT"; FAIL=1; }
+echo "$OUT" | grep -q "ghost/SKILL.md.*цель указателя.*не существует" \
+    && echo "ok   check-skills: цель указателя проверяется на существование" \
+    || { echo "FAIL check-skills: указатель на несуществующий оригинал прошёл"; FAIL=1; }
+echo "$OUT" | grep -q ".agents/skills/bad/SKILL.md.*нет ссылки на оригинал .devin/skills/bad/SKILL.md" \
+    && echo "ok   check-skills: указатель .agents/* — на свой оригинал" \
+    || { echo "FAIL check-skills: указатель .agents/* не сверяется со своим оригиналом"; FAIL=1; }
+echo "$OUT" | grep -q ".agents/skills/bad/SKILL.md.*разделы" \
+    && echo "ok   check-skills: «## …» в указателе — ошибка" \
+    || { echo "FAIL check-skills: «## …» в указателе пропущен"; FAIL=1; }
+echo "$OUT" | grep -q "битый путь \`scripts/nope.py\`" \
+    && echo "ok   check-skills: бэктик-путь scripts/ проверяется от корня" \
+    || { echo "FAIL check-skills: бэктик-путь scripts/ пропущен"; FAIL=1; }
+echo "$OUT" | grep -q "неоднозначная ссылка docs/AI_HANDOFF.md" \
+    && echo "ok   check-skills: «битая от файла, живая от корня» — неоднозначная" \
+    || { echo "FAIL check-skills: базу ссылки угадывает (от файла или от корня)"; FAIL=1; }
+
+SKF="$FIX/skills-fm"
+OUT="$(python scripts/ai/check-skills.py --root "$SKF" 2>&1)"; python scripts/ai/check-skills.py --root "$SKF" >/dev/null 2>&1
+expect 1 "check-skills: рассинхрон фронтматтера указателя — код 1" "$?"
+echo "$OUT" | grep -q "description не совпадает с оригиналом .devin/skills/good/SKILL.md" \
+    && echo "ok   check-skills: description указателя != оригиналу — ошибка" \
+    || { echo "FAIL check-skills: рассинхрон description пропущен: $OUT"; FAIL=1; }
+echo "$OUT" | grep -q "блок triggers не совпадает с оригиналом" \
+    && echo "ok   check-skills: потерянный блок triggers — ошибка" \
+    || { echo "FAIL check-skills: потерянный triggers пропущен: $OUT"; FAIL=1; }
+echo "$OUT" | grep -q "нет указателя" \
+    && { echo "FAIL check-skills: лишняя ошибка «нет указателя» (все указатели .agents на месте): $OUT"; FAIL=1; } \
+    || echo "ok   check-skills: все указатели .agents на месте"
+echo "$OUT" | grep -q "name «" \
+    && { echo "FAIL check-skills: лишняя ошибка name (совпадает с оригиналом): $OUT"; FAIL=1; } \
+    || echo "ok   check-skills: name указателя совпадает — ошибки нет"
+
+echo "== pre-commit: untracked-постановки =="
+
+# untracked-постановка — отказ; добавленная этим же коммитом — проходит.
+T6="$(mktemp -d)"
+G -C "$T6" init -q && mkdir -p "$T6/docs/tasks"
+echo "# probe" > "$T6/docs/tasks/probe-01.md"
+( cd "$T6" && env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE GIT_AUTHOR_NAME="AgentA" GIT_AUTHOR_EMAIL=agenta@project.local \
+  GIT_COMMITTER_NAME="AgentA" GIT_COMMITTER_EMAIL=agenta@project.local \
+  sh "$HOOK" >/dev/null 2>&1 )
+expect 1 "pre-commit: untracked-постановка — отказ" "$?"
+( cd "$T6" && git add docs/tasks/probe-01.md \
+  && env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE GIT_AUTHOR_NAME="AgentA" GIT_AUTHOR_EMAIL=agenta@project.local \
+  GIT_COMMITTER_NAME="AgentA" GIT_COMMITTER_EMAIL=agenta@project.local \
+  sh "$HOOK" >/dev/null 2>&1 )
+expect 0 "pre-commit: постановка застейджена этим коммитом — проходит" "$?"
+rm -rf "$T6"
+
+echo
+[ "$FAIL" = 0 ] && echo "Все проверки прошли." || echo "Есть упавшие проверки."
+exit "$FAIL"

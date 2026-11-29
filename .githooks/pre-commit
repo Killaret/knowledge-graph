@@ -166,8 +166,8 @@ fi
 # В папке без .devin/skills (тестовые репозитории) — пропуск.
 TOP=$(git rev-parse --show-toplevel)
 PY=$(command -v python || command -v python3 || echo "")
-if [ -n "$PY" ] && [ -f "$TOP/scripts/check-skills.py" ] && [ -d "$TOP/.devin/skills" ]; then
-    SKOUT=$("$PY" "$TOP/scripts/check-skills.py" --root "$TOP" 2>&1)
+if [ -n "$PY" ] && [ -f "$TOP/scripts/ai/check-skills.py" ] && [ -d "$TOP/.devin/skills" ]; then
+    SKOUT=$("$PY" "$TOP/scripts/ai/check-skills.py" --root "$TOP" 2>&1)
     RC=$?
     if [ "$RC" -ne 0 ]; then
         echo "pre-commit: отказано — карта скиллов повреждена (check-skills.py):" >&2

@@ -7,7 +7,7 @@ This directory contains shared, versioned prompts for all AI models that work on
 Paste the relevant prompt at the start of a new chat with any AI assistant:
 
 - **Windsurf / Cascade** — `MASTER_PROMPT.md` is automatically loaded via `.windsurfrules` but can be pasted explicitly for extra context.
-- **Claude Code / Claude in browser** — `MASTER_PROMPT.md` for implementation and review; `ANALYSIS_PROMPT.md` for strategic discussion.
+- **DeepSeek / Claude in browser** — `MASTER_PROMPT.md` for implementation and review; `ANALYSIS_PROMPT.md` for strategic discussion.
 - **DeepSeek** — `MASTER_PROMPT_RU.md` for Russian-language implementation chats; `ANALYSIS_PROMPT.md` for architecture/roadmap analysis.
 - **Devin** — `MASTER_PROMPT.md` plus `.devin/skills/knowledge-graph/SKILL.md` for CLI-driven tasks.
 
@@ -20,7 +20,7 @@ Paste the relevant prompt at the start of a new chat with any AI assistant:
 | [`ANALYSIS_PROMPT.md`](./ANALYSIS_PROMPT.md) | Strategic analysis prompt for architecture, roadmap, and trade-off discussions | English |
 | [`README.md`](./README.md) | This file | English |
 
-AI working documents are maintained and authoritative in Russian. No English counterpart is required for `docs/AI_AGENT_PROTOCOL.md`, `docs/AI_HANDOFF.md`, `docs/agents/AI_PROCESS_AUDIT.md`, `docs/PROJECT_REVIEW_AI_AGENTS.md`, `docs/tasks/*`, or `CLAUDE.md`. Product, API, and architecture documentation remains in English.
+AI working documents are maintained and authoritative in Russian. No English counterpart is required for `docs/AI_AGENT_PROTOCOL.md`, `docs/AI_HANDOFF.md`, `docs/agents/AI_PROCESS_AUDIT.md`, `docs/PROJECT_REVIEW_AI_AGENTS.md`, `docs/tasks/*`, or `AGENTS.md`. Product, API, and architecture documentation remains in English.
 
 ## How to use
 
