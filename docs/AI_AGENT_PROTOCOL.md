@@ -54,7 +54,7 @@ DeepSeek не имеет доступа к файлам, поэтому полу
 
 | Кто | `--author` |
 |---|---|
-| DeepSeek | `DeepSeek <noreply@deepseek.com>` |
+| DeepSeek | `deepseek <deepseek>` |
 | Devin | `Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>` |
 
 Трейлер `Co-Authored-By:` раскрытием авторства **не является**: он говорит «участвовал», а не «написал». Коммит чужой работы под своим именем с трейлером — нарушение этого правила, даже когда трейлер на месте.
