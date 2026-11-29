@@ -120,6 +120,14 @@ for (const record of records) {
   // by that agent. Sessions start and end with exactly such commits, so a
   // swapped identity fails on the very first one — even with no trailers.
   const stripLinkTargets = (l) => l.replace(/\]\([^)\s]*\)/g, "]()");
+  // Rename tolerance: a line identical to a parent line except for the agent
+  // name is a rename, not a new claim (OVERLAY-1 migration Claude -> DeepSeek).
+  // A forged marker still fails: its fresh date, hash and text exist in the
+  // parent under no name at all.
+  const stripAgentName = (l) =>
+    l
+      .replace(/(Прочитано:)\s*[^—\n]+?(\s—)/, "$1\x00$2")
+      .replace(/^\|([^|\n]*\|)\s*[^|\n]+?(\|)/, "$1\x00$2");
   const parents = git(["show", "-s", "--format=%P", hash])
     .trim()
     .split(/\s+/)
@@ -148,6 +156,7 @@ for (const record of records) {
   // link targets stripped.
   const parentLines = new Set();
   const parentLinesNoLinks = new Set();
+  const parentLinesNoAgent = new Set();
   // Merge commits legitimately re-add the other side's lines through conflict
   // resolution — a line that exists in ANY parent is not a new claim by the
   // merger. A forged marker still gets caught: it must enter history in a
@@ -158,6 +167,7 @@ for (const record of records) {
         for (const l of git(["show", `${parent}:${path}`]).split(/\r?\n/)) {
           parentLines.add(l);
           parentLinesNoLinks.add(stripLinkTargets(l));
+          parentLinesNoAgent.add(stripAgentName(stripLinkTargets(l)));
         }
       } catch {
         // No parent or file absent there — every added line counts.
@@ -168,7 +178,12 @@ for (const record of records) {
   for (const line of diff.split(/\r?\n/)) {
     if (!line.startsWith("+") || line.startsWith("+++")) continue;
     const text = line.slice(1);
-    if (parentLines.has(text) || parentLinesNoLinks.has(stripLinkTargets(text))) continue;
+    if (
+      parentLines.has(text) ||
+      parentLinesNoLinks.has(stripLinkTargets(text)) ||
+      parentLinesNoAgent.has(stripAgentName(stripLinkTargets(text)))
+    )
+      continue;
     const rowMatch = text.match(/^\|[^|\n]*\|\s*([^|\n]+?)\s*\|/);
     if (rowMatch && agentNameToEmail.has(rowMatch[1])) {
       claimedAgents.add(rowMatch[1]);
