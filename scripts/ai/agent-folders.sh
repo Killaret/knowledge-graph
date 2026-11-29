@@ -8,7 +8,7 @@
 # (run-hidden.vbs — запуск без окна консоли, housekeeping-14)
 #
 # Сессия кладёт файловую заявку в D:\knowledge-graph\.git\agents-folders\ — внутри
-# .git, в рабочее дерево аналитика ничего не попадает:
+# .git, в рабочее дерево владельца ничего не попадает:
 #   agentb-<имя>.create  → git worktree add --detach D:\kg-deepseek-<имя> origin/$BASE_BRANCH;
 #                            успех → agentb-<имя>.created
 #   agentb-<имя>.remove  → git worktree remove <папка>, только если папка
@@ -20,7 +20,7 @@
 #
 # Журнал прогонов — D:\knowledge-graph\.git\agents-folders\run.log (ротация 2000 строк,
 # ~33 часа прогонов раз в минуту).
-# --force и `git worktree prune` запрещены; папки аналитика и Devin не трогаются.
+# --force и `git worktree prune` запрещены; папки владельца и Devin не трогаются.
 
 set -u
 BASE_BRANCH="${KG_BASE_BRANCH:-ai-agents}"  # до перехода на main — ai-agents (OVERLAY-1); переход — акт владельца

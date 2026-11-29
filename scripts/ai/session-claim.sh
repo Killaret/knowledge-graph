@@ -15,7 +15,7 @@
 # exit 1 — маркер моложе TTL и session-id другой: папку держит другая живая
 #          сессия. Агент не работает здесь: создаёт D:\kg-devin-<трек>
 #          (Devin) / D:\kg-deepseek-<трек> (DeepSeek) с detached HEAD от
-#          origin/$BASE_BRANCH — или по подтверждению аналитика удаляет протухший
+#          origin/$BASE_BRANCH — или по подтверждению владельца удаляет протухший
 #          .session-<agents>.
 # release — снять заявку по окончании сессии (протухает сама за TTL).
 #
@@ -40,7 +40,7 @@ case "$AGENT" in
     *)        OWN="kg-devin-<трек>" ;;
 esac
 
-# Папка аналитика — не место агента (housekeeping-28, 28.10): основная рабочая копия репозитория,
+# Папка владельца — не место агента (housekeeping-28, 28.10): основная рабочая копия репозитория,
 # у которого есть папки агентов (linked worktree), — это D:\knowledge-graph. 27.10 команды сессии Devin без
 # явной папки ушли туда (cwd по умолчанию) и бросили cherry-pick. Другая основная
 # копия без папок агентов под этот признак не попадает — её не трогаем.
@@ -48,7 +48,7 @@ GD=$(git rev-parse --path-format=absolute --git-dir 2>/dev/null || echo "")
 GC=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo "")
 if [ "$ACTION" = "claim" ] && [ -n "$GD" ] && [ "$GD" = "$GC" ] \
     && [ -n "$(ls -A "$GC/worktrees" 2>/dev/null)" ]; then
-    echo "session-claim: это папка аналитика ($ROOT_DIR) — агент здесь не работает и git-команд не выполняет"
+    echo "session-claim: это папка владельца ($ROOT_DIR) — агент здесь не работает и git-команд не выполняет"
     echo "  → перейти в свою папку $OWN и задавать её явно в каждой команде (AGENTS.md, «Начало работы»)"
     exit 1
 fi
@@ -101,7 +101,7 @@ if [ -f "$MARK" ]; then
         unlock
         echo "session-claim: занято — $AGENT ($mid) держит папку с ${iso:-?} (TTL 90 мин)"
         echo "  → новая сессия: отдельная папка $OWN (AGENTS.md)"
-        echo "  → если старой сессии нет и аналитик подтверждает: rm $MARK"
+        echo "  → если старой сессии нет и владелец подтверждает: rm $MARK"
         exit 1
     fi
 fi
@@ -187,7 +187,7 @@ fi
 # Застрявшие папки агентов (housekeeping-25): автопуш ведёт список папок, которые отстают и
 # не перематываются (`.git/ff-stuck`, пишет ff-agents-folders.sh). Дольше суток — сказать при
 # старте любой сессии: своя — разобрать (закоммитить, убрать лишнее или папку целиком);
-# чужая — сказать аналитику. Иначе брошенная папка живёт неделями незаметно.
+# чужая — сказать владелецу. Иначе брошенная папка живёт неделями незаметно.
 STUCK="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || git rev-parse --git-common-dir 2>/dev/null)/ff-stuck"
 if [ -s "$STUCK" ]; then
     TAB=$(printf '\t')
@@ -199,17 +199,17 @@ if [ -s "$STUCK" ]; then
     if [ -n "$LIST" ]; then
         echo "session-claim: папки агентов не перематываются дольше суток (список автопуша):"
         echo "$LIST"
-        echo "  своя — разобрать: закоммитить нужное, убрать лишнее или папку (AGENTS.md); чужая — сказать аналитику"
+        echo "  своя — разобрать: закоммитить нужное, убрать лишнее или папку (AGENTS.md); чужая — сказать владелецу"
     fi
 fi
-# Папка аналитика D:\knowledge-graph (27.10): автопуш пишет отказ перемотки в журнал один раз и дальше
+# Папка владельца D:\knowledge-graph (27.10): автопуш пишет отказ перемотки в журнал один раз и дальше
 # молчит — сказать при старте каждой сессии, пока состояние не «ok».
 AST="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || git rev-parse --git-common-dir 2>/dev/null)/autopush-analyst.state"
 if [ -s "$AST" ]; then
     AMSG=$(cat "$AST" 2>/dev/null)
     case "$AMSG" in
         ok*) ;;
-        *) printf '%s\n' "session-claim: папка аналитика C:\\project не обновляется: $AMSG — сказать аналитику" ;;
+        *) printf '%s\n' "session-claim: папка владельца C:\\project не обновляется: $AMSG — сказать владелецу" ;;
     esac
 fi
 exit 0

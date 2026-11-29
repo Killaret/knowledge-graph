@@ -46,7 +46,7 @@ trap 'rm -f "${TMPDIR:-/tmp}/autopush-$$.sh"' EXIT
 
 git -C "D:/knowledge-graph" fetch -q origin 2>/dev/null || true
 
-# --- папка аналитика D:\knowledge-graph — синхронизация в обе стороны (housekeeping-16) ---
+# --- папка владельца D:\knowledge-graph — синхронизация в обе стороны (housekeeping-16) ---
 # Журнал пишется только при смене состояния — файл-флаг хранит последнее сообщение.
 AN="D:/knowledge-graph"
 ASTATE="D:/knowledge-graph/.git/autopush-analyst.state"
@@ -56,7 +56,7 @@ alog() {
 }
 
 # брошенная операция git (cherry-pick, merge, rebase) старше 30 мин — снять, сохранив копию правок
-# (housekeeping-28): иначе папка аналитика стоит, а автопуш пишет об этом один раз и молчит
+# (housekeeping-28): иначе папка владельца стоит, а автопуш пишет об этом один раз и молчит
 HEAL="D:/knowledge-graph/scripts/heal-analyst-folder.sh"
 if [ -f "$HEAL" ]; then
     hmsg=$(sh "$HEAL" "$AN" 2>/dev/null)
@@ -68,17 +68,17 @@ if git -C "$AN" rev-parse -q --verify HEAD >/dev/null 2>&1 \
     ahead=$(git -C "$AN" rev-list --count origin/$BASE_BRANCH..main 2>/dev/null || echo "")
     behind=$(git -C "$AN" rev-list --count main..origin/$BASE_BRANCH 2>/dev/null || echo "")
     if [ "$ahead" != "" ] && [ "$ahead" != "0" ] && [ "$behind" != "" ] && [ "$behind" != "0" ]; then
-        # разошлись: коммит аналитика + чужой коммит в main → rebase, только
+        # разошлись: коммит владельца + чужой коммит в main → rebase, только
         # fast-forward-пуш. При грязном дереве — ждём, конфликт — откат.
         if [ -z "$(git -C "$AN" status --porcelain 2>/dev/null)" ]; then
             if git -C "$AN" rebase -q origin/$BASE_BRANCH >/dev/null 2>&1; then
                 alog "ok: main перебазирован на origin/$BASE_BRANCH, пуш следующим прогоном"
             else
                 git -C "$AN" rebase --abort >/dev/null 2>&1 || true
-                alog "rebase отказан (конфликт) — разбор за аналитиком"
+                alog "rebase отказан (конфликт) — разбор за владельцем"
             fi
         else
-            alog "main и origin/$BASE_BRANCH разошлись, дерево грязное — ждёт аналитика"
+            alog "main и origin/$BASE_BRANCH разошлись, дерево грязное — ждёт владельца"
         fi
     elif [ "$behind" != "" ] && [ "$behind" != "0" ]; then
         # origin/$BASE_BRANCH впереди → перемотка только fast-forward
@@ -88,11 +88,11 @@ if git -C "$AN" rev-parse -q --verify HEAD >/dev/null 2>&1 \
             alog "перемотка отказана: $(echo "$out" | tail -1)"
         fi
     elif [ "$ahead" != "" ] && [ "$ahead" != "0" ]; then
-        # коммиты аналитика поверх origin/$BASE_BRANCH → пуш
+        # коммиты владельца поверх origin/$BASE_BRANCH → пуш
         if out=$(git -C "$AN" push origin main 2>&1); then
-            alog "ok: коммиты аналитика запушены"
+            alog "ok: коммиты владельца запушены"
         else
-            alog "push коммитов аналитика отказан: $(echo "$out" | tail -1)"
+            alog "push коммитов владельца отказан: $(echo "$out" | tail -1)"
         fi
     else
         alog "ok: синхронно"

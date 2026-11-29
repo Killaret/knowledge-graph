@@ -56,12 +56,12 @@ HOOKRUN "$T-wt"
 expect 0 "своя правка сторожей поверх свежего main — проходит" "$?"
 G -C "$T" checkout -q --detach "$V1"
 HOOKRUN "$T"
-expect 0 "папка аналитика со старыми сторожами — только предупреждение" "$?"
+expect 0 "папка владельца со старыми сторожами — только предупреждение" "$?"
 cp scripts/ai/session-claim.sh "$T/scripts/ai/"
 OUT="$( cd "$T" && env -u GIT_DIR -u GIT_WORK_TREE sh "$T/scripts/ai/session-claim.sh" AgentA t0 2>&1 )"; RC=$?
-[ "$RC" = 1 ] && echo "$OUT" | grep -q "папка аналитика" && [ ! -e "$T/.session-AgentA" ] \
-    && echo "ok   session-claim: в папке аналитика (основная копия с папками агентов) — отказ" \
-    || { echo "FAIL session-claim не отказал в папке аналитика: $RC $OUT"; FAIL=1; }
+[ "$RC" = 1 ] && echo "$OUT" | grep -q "папка владельца" && [ ! -e "$T/.session-AgentA" ] \
+    && echo "ok   session-claim: в папке владельца (основная копия с папками агентов) — отказ" \
+    || { echo "FAIL session-claim не отказал в папке владельца: $RC $OUT"; FAIL=1; }
 OUT="$( cd "$T-wt" && G checkout -q --detach "$V1" && env -u GIT_DIR -u GIT_WORK_TREE sh "$T/scripts/ai/session-claim.sh" AgentB t1 2>&1 )"
 echo "$OUT" | grep -q "отстаёт от origin/main" && echo "$OUT" | grep -q "scripts/ai/check-board.py" \
     && echo "ok   session-claim: папка отстала — сказано при старте, со списком изменившихся сторожей" \
@@ -106,7 +106,7 @@ rm -f "$T-wt/dirty.txt"; FFS $((B + 90120)) >/dev/null
 [ ! -s "$T/.git/ff-stuck" ] && echo "ok   ff: перемотанная папка выпала из списка застрявших" \
     || { echo "FAIL ff: перемотанная папка осталась в списке застрявших"; FAIL=1; }
 # Новый хук + старый check-board без --board-archive-file: коммит доски
-# в папке аналитика не отказывает. Временный репозиторий — основной worktree, не папка агента.
+# в папке владельца не отказывает. Временный репозиторий — основной worktree, не папка агента.
 T3="$(mktemp -d)"
 G -C "$T3" init -q && mkdir -p "$T3/.githooks" "$T3/scripts/ai" "$T3/docs" \
     && cp "$HOOK" "$T3/.githooks/pre-commit" \
@@ -118,7 +118,7 @@ sed -i 's/20\.10/21.10/' "$T3/docs/AI_HANDOFF.md"; G -C "$T3" add docs/AI_HANDOF
     GIT_COMMITTER_NAME="AgentA" GIT_COMMITTER_EMAIL=agenta@project.local sh .githooks/pre-commit >/dev/null 2>&1 )
 expect 0 "pre-commit: новый хук со старым check-board (без архива доски) — коммит доски не отказан" "$?"
 rm -rf "$T3"
-# Брошенный cherry-pick в папке аналитика (heal-analyst-folder.sh): моложе 30 мин —
+# Брошенный cherry-pick в папке владельца (heal-analyst-folder.sh): моложе 30 мин —
 # не трогаем; старше — снят, правки сохранены в .git/aborted-*.patch.
 T4="$(mktemp -d)"
 G -C "$T4" init -q && printf 'a\n' > "$T4/f.txt" && G -C "$T4" add f.txt \
@@ -131,7 +131,7 @@ G -C "$T4" -c user.name=t -c user.email=t@t cherry-pick "$SIDE" >/dev/null 2>&1;
 HEALR() { env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE HEAL_NOW="$1" sh scripts/ai/heal-analyst-folder.sh "$T4"; }
 OUT="$(HEALR "$(date +%s)")"
 [ -e "$T4/.git/CHERRY_PICK_HEAD" ] && echo "$OUT" | grep -q "ждём" \
-    && echo "ok   heal: свежий cherry-pick в папке аналитика не тронут" \
+    && echo "ok   heal: свежий cherry-pick в папке владельца не тронут" \
     || { echo "FAIL heal тронул свежую операцию: $OUT"; FAIL=1; }
 OUT="$(HEALR $(( $(date +%s) + 3600 )))"
 [ ! -e "$T4/.git/CHERRY_PICK_HEAD" ] && echo "$OUT" | grep -q "снят брошенный cherry-pick" \
@@ -143,8 +143,8 @@ rm -rf "$T" "$T-wt"
 
 echo "== pre-commit: идентичность (временный репозиторий) =="
 
-# AGENT-IDENTITY: агентская идентичность на ветке main — отказ (это папка аналитика);
-# идентичность аналитика — только в основном worktree; generic — отказ везде.
+# AGENT-IDENTITY: агентская идентичность на ветке main — отказ (это папка владельца);
+# идентичность владельца — только в основном worktree; generic — отказ везде.
 T9="$(mktemp -d)"
 G -C "$T9" init -q && mkdir -p "$T9/.githooks" "$T9/scripts/ai" "$T9/docs/tasks" \
     && cp "$HOOK" "$T9/.githooks/pre-commit" && cp scripts/ai/check-board.py scripts/ai/check-skills.py "$T9/scripts/ai/" \
@@ -164,14 +164,14 @@ IDR "$T9" Developer developer@example.com
 expect 1 "generic Developer@example.com — отказ" "$?"
 IDR "$T9" "Ivan Petrov" ivan@example.com
 expect 1 "любой *@example.com — отказ" "$?"
-IDR "$T9" Аналитик noreply@project.local
-expect 0 "«Аналитик» в основной папке — проходит" "$?"
+IDR "$T9" Владелец noreply@project.local
+expect 0 "«Владелец» в основной папке — проходит" "$?"
 G -C "$T9" worktree add -q --detach "$T9-wt" HEAD 2>/dev/null
 ( cd "$T9-wt" && env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE \
-    GIT_AUTHOR_NAME="Аналитик" GIT_AUTHOR_EMAIL=noreply@project.local \
-    GIT_COMMITTER_NAME="Аналитик" GIT_COMMITTER_EMAIL=noreply@project.local \
+    GIT_AUTHOR_NAME="Владелец" GIT_AUTHOR_EMAIL=noreply@project.local \
+    GIT_COMMITTER_NAME="Владелец" GIT_COMMITTER_EMAIL=noreply@project.local \
     sh "$T9-wt/.githooks/pre-commit" >/dev/null 2>&1 )
-expect 1 "«Аналитик» в папке агента (linked worktree) — отказ" "$?"
+expect 1 "«Владелец» в папке агента (linked worktree) — отказ" "$?"
 rm -rf "$T9" "$T9-wt"
 
 echo "== pre-push: смоук =="
@@ -277,10 +277,10 @@ expect 1 "check-board: лишний «|» в начале строки откл�
 python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$BF/lost.md" --base-file "$BF/base.md" --strict-lost >/dev/null 2>&1
 expect 1 "check-board: пропавшая строка в папке агента отклоняется" "$?"
 OUT="$(python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$BF/lost.md" --base-file "$BF/base.md" 2>&1)"
-expect 0 "check-board: пропавшая строка в папке аналитика — не блокирует" "$?"
+expect 0 "check-board: пропавшая строка в папке владельца — не блокирует" "$?"
 echo "$OUT" | grep -q "строка пропала" \
     && echo "ok   ...но предупреждение выведено" \
-    || { echo "FAIL пропавшая строка без предупреждения в папке аналитика"; FAIL=1; }
+    || { echo "FAIL пропавшая строка без предупреждения в папке владельца"; FAIL=1; }
 python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$BF/moved.md" --base-file "$BF/base.md" --strict-lost >/dev/null 2>&1
 expect 0 "check-board: перенос в «Архив», переименование «было:» и правка кандидата проходят" "$?"
 python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$BF/lost.md" --base-file "$BF/base.md" --board-archive-file "$BF/archive-ok.md" --strict-lost >/dev/null 2>&1
@@ -337,7 +337,7 @@ expect 0 "check-board: журнал — запись в секцию сегод�
 LOGF log-tail.md --strict-lost
 expect 1 "check-board: журнал — запись в конец файла отклоняется в папке агента" "$?"
 LOGF log-tail.md ""
-expect 0 "check-board: журнал — запись в конец файла у аналитика — только предупреждение" "$?"
+expect 0 "check-board: журнал — запись в конец файла у владельца — только предупреждение" "$?"
 LOGF log-edit.md --strict-lost
 expect 1 "check-board: журнал — правка старой записи отклоняется" "$?"
 LOGF log-moved.md --strict-lost

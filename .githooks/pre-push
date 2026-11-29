@@ -51,10 +51,10 @@ while read -r local_ref local_sha remote_ref remote_sha; do
         RANGE_FAIL="$RANGE_FAIL $local_ref"
     fi
 
-    # AGENT-IDENTITY: автор «Аналитик» в пушах из папки агента — предупреждение.
-    # «Аналитик» — git-идентичность человека-координатора в проекте-источнике; подставьте свою.
+    # AGENT-IDENTITY: автор «Владелец» в пушах из папки агента — предупреждение.
+    # «Владелец» — git-идентичность человека-координатора в проекте-источнике; подставьте свою.
     if [ "$IS_MAIN_WT" = "0" ] && [ "$base" != "$EMPTY_TREE" ]; then
-        A_LIST="$(git log --format='%h %s' --author='Аналитик' "$base..$local_sha" 2>/dev/null | head -5)"
+        A_LIST="$(git log --format='%h %s' --author='Владелец' "$base..$local_sha" 2>/dev/null | head -5)"
         [ -n "$A_LIST" ] && AUTH_WARN="$AUTH_WARN$A_LIST
 "
     fi
@@ -68,7 +68,7 @@ if [ -n "$RANGE_FAIL" ]; then
     echo "  diff --check: проблемы с пробелами в диапазоне пуша:$RANGE_FAIL" >&2
 fi
 if [ -n "$AUTH_WARN" ]; then
-    echo "  авторство: в пуше из папки агента коммиты от «Аналитика»:" >&2
+    echo "  авторство: в пуше из папки агента коммиты от «Владелеца»:" >&2
     echo "$AUTH_WARN" | sed 's/^/    /' >&2
     echo "  — вероятно, пропущенный -c (AGENT-IDENTITY). Подменить автора: commit --amend --reset-author -c ..." >&2
 fi
