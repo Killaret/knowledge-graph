@@ -270,6 +270,8 @@ echo "== check-board: целостность доски и журнала (фи�
 BF="$FIX/board"
 python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$BF/glued.md" >/dev/null 2>&1
 expect 1 "check-board: склеенные строки (потерян перенос) отклоняются" "$?"
+python scripts/ai/check-board.py "$ROOT" --integrity-only --board-file "$BF/glued.md" >/dev/null 2>&1
+expect 1 "check-board: позиционный путь репозитория принимается (форма вызова)" "$?"
 python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$BF/leading-pipe.md" >/dev/null 2>&1
 expect 1 "check-board: лишний «|» в начале строки отклоняется" "$?"
 python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$BF/lost.md" --base-file "$BF/base.md" --strict-lost >/dev/null 2>&1

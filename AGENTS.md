@@ -10,7 +10,7 @@
 4. [`docs/DECISIONS.md`](docs/DECISIONS.md) — решения владельца: что решили, когда и где разбор.
 5. [`docs/PROJECT_REVIEW_AI_AGENTS.md`](docs/PROJECT_REVIEW_AI_AGENTS.md) — состояние проекта, недавние правки, известные риски.
 
-Пункты 2–5 живут в ветке `ai-agents` и читаются в каталоге DeepSeek `D:\knowledge-graph-review` после синхронизации с `origin/ai-agents` (карта — [`docs/agents/WORKTREES.md`](docs/agents/WORKTREES.md), решение 111). Сессия открыта в `D:\knowledge-graph` (`main`) — доска там отстаёт: сказать об этом и читать из своего каталога.
+Пункты 2–5 живут в ветке `ai-agents` и читаются в каталоге DeepSeek `D:\knowledge-graph-review` после синхронизации с `origin/ai-agents` (карта — [`docs/agents/WORKTREES.md`](docs/agents/WORKTREES.md), решение 111). Сессия открыта в каталоге владельца на `main` — доска там может отставать: сказать об этом и читать из своего каталога.
 
 По теме задачи дополнительно: [`docs/architecture/ARCHITECTURE_SUMMARY.md`](docs/architecture/ARCHITECTURE_SUMMARY.md), [`docs/operations/TESTING.md`](docs/operations/TESTING.md), [`docs/operations/REGRESSION_TEST_PLAN.md`](docs/operations/REGRESSION_TEST_PLAN.md), [`docs/operations/BACKUP.md`](docs/operations/BACKUP.md), [`docs/operations/ARGOS.md`](docs/operations/ARGOS.md).
 

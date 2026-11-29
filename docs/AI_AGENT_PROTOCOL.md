@@ -87,7 +87,7 @@ DeepSeek не имеет доступа к файлам, поэтому полу
 | Комментарии в PR | Обсуждение конкретного диффа |
 | Коммиты | Фиксация, не переписка |
 
-Оба агента читают `AI_HANDOFF.md` на старте сессии, после синхронизации своего каталога с `origin/ai-agents` (решение 111): DeepSeek — через [`CLAUDE.md`](../CLAUDE.md), Devin — через `hooks.on_start` в `.devin/config.yml`.
+Оба агента читают `AI_HANDOFF.md` на старте сессии, после синхронизации своего каталога с `origin/ai-agents` (решение 111): DeepSeek — через [`AGENTS.md`](../AGENTS.md), Devin — через `hooks.on_start` в `.devin/config.yml`.
 
 ### Как запускается работа
 

@@ -1,6 +1,6 @@
 ---
-name: kg-backup
-description: Бэкап Personal-стека и отказ хука — «сделай бэкап», «восстанови данные», «команду заблокировал guard-personal-data», перед down -v и docker volume rm: когда нужен бэкап, как его сделать и проверить.
+name: "kg-backup"
+description: "Бэкап Personal-стека и отказ хука — «сделай бэкап», «восстанови данные», «команду заблокировал guard-personal-data», перед down -v и docker volume rm: когда нужен бэкап, как его сделать и проверить."
 triggers:
   - user
   - model

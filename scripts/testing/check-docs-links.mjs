@@ -77,6 +77,8 @@ const missingScripts = [];
 
 for (const file of walk(repoRoot)) {
     const rel = relative(repoRoot, file).split(sep).join("/");
+    // Фикстуры тестов — заведомо битые ссылки по замыслу, это данные, а не документация.
+    if (rel.startsWith("scripts/ai/tests/fixtures/") || rel.startsWith("scripts/testing/fixtures/")) continue;
     const raw = readFileSync(file, "utf8");
     const body = stripCodeForLinks(raw);
 

@@ -516,7 +516,7 @@ def check_log(repo, warnings):
     if len(lines) > LOG_MAX_LINES:
         warnings.append(
             f"AI_LOG.md: {len(lines)} строк > {LOG_MAX_LINES} — пора в архив: "
-            "python scripts/rotate-log.py (archive/README.md)")
+            "старые секции удаляются — они в git-истории (модель владельца)")
     dates = [datetime.date(*map(int, m.groups()))
              for m in map(LOG_SECTION_RE.match, lines) if m]
     if dates:
@@ -526,7 +526,7 @@ def check_log(repo, warnings):
             warnings.append(
                 f"AI_LOG.md: старейшая секция {oldest} — {age} дн. > "
                 f"{LOG_MAX_AGE_DAYS} — пора в архив: "
-                "python scripts/rotate-log.py (archive/README.md)")
+                "старые секции удаляются — они в git-истории (модель владельца)")
 
 
 def check_worktrees(repo, board_text, warnings):
@@ -561,6 +561,7 @@ def check_worktrees(repo, board_text, warnings):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--repo", default=".")
+    p.add_argument("repo_pos", nargs="?", default=None, help="позиционная форма --repo")
     p.add_argument("--board-file")
     p.add_argument("--base-file")
     p.add_argument("--strict-lost", action="store_true")
@@ -572,6 +573,8 @@ def main():
     p.add_argument("--chats-file")
     p.add_argument("--today", help="сегодня, ДД.ММ.ГГГГ (тесты)")
     args = p.parse_args()
+    if args.repo_pos and args.repo == ".":
+        args.repo = args.repo_pos
     repo = os.path.abspath(args.repo)
     board = args.board_file or os.path.join(repo, "docs/AI_HANDOFF.md")
     errors, warnings = [], []

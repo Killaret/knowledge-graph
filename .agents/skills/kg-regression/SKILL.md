@@ -1,6 +1,6 @@
 ---
-name: kg-regression
-description: Тест-стек и регрессия — «прогони e2e», «визуальные тесты», «полный цикл», check-all, start-test, порты 3002/18083: порядок, ловушки Playwright на Windows, чтение отчёта.
+name: "kg-regression"
+description: "Тест-стек и регрессия — «прогони e2e», «визуальные тесты», «полный цикл», check-all, start-test, порты 3002/18083: порядок, ловушки Playwright на Windows, чтение отчёта."
 triggers:
   - user
   - model

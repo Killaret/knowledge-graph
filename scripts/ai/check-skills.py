@@ -5,6 +5,7 @@
 # копия оригинала (name, description, triggers); указатель обязателен для каждого
 # скилла. Код 0 — карта согласована; 1 — расхождения.
 import argparse, re, sys
+import yaml
 from pathlib import Path
 
 # UTF-8 в консолях Windows с legacy-кодовой страницей.
@@ -25,6 +26,11 @@ def frontmatter(path):
     t = path.read_text(encoding="utf-8")
     m = re.match(r"---\n(.*?)\n---\n", t, re.S)
     fm = m.group(1) if m else ""
+    if fm:
+        try:
+            yaml.safe_load(fm)
+        except yaml.YAMLError as e:
+            err(f"{path}: фронтматтер невалиден как YAML — {str(e).splitlines()[0]}")
     name = re.search(r'^name:\s*"?([^"\n]+)"?\s*$', fm, re.M)
     desc = re.search(r'^description:\s*"?(.+?)"?\s*$', fm, re.M)
     trig = re.search(r'^triggers:((?:\n[ \t]*-[ \t]*[^\n]*)+)', fm, re.M)
