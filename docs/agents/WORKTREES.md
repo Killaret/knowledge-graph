@@ -11,7 +11,7 @@
 |---|---|---|---|
 | `D:\knowledge-graph` | человек | основной клон; слияние `ai-agents → main` | `main` |
 | `D:\knowledge-graph-ai-agents` | Devin | реализация | `ai-agents` |
-| `D:\knowledge-graph-review` | Claude Code | ревью, постановки, документы | отцеплённый `HEAD` на `origin/ai-agents` |
+| `D:\knowledge-graph-review` | DeepSeek | ревью, постановки, документы | отцеплённый `HEAD` на `origin/ai-agents` |
 
 Во время переноса коммитов (`git rebase`) `HEAD` любого каталога переходно отцеплён, и `git worktree list`
 показывает `(detached HEAD)` — это норма переноса, а не поломка.
@@ -53,7 +53,7 @@ git log --oneline -1 origin/ai-agents
 3. `git worktree list` совпадает с картой выше; расхождение — сообщить владельцу.
 4. Хеш `HEAD` идёт в строку «Прочитано» на доске; при синхронном дереве он равен `origin/ai-agents`.
 
-Каталог Claude Code дополнительно: `git log --oneline origin/ai-agents..HEAD` пуст — незапушенных
+Каталог DeepSeek дополнительно: `git log --oneline origin/ai-agents..HEAD` пуст — незапушенных
 коммитов нет, — затем `git checkout --detach origin/ai-agents`.
 
 ## Отставание и расхождение
@@ -79,7 +79,7 @@ git log --oneline -1 origin/ai-agents
 - **Personal-стек** — только по явной просьбе человека ([`../../CLAUDE.md`](../../CLAUDE.md),
   `.windsurfrules`).
 
-## Форма каталога Claude Code
+## Форма каталога DeepSeek
 
 **Решение владельца (2026-09-29, WORKTREE-1):** вариант A — отцеплённый `HEAD`, как сейчас (решение 97). Ниже — варианты, из которых выбирали.
 

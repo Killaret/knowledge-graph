@@ -10,9 +10,9 @@
 | Файл | Что делает | В git |
 |---|---|---|
 | [`../.windsurfrules`](../../.windsurfrules) | единственный нормативный источник: архитектура, безопасность, тестирование, язык | да |
-| [`../CLAUDE.md`](../../CLAUDE.md) | указатель для Claude Code: что прочитать перед работой | да |
-| [`../.claude/settings.json`](../../.claude/settings.json) | разрешения Claude Code и `PreToolUse`-хук сохранности данных | да |
-| `../.claude/commands/kg-work.md` | единственная проектная команда Claude Code | да |
+| [`../CLAUDE.md`](../../CLAUDE.md) | временный указатель на AGENTS.md для действующих сессий — до конца перехода (OVERLAY-1) | да |
+| [`../.claude/settings.json`](../../.claude/settings.json) | разрешения и `PreToolUse`-хук сохранности данных (контур Claude Code — до конца перехода) | да |
+| `../.claude/commands/kg-work.md` | проектная команда (контур Claude Code — до конца перехода) | да |
 | [`../.devin/config.json`](../../.devin/config.json) | проектные разрешения Devin | да |
 | `../.devin/config.yml` | `defaultSkill`, список скиллов, `hooks.on_start` — то, чем Devin читает доску на старте | да, с 2026-09-08 |
 | [`../.devin/skills/`](../../.devin/skills) | скиллы в одном экземпляре; в `.claude/skills/` — тонкие указатели на них | да |
