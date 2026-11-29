@@ -1,4 +1,4 @@
-﻿# Dependencies
+# Dependencies
 node_modules/
 venv/
 .venv/
@@ -204,3 +204,9 @@ work-quality/local/
 
 # W-1 / MODEL-1B: the owner's notes corpus stays local (decisions 47, 56)
 work-w1/dataset.json
+
+# Контур параллельных сессий (OVERLAY-1): заявка сессии на папку (scripts/ai/session-claim.sh),
+# замок прогона тестов, очередь правок доски при занятой блокировке board-lock.
+.session-*
+.run-lock
+docs/board-queue-*.md

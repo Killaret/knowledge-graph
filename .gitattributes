@@ -14,3 +14,10 @@
 *.py text eol=lf
 *.svelte text eol=lf
 *.ps1 text eol=crlf
+
+# Журнал и архивы только дописываются: параллельные записи двух агентов при слиянии
+# сохраняют обе стороны без конфликта (OVERLAY-1). Доска сюда не входит: строки в ней
+# меняются, union их задвоит.
+docs/AI_LOG.md merge=union
+docs/archive/AI_LOG-*.md merge=union
+docs/archive/board/*.md merge=union
