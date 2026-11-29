@@ -1,0 +1,77 @@
+#!/bin/sh
+# Сторож слияния/push: diff --check по диапазону пуша и контроль авторства
+# (*/docs/internal/** не проверяется — там конверсии, где висячие пробелы
+# это жёсткие переносы markdown).
+#
+# В проекте-источнике здесь же был прогон линтера документации по пакетам треков
+# (lint-package.py <трек>/docs для каждого <трек>/package.yaml) — конвейер документации
+# в выгрузку не входит, блок вырезан; что осталось — универсально для любого репозитория.
+#
+# НЕ блокирует push: хук выводит, что исправить. remote_sha может быть коммитом,
+# которого нет в локальном репозитории (remote ушёл вперёд, fetch ещё не делали) —
+# такой push отклонит сам git, проверки по нему пропускаются, иначе git diff падает
+# «Invalid revision range». При первом пуше новой ветки remote_sha пустой — базой
+# служит пустое дерево.
+#
+# Единый источник хуков — .githooks/ в репозитории; подключается один раз для
+# всех рабочих папок: git config core.hooksPath .githooks
+
+BASE_BRANCH="${KG_BASE_BRANCH:-ai-agents}"  # до перехода на main (OVERLAY-1)
+cd "$(git rev-parse --show-toplevel)" || exit 0
+
+# AGENT-IDENTITY: в папке агента (linked worktree) коммиты от человека-координатора —
+# пропущенный -c при commit/amend/rebase. Проверяется только АВТОР (коммиттер
+# после rebase автопуша — координатор, и это норма). Основная папка определяется
+# как в pre-commit: git-dir совпадает с common-dir.
+GITDIR="$(git rev-parse --absolute-git-dir 2>/dev/null || echo '')"
+COMMON_ABS="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo '')"
+IS_MAIN_WT=0
+[ -n "$GITDIR" ] && [ "$GITDIR" = "$COMMON_ABS" ] && IS_MAIN_WT=1
+
+# Предупреждение об устаревшей версии — см. .githooks/pre-commit.
+NEWER=$(git ls-tree origin/$BASE_BRANCH -- .githooks/pre-push 2>/dev/null | awk '{print $3}')
+SELF=$(git hash-object "$(git rev-parse --show-toplevel)/.githooks/pre-push" 2>/dev/null)
+if [ -n "$NEWER" ] && [ -n "$SELF" ] && [ "$NEWER" != "$SELF" ]; then
+    echo "pre-push: .githooks в этой папке отличается от origin/$BASE_BRANCH — версия сторожей может быть устаревшей, проверь и слей ветку." >&2
+fi
+
+RANGE_FAIL=""
+AUTH_WARN=""
+EMPTY_TREE="$(git hash-object -t tree /dev/null)"
+while read -r local_ref local_sha remote_ref remote_sha; do
+    [ "$local_sha" = "0000000000000000000000000000000000000000" ] && continue
+    base="$remote_sha"
+    [ "$remote_sha" = "0000000000000000000000000000000000000000" ] && base="$EMPTY_TREE"
+    # remote_sha может отсутствовать локально — push отклонится как non-ff, проверять нечего
+    if [ "$base" != "$EMPTY_TREE" ] && ! git cat-file -e "$base" 2>/dev/null; then
+        continue
+    fi
+
+    if ! git diff --check "$base..$local_sha" -- . ':(exclude)**/docs/internal/**' >/dev/null 2>&1; then
+        RANGE_FAIL="$RANGE_FAIL $local_ref"
+    fi
+
+    # AGENT-IDENTITY: автор «Аналитик» в пушах из папки агента — предупреждение.
+    # «Аналитик» — git-идентичность человека-координатора в проекте-источнике; подставьте свою.
+    if [ "$IS_MAIN_WT" = "0" ] && [ "$base" != "$EMPTY_TREE" ]; then
+        A_LIST="$(git log --format='%h %s' --author='Аналитик' "$base..$local_sha" 2>/dev/null | head -5)"
+        [ -n "$A_LIST" ] && AUTH_WARN="$AUTH_WARN$A_LIST
+"
+    fi
+done
+
+[ -z "$RANGE_FAIL" ] && [ -z "$AUTH_WARN" ] && exit 0
+
+echo "pre-push: замечания сторожа:" >&2
+
+if [ -n "$RANGE_FAIL" ]; then
+    echo "  diff --check: проблемы с пробелами в диапазоне пуша:$RANGE_FAIL" >&2
+fi
+if [ -n "$AUTH_WARN" ]; then
+    echo "  авторство: в пуше из папки агента коммиты от «Аналитика»:" >&2
+    echo "$AUTH_WARN" | sed 's/^/    /' >&2
+    echo "  — вероятно, пропущенный -c (AGENT-IDENTITY). Подменить автора: commit --amend --reset-author -c ..." >&2
+fi
+
+echo "pre-push: push не заблокирован." >&2
+exit 0

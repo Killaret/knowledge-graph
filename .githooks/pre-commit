@@ -1,0 +1,188 @@
+#!/bin/sh
+# Сторож git-идентичности (housekeeping-03).
+# Отклоняет коммит, если автор или коммиттер — generic identity
+# (Developer / пусто / *@example.com). Подключение в новой копии:
+#   git config core.hooksPath .githooks
+# или скопировать файл в .git/hooks/pre-commit.
+
+BASE_BRANCH="${KG_BASE_BRANCH:-ai-agents}"  # до перехода на main (OVERLAY-1)
+AUTHOR=$(git var GIT_AUTHOR_IDENT 2>/dev/null || echo "")
+COMMITTER=$(git var GIT_COMMITTER_IDENT 2>/dev/null || echo "")
+BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
+
+# Устаревшие сторожа (27.10, housekeeping-24, решение аналитика). Хук исполняется из
+# .githooks/ своей рабочей папки, check-board.py — из её scripts/. Если в origin/$BASE_BRANCH после
+# общей точки с этой папкой сторожа менялись, а сюда изменения не пришли, — проверки здесь
+# старые: d8c5f623 прошёл со статусом вне словаря, потому что сторожа словаря в папке Devin
+# ещё не было, а прежнее предупреждение было проигнорировано. Свои правки сторожей поверх
+# свежего main не мешают: сравнивается только то, что пришло в origin после общей точки.
+# Папка агента (linked worktree) — отказ до синхронизации; папка аналитика — предупреждение.
+GITDIR=$(git rev-parse --absolute-git-dir 2>/dev/null || echo "")
+COMMON=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo "")
+GUARD_FILES=".githooks scripts/ai scripts/testing"
+if git rev-parse -q --verify refs/remotes/origin/$BASE_BRANCH >/dev/null 2>&1 \
+        && git rev-parse -q --verify HEAD >/dev/null 2>&1; then
+    BASE=$(git merge-base HEAD refs/remotes/origin/$BASE_BRANCH 2>/dev/null || echo "")
+    # shellcheck disable=SC2086 — GUARD_FILES: пути без пробелов
+    STALE=$( [ -n "$BASE" ] && git diff --name-only "$BASE" refs/remotes/origin/$BASE_BRANCH -- $GUARD_FILES 2>/dev/null )
+    # те же версии уже есть в HEAD (подтянуты другим путём) — не устарело
+    if [ -n "$STALE" ] && ! git diff --quiet HEAD refs/remotes/origin/$BASE_BRANCH -- $STALE 2>/dev/null; then
+        if [ -n "$GITDIR" ] && [ -n "$COMMON" ] && [ "$GITDIR" != "$COMMON" ]; then
+            echo "pre-commit: отказано — сторожа в этой папке устарели, в origin/$BASE_BRANCH есть новые версии:" >&2
+            echo "$STALE" | sed 's/^/  /' >&2
+            echo "Обнови папку до origin/$BASE_BRANCH (git rebase origin/$BASE_BRANCH или git checkout --detach origin/$BASE_BRANCH)" >&2
+            echo "и повтори коммит: старые сторожа пропускают то, что новые отклоняют." >&2
+            exit 1
+        fi
+        echo "pre-commit: сторожа в этой папке устарели (новее в origin/$BASE_BRANCH: $(echo $STALE)) — подтяни main." >&2
+    fi
+fi
+
+# С 11.10 агенты пушат в main — но из своих папок, где HEAD отцеплён. Ветка
+# main выбрана только в папке аналитика D:\knowledge-graph: коммит с агентской
+# идентичностью на ветке main возможен только оттуда — значит, сессия
+# открыта не в своей папке и её коммит сломает ff-only pull аналитика.
+# Слияние по прямому поручению аналитика — исключение: он коммитит сам
+# или подтверждает обход в чате.
+if [ "$BRANCH" = "main" ]; then
+    case "$AUTHOR$COMMITTER" in
+        *DeepSeek*|*Devin*|*DeepSeek*)
+            echo "pre-commit: отказано — агентская идентичность не коммитит на ветке main." >&2
+            echo "Это папка аналитика; работай в своей (AGENTS.md, «Начало работы»)." >&2
+            exit 1 ;;
+    esac
+fi
+
+# AGENT-IDENTITY (19.10, итерация 2): идентичность аналитика допустима только в
+# основном worktree (D:\knowledge-graph). В папках агентов она — пропущенный `-c` в
+# `git commit` / `--amend` / `rebase -i`: подставляется глобальный
+# ~/.gitconfig, и коммит уходит с чужой подписью (коммиты 17.10; разбор —
+# housekeeping-03-identity-1710-findings.md). Основная папка определяется
+# через git, а не по строке пути — работает и в Linux-мосте: в основном
+# worktree --absolute-git-dir совпадает с --git-common-dir, в linked worktree
+# git-dir лежит внутри common (…/.git/worktrees/<имя>).
+GITDIR=$(git rev-parse --absolute-git-dir 2>/dev/null || echo "")
+COMMON=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo "")
+
+is_analyst_ident() {
+    # Совпадение с глобальной идентичностью («забыл -c») или с заглушечной
+    # почтой аналитика — в любом случае вне основной папки резать.
+    GNAME=$(git config --global user.name 2>/dev/null || echo "")
+    GEMAIL=$(git config --global user.email 2>/dev/null || echo "")
+    case "$1" in *noreply@project.local*) return 0 ;; esac
+    [ -n "$GEMAIL" ] && case "$1" in *"<$GEMAIL>"*) return 0 ;; esac
+    [ -n "$GNAME" ] && case "$1" in "$GNAME <"*) return 0 ;; esac
+    return 1
+}
+
+if [ -n "$GITDIR" ] && [ -n "$COMMON" ] && [ "$GITDIR" != "$COMMON" ]; then
+    if is_analyst_ident "$AUTHOR" || is_analyst_ident "$COMMITTER"; then
+        echo "pre-commit: отказано — идентичность аналитика допустима только в основной папке C:\\project." >&2
+        echo "Здесь она — пропущенный -c (подставился глобальный ~/.gitconfig). Задай свою:" >&2
+        echo "  commit:  git -c user.name=\"Devin\" -c user.email=\"agenta@project.local\" commit ..." >&2
+        echo "  amend:   то же -c + --reset-author" >&2
+        exit 1
+    fi
+fi
+
+is_bad() {
+    case "$1" in
+        ""|*example.com*|*"<Developer "*|*"Developer <"*) return 0 ;;
+    esac
+    return 1
+}
+
+if is_bad "$AUTHOR" || is_bad "$COMMITTER"; then
+    echo "pre-commit: отказано — generic git-идентичность." >&2
+    echo "  author:    $AUTHOR" >&2
+    echo "  committer: $COMMITTER" >&2
+    echo "Задай идентичность явно, например:" >&2
+    echo "  git -c user.name=\"<Имя>\" -c user.email=\"<почта>\" commit ..." >&2
+    exit 1
+fi
+
+# BOARD-FORMAT, целостность доски (housekeeping-21, 25.10). Коммит с AI_HANDOFF.md
+# проверяется по версии из индекса против HEAD: склеенная строка или лишний «|»
+# (число ячеек не совпадает с заголовком таблицы) отклоняется в любой папке;
+# пропавшая строка (нет ни в одной секции, ни в AI_TRACKS.md, не похожа на
+# переименование) — в папке агента отклоняется, в основной папке аналитика —
+# предупреждение. Прецеденты: da6a460c (строка аналитика удалена, две склеены),
+# dffc034a и 883f7700 (лишний «|»), baf3888c и 5152b0bc (строка удалена).
+# Журнал (26.10): AI_LOG.md пишется сверху — новые строки только в секциях двух
+# последних дней; дописанное в конец файла, правка старой записи или удалённая
+# запись, которой нет в архиве, — так же: в папке агента отказ, у аналитика
+# предупреждение (47 коммитов 16–26.10; пустой журнал — ревью Devin 26.10).
+STAGED_BL=$(git diff --cached --name-only -- docs/AI_HANDOFF.md docs/AI_LOG.md 2>/dev/null)
+if [ -n "$STAGED_BL" ]; then
+    TOP=$(git rev-parse --show-toplevel)
+    PY=$(command -v python || command -v python3 || echo "")
+    TMPB=$(mktemp -d 2>/dev/null || echo "")
+    if [ -z "$PY" ] || [ -z "$TMPB" ]; then
+        echo "pre-commit: python или mktemp недоступны — целостность доски и журнала не проверена." >&2
+    else
+        git show :docs/AI_HANDOFF.md > "$TMPB/board.md" 2>/dev/null || : > "$TMPB/board.md"
+        ARGS="--board-file $TMPB/board.md"
+        if echo "$STAGED_BL" | grep -q AI_HANDOFF; then
+            git show HEAD:docs/AI_HANDOFF.md > "$TMPB/base.md" 2>/dev/null || : > "$TMPB/base.md"
+            ARGS="$ARGS --base-file $TMPB/base.md"
+            # архив доски из индекса (housekeeping-27): ушедшая с доски строка — там и закрыта.
+            # Флаг — только если check-board этой папки его знает: новый хук со старым check-board
+            # не должен отказывать «доска повреждена» (ревью Devin 27.10, hk-27).
+            if "$PY" "$TOP/scripts/ai/check-board.py" -h 2>/dev/null | grep -q -- '--board-archive-file'; then
+                : > "$TMPB/board-archive.md"
+                for f in $(git ls-files -- 'docs/archive/AI_HANDOFF-*.md'); do
+                    git show ":$f" >> "$TMPB/board-archive.md" 2>/dev/null
+                done
+                ARGS="$ARGS --board-archive-file $TMPB/board-archive.md"
+            fi
+        fi
+        if echo "$STAGED_BL" | grep -q AI_LOG; then
+            git show :docs/AI_LOG.md > "$TMPB/log.md" 2>/dev/null || : > "$TMPB/log.md"
+            git show HEAD:docs/AI_LOG.md > "$TMPB/logbase.md" 2>/dev/null || : > "$TMPB/logbase.md"
+            # архивы журнала из индекса: удалённая из AI_LOG запись должна лежать в одном из них
+            : > "$TMPB/archive.md"
+            for f in $(git ls-files -- 'docs/archive/AI_LOG-*.md'); do
+                git show ":$f" >> "$TMPB/archive.md" 2>/dev/null
+            done
+            ARGS="$ARGS --log-file $TMPB/log.md --log-base-file $TMPB/logbase.md --log-archive-file $TMPB/archive.md"
+        fi
+        STRICT=""
+        [ -n "$GITDIR" ] && [ -n "$COMMON" ] && [ "$GITDIR" != "$COMMON" ] && STRICT="--strict-lost"
+        # shellcheck disable=SC2086 — ARGS: пути mktemp без пробелов
+        "$PY" "$TOP/scripts/ai/check-board.py" --repo "$TOP" --integrity-only $ARGS $STRICT >&2
+        RC=$?
+        rm -rf "$TMPB"
+        if [ "$RC" -ne 0 ]; then
+            echo "pre-commit: отказано — доска или журнал повреждены (см. выше). Строки доски не склеиваются и не удаляются:" >&2
+            echo "  терминальная — в «Архив», переименованная — с той же ссылкой на постановку (AI_AGENT_PROTOCOL.md, BOARD-FORMAT);" >&2
+            echo "  журнал пишется сверху — запись в секцию сегодняшнего дня, старые записи не правятся." >&2
+            exit 1
+        fi
+    fi
+fi
+
+# К1 (hk-50): карта скиллов на каждом коммите — check-skills.py быстрый и read-only.
+# Сверяет фронтматтеры указателей с оригиналами, обязательность указателей, ссылки.
+# В папке без .devin/skills (тестовые репозитории) — пропуск.
+TOP=$(git rev-parse --show-toplevel)
+PY=$(command -v python || command -v python3 || echo "")
+if [ -n "$PY" ] && [ -f "$TOP/scripts/check-skills.py" ] && [ -d "$TOP/.devin/skills" ]; then
+    SKOUT=$("$PY" "$TOP/scripts/check-skills.py" --root "$TOP" 2>&1)
+    RC=$?
+    if [ "$RC" -ne 0 ]; then
+        echo "pre-commit: отказано — карта скиллов повреждена (check-skills.py):" >&2
+        echo "$SKOUT" >&2
+        exit 1
+    fi
+fi
+
+# С11 (hk-50): постановка в docs/tasks/ лежит untracked — передача не состоялась.
+# «--others» показывает только НЕ застейдженные untracked: коммит, которым постановка
+# как раз добавляется, сторожу не мешает.
+UNTRACKED=$(git ls-files --others --exclude-standard -- 'docs/tasks/')
+if [ -n "$UNTRACKED" ]; then
+    echo "pre-commit: отказано — постановка в docs/tasks/ не закоммичена — передача не состоялась:" >&2
+    echo "$UNTRACKED" | sed 's/^/  /' >&2
+    exit 1
+fi
+exit 0
