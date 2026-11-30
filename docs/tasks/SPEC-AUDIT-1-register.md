@@ -277,6 +277,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | AUD-10-handoff-loop.md | не начат |
 | AUD-10-review-findings.md | не начат |
 | AUTO-1-push-and-trigger.md | не начат |
+| KG-WORK-121-review-findings.md | разобран — хвостов нет |
 | AUTOPUSH-2-ai-agents-runtime.md | не начат |
 | AUTOPUSH-2-review-findings.md | разобран — хвостов нет |
 | BACKUP-1-cloud-backup-setup.md | не начат |
