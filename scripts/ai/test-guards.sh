@@ -27,6 +27,24 @@ expect() {
     fi
 }
 
+# materialize_skill_fixture <источник> — собрать временный корень с реальными
+# скрытыми именами контуров (.devin/.agents/.claude). В репозитории фикстуры
+# лежат в нейтральных devin/agents/claude, чтобы IDE не находила их как проектные
+# скиллы.
+materialize_skill_fixture() {
+    src="$1"
+    dst="$(mktemp -d)"
+    for pair in devin:.devin agents:.agents claude:.claude docs:docs; do
+        from="${pair%%:*}"
+        to="${pair#*:}"
+        if [ -e "$src/$from" ]; then
+            cp -R "$src/$from" "$dst/$to"
+        fi
+    done
+    [ -f "$src/AGENTS.md" ] && cp "$src/AGENTS.md" "$dst/AGENTS.md"
+    printf '%s\n' "$dst"
+}
+
 echo "== pre-commit: техническая логика =="
 
 # Устаревшие сторожа в папке агента — отказ. Временный репозиторий:
@@ -396,9 +414,9 @@ echo "$OUT" | grep -q "ровно два дня\|закрытый\|трека ga
 
 echo "== check-skills: карта скиллов =="
 
-python scripts/ai/check-skills.py --root "$FIX/skills-bad" >/dev/null 2>&1
+SKB="$(materialize_skill_fixture "$FIX/skills-bad")"
+python scripts/ai/check-skills.py --root "$SKB" >/dev/null 2>&1
 expect 1 "check-skills: битая фикстура даёт код 1" "$?"
-SKB="$FIX/skills-bad"
 OUT="$(python scripts/ai/check-skills.py --root "$SKB" 2>&1)"
 echo "$OUT" | grep -q "bad/SKILL.md.*name" && echo "$OUT" | grep -q "ghost без оригинала" \
     && echo "ok   check-skills: неверный name, пропуски README/AGENTS, призрак — адресные ошибки" \
@@ -418,8 +436,9 @@ echo "$OUT" | grep -q "битый путь \`scripts/nope.py\`" \
 echo "$OUT" | grep -q "неоднозначная ссылка docs/AI_HANDOFF.md" \
     && echo "ok   check-skills: «битая от файла, живая от корня» — неоднозначная" \
     || { echo "FAIL check-skills: базу ссылки угадывает (от файла или от корня)"; FAIL=1; }
+rm -rf "$SKB"
 
-SKF="$FIX/skills-fm"
+SKF="$(materialize_skill_fixture "$FIX/skills-fm")"
 OUT="$(python scripts/ai/check-skills.py --root "$SKF" 2>&1)"; python scripts/ai/check-skills.py --root "$SKF" >/dev/null 2>&1
 expect 1 "check-skills: рассинхрон фронтматтера указателя — код 1" "$?"
 echo "$OUT" | grep -q "description не совпадает с оригиналом .devin/skills/good/SKILL.md" \
@@ -434,6 +453,7 @@ echo "$OUT" | grep -q "нет указателя" \
 echo "$OUT" | grep -q "name «" \
     && { echo "FAIL check-skills: лишняя ошибка name (совпадает с оригиналом): $OUT"; FAIL=1; } \
     || echo "ok   check-skills: name указателя совпадает — ошибки нет"
+rm -rf "$SKF"
 
 echo "== pre-commit: untracked-постановки =="
 
