@@ -123,6 +123,68 @@ echo "$OUT" | grep -q "не перематываются дольше суток
 rm -f "$T-wt/dirty.txt"; FFS $((B + 90120)) >/dev/null
 [ ! -s "$T/.git/ff-stuck" ] && echo "ok   ff: перемотанная папка выпала из списка застрявших" \
     || { echo "FAIL ff: перемотанная папка осталась в списке застрявших"; FAIL=1; }
+
+# Автопush end-to-end во временном remote: коммит папки агента уходит в origin/main,
+# чистая отставшая detached-папка перематывается, каноническая папка на локальной ветке
+# main перематывается ff-only, runner сам обновляет runtime из origin/main.
+T5="$(mktemp -d)"
+mkdir -p "$T5/state" "$T5/runtime" "$T5/bin"
+G init -q --bare "$T5/origin.git"
+G init -q "$T5/main"
+mkdir -p "$T5/main/scripts/ai"
+cp scripts/ai/autopush.sh scripts/ai/ff-agent-folders.sh scripts/ai/heal-analyst-folder.sh \
+    scripts/ai/agent-folders.sh scripts/ai/run-hidden.vbs scripts/ai/autopush-runner.sh "$T5/main/scripts/ai/"
+cp scripts/ai/autopush.sh scripts/ai/ff-agent-folders.sh scripts/ai/heal-analyst-folder.sh "$T5/bin/"
+echo v1 > "$T5/main/f.txt"
+G -C "$T5/main" checkout -qb main
+G -C "$T5/main" add -A
+G -C "$T5/main" -c user.name=t -c user.email=t@t commit -qm v1 --no-verify
+G -C "$T5/main" remote add origin "$T5/origin.git"
+G -C "$T5/main" push -q origin main
+G -C "$T5/origin.git" symbolic-ref HEAD refs/heads/main
+V51="$(G -C "$T5/main" rev-parse HEAD)"
+G -C "$T5/main" worktree add -q --detach "$T5/kg-deepseek-test" origin/main 2>/dev/null
+echo v2 > "$T5/kg-deepseek-test/f.txt"
+G -C "$T5/kg-deepseek-test" -c user.name=t -c user.email=t@t commit -qam agent --no-verify
+V52="$(G -C "$T5/kg-deepseek-test" rev-parse HEAD)"
+G -C "$T5/main" worktree add -q --detach "$T5/kg-devin-stale" "$V51" 2>/dev/null
+env -u GIT_DIR -u GIT_WORK_TREE KG_BASE_BRANCH=main KG_AUTOPUSH_REPO="$T5/main" \
+    KG_AUTOPUSH_STATE_DIR="$T5/state" KG_AGENT_DIRS="$T5/kg-deepseek-test $T5/kg-devin-stale" \
+    sh "$T5/bin/autopush.sh" >/dev/null 2>&1
+ORG5="$(G -C "$T5/main" rev-parse origin/main)"
+STALE5="$(G -C "$T5/kg-devin-stale" rev-parse HEAD)"
+[ "$ORG5" = "$V52" ] && [ "$STALE5" = "$V52" ] \
+    && echo "ok   autopush: коммит агента запушен, отставшая detached-папка перемотана" \
+    || { echo "FAIL autopush end-to-end: origin=$ORG5 stale=$STALE5 want=$V52"; FAIL=1; }
+G clone -q "$T5/origin.git" "$T5/kg-devin-branch" 2>/dev/null
+G -C "$T5/kg-devin-branch" checkout -q -B main "$V51"
+env -u GIT_DIR -u GIT_WORK_TREE KG_BASE_BRANCH=main sh scripts/ai/ff-agent-folders.sh "$T5/kg-devin-branch" >/dev/null 2>&1
+[ "$(G -C "$T5/kg-devin-branch" rev-parse HEAD)" = "$V52" ] \
+    && echo "ok   ff: чистая папка на ветке main перемотана ff-only" \
+    || { echo "FAIL ff не перемотал чистую папку на ветке main"; FAIL=1; }
+printf '# stale\n' > "$T5/runtime/autopush.sh"
+env -u GIT_DIR -u GIT_WORK_TREE KG_BASE_BRANCH=main KG_AUTOPUSH_REPO="$T5/main" \
+    KG_AUTOPUSH_STATE_DIR="$T5/state" KG_AUTOPUSH_RUNTIME="$T5/runtime" KG_AGENT_DIRS="$T5/no-such-dir" \
+    sh scripts/ai/autopush-runner.sh autopush >/dev/null 2>&1
+cmp -s "$T5/runtime/autopush.sh" scripts/ai/autopush.sh && [ ! -e "$T5/state/autopush-runner.lock" ] \
+    && echo "ok   autopush-runner: runtime обновлён из origin, замок снят" \
+    || { echo "FAIL autopush-runner не обновил runtime или оставил замок"; FAIL=1; }
+WROOT5=$(cd "$T5" && pwd -W 2>/dev/null || echo "$T5")
+mkdir -p "$T5/root" "$T5/requests"
+touch "$T5/requests/deepseek-demo.create"
+env -u GIT_DIR -u GIT_WORK_TREE KG_BASE_BRANCH=main KG_AUTOPUSH_REPO="$T5/main" \
+    KG_AGENT_FOLDERS_DIR="$T5/requests" KG_AGENT_WORKTREE_ROOT="$WROOT5/root" \
+    sh scripts/ai/agent-folders.sh >/dev/null 2>&1
+CREATED5=0; [ -d "$T5/root/kg-deepseek-demo" ] && CREATED5=1
+touch "$T5/requests/deepseek-demo.remove"
+env -u GIT_DIR -u GIT_WORK_TREE KG_BASE_BRANCH=main KG_AUTOPUSH_REPO="$T5/main" \
+    KG_AGENT_FOLDERS_DIR="$T5/requests" KG_AGENT_WORKTREE_ROOT="$WROOT5/root" \
+    sh scripts/ai/agent-folders.sh >/dev/null 2>&1
+[ "$CREATED5" = 1 ] && [ ! -d "$T5/root/kg-deepseek-demo" ] \
+    && echo "ok   agent-folders: deepseek-worktree создан и чисто убран по заявке" \
+    || { echo "FAIL agent-folders create/remove"; FAIL=1; }
+rm -rf "$T5"
+
 # Новый хук + старый check-board без --board-archive-file: коммит доски
 # в папке владельца не отказывает. Временный репозиторий — основной worktree, не папка агента.
 T3="$(mktemp -d)"

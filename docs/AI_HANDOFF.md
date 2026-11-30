@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-11-30 — 58bc7e8
-Прочитано: Devin — 2026-11-30 — 7993bbb
+Прочитано: Devin — 2026-11-30 — f70b783
 ```
 
 ---
@@ -22,6 +22,7 @@
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
 | **KG-WORK-121:** норма «полные тесты — только по запросу» (решение 121): `kg-work` шаг 3 переписан — дешёвые сторожа и тесты слоёв диффа всегда, полный `check-all` без `-Quick` только по запросу | [`.devin/skills/kg-work/SKILL.md`](.devin/skills/kg-work/SKILL.md), [`docs/DECISIONS.md`](docs/DECISIONS.md) | **на ревью** — DeepSeek: текст в одном экземпляре, указатели `.agents`/`.claude` без дубля, `.windsurfrules` не тронута; проверка Devin — формулировка шага 3 и отсутствие зеркал | 2026-11-30 |
+| **AUTOPUSH-2:** автопуш-модель агентов на ветке `ai-agents`: задачи планировщика, self-updating runtime, безопасная перемотка каталогов | [`tasks/AUTOPUSH-2-ai-agents-runtime.md`](tasks/AUTOPUSH-2-ai-agents-runtime.md) | **в работе** — Devin: скрипты и песочницы зелёные; боевые задачи устанавливаются после первого пуша runtime | 2026-11-30 |
 | **SKILLS-AUDIT-1:** ревью проектных скиллов, команда на каждый у обоих агентов, проверка вызова | [`tasks/SKILLS-AUDIT-1-skills-and-commands.md`](tasks/SKILLS-AUDIT-1-skills-and-commands.md) | **на ревью** — DeepSeek: ревью №29 учтено — «единственная» заменена на «основная» в `kg-work/SKILL.md:8` и `knowledge-graph/SKILL.md:150`; YAML и указатели без изменений · [разбор](tasks/SKILLS-AUDIT-1-review-findings.md) | 2026-11-30 |
 
 ## На DeepSeek

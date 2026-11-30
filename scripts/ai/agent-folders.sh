@@ -1,56 +1,54 @@
 #!/bin/sh
-# Заявки сессий DeepSeek на создание/уборку своих папок (housekeeping-13;
-# переименовано из agentc-folders.sh при выводе DeepSeek, hk-56).
+# Заявки сессий агентов на создание/уборку рабочих папок.
 #
 # Запускается планировщиком Windows — задача «project-agents-folders», раз в
-# минуту:
-#   wscript.exe //B //Nologo D:\knowledge-graph\scripts\run-hidden.vbs D:/knowledge-graph/scripts/agents-folders.sh
-# (run-hidden.vbs — запуск без окна консоли, housekeeping-14)
+# минуту, через autopush-runner.sh и run-hidden.vbs. Установка/проверка задач:
+#   powershell -File scripts/ai/install-autopush-tasks.ps1
 #
 # Сессия кладёт файловую заявку в D:\knowledge-graph\.git\agents-folders\ — внутри
 # .git, в рабочее дерево владельца ничего не попадает:
-#   agentb-<имя>.create  → git worktree add --detach D:\kg-deepseek-<имя> origin/$BASE_BRANCH;
-#                            успех → agentb-<имя>.created
-#   agentb-<имя>.remove  → git worktree remove <папка>, только если папка
+#   deepseek-<имя>.create → git worktree add --detach D:\kg-deepseek-<имя> origin/$BASE_BRANCH;
+#   devin-<имя>.create    → git worktree add --detach D:\kg-devin-<имя> origin/$BASE_BRANCH;
+#   <тот же префикс>.remove → git worktree remove <папка>, только если папка
 #                            чистая и её HEAD уже в origin/$BASE_BRANCH; иначе заявка остаётся,
-#                            причина — в agentb-<имя>.log; успех → agentb-<имя>.removed
-#   <имя>.log              → причина отказа по любой заявке
-# Заявки без префикса agentb- отклоняются: папки создаются только для DeepSeek,
-# Devin заводит свои вручную.
+#                            причина — в <имя>.log; успех → <имя>.removed
+#   <имя>.log             → причина отказа по любой заявке
+# Префикс agentb-<имя> принимается как исторический псевдоним deepseek-<имя>.
 #
 # Журнал прогонов — D:\knowledge-graph\.git\agents-folders\run.log (ротация 2000 строк,
 # ~33 часа прогонов раз в минуту).
-# --force и `git worktree prune` запрещены; папки владельца и Devin не трогаются.
+# --force и `git worktree prune` запрещены; папка владельца не трогается.
 
 set -u
-BASE_BRANCH="${KG_BASE_BRANCH:-ai-agents}"  # до перехода на main — ai-agents (OVERLAY-1); переход — акт владельца
+BASE_BRANCH="${KG_BASE_BRANCH:-ai-agents}"
+REPO="${KG_AUTOPUSH_REPO:-D:/knowledge-graph}"
+REQ="${KG_AGENT_FOLDERS_DIR:-$REPO/.git/agents-folders}"
+# Корень, в котором создаются kg-<agent>-<track>. В боевом режиме — D:.
+# Тесты подменяют его временным каталогом через KG_AGENT_WORKTREE_ROOT.
+WORKTREE_ROOT="${KG_AGENT_WORKTREE_ROOT:-D:}"
 
-# Прогон из планировщика без окна: git не должен спрашивать логин — сбой сразу в журнал
+# Прогон из планировщика без окна: git не должен спрашивать логин — сбой сразу в журнал.
 export GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never GIT_ASK_YESNO=false
 
-# Перемотка D:\knowledge-graph (автопуш, housekeeping-16) может заменить этот файл,
-# пока bash его исполняет — сначала продолжаем из копии во временном файле.
-SELF_REAL=$(cd "$(dirname "$0")" && pwd -W 2>/dev/null)/$(basename "$0")
-if [ "$SELF_REAL" = "D:/knowledge-graph/scripts/agents-folders.sh" ]; then
-    SELF_TMP="${TMPDIR:-/tmp}/agents-folders-$$.sh"
-    cp "$0" "$SELF_TMP" && exec sh "$SELF_TMP"
-fi
-trap 'rm -f "${TMPDIR:-/tmp}/agents-folders-$$.sh"' EXIT
-
 TS() { date -u +%Y-%m-%dT%H:%M:%SZ; }
-REQ="D:/knowledge-graph/.git/agents-folders"
 RUNLOG="$REQ/run.log"
-REPO="D:/knowledge-graph"
 mkdir -p "$REQ"
 
 log() { echo "$(TS) $1" >> "$RUNLOG"; }
 flog() { echo "$(TS) $1" >> "$REQ/$2.log"; log "$2: $1"; }
 
-# Имя заявки — только безопасный идентификатор папки
+# Имя заявки — только безопасный идентификатор папки.
 valid_name() { case "$1" in ''|*[!a-zA-Z0-9_-]*) return 1 ;; *) return 0 ;; esac; }
 
-# agentb-<имя> → папка DeepSeek Harness; остальные имена не обслуживаются
-req_dir() { case "$1" in agentb-*) echo "D:/knowledge-graph-$1" ;; *) return 1 ;; esac; }
+# deepseek-<имя> → <root>/kg-deepseek-<имя>, devin-<имя> → <root>/kg-devin-<имя>;
+# agentb-<имя> — исторический псевдоним deepseek-<имя> из первой версии протокола.
+req_dir() {
+    case "$1" in
+        deepseek-*|devin-*) echo "$WORKTREE_ROOT/kg-$1" ;;
+        agentb-*) echo "$WORKTREE_ROOT/kg-deepseek-${1#agentb-}" ;;
+        *) return 1 ;;
+    esac
+}
 
 log "run: заявок — create: $(ls "$REQ"/*.create 2>/dev/null | wc -l), remove: $(ls "$REQ"/*.remove 2>/dev/null | wc -l)"
 
@@ -60,7 +58,7 @@ for f in "$REQ"/*.create; do
     name=$(basename "$f" .create)
     valid_name "$name" || { flog "некорректное имя заявки — пропуск" "$name"; mv "$f" "$f.bad" 2>/dev/null; continue; }
     if ! dir=$(req_dir "$name"); then
-        flog "имя без префикса agentb- — папки создаются только для DeepSeek" "$name"
+        flog "имя без префикса deepseek-/devin- — заявка не обслуживается" "$name"
         mv "$f" "$f.bad" 2>/dev/null
         continue
     fi
@@ -69,7 +67,7 @@ for f in "$REQ"/*.create; do
         flog "уже создана ранее" "$name"
         continue
     fi
-    if out=$(git -C "$REPO" worktree add --detach "$dir" origin/$BASE_BRANCH 2>&1); then
+    if out=$(git -C "$REPO" worktree add --detach "$dir" "origin/$BASE_BRANCH" 2>&1); then
         mv "$f" "$REQ/$name.created"
         flog "создана: $dir (detached origin/$BASE_BRANCH)" "$name"
     else
@@ -83,7 +81,7 @@ for f in "$REQ"/*.remove; do
     name=$(basename "$f" .remove)
     valid_name "$name" || { flog "некорректное имя заявки — пропуск" "$name"; mv "$f" "$f.bad" 2>/dev/null; continue; }
     if ! dir=$(req_dir "$name"); then
-        flog "имя без префикса agentb- — заявка не обслуживается" "$name"
+        flog "имя без префикса deepseek-/devin- — заявка не обслуживается" "$name"
         mv "$f" "$f.bad" 2>/dev/null
         continue
     fi
@@ -93,7 +91,7 @@ for f in "$REQ"/*.remove; do
         continue
     fi
     git -C "$REPO" fetch -q origin 2>/dev/null || true
-    if ! ahead=$(git -C "$dir" rev-list --count origin/$BASE_BRANCH..HEAD 2>/dev/null); then
+    if ! ahead=$(git -C "$dir" rev-list --count "origin/$BASE_BRANCH..HEAD" 2>/dev/null); then
         flog "не убираю: git не прочитал папку — проверка коммитов невозможна" "$name"
         continue
     fi
@@ -117,7 +115,7 @@ for f in "$REQ"/*.remove; do
     fi
 done
 
-# ротация общего журнала
+# Ротация общего журнала.
 if [ -f "$RUNLOG" ] && [ "$(wc -l < "$RUNLOG")" -gt 2000 ]; then
     tail -2000 "$RUNLOG" > "$RUNLOG.tmp" && mv "$RUNLOG.tmp" "$RUNLOG"
 fi

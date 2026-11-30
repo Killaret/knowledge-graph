@@ -1450,3 +1450,31 @@ interfaces/api/  → Gin handlers, middleware, DTOs
 - **Фронтенд:** строка «Качество» в панели заметки (вердикт, причины, сигналы по
   наведению, «Доработать», «Перезабрать» для stub/truncated с source_url),
   i18n EN/RU, компонентные тесты.
+
+## 38. AUTOPUSH-2 — автопуш-модель агентов на `ai-agents` (2026-11-30)
+
+### 38.1 Решение и состояние
+
+- Решение 122: синхронизация рабочих каталогов агентов автоматизируется задачами планировщика;
+  базовая ветка остаётся `ai-agents`. Прямой перевод агентов на `main` не выполняется — `main`
+  остаётся ручной интеграционной веткой владельца по закрытым вехам.
+- Канонический документ — `docs/agents/WORKTREES.md`; постановка и критерии —
+  `docs/tasks/AUTOPUSH-2-ai-agents-runtime.md`.
+
+### 38.2 Что изменено
+
+- Задачи `kg-autopush` и `project-agents-folders` запускают не рабочую копию скриптов, а
+  self-updating runtime `.git/autopush-runtime` из `origin/ai-agents`.
+- Исправлены миграционные пути `scripts/ai/`, ошибочное `agents-folders`/`agentb` и логи вне
+  рабочего дерева; `ff-agent-folders.sh` умеет безопасно перематывать canonical-папку Devin на
+  ветке `ai-agents` только ff-only.
+- `check-harness.py` теперь проверяет наличие runtime и обеих задач планировщика на Windows.
+
+### 38.3 Проверка
+
+- `sh scripts/ai/test-guards.sh` — зелёный, включая end-to-end песочницы автопуша, runner и
+  создания/уборки worktree.
+- `install-autopush-tasks.ps1 -NoRegister` — runtime seeding зелёный; installer ASCII-only из-за
+  регрессии парсера Windows PowerShell 5.1 на UTF-8 без BOM.
+
+**Статус:** в работе у Devin до боевой установки и проверки heartbeat после пуша.

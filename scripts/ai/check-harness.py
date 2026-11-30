@@ -3,7 +3,7 @@
 # каталоге — входные точки, config.yml, гитхуки, сводка доски, карта скиллов.
 # Заведена 2026-11-30 после потери kg-work в контуре .claude: команда исчезла
 # молча, и узнали об этом от владельца. Код 0 — обвязка здорова; 1 — есть сбои.
-import re, subprocess, sys
+import os, re, subprocess, sys
 from pathlib import Path
 
 for stream in (sys.stdout, sys.stderr):
@@ -70,6 +70,17 @@ check(r.returncode == 0, tail[-1] if tail else "check-skills без вывода
 if r.returncode != 0:
     for line in tail[:-1]:
         print("       ", line)
+
+print("check-harness: автопуш планировщика")
+if os.name != "nt":
+    print("  SKIP проверка Windows Scheduled Tasks вне Windows")
+else:
+    runtime = Path("D:/knowledge-graph/.git/autopush-runtime")
+    for rel in ["autopush-runner.sh", "autopush.sh", "ff-agent-folders.sh", "agent-folders.sh", "run-hidden.vbs"]:
+        check((runtime / rel).is_file(), f"autopush runtime → {rel}")
+    for task in ["kg-autopush", "project-agents-folders"]:
+        r = subprocess.run(["schtasks", "/Query", "/TN", task], capture_output=True, text=True)
+        check(r.returncode == 0, f"задача планировщика {task}")
 
 print()
 if fails:
