@@ -7,7 +7,7 @@
 
 ## Дефект
 
-Production-наблюдение 2026-11-30: процесс `project-agents-folders` жил больше трёх часов. Позже обе задачи остановились совсем: `schtasks /SC MINUTE` создал repetition без явного `Duration`, окно повторения закрылось примерно через пять часов после установки, хотя задачи остались `Ready`. Цепочка `wscript → bash → bash → sh` оставалась в `.runner-exec.sh`, до запуска `agent-folders.sh` дело не дошло; `agents-folders/run.log` остановился. Основной `autopush` работал, но вспомогательный режим не имел внешнего предохранителя: один зависший шаг self-update или целевого скрипта блокировал задачу до ручного вмешательства.
+Production-наблюдение 2026-11-30: процесс `project-agents-folders` жил больше трёх часов. Позже обе задачи остановились совсем: `schtasks /SC MINUTE` создал repetition без явного `Duration`, а настройки питания запрещали запуск на батарее. Восстановление после `Set-ScheduledTask` сначала не начиналось: машина была на батарее (`BatteryStatus=1`), `DisallowStartIfOnBatteries=True`. Цепочка `wscript → bash → bash → sh` оставалась в `.runner-exec.sh`, до запуска `agent-folders.sh` дело не дошло; `agents-folders/run.log` остановился. Основной `autopush` работал, но вспомогательный режим не имел внешнего предохранителя: один зависший шаг self-update или целевого скрипта блокировал задачу до ручного вмешательства.
 
 Старый процесс PID 24592 и осиротевший PID 26188 остановлены вручную после воспроизведения защиты в тесте. Это не доказательство исправления: доказательство — timeout в новом runner, устранение shared-файлов и recovery журнала после обновления runtime.
 
@@ -25,4 +25,6 @@ Production-наблюдение 2026-11-30: процесс `project-agents-folde
 ## Проверка
 
 - `sh scripts/ai/test-guards.sh` — зелёный, включая `runtime обновлён из origin, замок снят`, `зависший mv остановлен timeout, причина записана`, `зависший прогон остановлен timeout (rc 124)`.
-- Production recovery — заполняется после переустановки триггеров и автоматического обновления runtime.
+- Триггер production: `Interval=PT1M`, `Duration=P3650D`; до переустановки `check-harness.py` красный ровно по двум отсутствующим duration.
+- Настройки production: `DisallowStartIfOnBatteries=False`, `StopIfGoingOnBatteries=False`; installer теперь создаёт их такими же.
+- Production recovery 2026-11-30 19:00 local: обе задачи `LastRunTime=19:00:18`, `LastTaskResult=0`, `NextRunTime=19:01:17`; `autopush.log` получил `16:00:23Z run: папок агентов найдено: 4`, `agents-folders/run.log` — `16:00:22Z run: заявок — create: 0, remove: 0`. Runtime содержит per-mode `.runner-exec-<mode>` и timeout; перед этим автопуш сам перемотал worktree к `5af1877` (`15:59` UTC).

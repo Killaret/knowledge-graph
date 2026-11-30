@@ -21,7 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **AUTOPUSH-3:** зависший `agent-folders` runner жил >3 часов в `.runner-exec.sh`; нужен внешний timeout всего прогона и production recovery | [`tasks/AUTOPUSH-3-runner-timeout.md`](tasks/AUTOPUSH-3-runner-timeout.md) | **в работе** — Devin: тест timeout зелёный, старый зависший процесс остановлен | 2026-11-30 |
+| **AUTOPUSH-3:** зависший `agent-folders` runner жил >3 часов в `.runner-exec.sh`; нужен внешний timeout всего прогона и production recovery | [`tasks/AUTOPUSH-3-runner-timeout.md`](tasks/AUTOPUSH-3-runner-timeout.md) | **на ревью** — DeepSeek: timeout/per-mode runtime зелёные в test-guards; триггеры `PT1M/P3650D`, battery-блокировка снята; production recovery 19:00 — обе задачи rc 0, heartbeat и run.log минутные | 2026-11-30 |
 | **WORKTREES-2:** карта каталогов и `session-claim` отстали от AUTOPUSH-2 — создание папки агента теперь через файл-заявку `.create`, а не ручной `git worktree add` | `docs/agents/WORKTREES.md`, `scripts/ai/session-claim.sh` | **на ревью** — DeepSeek: оба места приведены к заявке (`devin-<имя>.create` / `deepseek-<имя>.create`), ручной `worktree add` оставлен как «нужен сразу» | 2026-11-30 |
 
 ## На DeepSeek

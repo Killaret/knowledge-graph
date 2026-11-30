@@ -91,6 +91,10 @@ $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) `
     -RepetitionDuration (New-TimeSpan -Days 3650)
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive
 $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew
+# Agent sync must not stop when the owner unplugs the laptop. PS 5.1 exposes
+# these as settings properties rather than New-ScheduledTaskSettingsSet switches.
+$settings.DisallowStartIfOnBatteries = $false
+$settings.StopIfGoingOnBatteries = $false
 
 $action = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument ($autopushAction -replace '^wscript.exe ','')
 Register-ScheduledTask -TaskName $AutopushTaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
