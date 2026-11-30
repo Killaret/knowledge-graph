@@ -166,9 +166,23 @@ printf '# stale\n' > "$T5/runtime/autopush.sh"
 env -u GIT_DIR -u GIT_WORK_TREE KG_BASE_BRANCH=main KG_AUTOPUSH_REPO="$T5/main" \
     KG_AUTOPUSH_STATE_DIR="$T5/state" KG_AUTOPUSH_RUNTIME="$T5/runtime" KG_AGENT_DIRS="$T5/no-such-dir" \
     sh scripts/ai/autopush-runner.sh autopush >/dev/null 2>&1
-cmp -s "$T5/runtime/autopush.sh" scripts/ai/autopush.sh && [ ! -e "$T5/state/autopush-runner-autopush.lock" ] \
+cmp -s "$T5/runtime/autopush.sh" scripts/ai/autopush.sh && [ ! -e "$T5/state/autopush-runner-autopush.lock" ]  && [ -f "$T5/runtime/.runner-exec-autopush.sh" ] \
     && echo "ok   autopush-runner: runtime обновлён из origin, замок снят" \
     || { echo "FAIL autopush-runner не обновил runtime или оставил замок"; FAIL=1; }
+# Короткий предохранитель mv: зависшая замена runtime-файла не держит runner.
+mkdir -p "$T5/mvbin"
+printf '#!/bin/sh\ncase "$3" in *autopush.sh) sleep 10;; *) /usr/bin/mv "$@";; esac\n' > "$T5/mvbin/mv"
+chmod +x "$T5/mvbin/mv"
+printf '# stale-after-update\n' > "$T5/runtime/autopush.sh"
+START5=$(date +%s)
+env -u GIT_DIR -u GIT_WORK_TREE KG_BASE_BRANCH=main KG_AUTOPUSH_REPO="$T5/main" \
+    KG_AUTOPUSH_STATE_DIR="$T5/state" KG_AUTOPUSH_RUNTIME="$T5/runtime" KG_AGENT_DIRS="$T5/no-such-dir" \
+    KG_AUTOPUSH_MV_TIMEOUT=1 PATH="$T5/mvbin:$PATH" sh scripts/ai/autopush-runner.sh autopush >/dev/null 2>&1
+RCMV5=$?; ELMV5=$(( $(date +%s) - START5 ))
+grep -q "не смог заменить autopush.sh" "$T5/state/autopush.log" && [ "$ELMV5" -lt 8 ] \
+    && echo "ok   autopush-runner: зависший mv остановлен timeout, причина записана" \
+    || { echo "FAIL autopush-runner mv timeout rc=$RCMV5 elapsed=$ELMV5"; FAIL=1; }
+
 # Предохранитель runner: зависший целевой скрипт завершается timeout, прогон не живёт часами.
 printf '#!/bin/sh\nsleep 10\n' > "$T5/main/scripts/ai/autopush.sh"
 G -C "$T5/main" add scripts/ai/autopush.sh

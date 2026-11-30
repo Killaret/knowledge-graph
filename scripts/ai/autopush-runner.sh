@@ -28,7 +28,7 @@ mkdir -p "$RUNTIME" 2>/dev/null || exit 1
 # Runner может обновить сам autopush-runner.sh на диске, поэтому текущий прогон
 # продолжается из отдельной копии, которую следующий прогон сможет безопасно заменить.
 if [ "${KG_AUTOPUSH_RUNNER_COPY:-0}" != "1" ]; then
-    EXEC_COPY="$RUNTIME/.runner-exec.sh"
+    EXEC_COPY="$RUNTIME/.runner-exec-$MODE.sh"
     if cp "$0" "$EXEC_COPY" 2>/dev/null; then
         # Внешний предохранитель на весь прогон: зависший fetch/show/mv или целевой
         # скрипт не должен держать задачу планировщика часами. timeout возвращает
@@ -64,10 +64,22 @@ git -C "$OWNER_REPO" fetch -q origin 2>/dev/null || true
 
 for f in autopush.sh ff-agent-folders.sh heal-analyst-folder.sh agent-folders.sh run-hidden.vbs autopush-runner.sh; do
     if git -C "$OWNER_REPO" cat-file -e "origin/$BASE_BRANCH:scripts/ai/$f" 2>/dev/null; then
-        tmp="$RUNTIME/$f.tmp"
+        tmp="$RUNTIME/.$f.$MODE.$$.tmp"
         if git -C "$OWNER_REPO" show "origin/$BASE_BRANCH:scripts/ai/$f" > "$tmp" 2>/dev/null; then
-            mv "$tmp" "$RUNTIME/$f"
-            chmod +x "$RUNTIME/$f" 2>/dev/null || true
+            if [ -f "$RUNTIME/$f" ] && cmp -s "$tmp" "$RUNTIME/$f"; then
+                rm -f "$tmp"
+            elif
+                if command -v timeout >/dev/null 2>&1; then
+                    timeout --kill-after=2 "${KG_AUTOPUSH_MV_TIMEOUT:-10}" mv -f "$tmp" "$RUNTIME/$f" 2>/dev/null
+                else
+                    mv -f "$tmp" "$RUNTIME/$f" 2>/dev/null
+                fi
+            then
+                chmod +x "$RUNTIME/$f" 2>/dev/null || true
+            else
+                rm -f "$tmp"
+                rlog "runner: не смог заменить $f в runtime — используется прежняя копия"
+            fi
         else
             rm -f "$tmp"
             rlog "runner: не смог обновить $f из origin/$BASE_BRANCH — используется прежняя копия"
