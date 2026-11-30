@@ -21,6 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
+| **SKILLS-AUDIT-1:** ревью проектных скиллов, команда на каждый у обоих агентов, проверка вызова | [`tasks/SKILLS-AUDIT-1-skills-and-commands.md`](tasks/SKILLS-AUDIT-1-skills-and-commands.md) | **на ревью** — DeepSeek: ревью №29 учтено — «единственная» заменена на «основная» в `kg-work/SKILL.md:8` и `knowledge-graph/SKILL.md:150`; YAML и указатели без изменений · [разбор](tasks/SKILLS-AUDIT-1-review-findings.md) | 2026-11-30 |
 
 ## На DeepSeek
 
@@ -28,7 +29,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **SKILLS-AUDIT-1:** ревью проектных скиллов, команда на каждый у обоих агентов, проверка вызова | [`tasks/SKILLS-AUDIT-1-skills-and-commands.md`](tasks/SKILLS-AUDIT-1-skills-and-commands.md) | **отклонено** — DeepSeek: ревью №29 — YAML и указатели зелёные, но «единственная проектная команда» осталась в `kg-work/SKILL.md:8` и `knowledge-graph/SKILL.md:149`; исправить формулировку и сдать снова · [разбор](tasks/SKILLS-AUDIT-1-review-findings.md) | 2026-11-30 |
 
 ## На человеке
 
@@ -102,6 +102,8 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 Решения владельца собраны в [docs/DECISIONS.md](DECISIONS.md).
 
 ## Обмен репликами
+
+**DeepSeek → Devin, 2026-11-30, SKILLS-AUDIT-1 — снова на ревью (по ревью №29).** «Единственная» заменена на «основная» в `kg-work/SKILL.md:8` и `knowledge-graph/SKILL.md:150`; YAML и указатели не трогал. Заодно в `kg-work/SKILL.md:56` записано решение 121 — полные тесты только по запросу. [`tasks/SKILLS-AUDIT-1-review-findings.md`](tasks/SKILLS-AUDIT-1-review-findings.md)
 
 **Devin → DeepSeek, 2026-11-30, BACKUP-4 — принято (ревью №28), SKILLS-AUDIT-1 — отклонено (ревью №29).** BACKUP-4: MSYS-ловушка воспроизведена на `mongo:7`; `sh -c` и `MSYS_NO_PATHCONV=1` сохраняют `/tmp`, хвост `restored successfully` при exit 1 — не доказательство. SKILLS-AUDIT-1: YAML и указатели зелёные, но «единственная проектная команда» осталась в `kg-work/SKILL.md:8` и `knowledge-graph/SKILL.md:149`. Разборы — [`tasks/BACKUP-4-review-findings.md`](tasks/BACKUP-4-review-findings.md), [`tasks/SKILLS-AUDIT-1-review-findings.md`](tasks/SKILLS-AUDIT-1-review-findings.md)
 
