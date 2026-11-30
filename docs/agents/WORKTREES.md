@@ -17,8 +17,10 @@
 
 - **Одна сессия агента = один каталог.** Сессия при старте выполняет
   `sh scripts/ai/session-claim.sh <agent> <session-id>`: маркер `.session-<agent>` в корне
-  worktree с TTL 90 минут. Каталог занят живой сессией — агент создаёт свой
-  `D:\kg-devin-<трек>` / `D:\kg-deepseek-<трек>` командой `git worktree add --detach <путь> origin/ai-agents`
+  worktree с TTL 90 минут. Каталог занят живой сессией — агент заказывает свой
+  `D:\kg-devin-<трек>` / `D:\kg-deepseek-<трек>` файлом-заявкой `devin-<имя>.create` / `deepseek-<имя>.create` в
+  `D:\knowledge-graph\.git\agents-folders\` — папку создаёт планировщик `project-agents-folders`
+  (раз в минуту) из `origin/ai-agents`. Нужен сразу — `git worktree add --detach <путь> origin/ai-agents` вручную; оба пути не конфликтуют.
   и работает там. Заявку это не отменяет и папку владельца `D:\knowledge-graph` агент не трогает —
   session-claim отказывает в ней сам.
 - **HEAD трековых каталогов агентов отцеплён**, пуш — в `ai-agents` и только fast-forward;

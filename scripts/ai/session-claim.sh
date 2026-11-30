@@ -13,10 +13,11 @@
 # exit 0 — маркера нет, он старше TTL или тот же session-id: заявка поставлена/
 #          обновлена.
 # exit 1 — маркер моложе TTL и session-id другой: папку держит другая живая
-#          сессия. Агент не работает здесь: создаёт D:\kg-devin-<трек>
-#          (Devin) / D:\kg-deepseek-<трек> (DeepSeek) с detached HEAD от
-#          origin/$BASE_BRANCH — или по подтверждению владельца удаляет протухший
-#          .session-<agents>.
+#          сессия. Агент не работает здесь: заказывает D:\kg-devin-<трек>
+#          (Devin) / D:\kg-deepseek-<трек> (DeepSeek) файлом-заявкой
+#          <agent>-<имя>.create в .git/agents-folders/ — папку создаёт
+#          планировщик project-agents-folders из origin/$BASE_BRANCH, — или
+#          по подтверждению владельца удаляет протухший .session-<agents>.
 # release — снять заявку по окончании сессии (протухает сама за TTL).
 #
 # TTL 90 минут: покрывает паузу между вызовами work-entry; мёртвый маркер сам
