@@ -9,7 +9,7 @@ triggers:
 # Пора ли новая сессия
 
 Источники: решение 107 в [`docs/DECISIONS.md`](../../../docs/DECISIONS.md); `kg-work`, шаг 5 —
-[`.claude/commands/kg-work.md`](../../../.claude/commands/kg-work.md) и [`../kg-work/SKILL.md`](../kg-work/SKILL.md);
+[`.claude/commands/kg-work.md`](../kg-work/SKILL.md) и [`../kg-work/SKILL.md`](../kg-work/SKILL.md);
 карта каталогов — [`docs/agents/WORKTREES.md`](../../../docs/agents/WORKTREES.md).
 
 **Зачем.** Каждый ответ агента заново обрабатывает всю историю сессии. Поэтому длинная сессия дорожает

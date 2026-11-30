@@ -131,14 +131,13 @@ if (boardFile) {
     revision = "HEAD";
 } else {
     if (!noFetch) {
-        const before = git("rev-parse", `origin/${BRANCH}`);
         const ok = execFileSyncSafe("git", ["-C", repoRoot, "fetch", "origin", BRANCH]);
         const after = git("rev-parse", `origin/${BRANCH}`);
         if (!after) {
             console.error(`board-status: origin/${BRANCH} не существует — сводку построить не из чего`);
             process.exit(1);
         }
-        if (!ok && !before) fetchWarning = `fetch не удался, доска на ${after.slice(0, 7)}`;
+        if (!ok && after) fetchWarning = `fetch не удался, доска на ${after.slice(0, 7)}`;
     }
     revision = git("rev-parse", `origin/${BRANCH}`);
     if (!revision) {

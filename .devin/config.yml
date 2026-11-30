@@ -14,7 +14,7 @@ skills:
 
 rules:
   - Read .windsurfrules first
-  - Read docs/AI_HANDOFF.md and docs/AI_AGENT_PROTOCOL.md on every session start
+  - Run node scripts/testing/board-status.mjs . on every session start (board summary from origin/ai-agents); read docs/AI_AGENT_PROTOCOL.md
   - Always run relevant tests after code changes
   - Follow existing patterns in the codebase
 
@@ -22,5 +22,5 @@ hooks:
   on_start:
     - read .windsurfrules
     - read .devin/skills/knowledge-graph/SKILL.md
-    - read docs/AI_HANDOFF.md
+    - run node scripts/testing/board-status.mjs .
     - read docs/AI_AGENT_PROTOCOL.md

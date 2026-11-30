@@ -10,7 +10,9 @@
 //   держатель из раздела, не из статуса — backlog queue assertions
 //   поиск по архиве — любое слово      — archive assertions (all words required)
 
-import { spawnSync } from "node:child_process";
+import { spawnSync, execFileSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, copyFileSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import os from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -95,14 +97,33 @@ check("base: DEV-3 exactly at deadline, no mark", /DEV-3 — на ревью, 1 
     check("archive: all words required", miss.out.includes("ничего не найдено") && !miss.out.includes("принято"), miss.out);
 }
 
-// --- origin read (mutation: рабочая копия вместо origin) ---------------------
-// The script must read the board from origin/ai-agents even when the working
-// copy differs. Verified against this very repository: working copy board is
-// edited (uncommitted OVERLAY-1 row), origin board is behind it.
+// --- origin read: временный репозиторий, рабочая копия новее origin ---------
+// Сводка обязана показать доску из origin/ai-agents, а не рабочую копию (мутация 6),
+// и предупредить в первой строке, когда fetch не удался (блокер 1 ревью №22).
 {
-    const r = run([".", "--no-fetch"]);
-    check("origin: exit 0", r.code === 0, r.err);
-    check("origin: header names origin/ai-agents", r.out.includes("доска из origin/ai-agents @"), r.out.split("\n")[0]);
+    const tmp = mkdtempSync(join(os.tmpdir(), "kgs-"));
+    mkdirSync(join(tmp, "docs"), { recursive: true });
+    copyFileSync(join(fixtures, "base.md"), join(tmp, "docs", "AI_HANDOFF.md"));
+    const g = (args) => execFileSync("git", ["-C", tmp, ...args], { stdio: "pipe" });
+    g(["init", "-q"]);
+    g(["add", "-A"]);
+    g(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base"]);
+    g(["update-ref", "refs/remotes/origin/ai-agents", "HEAD"]);
+    // рабочая копия новее: первая строка держателя переименована — маркер на пути вывода
+    {
+        const wc = readFileSync(join(tmp, "docs", "AI_HANDOFF.md"), "utf8").replace("DEV-1", "ЗЗЗ-МАРКЕР");
+        writeFileSync(join(tmp, "docs", "AI_HANDOFF.md"), wc);
+    }
+    const r = run([tmp, "--no-fetch", "--today=2026-11-15"]);
+    check("origin-read: exit 0", r.code === 0, r.err);
+    check("origin-read: маркер рабочей копии не показан", !r.out.includes("ЗЗЗ-МАРКЕР"), r.out.slice(0, 400));
+    check("origin-read: строки origin показаны", r.out.includes("DEV-1"), r.out.slice(0, 400));
+    // fetch падает — предупреждение в первой строке, доска всё равно из последнего известного origin
+    g(["remote", "add", "origin", "file:///nonexistent/kg-repo"]);
+    const r2 = run([tmp, "--today=2026-11-15"]);
+    check("fetch-warning: exit 0", r2.code === 0, r2.err);
+    check("fetch-warning: первая строка предупреждает", r2.out.split("\n")[0].includes("fetch не удался"), r2.out.split("\n")[0]);
+    rmSync(tmp, { recursive: true, force: true });
 }
 
 if (failures) {
