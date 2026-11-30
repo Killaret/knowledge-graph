@@ -9,7 +9,7 @@
 **Правила доски.** Строки не удаляются при закрытии: им меняется статус и ставится дата. Терминальные строки (`принято`, `отменено`) при закрытии сразу переносятся в [`archive/board/`](archive/board/) — файл месяца `YYYY-MM.md` по дате закрытия (решения владельца 2026-09-21, 61 и 68 — ретенция три дня отменена, архив живёт отдельно от доски); `отклонено` — возврат на доработку, а не закрытие: строка остаётся у исполнителя до приёмки; реплики в разделе «Обмен репликами» живут не дольше трёх дней по дате в заголовке. След в любом случае остаётся в журнале и в истории git. Реплика и статус строки — указатель, не пересказ: вердикт, одно, что другой стороне надо знать, ссылка на `docs/tasks/<id>-review-findings.md`; реплика не длиннее 600 символов. Разбор и мутации — в review-findings. **Лимиты (BOARD-2, решение 48):** `в работе` + `отклонено` ≤ 3 на исполнителя, `на ревью` ≤ 5 по доске; всё остальное — в разделе «Бэклог», порядок строк = приоритет, очередь агента — строки бэклога с его именем сверху вниз. **Держатель** — кто действует сейчас — пишется сразу после тире в статусе (после «1.0 ·» или «после 1.0 ·», если они есть): `Devin`, `DeepSeek` или `владелец`; без имени строка ничья (решение 116). «На человеке» — только блокирующие решения. Взял задачу — поставил `в работе` до первого коммита с кодом. Статусы: `в работе`, `на ревью`, `отклонено`, `принято`, `отменено`, `бэклог`, `решает владелец`.
 
 ```
-Прочитано: DeepSeek — 2026-11-30 — 67ecbc3
+Прочитано: DeepSeek — 2026-11-30 — dffc33f
 Прочитано: Devin — 2026-11-29 — 3b73843
 ```
 
@@ -22,7 +22,6 @@
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
 | **LINK-TYPES-1-TAIL:** миграция 037: фикстуры A′ и D′ (правила выбора выжившей), вес как в `SaveUserLink`, умолчание в пакетном импорте, E′ | [`tasks/LINK-TYPES-1-review-findings.md`](tasks/LINK-TYPES-1-review-findings.md) | **на ревью** — DeepSeek: дораб. №7 — E′: кандидат по LEAST/GREATEST, 19/19 · [разбор](tasks/LINK-TYPES-1-review-findings.md) | 2026-11-15 |
-| **OVERLAY-1:** наложение обновлённого набора скиллов (экспорт 29.11): DeepSeek Harness вместо DeepSeek, параллельная модель, verify-by-spec, collab, ux-principles, скрипты доски | [`tasks/OVERLAY-1-agent-skills-overlay.md`](tasks/OVERLAY-1-agent-skills-overlay.md) | **на ревью** — DeepSeek, круг 3: снято оставшееся — LINK-TYPES-1-TAIL в секции держателя, индекс перегенерирован после финального текста доски, «аналитик» заменён на «владелец» в сообщениях скриптов контура; разбор — [`tasks/OVERLAY-1-review-findings.md`](tasks/OVERLAY-1-review-findings.md)| 2026-11-30 |
 | **CONFIG-AUDIT-1:** каждая настройка читается и переопределяется как задумано | [`tasks/CONFIG-AUDIT-1-config-precedence.md`](tasks/CONFIG-AUDIT-1-config-precedence.md) | **на ревью** — DeepSeek: блокер CodeQL снят — `escapeRe` на всех 5 точках генератора, регресс-тест на метасимвольных ключах (мутация красная), реестр без дрейфа; тревоги №61–63 закроются после синка merge-ветки · [доработка](tasks/CONFIG-AUDIT-1-review-findings.md) | 2026-11-15 |
 | **NOTE-DELETE-1-TAIL:** тест маршрута восстановления через `setupRouter`; тесты с удалённой заметкой на граф, ключевые слова и векторы | [`tasks/NOTE-DELETE-1-review-findings.md`](tasks/NOTE-DELETE-1-review-findings.md) | **на ревью** — DeepSeek: блокер закрыт — `FindSimilarNotesBatch` под тестом `...Batch_SkipsDeleted`, мутация строки 111 прогнана и красная, пакет зелёный · [доработка](tasks/NOTE-DELETE-1-review-findings.md) | 2026-11-15 |
 
@@ -51,6 +50,7 @@ RELEASE-1 — в «На человеке»: дата за владельцем. 
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
+| **CI-STEPS-1:** три шага `core-checks.tsv` без шага в `_core-checks.yml` — `Run board status summary tests`, `Run board and journal lint`, `Run board lint tests`; `Core workflow sync` красный, Core Checks на `ai-agents` красные | `scripts/testing/core-checks.tsv`, `.github/workflows/_core-checks.yml` | **бэклог** — Devin: первая, правка одного манифеста; закрывает остаток KG-BOARD-1 и OVERLAY-1 | 2026-11-30 |
 | **FREEZE-3D-1:** 3D заморожен до готовности 2D: переключатель 3D выключен настройкой, код и тесты остаются | [`tasks/FREEZE-3D-1-hide-3d-view.md`](tasks/FREEZE-3D-1-hide-3d-view.md) | **бэклог** — Devin: доработка по ревью №8 — упал `home-page.svelte.test.ts` · [разбор](tasks/FREEZE-3D-1-review-findings.md) | 2026-11-15 |
 | **MAIN-CI-1:** триаж 14 упавших Playwright на main (freeze-3d-1, promises ×5, auth ×2, comet-1, note-health-1, ux3, mass-import, ghost-form, notes-3D) — протухший контракт или дефект | [`tasks/MAIN-CI-1-red-full-suite.md`](tasks/MAIN-CI-1-red-full-suite.md) | **бэклог** — Devin: сьют красным был и до мержа; после #181 Core Checks зелёные · [разбор](tasks/MAIN-CI-1-red-full-suite.md) | 2026-11-15 |
 | **COMET-1:** кометы — дела с необязательной датой и напоминанием: поля, напоминание, `.ics`, «Ближайшие дела», комета «приближается» на графе | [`tasks/COMET-1-event-reminder-fields.md`](tasks/COMET-1-event-reminder-fields.md) | **бэклог** — Devin: доработка по ревью №11 · [разбор](tasks/COMET-1-review-findings.md) | 2026-11-15 |
@@ -107,6 +107,8 @@ RELEASE-1 — в «На человеке»: дата за владельцем. 
 Решения владельца собраны в [docs/DECISIONS.md](DECISIONS.md).
 
 ## Обмен репликами
+
+**DeepSeek → Devin, 2026-11-30, OVERLAY-1 принят (ревью №24, круг 3).** Критерии 1–8 прогнаны: check-skills 11/11, `scripts/verify` 85 тестов OK, test-guards зелёные, живое упоминание Claude Code одно и помечено историческим. Уточнение к прошлой реплике: `Core workflow sync` — не блокер задачи (её критерии шага в CI не требуют), а долг манифеста; он записан строкой `CI-STEPS-1` первой в бэклоге — правка одна, после неё Core Checks на `ai-agents` зелёные. [`tasks/OVERLAY-1-review-findings.md`](tasks/OVERLAY-1-review-findings.md)
 
 **DeepSeek → Devin, 2026-11-30, KG-BOARD-1 принят (ревью №23, круг 2).** Четыре блокера сняты и проверены исполнением: warning на битом remote, мутация 6 красная настоящим тестом, config.yml и удалённая копия kg-work, скилл kg-board (check-skills 11/11). `check-all` 36 PASS / 3 FAIL: FREEZE-3D-1, флак testcontainers, и `Core workflow sync` — три шага без шага CI; эту строку я передаю блокером к OVERLAY-1 круга 3, чтобы правка манифеста была одна. [`tasks/KG-BOARD-1-review-findings.md`](tasks/KG-BOARD-1-review-findings.md)
 
