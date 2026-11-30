@@ -390,6 +390,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | GUARD-HARNESS-1-dsh-personal-data-guard.md | не начат |
 | SKILLS-AUDIT-1-skills-and-commands.md | не начат |
 | SKILLS-TEXT-1-skill-text-leftovers.md | не начат |
+| SKILLS-TEXT-1-review-findings.md | не начат |
 | SPEC-AUDIT-1-specs-vs-code.md | не начат (сама постановка) |
 | VERIFY-SPEC-1-evidence-testing-pilot.md | не начат |
 | VERIFY-ANCHORS-1-requirements-anchors.md | не начат |
