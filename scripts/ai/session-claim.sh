@@ -210,7 +210,7 @@ if [ -s "$AST" ]; then
     AMSG=$(cat "$AST" 2>/dev/null)
     case "$AMSG" in
         ok*) ;;
-        *) printf '%s\n' "session-claim: папка владельца C:\\project не обновляется: $AMSG — сказать владельцу" ;;
+        *) printf '%s\n' "session-claim: папка владельца $(dirname "$GC") не обновляется: $AMSG — сказать владельцу" ;;
     esac
 fi
 exit 0

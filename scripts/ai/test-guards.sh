@@ -561,6 +561,22 @@ expect 1 "pre-commit: untracked-постановка — отказ" "$?"
 expect 0 "pre-commit: постановка застейджена этим коммитом — проходит" "$?"
 rm -rf "$T6"
 
+echo "== SKILLS-TEXT-1: текстовые инварианты =="
+
+# Ревью №35: падеж и жёсткий путь чужого проекта в session-claim не должны вернуться.
+if grep -qE 'владелецу|C:.*project' "$ROOT/scripts/ai/session-claim.sh"; then
+    echo "FAIL session-claim: вернулись «владелецу» или жёсткий путь C:\project"; FAIL=1
+else
+    echo "ok   session-claim: нет «владелецу» и жёсткого пути C:\project"
+fi
+
+# Ревью №35: kg-backup не должен снова привязывать сторожа к Claude Code/PreToolUse.
+if grep -qE 'Claude Code|PreToolUse' "$ROOT/.devin/skills/kg-backup/SKILL.md"; then
+    echo "FAIL kg-backup: вернулась привязка сторожа к Claude Code/PreToolUse"; FAIL=1
+else
+    echo "ok   kg-backup: сторожа назван без Claude Code/PreToolUse"
+fi
+
 echo
 [ "$FAIL" = 0 ] && echo "Все проверки прошли." || echo "Есть упавшие проверки."
 exit "$FAIL"
