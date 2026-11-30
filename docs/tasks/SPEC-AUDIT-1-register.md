@@ -376,6 +376,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | OVERLAY-1-agent-skills-overlay.md | не начат |
 | OVERLAY-1-review-findings.md | не начат |
 | SKILLS-AUDIT-1-review-findings.md | не начат |
+| KG-WORK-121-review-findings.md | не начат |
 | KG-WORK-REVIEW-1-review-findings.md | не начат |
 | LICENSE-1-repository-license.md | не начат |
 | PROJECT-SKILLS-1-review-findings.md | не начат |
