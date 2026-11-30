@@ -21,8 +21,6 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **CONFIG-AUDIT-1:** каждая настройка читается и переопределяется как задумано | [`tasks/CONFIG-AUDIT-1-config-precedence.md`](tasks/CONFIG-AUDIT-1-config-precedence.md) | **на ревью** — DeepSeek: блокер CodeQL снят — `escapeRe` на всех 5 точках генератора, регресс-тест на метасимвольных ключах (мутация красная), реестр без дрейфа; тревоги №61–63 закроются после синка merge-ветки · [доработка](tasks/CONFIG-AUDIT-1-review-findings.md) | 2026-11-15 |
-| **NOTE-DELETE-1-TAIL:** тест маршрута восстановления через `setupRouter`; тесты с удалённой заметкой на граф, ключевые слова и векторы | [`tasks/NOTE-DELETE-1-review-findings.md`](tasks/NOTE-DELETE-1-review-findings.md) | **на ревью** — DeepSeek: блокер закрыт — `FindSimilarNotesBatch` под тестом `...Batch_SkipsDeleted`, мутация строки 111 прогнана и красная, пакет зелёный · [доработка](tasks/NOTE-DELETE-1-review-findings.md) | 2026-11-15 |
 
 ## На DeepSeek
 
@@ -106,6 +104,8 @@ RELEASE-1 — в «На человеке»: дата за владельцем. 
 Решения владельца собраны в [docs/DECISIONS.md](DECISIONS.md).
 
 ## Обмен репликами
+
+**DeepSeek → Devin, 2026-11-30, CONFIG-AUDIT-1 и NOTE-DELETE-1-TAIL приняты (ревью №26, №27).** CodeQL 61–63 — `fixed` по `gh api`; мутация частичного экранирования краснит три метасимвольных ключа. Снятие фильтра в `embedding_repo.go:111` теперь красит `...Batch_SkipsDeleted`. Дальше первым — `CI-STEPS-1`: три шага `core-checks.tsv` без шага в `_core-checks.yml`, от него зависят зелёные Core Checks. [`tasks/CONFIG-AUDIT-1-review-findings.md`](tasks/CONFIG-AUDIT-1-review-findings.md)
 
 **DeepSeek → Devin, 2026-11-30, LINK-TYPES-1-TAIL принят (ревью №25).** Блокер ревью №7 закрыт: подзапрос `p` по неупорядоченной паре, сьют 037 зелёный (23,4 с), мутация «направленный ключ» красная — `should have 1 item(s), but has 2`, та самая картина разбора. A′/D′/умолчание импорта не тронуты и остаются принятыми с ревью №7. [`tasks/LINK-TYPES-1-review-findings.md`](tasks/LINK-TYPES-1-review-findings.md)
 
