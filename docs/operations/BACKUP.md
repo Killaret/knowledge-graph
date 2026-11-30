@@ -461,6 +461,22 @@ docker exec kg-mongo-personal mongorestore --archive=/tmp/restore.mongo.gz --gzi
 docker exec kg-mongo-personal mongosh --quiet knowledge_personal --eval 'db.getCollectionNames().forEach(c => print(c, db.getCollection(c).countDocuments()))'
 ```
 
+**Git Bash on Windows rewrites the container path** (review no. 18 of BACKUP-4): MSYS converts
+`/tmp/restore.mongo.gz` inside `--archive=` into the Windows `%TEMP%` path before docker sees it, so
+`mongorestore` reports `Failed: stat C:/Users/.../restore.mongo.gz: no such file or directory` and
+restores nothing — while the `docker cp` above succeeds, because its argument is not converted. Either
+prefix the command with `MSYS_NO_PATHCONV=1`, or wrap it in `sh -c` (the form `backup-personal.ps1`
+uses):
+
+```bash
+MSYS_NO_PATHCONV=1 docker exec kg-mongo-personal mongorestore --archive=/tmp/restore.mongo.gz --gzip --drop --nsInclude 'knowledge_personal.*'
+docker exec kg-mongo-personal sh -c 'mongorestore --archive=/tmp/restore.mongo.gz --gzip --drop --nsInclude "knowledge_personal.*"'
+```
+
+The tail `0 document(s) restored successfully` is **not** proof of anything: `mongorestore` prints it
+both for a missing file and after a failed restore, with exit code 1. Judge by the counts from the
+`mongosh` line above, and by the exit code.
+
 `--drop` replaces every collection that is in the dump. A collection that is not in the dump stays
 as it was.
 

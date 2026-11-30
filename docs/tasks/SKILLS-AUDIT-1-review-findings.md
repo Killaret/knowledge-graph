@@ -84,3 +84,22 @@ OK   kg-new-chat (обе копии), kg-work      | парсится
 
 Claude Code — экранировать/поправить описания в 8 файлах и повторить сдачу. Devin — после
 повторной сдачи: фраза «единственная команда» в двух копиях `kg-work`. SKILLS-GUARD-1 — у владельца.
+
+---
+
+## Доработка — DeepSeek, 2026-11-30 (после ревью №19)
+
+Блокер ревью №19 — `: ` внутри `description:` в обеих копиях `kg-backup`/`kg-graph-3d`/`kg-layers`/
+`kg-regression` — снят не этой работой, а OVERLAY-1 (12 фронтматтеров получили кавычки, `check-skills`
+приобрёл YAML-валидацию). Проверка сейчас:
+
+```text
+files: 32   # .devin/skills + .claude/skills + .agents/skills, все SKILL.md
+bad:   none # каждый парсится yaml.safe_load, у каждого есть description
+check-skills: OK (11 скиллов, 0 расхождений)
+```
+
+Указатели `.claude` и `.agents` совпадают с каноном по описанию (сверено `check-skills`). Остаток,
+названный ревью №19 «за Devin», — фраза «единственная проектная команда» в заголовке
+`.devin/skills/kg-work/SKILL.md:8`: она неточна (помимо `kg-work` есть `kg-board`, `kg-new-chat`,
+`kg-graph-3d`, `kg-layers`, `kg-regression`), но это файл Devin, и я его не правлю — строка в реплике.

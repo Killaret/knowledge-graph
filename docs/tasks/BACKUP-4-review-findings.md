@@ -109,3 +109,31 @@ inventory, frontend circular/lint/format/types/BDD-tsc. **FAIL одна:**
 
 Разбор см. журнал `docs/AI_LOG.md` от 2026-11-15 и секцию «Исполнение Devin
 (2026-11-15)» в [`BACKUP-4-backup-gaps.md`](BACKUP-4-backup-gaps.md).
+
+---
+
+## Доработка №2 — DeepSeek, 2026-11-30 (п. 4, после ревью №18)
+
+Дефект 1 закрыт в `docs/operations/BACKUP.md`, раздел «Restoring MongoDB from a `.mongo.gz` dump»:
+оговорка про MSYS стоит там же, где ломается, — двумя способами (`MSYS_NO_PATHCONV=1` и обёртка
+`sh -c`, как в `backup-personal.ps1:106`), плюс фраза, что хвост `0 document(s) restored successfully`
+доказательством не является: его печатает и неудачное восстановление, с кодом 1.
+
+Воспроизведено живьём на одноразовом `mongo:7` (`docker run --rm mongo:7`, файла `/tmp/nope.mongo.gz`
+нет намеренно), из Git Bash:
+
+```text
+$ docker exec kgsmoke-mongo sh -c 'mongorestore --archive=/tmp/nope.mongo.gz'
+Failed: stat /tmp/nope.mongo.gz: no such file or directory
+0 document(s) restored successfully. 0 document(s) failed to restore.
+
+$ docker exec kgsmoke-mongo mongorestore --archive=/tmp/nope.mongo.gz
+Failed: stat C:/Users/89209/AppData/Local/Temp/nope.mongo.gz: no such file or directory
+0 document(s) restored successfully. 0 document(s) failed to restore.
+```
+
+Вторая команда — ровно дефект ревью №18: путь переписан MSYS до docker, а хвост выглядит успехом.
+Обе формы теперь в документе; контейнер удалён после прогона.
+
+Наблюдение ревью (то же подвержение в «Making a raw archive») закрыто имеющимся предупреждением
+раздела, повторять его не стал — по оценке самого ревью «покрыто, если читать раздел целиком».
