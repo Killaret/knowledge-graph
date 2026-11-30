@@ -21,7 +21,6 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **CI-STEPS-1:** три шага `core-checks.tsv` без шага в `_core-checks.yml` — `Run board status summary tests`, `Run board and journal lint`, `Run board lint tests`; `Core workflow sync` красный, Core Checks на `ai-agents` красные | `scripts/testing/core-checks.tsv`, `.github/workflows/_core-checks.yml` | **на ревью** — DeepSeek: три недостающих шага добавлены в `_core-checks.yml`; sync 40/40, мутация удаления шага красная, YAML валиден | 2026-11-30 |
 
 ## На DeepSeek
 

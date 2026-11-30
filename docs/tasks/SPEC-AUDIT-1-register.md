@@ -291,6 +291,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | CI-3-local-check-runner.md | не начат |
 | CI-3-review-findings.md | не начат |
 | CI-MAIN-1-review-findings.md | не начат |
+| CI-STEPS-1-review-findings.md | не начат |
 | CLEAN-1-docker-cleanup-honesty.md | не начат |
 | CLEAN-1-review-findings.md | не начат |
 | CLEAN-2-ps1-encoding-and-backup-gate.md | не начат |
