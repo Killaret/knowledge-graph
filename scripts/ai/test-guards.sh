@@ -169,6 +169,19 @@ env -u GIT_DIR -u GIT_WORK_TREE KG_BASE_BRANCH=main KG_AUTOPUSH_REPO="$T5/main" 
 cmp -s "$T5/runtime/autopush.sh" scripts/ai/autopush.sh && [ ! -e "$T5/state/autopush-runner-autopush.lock" ] \
     && echo "ok   autopush-runner: runtime обновлён из origin, замок снят" \
     || { echo "FAIL autopush-runner не обновил runtime или оставил замок"; FAIL=1; }
+# Предохранитель runner: зависший целевой скрипт завершается timeout, прогон не живёт часами.
+printf '#!/bin/sh\nsleep 10\n' > "$T5/main/scripts/ai/autopush.sh"
+G -C "$T5/main" add scripts/ai/autopush.sh
+G -C "$T5/main" -c user.name=t -c user.email=t@t commit -qm hanging-autopush --no-verify
+G -C "$T5/main" push -q origin main
+START5=$(date +%s)
+env -u GIT_DIR -u GIT_WORK_TREE KG_BASE_BRANCH=main KG_AUTOPUSH_REPO="$T5/main" \
+    KG_AUTOPUSH_STATE_DIR="$T5/state" KG_AUTOPUSH_RUNTIME="$T5/runtime" KG_AGENT_DIRS="$T5/no-such-dir" \
+    KG_AUTOPUSH_TIMEOUT=1 sh scripts/ai/autopush-runner.sh autopush >/dev/null 2>&1
+RC5=$?; EL5=$(( $(date +%s) - START5 ))
+[ "$RC5" = 124 ] && [ "$EL5" -lt 8 ] \
+    && echo "ok   autopush-runner: зависший прогон остановлен timeout (rc 124)" \
+    || { echo "FAIL autopush-runner timeout rc=$RC5 elapsed=$EL5"; FAIL=1; }
 WROOT5=$(cd "$T5" && pwd -W 2>/dev/null || echo "$T5")
 mkdir -p "$T5/root" "$T5/requests"
 touch "$T5/requests/deepseek-demo.create"

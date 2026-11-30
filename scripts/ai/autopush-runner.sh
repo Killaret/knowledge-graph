@@ -30,6 +30,18 @@ mkdir -p "$RUNTIME" 2>/dev/null || exit 1
 if [ "${KG_AUTOPUSH_RUNNER_COPY:-0}" != "1" ]; then
     EXEC_COPY="$RUNTIME/.runner-exec.sh"
     if cp "$0" "$EXEC_COPY" 2>/dev/null; then
+        # Внешний предохранитель на весь прогон: зависший fetch/show/mv или целевой
+        # скрипт не должен держать задачу планировщика часами. timeout возвращает
+        # 124; следующий минутный запуск сможет повторить работу.
+        RUN_TIMEOUT="${KG_AUTOPUSH_TIMEOUT:-180}"
+        if command -v timeout >/dev/null 2>&1; then
+            KG_AUTOPUSH_RUNNER_COPY=1 timeout --kill-after=5 "$RUN_TIMEOUT" sh "$EXEC_COPY" "$MODE" "$BASE_BRANCH" "$@"
+            rc=$?
+            if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+                rlog "runner: прогон $MODE превысил ${RUN_TIMEOUT}s и остановлен (rc=$rc)"
+            fi
+            exit "$rc"
+        fi
         KG_AUTOPUSH_RUNNER_COPY=1 exec sh "$EXEC_COPY" "$MODE" "$BASE_BRANCH" "$@"
     fi
 fi

@@ -21,6 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
+| **AUTOPUSH-3:** зависший `agent-folders` runner жил >3 часов в `.runner-exec.sh`; нужен внешний timeout всего прогона и production recovery | [`tasks/AUTOPUSH-3-runner-timeout.md`](tasks/AUTOPUSH-3-runner-timeout.md) | **в работе** — Devin: тест timeout зелёный, старый зависший процесс остановлен | 2026-11-30 |
 
 ## На DeepSeek
 
