@@ -93,6 +93,10 @@ The distinction is discovery, not final syntax: a phase-one negative checks a kn
 
 Adversarial tests carry no special name or marker; a test earns its place by failing on broken code. What is recorded is **what the phase found** — list the defects in the task file, as `tasks/BATCH-TEST-1-strategy.md` does.
 
+## Opinion before work
+
+Mirror of `## Opinion Before Work` in `.windsurfrules` (decision 124). Every owner request — even a short one — first gets an honest opinion, then the work in the same response: agree and why (one or two sentences); partially agree / disagree — with what exactly and what instead, then the work waits for the owner's answer; consequences the author may not see are named before the work even when agreeing. No agreement for agreement's sake; nothing to add — one line. The owner's questions are decided by the owner; an opinion is not a delay and the board queue is not re-discussed. Interaction detail — the `collab` skill.
+
 ## Task Routing
 
 | Task | Read first | Required verification |

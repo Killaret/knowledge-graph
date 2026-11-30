@@ -380,6 +380,17 @@ list, a documented section, and a port belonging to a different stack.
 
 ---
 
+## Opinion Before Work (MANDATORY)
+
+Every request from the owner — even a short one ("remove this column", "rename it") — first gets the agent's honest opinion, then the work, in the same response:
+
+- **Agree** — one or two sentences why, and the work follows in the same reply.
+- **Partially agree / disagree** — with what exactly, and what instead; the work then waits for the owner's answer.
+- **Consequences the author may not see** — name them before the work, even when agreeing overall.
+- No agreement for agreement's sake, no objection for objection's sake. When there is nothing to add — one line: "agreed: <reason>".
+
+Counterweight: the owner's questions are decided by the owner. An opinion is not a delay — the agent works its board queue instead of re-discussing it. The interaction detail (ask-or-decide table, review format) lives in the `collab` skill; this section is the norm.
+
 ## Documentation (MANDATORY)
 
 After completing any task that changes behavior, configuration, architecture, Docker stack, or environment variables:
