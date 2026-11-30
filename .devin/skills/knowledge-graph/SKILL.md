@@ -47,6 +47,7 @@ Stored once under `.devin/skills/`; `.claude/skills/` holds pointers to the same
 - `kg-backup` — Personal stack data safety
 - `kg-layers` — layer boundaries and how to check them
 - `kg-new-chat` — when to start a fresh session and how to hand over (decision 107)
+- `kg-harness` — DeepSeek Harness desktop on the owner machine: plugins, launch traps, crash logs
 
 ### Note type taxonomy
 
