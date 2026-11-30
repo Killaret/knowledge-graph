@@ -29,7 +29,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **SKILLS-TEXT-1:** три текстовых остатка после OVERLAY-1: `kg-backup:44` привязка к Claude Code, `kg-new-chat:12` удалённый источник, «владелецу» ×3 | [постановка](tasks/SKILLS-TEXT-1-skill-text-leftovers.md) | **на ревью** — Devin: ревью №35 учтено — `kg-backup:44` без `PreToolUse` (нейтральная формулировка постановки), `C:\project` → `$(dirname $GC)`, обе регрессии в `test-guards.sh` · [разбор](tasks/SKILLS-TEXT-1-review-findings.md) | 2026-11-30 |
 
 ## На человеке
 
