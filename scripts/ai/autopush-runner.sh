@@ -36,7 +36,7 @@ fi
 
 # Не даём двум прогонам планировщика наложиться: mkdir атомарен. Замок старше
 # 15 минут считается зависшим (прогон убили на середине) и снимается.
-LOCKDIR="$STATE_DIR/autopush-runner.lock"
+LOCKDIR="$STATE_DIR/autopush-runner-$MODE.lock"
 if ! mkdir "$LOCKDIR" 2>/dev/null; then
     mt=$(stat -c %Y "$LOCKDIR" 2>/dev/null || echo 0)
     if [ $(( $(date +%s) - mt )) -gt 900 ]; then

@@ -61,8 +61,12 @@
 - Первый вариант installer с русскими строками не прошёл даже парсер Windows PowerShell 5.1 из-за
   UTF-8 без BOM; регрессия закрыта ASCII-only файлом и успешным `-NoRegister`.
 
-Финальная проверка боевых задач планировщика выполняется после пуша этой работы: runner намеренно
-обновляет runtime из `origin/ai-agents`, поэтому до пуша он вернул бы старую версию скриптов.
+Боевая проверка после пуша `e1289dd`: обе задачи созданы, `schtasks` показывает действие на
+`.gitutopush-runtimeun-hidden.vbs` и `autopush-runner.sh`; первый прогон `kg-autopush` завершился
+с `Last Result: 0`, heartbeat `2026-11-30T10:39:05Z` появился в `D:\knowledge-graph\.gitutopush.log`,
+а `knowledge-graph-review`, `knowledge-graph-review-smart` и `kg-deepseek-board` были перемотаны до
+`e1289dd` автоматически. В том же прогоне найден и исправлен дефект конкуренции: общий замок runner
+мог подавлять одновременно запущенный `agent-folders`; замок стал per-mode (`autopush-runner-<mode>.lock`).
 
 ## Критерии приёмки
 

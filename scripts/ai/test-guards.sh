@@ -166,7 +166,7 @@ printf '# stale\n' > "$T5/runtime/autopush.sh"
 env -u GIT_DIR -u GIT_WORK_TREE KG_BASE_BRANCH=main KG_AUTOPUSH_REPO="$T5/main" \
     KG_AUTOPUSH_STATE_DIR="$T5/state" KG_AUTOPUSH_RUNTIME="$T5/runtime" KG_AGENT_DIRS="$T5/no-such-dir" \
     sh scripts/ai/autopush-runner.sh autopush >/dev/null 2>&1
-cmp -s "$T5/runtime/autopush.sh" scripts/ai/autopush.sh && [ ! -e "$T5/state/autopush-runner.lock" ] \
+cmp -s "$T5/runtime/autopush.sh" scripts/ai/autopush.sh && [ ! -e "$T5/state/autopush-runner-autopush.lock" ] \
     && echo "ok   autopush-runner: runtime обновлён из origin, замок снят" \
     || { echo "FAIL autopush-runner не обновил runtime или оставил замок"; FAIL=1; }
 WROOT5=$(cd "$T5" && pwd -W 2>/dev/null || echo "$T5")

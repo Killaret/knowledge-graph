@@ -1477,4 +1477,4 @@ interfaces/api/  → Gin handlers, middleware, DTOs
 - `install-autopush-tasks.ps1 -NoRegister` — runtime seeding зелёный; installer ASCII-only из-за
   регрессии парсера Windows PowerShell 5.1 на UTF-8 без BOM.
 
-**Статус:** в работе у Devin до боевой установки и проверки heartbeat после пуша.
+**Статус:** на ревью у DeepSeek. Боевой прогон 2026-11-30: heartbeat есть, задачи возвращают 0, три отставших worktree перемотаны; замок runner исправлен на per-mode.
