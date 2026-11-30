@@ -292,7 +292,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | CI-3-local-check-runner.md | не начат |
 | CI-3-review-findings.md | не начат |
 | CI-MAIN-1-review-findings.md | не начат |
-| CI-STEPS-1-review-findings.md | не начат |
+| CI-STEPS-1-review-findings.md | разобран — хвостов нет |
 | CLEAN-1-docker-cleanup-honesty.md | не начат |
 | CLEAN-1-review-findings.md | не начат |
 | CLEAN-2-ps1-encoding-and-backup-gate.md | не начат |
@@ -387,6 +387,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | RULES-IMPORT-1-external-skill-set.md | не начат |
 | RELEASE-TEST-1-manual-run-1.0.md | не начат |
 | SKILLS-AUDIT-1-skills-and-commands.md | не начат |
+| SKILLS-TEXT-1-skill-text-leftovers.md | не начат |
 | SPEC-AUDIT-1-specs-vs-code.md | не начат (сама постановка) |
 | VERIFY-SPEC-1-evidence-testing-pilot.md | не начат |
 | VERIFY-ANCHORS-1-requirements-anchors.md | не начат |

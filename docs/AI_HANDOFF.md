@@ -44,6 +44,7 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
+| **SKILLS-TEXT-1:** три текстовых остатка после OVERLAY-1: `kg-backup:44` «у Claude Code хук», `kg-new-chat:12` удалённый источник, «владелецу» ×3 | [постановка](tasks/SKILLS-TEXT-1-skill-text-leftovers.md) | **бэклог** — Devin: первая по итогам ревью скиллов | 2026-11-30 |
 | **FREEZE-3D-1:** 3D заморожен до готовности 2D: переключатель 3D выключен настройкой, код и тесты остаются | [`tasks/FREEZE-3D-1-hide-3d-view.md`](tasks/FREEZE-3D-1-hide-3d-view.md) | **бэклог** — Devin: доработка по ревью №8 — упал `home-page.svelte.test.ts` · [разбор](tasks/FREEZE-3D-1-review-findings.md) | 2026-11-15 |
 | **MAIN-CI-1:** триаж 14 упавших Playwright на main (freeze-3d-1, promises ×5, auth ×2, comet-1, note-health-1, ux3, mass-import, ghost-form, notes-3D) — протухший контракт или дефект | [`tasks/MAIN-CI-1-red-full-suite.md`](tasks/MAIN-CI-1-red-full-suite.md) | **бэклог** — Devin: сьют красным был и до мержа; после #181 Core Checks зелёные · [разбор](tasks/MAIN-CI-1-red-full-suite.md) | 2026-11-15 |
 | **COMET-1:** кометы — дела с необязательной датой и напоминанием: поля, напоминание, `.ics`, «Ближайшие дела», комета «приближается» на графе | [`tasks/COMET-1-event-reminder-fields.md`](tasks/COMET-1-event-reminder-fields.md) | **бэклог** — Devin: доработка по ревью №11 · [разбор](tasks/COMET-1-review-findings.md) | 2026-11-15 |
