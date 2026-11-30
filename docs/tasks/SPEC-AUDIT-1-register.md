@@ -279,7 +279,8 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | AUTO-1-push-and-trigger.md | не начат |
 | KG-WORK-121-review-findings.md | разобран — хвостов нет |
 | AUTOPUSH-2-ai-agents-runtime.md | не начат |
-| AUTOPUSH-3-runner-timeout.md | не начат |
+| AUTOPUSH-3-review-findings.md | разобран — хвостов нет |
+| AUTOPUSH-3-runner-timeout.md | разобран — хвостов нет |
 | AUTOPUSH-2-review-findings.md | разобран — хвостов нет |
 | BACKUP-1-cloud-backup-setup.md | не начат |
 | BACKUP-2-backup-location-single-source.md | не начат |
