@@ -82,10 +82,20 @@ if (($vbsWin -match '\s') -or ($runnerMsys -match '\s')) {
 $autopushAction = "wscript.exe //B //Nologo $vbsWin $runnerMsys autopush $BaseBranch"
 $foldersAction = "wscript.exe //B //Nologo $vbsWin $runnerMsys agent-folders $BaseBranch"
 
-schtasks /Create /TN $AutopushTaskName /SC MINUTE /MO 1 /TR $autopushAction /F | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "Failed to create task $AutopushTaskName" }
-schtasks /Create /TN $FoldersTaskName /SC MINUTE /MO 1 /TR $foldersAction /F | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "Failed to create task $FoldersTaskName" }
+# schtasks /SC MINUTE creates a repetition without an explicit Duration; on this
+# machine the window closed after several hours and the task stayed Ready but never
+# ran again. Register an explicit long duration instead. 3650 days is the practical
+# "until uninstalled" value supported by Windows PowerShell 5.1.
+$trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) `
+    -RepetitionInterval (New-TimeSpan -Minutes 1) `
+    -RepetitionDuration (New-TimeSpan -Days 3650)
+$principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive
+$settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew
+
+$action = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument ($autopushAction -replace '^wscript.exe ','')
+Register-ScheduledTask -TaskName $AutopushTaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+$action = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument ($foldersAction -replace '^wscript.exe ','')
+Register-ScheduledTask -TaskName $FoldersTaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
 
 Write-Output "runtime seeded: $runtime"
 Write-Output "installed: $AutopushTaskName (every minute)"

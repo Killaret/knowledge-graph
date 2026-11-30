@@ -81,6 +81,13 @@ else:
     for task in ["kg-autopush", "project-agents-folders"]:
         r = subprocess.run(["schtasks", "/Query", "/TN", task], capture_output=True, text=True)
         check(r.returncode == 0, f"задача планировщика {task}")
+        ps = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", f"(Get-ScheduledTask -TaskName '{task}').Triggers[0].Repetition.Duration"],
+            capture_output=True,
+            text=True,
+        )
+        duration = ps.stdout.strip() if ps.returncode == 0 else ""
+        check(duration not in {"", "P0D"}, f"задача планировщика {task} → явный repetition duration")
 
 print()
 if fails:
