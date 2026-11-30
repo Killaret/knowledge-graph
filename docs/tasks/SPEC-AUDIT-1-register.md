@@ -392,6 +392,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | SKILLS-TEXT-1-skill-text-leftovers.md | не начат |
 | SKILLS-TEXT-1-review-findings.md | не начат |
 | SPEC-AUDIT-1-specs-vs-code.md | не начат (сама постановка) |
+| WORKTREES-2-review-findings.md | не начат |
 | VERIFY-SPEC-1-evidence-testing-pilot.md | не начат |
 | VERIFY-ANCHORS-1-requirements-anchors.md | не начат |
 | SPEC-AUDIT-1-review-findings.md | не начат (разбор этой задачи) |
