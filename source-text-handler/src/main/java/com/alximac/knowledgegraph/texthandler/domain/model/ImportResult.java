@@ -34,7 +34,7 @@ public record ImportResult(
 
 
         noteIds = List.copyOf(noteIds);
-        links = List.of();
+        links = List.copyOf(links);
         errors = List.copyOf(errors);
     }
 

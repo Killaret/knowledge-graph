@@ -8,7 +8,9 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import org.junit.jupiter.api.*;
+
 import java.util.Map;
+
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static org.assertj.core.api.Assertions.*;
 
@@ -34,12 +36,12 @@ class NoteCreatorHttpClientTest {
     @BeforeEach
     void setUp() {
         objectMapper = JsonMapper.builder().build();
-        String baseUrl = "http://localhost:" + wireMockServer.port();
-        // Создаём клиент без Retry/CB – мы тестируем именно его голую логику
+        String baseUrl = "http://localhost:" + wireMockServer.port() + "/api/v1";
+        // клиент без Retry/CB – мы тестим его голую логику
         client = new NoteCreatorHttpClient(
-                java.net.http.HttpClient.newHttpClient(),
-                objectMapper,
-                baseUrl
+            java.net.http.HttpClient.newHttpClient(),
+            objectMapper,
+            baseUrl
         );
         wireMockServer.resetAll();
     }
@@ -48,11 +50,11 @@ class NoteCreatorHttpClientTest {
     @DisplayName("Must create note successfully when backend returns 200")
     void mustCreateNoteSuccessfully() throws Exception {
         // Готовим WireMock: POST /notes возвращает 200 с телом {"id":"note-123"}
-        wireMockServer.stubFor(post(urlEqualTo("/notes"))
-                .willReturn(aResponse()
-                        .withStatus(200)
-                        .withHeader("Content-Type", "application/json")
-                        .withBody("{\"data\":{\"id\":\"note-123\"},\"message\":\"ok\"}")));
+        wireMockServer.stubFor(post(urlEqualTo("/api/v1/notes"))
+            .willReturn(aResponse()
+                .withStatus(200)
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"data\":{\"id\":\"note-123\"},\"message\":\"ok\"}")));
 
         DocumentChunk chunk = new DocumentChunk("test text", 0, Map.of(), null, null);
         String noteId = client.createNote(chunk, "jwt-token");
@@ -63,64 +65,91 @@ class NoteCreatorHttpClientTest {
     @Test
     @DisplayName("Must throw RemoteServiceException when backend returns 500")
     void mustThrowExceptionOn500() {
-        wireMockServer.stubFor(post(urlEqualTo("/notes"))
-                .willReturn(aResponse().withStatus(500)));
+        wireMockServer.stubFor(post(urlEqualTo("/api/v1/notes"))
+            .willReturn(aResponse().withStatus(500)));
 
         DocumentChunk chunk = new DocumentChunk("test", 0, Map.of(), null, null);
         assertThatThrownBy(() -> client.createNote(chunk, "jwt-token"))
-                .isInstanceOf(RemoteServiceException.class)
-                .hasMessageContaining("HTTP 500");
+            .isInstanceOf(RemoteServiceException.class)
+            .hasMessageContaining("HTTP 500");
     }
 
     @Test
     @DisplayName("Must send correct JSON in request body")
     void mustSendCorrectJson() throws Exception {
-        wireMockServer.stubFor(post(urlEqualTo("/notes"))
-                .willReturn(aResponse()
-                        .withStatus(200)
-                        .withHeader("Content-Type", "application/json")
-                        .withBody("{\"data\":{\"id\":\"note-123\"},\"message\":\"ok\"}")));
+        wireMockServer.stubFor(post(urlEqualTo("/api/v1/notes"))
+            .willReturn(aResponse()
+                .withStatus(200)
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"data\":{\"id\":\"note-123\"},\"message\":\"ok\"}")));
 
         DocumentChunk chunk = new DocumentChunk("hello world", 2, Map.of("key", "value"), null, null);
         client.createNote(chunk, "jwt-token");
 
-        wireMockServer.verify(postRequestedFor(urlEqualTo("/notes"))
-                .withRequestBody(containing("\"title\""))
-                .withRequestBody(containing("\"content\":\"hello world\""))
-                .withRequestBody(containing("\"metadata\":{\"key\":\"value\"}")));
+        wireMockServer.verify(postRequestedFor(urlEqualTo("/api/v1/notes"))
+            .withRequestBody(containing("\"title\""))
+            .withRequestBody(containing("\"content\":\"hello world\""))
+            .withRequestBody(containing("\"metadata\":{\"key\":\"value\"}")));
     }
 
     @Test
     @DisplayName("Must throw RemoteServiceException when response JSON is invalid")
     void mustThrowExceptionOnInvalidResponseJson() {
-        wireMockServer.stubFor(post(urlEqualTo("/notes"))
-                .willReturn(aResponse()
-                        .withStatus(200)
-                        .withHeader("Content-Type", "application/json")
-                        .withBody("not a json")));
+        wireMockServer.stubFor(post(urlEqualTo("/api/v1/notes"))
+            .willReturn(aResponse()
+                .withStatus(200)
+                .withHeader("Content-Type", "application/json")
+                .withBody("not a json")));
 
         DocumentChunk chunk = new DocumentChunk("test", 0, Map.of(), null, null);
         assertThatThrownBy(() -> client.createNote(chunk, "jwt-token"))
-                .isInstanceOf(RemoteServiceException.class)
-                .hasMessageContaining("Failed to deserialize response");
+            .isInstanceOf(RemoteServiceException.class)
+            .hasMessageContaining("Failed to deserialize response");
     }
 
     @Test
     @DisplayName("Must extract note id from response")
     void mustExtractNoteIdFromResponse() throws Exception {
-        wireMockServer.stubFor(post(urlEqualTo("/notes"))
-                .willReturn(aResponse()
-                        .withStatus(200)
-                        .withHeader("Content-Type", "application/json")
-                        .withBody("{\"data\":{\"id\":\"note-123\"},\"message\":\"ok\"}")));
+        wireMockServer.stubFor(post(urlEqualTo("/api/v1/notes"))
+            .willReturn(aResponse()
+                .withStatus(200)
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"data\":{\"id\":\"note-123\"},\"message\":\"ok\"}")));
 
         String id = client.createNote(new DocumentChunk("txt", 0, Map.of(), null, null), "jwt-token");
         assertThat(id).isEqualTo("note-123");
     }
 
+    @Test
+    @DisplayName("Must send Authorization header with JWT")
+    void mustSendAuthorizationHeader() throws Exception {
+        wireMockServer.stubFor(post(urlEqualTo("/api/v1/notes"))
+            .willReturn(aResponse()
+                .withStatus(200)
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"data\":{\"id\":\"note-123\"}}")));
+
+        DocumentChunk chunk = new DocumentChunk("text", 0, Map.of(), null, null);
+        client.createNote(chunk, "my-secret-jwt");
+
+        wireMockServer.verify(postRequestedFor(urlEqualTo("/api/v1/notes"))
+            .withHeader("Authorization", equalTo("Bearer my-secret-jwt")));
+    }
 
 
+    @Test
+    @DisplayName("Must treat 201 Created as success")
+    void mustTreat201AsSuccess() throws Exception {
+        wireMockServer.stubFor(post(urlEqualTo("/api/v1/notes"))
+            .willReturn(aResponse()
+                .withStatus(201)
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"data\":{\"id\":\"note-201\"},\"message\":\"created\"}")));
 
+        DocumentChunk chunk = new DocumentChunk("text", 0, Map.of(), null, null);
+        String noteId = client.createNote(chunk, "jwt-token");
+        assertThat(noteId).isEqualTo("note-201");
+    }
 
 
 }
