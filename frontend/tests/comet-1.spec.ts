@@ -53,24 +53,36 @@ test.describe("COMET-1 stage F (live stack)", () => {
     expect(icsText).toContain("BEGIN:VEVENT");
     expect(icsText).toContain("TRIGGER:-PT70S");
 
-    // Notification appears once remind_at passes (worker polls; allow 90s).
-    let delivered = false;
-    for (let i = 0; i < 30 && !delivered; i++) {
-      const res = await request.get(`${BACKEND_URL}/api/v1/notifications`);
-      const body = await res.json();
-      const items = (body.items ?? body.data?.items ?? []) as Array<{
-        note_id: string;
-        type: string;
-      }>;
-      delivered = items.some((n) => n.note_id === remindId && n.type === "comet_reminder");
-      if (!delivered) await page.waitForTimeout(3_000);
-    }
-    expect(delivered).toBeTruthy();
-
-    // UI: upcoming list groups, .ics button, archive suggestion.
+    // Open the application before remind_at passes. The first notifications
+    // poll is the baseline; the reminder must arrive as a toast on a later poll.
     await page.goto(`${FRONTEND_URL}/`, { timeout: 60_000, waitUntil: "networkidle" });
     await expect(page.locator(".splash-screen")).toBeHidden({ timeout: 30_000 });
 
+    const reminderToast = page.locator(".toast-notification", {
+      hasText: `COMET-F live reminder ${run}`,
+    });
+    await expect(reminderToast).toBeVisible({ timeout: 110_000 });
+    await reminderToast.screenshot({
+      path: "../docs/agents/screenshots/comet-1/reminder-toast.png",
+    });
+
+    // The bell carries an unread count and opens the «Reminders» list.
+    await expect(page.getByTestId("notifications-unread-count")).toBeVisible();
+    await page.getByTestId("notifications-bell").click();
+    const notificationsPanel = page.getByTestId("notifications-panel");
+    await expect(notificationsPanel).toBeVisible();
+    await expect(notificationsPanel).toContainText(`COMET-F live reminder ${run}`);
+    await notificationsPanel.screenshot({
+      path: "../docs/agents/screenshots/comet-1/notifications-list.png",
+    });
+    const reminderRow = notificationsPanel
+      .getByTestId("notification-item")
+      .filter({ hasText: `COMET-F live reminder ${run}` });
+    await reminderRow.getByTestId("notification-mark-read").click();
+    await expect(page.getByTestId("notifications-unread-count")).toBeHidden();
+    await page.getByTestId("notifications-bell").click();
+
+    // UI: upcoming list groups, .ics button, archive suggestion.
     const panel = page.locator('[data-testid="cockpit-left-panel"]');
     await expect(page.locator('[data-testid="comet-item-overdue"]').first()).toBeVisible({
       timeout: 30_000,
