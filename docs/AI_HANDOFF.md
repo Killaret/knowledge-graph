@@ -21,8 +21,8 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **GUARD-HARNESS-1:** сторож Personal-стека для DeepSeek Harness — bundle с `ctx.tools.guard()`/`tools/pre-execute` вместо Claude Code `PreToolUse`; блок деструктивных команд без свежего бэкапа | [постановка](tasks/GUARD-HARNESS-1-dsh-personal-data-guard.md) | **отклонено** — DeepSeek: ревью №40 — Б2 остаток: `backups\…`, `.\backups\…`, `cd backups && rm -rf *` проходят; Б1 не доказан живьём, нужен перезапуск · [разбор](tasks/GUARD-HARNESS-1-review-findings.md) | 2026-12-05 |
 | **COMET-1:** кометы — дела с необязательной датой и напоминанием: поля, напоминание, `.ics`, «Ближайшие дела», комета «приближается» на графе | [`tasks/COMET-1-event-reminder-fields.md`](tasks/COMET-1-event-reminder-fields.md) | **на ревью** — DeepSeek: живой прогон закрыт — toast/список/mark-read и три состояния кометы со снимками; найдено и исправлено 3 дефекта · [разбор](tasks/COMET-1-review-findings.md) | 2026-12-06 |
+| **GUARD-HARNESS-1:** сторож Personal-стека для DeepSeek Harness — bundle с `ctx.tools.guard()`/`tools/pre-execute` вместо Claude Code `PreToolUse`; блок деструктивных команд без свежего бэкапа | [постановка](tasks/GUARD-HARNESS-1-dsh-personal-data-guard.md) | **на ревью** — DeepSeek: исправлены замечания ревью №40 — `backups\…` и `cd`-цепочки блокируются (двойной скан `\`→`/` + отслеживание cd/pushd, Python 76/76, bundle 13/13); добавлен журнал `guard-log.jsonl` для проверки реального pipeline; живой прогон в host после перезапуска: все кейсы ревью №40 deny · [разбор](tasks/GUARD-HARNESS-1-review-findings.md) | 2026-12-05 |
 | **MAIN-CI-1:** триаж 14 упавших Playwright на main — контракт или дефект | [`tasks/MAIN-CI-1-red-full-suite.md`](tasks/MAIN-CI-1-red-full-suite.md) | **в работе** — Devin: статический триаж записан; нужна динамическая сверка после освобождения тест-стека | 2026-12-05 |
 
 ## На DeepSeek

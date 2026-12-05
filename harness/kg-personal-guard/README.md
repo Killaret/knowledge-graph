@@ -39,4 +39,6 @@ powershell -ExecutionPolicy Bypass -File harness/kg-personal-guard/install.ps1
 
 `runtimeState` модуля — диагностическая поверхность: `applyCount` (сколько раз `apply` отработал в этом процессе), `lastConfigKeys` (какие ключи конфигурации реально доехали), `registeredListener` (ссылка на точную функцию, ушедшую в `ctx.on`). Через experimental inspector host-process это позволяет проверить, что сторож загружен, а не предполагать.
 
+Каждый вызов `tools/pre-execute` добавляет одну JSON-строку в `guard-log.jsonl` (по умолчанию `%LOCALAPPDATA%/kg-personal-guard/guard-log.jsonl`, ключ конфига `logFile`): `ts`, `tool`, `intercepted` (извлечена ли команда), `decision`, `reason` (усечённая, только при отказе). Полный текст команд в журнал не пишется. Запись fail-safe: ошибки проглатываются и не влияют на решение. По журналу видно, доходит ли конкретный инструмент (например, `terminal_send`) до слушателя в реальном pipeline и что решил сторож.
+
 Тесты: `npm test` в этом каталоге.

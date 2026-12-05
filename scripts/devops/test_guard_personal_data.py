@@ -349,6 +349,17 @@ BACKUP_STORAGE_CASES: list[tuple[str, str | None, bool]] = [
     ("Remove-Item -Recurse backups", None, True),
     ("cd backend && rm -rf backups", None, True),
     ("rm -rf D:/temp/build-cache", "D:/kgbackups", False),
+    # Review 40: the backslash is a path separator in pwsh, not just a POSIX
+    # escape — unquoted spellings must not slip past the policy.
+    (r"rm -rf backups\probe", None, True),
+    (r"rm -rf .\backups\probe", None, True),
+    (r"Remove-Item -Recurse -Force backups\probe", None, True),
+    # A directory change into the backup storage makes a later relative
+    # deletion in the same chain risky even when the target itself says nothing.
+    ("cd backups && rm -rf *", None, True),
+    ("pushd backups && rm -rf probe", None, True),
+    ("cd backups && echo hi", None, False),
+    ("cd frontend && rm -rf node_modules", None, False),
 ]
 
 

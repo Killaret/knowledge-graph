@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
@@ -25,8 +26,9 @@ export function normalizeConfig(config = {}) {
     repoRoot: undefined,
     backupDir: undefined,
     backupMaxAgeHours: undefined,
+    logFile: undefined,
   }
-  for (const key of ['guardScript', 'pythonCommand', 'repoRoot', 'backupDir']) {
+  for (const key of ['guardScript', 'pythonCommand', 'repoRoot', 'backupDir', 'logFile']) {
     if (config[key] !== undefined) {
       if (typeof config[key] !== 'string' || config[key].trim() === '') {
         throw new Error(`kg-personal-guard: ${key} must be a non-empty string`)
@@ -85,6 +87,21 @@ export function resolveRepoRoot(config = {}, workdir, env = process.env) {
   const tried = [normalized.repoRoot, env.KG_REPO_ROOT, workdir, packageRepoRoot(), process.cwd()]
     .filter(Boolean).join('; ')
   throw new Error(`kg-personal-guard: cannot find ${normalized.guardScript}; tried: ${tried}`)
+}
+
+export function defaultLogPath(env = process.env) {
+  const base = env.LOCALAPPDATA && env.LOCALAPPDATA.trim() !== '' ? env.LOCALAPPDATA : os.tmpdir()
+  return path.join(base, 'kg-personal-guard', 'guard-log.jsonl')
+}
+
+export function appendGuardLog(logFile, entry) {
+  // Logging is diagnostic only: it must never break or delay a decision.
+  try {
+    mkdirSync(path.dirname(logFile), { recursive: true })
+    appendFileSync(logFile, JSON.stringify(entry) + '\n')
+  } catch {
+    // deliberately swallowed
+  }
 }
 
 export function shellCommandOf(exec) {

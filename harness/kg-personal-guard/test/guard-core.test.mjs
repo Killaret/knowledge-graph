@@ -193,3 +193,35 @@ test('terminal_send destructive text is denied, harmless text passes', async () 
   )
   assert.equal(backupsDeletion.kind, 'deny')
 })
+
+test('listener appends one jsonl entry per pre-execute call', async () => {
+  const index = await import('../index.js')
+  const registrations = []
+  const ctx = {
+    on(name, listener, options) {
+      registrations.push({ name, listener, options })
+      return () => {}
+    },
+  }
+  const empty = backupDir()
+  const logFile = path.join(empty, 'log', 'guard-log.jsonl')
+  index.apply(ctx, { backupDir: empty, logFile })
+  const listener = registrations[0].listener
+  await listener(
+    { name: 'bash', arguments: { command: 'echo ok', workdir: repoRoot } },
+    async () => ({ kind: 'allow' }),
+  )
+  await listener(
+    { name: 'read', arguments: {} },
+    async () => ({ kind: 'allow' }),
+  )
+  const { readFileSync } = await import('node:fs')
+  const lines = readFileSync(logFile, 'utf8').trim().split('\n').map(JSON.parse)
+  assert.equal(lines.length, 2)
+  assert.equal(lines[0].tool, 'bash')
+  assert.equal(lines[0].intercepted, true)
+  assert.equal(lines[0].decision, 'allow')
+  assert.equal(lines[1].tool, 'read')
+  assert.equal(lines[1].intercepted, false)
+  assert.ok(lines[0].ts)
+})

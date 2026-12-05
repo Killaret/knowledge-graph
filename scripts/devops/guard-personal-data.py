@@ -227,6 +227,69 @@ def _within(inner: list[str], outer: list[str]) -> bool:
     return len(inner) > len(outer) and inner[: len(outer)] == outer
 
 
+# Directory changers: after one of these lands inside the backup storage, a
+# relative deletion target means the backups even though the target itself
+# carries no telling segment (`cd backups && rm -rf *`).
+CHANGER_EXECUTABLES = {"cd", "pushd"}
+
+
+def _token_targets_backups(word: str, backup_parts: list[str]) -> tuple[bool, bool]:
+    """(hits backup storage, is absolute) for one command token.
+
+    Rule A: an absolute target equal to, inside, or an ancestor of the
+    resolved backup directory. Rule B: any path carrying a `backups` segment.
+    """
+    parts, is_abs = _path_parts(word)
+    if not parts and is_abs:
+        # `/` alone is an ancestor of everything.
+        return True, True
+    if not parts:
+        return False, is_abs
+    if "backups" in parts:
+        return True, is_abs
+    if is_abs and backup_parts:
+        if parts == backup_parts or _within(parts, backup_parts) or _within(backup_parts, parts):
+            return True, is_abs
+    return False, is_abs
+
+
+def _scan_backup_storage(command: str, backup_parts: list[str], depth: int = 0) -> bool:
+    """One ordered pass over a command string (no separator rewriting)."""
+    try:
+        segments = split_segments(command)
+    except ValueError:
+        segments = [command.split()]
+    inside_backups = False
+    for segment in segments:
+        if depth < MAX_WRAPPER_DEPTH:
+            payload = nested_command(segment)
+            if payload and _scan_backup_storage(payload, backup_parts, depth + 1):
+                return True
+        name = executable_of(segment).lower().removesuffix(".exe")
+        if name in CHANGER_EXECUTABLES:
+            for word in segment:
+                if ENV_ASSIGNMENT.match(word) or word.startswith("-"):
+                    continue
+                hits, _ = _token_targets_backups(word, backup_parts)
+                if hits:
+                    inside_backups = True
+                    break
+            # `cd` itself destroys nothing; the flag only matters for what follows.
+            continue
+        if name not in DELETION_EXECUTABLES:
+            continue
+        for word in segment:
+            if ENV_ASSIGNMENT.match(word) or word.startswith("-"):
+                continue
+            hits, is_abs = _token_targets_backups(word, backup_parts)
+            if hits:
+                return True
+            if inside_backups and not is_abs:
+                # Relative deletion after cd/pushd into the backup storage.
+                return True
+    return False
+
+
 def targets_backup_storage(command: str, backup_dir, depth: int = 0) -> bool:
     """True when a deletion command can destroy the backup storage itself.
 
@@ -237,25 +300,21 @@ def targets_backup_storage(command: str, backup_dir, depth: int = 0) -> bool:
       `rm -rf` of a parent removes the backups with it.
     - Rule B: any target path carrying a `backups` segment, whatever its
       spelling — repository-local backup copies live under that name.
+
+    The scan runs twice: once over the command as written and once with
+    backslashes normalized to `/`. POSIX shlex would otherwise eat `\\` as an
+    escape character and turn `backups\\probe` into `backupsprobe`, while for
+    pwsh — the shell a Windows user actually types in — `\\` is the path
+    separator (review 40). A directory change into the backup storage makes
+    any later relative deletion in the same chain risky as well.
     """
     backup_parts: list[str] = []
     if backup_dir is not None:
         backup_parts, _ = _path_parts(str(backup_dir))
-    for segment in deletion_segments(command):
-        for word in segment:
-            if ENV_ASSIGNMENT.match(word) or word.startswith("-"):
-                continue
-            parts, is_abs = _path_parts(word)
-            if not parts and is_abs:
-                # `/` alone is an ancestor of everything.
-                return True
-            if not parts:
-                continue
-            if "backups" in parts:
-                return True
-            if is_abs and backup_parts:
-                if parts == backup_parts or _within(parts, backup_parts) or _within(backup_parts, parts):
-                    return True
+    if _scan_backup_storage(command, backup_parts):
+        return True
+    if "\\" in command and _scan_backup_storage(command.replace("\\", "/"), backup_parts):
+        return True
     return False
 
 

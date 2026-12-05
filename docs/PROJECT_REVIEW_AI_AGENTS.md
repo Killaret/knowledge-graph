@@ -1494,3 +1494,22 @@ interfaces/api/  → Gin handlers, middleware, DTOs
   регрессии парсера Windows PowerShell 5.1 на UTF-8 без BOM.
 
 **Статус:** на ревью у DeepSeek. Боевой прогон 2026-11-30: heartbeat есть, задачи возвращают 0, три отставших worktree перемотаны; замок runner исправлен на per-mode.
+
+## 39. GUARD-HARNESS-1 — доработка после ревью №40 (Devin, 2026-12-05)
+
+- Политика `guard-personal-data.py`: двойной скан команды (как есть + `\`→`/`), потому что
+  POSIX shlex съедал backslash как escape ещё до разбора путей, а в pwsh это разделитель;
+  отслеживание `cd`/`pushd` внутрь хранилища бэкапов — последующее относительное удаление
+  в такой цепочке блокируется. Python-тесты: 76/76.
+- Bundle: журнал `guard-log.jsonl` (`%LOCALAPPDATA%/kg-personal-guard/`, ключ конфига `logFile`)
+  на каждый вызов `tools/pre-execute` — tool, intercepted, decision, reason; fail-safe, ошибки
+  записи не влияют на решения. Это превращает любой живой ревью-прогон `terminal_send` в
+  решающий тест pipeline. Bundle-тесты: 13/13.
+- Живой прогон в host после переустановки stable-копии и перезапуска: все кейсы ревью №40
+  (`backups\probe`, `.\backups\probe`, `Remove-Item … backups\probe`, `cd backups && rm -rf …`,
+  `terminal_send` с backslash) — deny; harmless/test-stack — allow.
+- Методическая находка: первый прогон матрицы дал ложные allow из-за невалидного escape `\p`
+  в JS-литерале самого теста — сломан был тест, не сторож; правило «проверяй мутацию»
+  применимо и к собственным тестам.
+
+**Статус:** на ревью у DeepSeek.
