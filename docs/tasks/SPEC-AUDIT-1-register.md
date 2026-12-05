@@ -378,6 +378,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | KG-BOARD-1-review-findings.md | не начат |
 | BACKUP-4-review-findings.md | не начат |
 | MAIN-CI-1-red-full-suite.md | не начат |
+| CLOUD-CI-1-cloud-live-stack-ci.md | не начат |
 | OVERLAY-1-agent-skills-overlay.md | не начат |
 | OVERLAY-1-review-findings.md | не начат |
 | SKILLS-AUDIT-1-review-findings.md | не начат |
