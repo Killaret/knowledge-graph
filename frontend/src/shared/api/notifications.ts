@@ -21,5 +21,8 @@ export async function listNotifications(): Promise<NotificationsResponse> {
 }
 
 export async function markNotificationRead(id: string): Promise<void> {
-  await api.post(`v1/notifications/${id}/read`);
+  // SvelteKit 3 rejects bodyless same-origin POSTs before the /api proxy hook
+  // (they look like cross-site form submissions). Send an empty JSON body so
+  // the request is not in the preflight-exempt form class.
+  await api.post(`v1/notifications/${id}/read`, { json: {} });
 }
