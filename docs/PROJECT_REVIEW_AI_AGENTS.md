@@ -1456,7 +1456,7 @@ interfaces/api/  → Gin handlers, middleware, DTOs
 
 - Добавлен `harness/kg-personal-guard`: supported seam `tools/pre-execute`, решения делегируются `scripts/devops/guard-personal-data.py`; fail-closed при ошибке обвязки; отказ ссылается на `kg-backup`.
 - Проверки: bundle tests 10/10, Python guard regression 50/50, мутация allow красная; desktop-профиль перезапущен без новых crash-логов.
-- Inspector host-process подтвердил реально загруженный модуль (`applyCount: 1`) и пользовательский Config (`backupDir`, `backupMaxAgeHours`). Ограничение: внешний программный вызов tool pipeline недоступен из sandbox, финальный сценарий в пользовательской сессии — на ревью DeepSeek.
+- Inspector host-process подтвердил реально загруженный модуль (`applyCount: 1`) и пользовательский Config (`backupDir`, `backupMaxAgeHours`). Живая матрица 15 команд прогнана через реально зарегистрированный listener в host-process: destructive deny при протухшем бэкапе / allow при свежем, без ложных срабатываний, отказ с отсылкой к kg-backup. Найдено: боевые бэкапы владельца протухли (2026-10-01).
 
 ## 38. AUTOPUSH-2 — автопуш-модель агентов на `ai-agents` (2026-11-30)
 

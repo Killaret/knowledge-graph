@@ -124,6 +124,7 @@ test('index apply registers a prepended tools/pre-execute listener and records d
   assert.equal(registrations.length, 1)
   assert.equal(registrations[0].name, 'tools/pre-execute')
   assert.deepEqual(registrations[0].options, { prepend: true })
+  assert.equal(index.runtimeState.registeredListener, registrations[0].listener)
   let delegated = false
   const decision = await registrations[0].listener(
     { name: 'read', arguments: {} },

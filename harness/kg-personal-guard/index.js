@@ -14,9 +14,11 @@ export function apply(ctx, config = {}) {
   runtimeState.applyCount += 1
   runtimeState.lastAppliedAt = new Date().toISOString()
   runtimeState.lastConfigKeys = Object.keys(normalized).filter(key => normalized[key] !== undefined)
-  ctx.on('tools/pre-execute', async (exec, next) => {
+  const listener = async (exec, next) => {
     const ours = await evaluateExecution(exec, normalized)
     if (ours.kind === 'deny') return ours
     return next()
-  }, { prepend: true })
+  }
+  runtimeState.registeredListener = listener
+  ctx.on('tools/pre-execute', listener, { prepend: true })
 }

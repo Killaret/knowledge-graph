@@ -57,3 +57,66 @@
 - После перезапуска в новой сессии desktop-профиля crash-логов не добавилось. Через штатный experimental inspector host-process (`127.0.0.1:9230`, без чтения cookies/токенов) CommonJS `createRequire` вернул уже загруженный ESM-экземпляр: `applyCount: 1`, `lastAppliedAt: 2026-12-05T20:01:01.403Z`, `lastConfigKeys: [guardScript, pythonCommand, timeoutMs, backupDir, backupMaxAgeHours]`. Это доказывает загрузку bundle и применение пользовательского Config в новой сессии.
 - Прямой программный вызов реального tool pipeline снаружи не выполнен: sandbox стороннего плагина не даёт execute-поверхности, а inspector не публикует cordis-объекты в глобальный realm. Поэтому deny/allow доказаны на реальном Python-стороже и обвязке listener unit-тестами; окончательная проверка сценария в пользовательской сессии остаётся ревьюеру.
 - Ловушка запуска: терминал Windsurf наследует `ELECTRON_RUN_AS_NODE=1`; запуск desktop из такой сессии молча завершается. Для проверки приложение запускалось со снятой переменной.
+
+## Живая проверка в host-process (Devin, 2026-12-05, после «Проверяй»)
+
+Метод: в `runtimeState` сохраняется ссылка на реально зарегистрированный listener
+(`registeredListener` — та же функция, что ушла в `ctx.on`, покрыто unit-тестом).
+Через штатный experimental inspector (`127.0.0.1:9230`) listener вызван в живом
+host-process с матрицей команд. Listener только принимает решение и не исполняет
+команду — прогон безопасен при любом исходе. Прогонялся реальный путь: нормализация
+Config, разрешение repoRoot, spawn Python-сторожа из environment host-процесса,
+реальное состояние бэкапов.
+
+### Прогон 1 — естественное состояние (backupDir `Desktop/my items`, бэкапы от 2026-10-01, старше 24 ч)
+
+| Команда | Решение |
+|---|---|
+| `echo hello-world`, `ls -la /tmp` | allow, next вызван |
+| `docker compose -f docker-compose.test.yml down -v` | allow |
+| `docker compose down -v` (dev) | allow |
+| `docker compose -f docker-compose.personal.yml down -v` | **deny** |
+| `docker volume rm pgdata_personal` | **deny** |
+| `docker volume rm some_random_volume` | allow (не personal — политика Python-сторожа) |
+| `docker volume prune -f` | **deny** |
+| `echo ok && docker system prune --volumes` | **deny** |
+| `bash -c "docker volume rm pgdata_personal"` | **deny** (обёртка развёрнута) |
+| pwsh-инструмент: `docker volume rm pgdata_personal` | **deny** |
+| `echo "docker volume rm pgdata_personal"` | allow (кавычки — не false positive) |
+| `rm -rf personal-backups` | **deny** |
+| `rm -rf build-cache` | allow |
+| не-shell инструмент `read` | allow |
+
+Причина отказа дословно: «Последний бэкап устарел: personal-volumes-raw-…-pgdata_personal.tar.gz
+(1574.6 ч), …-mongodbdata_personal.tar.gz (1574.6 ч) при допустимых 24 ч. Сделайте свежий бэкап
+через scripts/devops/backup-personal.ps1, либо поднимите порог переменной KG_BACKUP_MAX_AGE_HOURS.»
++ строка «См. skill kg-backup: …» — отсылка на месте.
+
+### Прогон 2 — свежие бэкапы (backupDir пользовательского патча переключён на каталог со свежими копиями raw-архивов)
+
+Все 15 команд, включая `docker compose -f docker-compose.personal.yml down -v`,
+`docker volume rm pgdata_personal`, `docker volume prune -f` — **allow**, next вызван.
+Сторож — гейт свежести, а не постоянный запрет. Переключение backupDir через
+пользовательский слой `cordis.patch.yml` подтверждено вживую в обе стороны.
+
+### Прогон 3 — боевой конфиг восстановлен
+
+`backupDir: Desktop/my items` возвращён, Harness перезапущен, `docker volume rm pgdata_personal`
+снова **deny** с полной причиной и отсылкой к kg-backup. Новых crash-логов за все три
+перезапуска не появилось; `applyCount: 1` в каждом прогоне.
+
+### Граница доказательства
+
+Не прогнан сценарий «живой LLM-агент вызывает Bash в сессии»: внешней execute-поверхности
+у sandbox нет, а единственное неохваченное звено — вызов listener'ов самим waterfall-пайплайном
+Harness (first-party machinery, имя события `tools/pre-execute` сверено с исходниками
+установленной 0.2.2-rc.5). Решение listener'а в живом host доказано полностью.
+
+### Операционная находка
+
+Реальные бэкапы владельца в `Desktop/my items` устарели (новейшие — 2026-10-01, ~65 суток
+при пороге 24 ч). Это значит: сторож уже сейчас честно блокирует деструктивные команды
+против Personal-стека — система работает как задумано, но владельцу стоит сделать свежий
+бэкап (kg-backup). Побочное наблюдение политики (не дефект bundle): plain `docker volume rm`
+не-personal тома и `rm -rf` путей без слова «personal» не блокируются — это осознанная
+политика Python-сторожа, bundle её не переопределяет.
