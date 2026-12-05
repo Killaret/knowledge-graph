@@ -20,7 +20,6 @@
   "devDependencies": {
     "@cucumber/cucumber": "^13.2.1",
     "@playwright/test": "^1.63.0",
-    "@sveltejs/adapter-node": "^5.5.7",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "husky": "^9.0.0",
     "jsdom": "^30.1.1",
