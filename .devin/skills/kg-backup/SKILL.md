@@ -48,7 +48,7 @@ Linux и Mac: `scripts/devops/backup-personal.sh`.
 - `docker volume rm`, `docker volume prune`, `docker system prune`;
 - `down -v` и `down --volumes` для personal-стека;
 - `rm -r` по путям, где встречается `personal`;
-- удаление самого хранилища бэкапов (GUARD-HARNESS-1, ревью Б2): любой путь с сегментом `backups` и абсолютный путь внутри `KG_BACKUP_DIR` или его родителя — `rm`/`rmdir`/`del`/`Remove-Item`, обёртки `bash -c` разворачиваются.
+- потеря самого хранилища бэкапов (GUARD-HARNESS-1, ревью Б2; GUARD-POLICY-1): любой путь с сегментом `backups` и абсолютный путь внутри `KG_BACKUP_DIR` или его родителя — `rm`/`rmdir`/`del`/`Remove-Item`; `find` с `-delete` либо деструктивным `-exec`/`-execdir`; перенос или переименование через `mv`/`move`/`Move-Item`/`rename`/`Rename-Item`/`ren`; `git clean` с `-x` и `-d` (dry-run не считается). Обёртки `bash -c` разворачиваются.
 
 Свежесть по умолчанию — **24 часа**, порог меняется переменной `KG_BACKUP_MAX_AGE_HOURS`. Годным считается не просто непустой файл, а файл **с доказуемым содержимым** (BACKUP-4): `.sql[.gz]` — `COPY`/`INSERT` таблицы `notes`, `.dump` — таблицы по `pg_restore --list` (нет `pg_restore` — не считается), `.mongo.gz` — пространство `knowledge_personal.`, `personal-volumes-raw-*pgdata*`/`…mongodbdata*` — по имени тома. Нужны свежие файлы **для обоих** хранилищ — Postgres и MongoDB; один свежий дамп второе хранилище не покрывает. Каждый производитель пишет пару: `backup-personal-<mode>-<ts>.sql.gz` и `….mongo.gz` (mongodump). Personal-стек стартует только из каталога `knowledge-graph` — `start-personal.{ps1,sh}` отказывают при другом имени проекта Compose (инцидент 2026-09-30: стек из чужого каталога работал на пустых томах).
 
@@ -70,4 +70,4 @@ Linux и Mac: `scripts/devops/backup-personal.sh`.
 python scripts/devops/test_guard_personal_data.py
 ```
 
-69 проверок: деструктивные случаи, ложные срабатывания (упоминание команды в тексте коммита), обёртки, ветки решения по бэкапу — нет, пустой, конверт без таблиц, устаревший, свежий, — и обязательная пара Postgres + MongoDB.
+111 проверок: деструктивные случаи, ложные срабатывания (упоминание команды в тексте коммита), обёртки, обходы через `find`, перенос и `git clean`, ветки решения по бэкапу — нет, пустой, конверт без таблиц, устаревший, свежий, — и обязательная пара Postgres + MongoDB.

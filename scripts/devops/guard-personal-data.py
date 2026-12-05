@@ -131,6 +131,10 @@ RISKY_EXECUTABLES = {"docker", "docker-compose", "rm", "rmdir", "del"}
 # spelling of what `rm` aliases to in pwsh; both are deletion entry points.
 DELETION_EXECUTABLES = {"rm", "rmdir", "del", "remove-item"}
 
+# Renaming or moving the backup storage away is loss of the backup from the
+# guard's point of view even when the bytes still exist elsewhere.
+MOVE_EXECUTABLES = {"mv", "move", "move-item", "rename", "rename-item", "ren"}
+
 # Shells that carry a nested command in an argument; the payload is inspected
 # instead of the wrapper, so `bash -c "docker volume prune"` is not a bypass.
 SHELL_WRAPPERS = {"bash", "sh", "zsh", "pwsh", "powershell", "cmd"}
@@ -178,8 +182,98 @@ def nested_command(segment: list[str]) -> str | None:
     return None
 
 
+def _command_words(segment: list[str]) -> list[str]:
+    return [word for word in segment if not ENV_ASSIGNMENT.match(word)]
+
+
+def _command_name(words: list[str]) -> str:
+    if not words:
+        return ""
+    return words[0].rsplit("/", 1)[-1].rsplit("\\", 1)[-1].lower().removesuffix(".exe")
+
+
+def _exec_tail_is_deletion(tail: list[str]) -> bool:
+    """Whether a find -exec/-execdir command tail deletes files.
+
+    The terminating `;` of `-exec ... \\;` is also a shell operator, so the
+    tokenizer may already have split it away; the remaining tail is still the
+    command find would execute.
+    """
+    if not tail:
+        return False
+    name = _command_name(tail)
+    if name in DELETION_EXECUTABLES or name in MOVE_EXECUTABLES:
+        return True
+    payload = nested_command(tail)
+    return bool(payload and deletion_segments(payload))
+
+
+def _find_deletes(segment: list[str]) -> bool:
+    """True for find commands that destroy files through -delete/-exec."""
+    words = _command_words(segment)
+    if _command_name(words) != "find":
+        return False
+    lowered = [word.lower() for word in words]
+    if "-delete" in lowered:
+        return True
+    for index, word in enumerate(lowered):
+        if word in ("-exec", "-execdir") and _exec_tail_is_deletion(words[index + 1 :]):
+            return True
+    return False
+
+
+def _find_roots(segment: list[str]) -> list[str]:
+    words = _command_words(segment)
+    roots: list[str] = []
+    for word in words[1:]:
+        if word.startswith("-"):
+            break
+        roots.append(word)
+    return roots
+
+
+def _git_clean_spec(segment: list[str]) -> tuple[bool, list[str]]:
+    """(is destructive clean, pathspecs) for a git segment.
+
+    A dry-run is not destructive. Without a pathspec, `git clean` sweeps the
+    current directory, so it is conservatively treated as backup-loss risk.
+    """
+    words = _command_words(segment)
+    if _command_name(words) != "git" or "clean" not in words[1:]:
+        return False, []
+    clean_index = words.index("clean")
+    tail = words[clean_index + 1 :]
+    short_options = "".join(
+        word[1:] for word in tail if word.startswith("-") and not word.startswith("--")
+    )
+    if "--dry-run" in tail or "n" in short_options:
+        return False, []
+    if not (("x" in short_options or "X" in short_options) and "d" in short_options):
+        return False, []
+    pathspecs: list[str] = []
+    after_separator = False
+    for word in tail:
+        if word == "--" and not after_separator:
+            after_separator = True
+            continue
+        if word.startswith("-") and not after_separator:
+            continue
+        pathspecs.append(word)
+    return True, pathspecs
+
+
+def _is_backup_risk_executable(segment: list[str]) -> bool:
+    name = executable_of(segment).lower().removesuffix(".exe")
+    if name in DELETION_EXECUTABLES or name in MOVE_EXECUTABLES:
+        return True
+    if _find_deletes(segment):
+        return True
+    clean, _ = _git_clean_spec(segment)
+    return clean
+
+
 def deletion_segments(command: str, depth: int = 0) -> list[list[str]]:
-    """Segments that invoke a deletion program, unwrapping shell wrappers."""
+    """Segments that can destroy backup storage, unwrapping shell wrappers."""
     try:
         segments = split_segments(command)
     except ValueError:
@@ -190,8 +284,7 @@ def deletion_segments(command: str, depth: int = 0) -> list[list[str]]:
             payload = nested_command(segment)
             if payload:
                 found.extend(deletion_segments(payload, depth + 1))
-        name = executable_of(segment).lower().removesuffix(".exe")
-        if name in DELETION_EXECUTABLES:
+        if _is_backup_risk_executable(segment):
             found.append(segment)
     return found
 
@@ -276,7 +369,37 @@ def _scan_backup_storage(command: str, backup_parts: list[str], depth: int = 0) 
                     break
             # `cd` itself destroys nothing; the flag only matters for what follows.
             continue
-        if name not in DELETION_EXECUTABLES:
+        if _find_deletes(segment):
+            roots = _find_roots(segment)
+            # `find -delete` without a root means the current directory; `.` is
+            # just as sweeping. Either can carry backup copies along with it.
+            if not roots or any(root in (".", "./", "*") for root in roots):
+                return True
+            for root in roots:
+                hits, is_abs = _token_targets_backups(root, backup_parts)
+                if hits:
+                    return True
+                if inside_backups and not is_abs:
+                    return True
+            continue
+
+        clean, pathspecs = _git_clean_spec(segment)
+        if clean:
+            # Without a pathspec git clean sweeps every untracked file under
+            # the current directory; backup copies are not in the index.
+            if not pathspecs:
+                return True
+            for word in pathspecs:
+                if word in (".", "./", "*"):
+                    return True
+                hits, is_abs = _token_targets_backups(word, backup_parts)
+                if hits:
+                    return True
+                if inside_backups and not is_abs:
+                    return True
+            continue
+
+        if name not in DELETION_EXECUTABLES and name not in MOVE_EXECUTABLES:
             continue
         for word in segment:
             if ENV_ASSIGNMENT.match(word) or word.startswith("-"):
@@ -285,7 +408,7 @@ def _scan_backup_storage(command: str, backup_parts: list[str], depth: int = 0) 
             if hits:
                 return True
             if inside_backups and not is_abs:
-                # Relative deletion after cd/pushd into the backup storage.
+                # Relative deletion or move after cd/pushd into the backup storage.
                 return True
     return False
 

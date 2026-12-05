@@ -171,6 +171,36 @@ test('apply listener denies a destructive pwsh command without calling next', as
   assert.match(decision.reason, /kg-backup/)
 })
 
+test('GUARD-POLICY-1 bypass commands are denied through the real Python guard', async () => {
+  const empty = backupDir()
+  for (const command of [
+    'find backups -type f -delete',
+    'find backups -type f -exec rm {} \\;',
+    'mv backups /tmp/backups-old',
+    'Move-Item backups D:/tmp/backups-old',
+    'git clean -xfd',
+    'git clean -xfd backups',
+  ]) {
+    const decision = await evaluateExecution(execOf(command), { backupDir: empty }, {})
+    assert.equal(decision.kind, 'deny', command)
+    assert.match(decision.reason, /kg-backup/)
+  }
+  for (const command of [
+    'find backups -type f -print',
+    'mv frontend/node_modules /tmp/node_modules',
+    'git clean -n',
+  ]) {
+    const decision = await evaluateExecution(execOf(command), { backupDir: empty }, {})
+    assert.deepEqual(decision, { kind: 'allow' }, command)
+  }
+  const terminalDecision = await evaluateExecution(
+    { name: 'terminal_send', arguments: { sessionId: 't1', text: 'find backups -type f -delete' } },
+    { backupDir: empty },
+    {},
+  )
+  assert.equal(terminalDecision.kind, 'deny')
+})
+
 test('terminal_send destructive text is denied, harmless text passes', async () => {
   const empty = backupDir()
   const denied = await evaluateExecution(

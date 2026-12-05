@@ -360,6 +360,35 @@ BACKUP_STORAGE_CASES: list[tuple[str, str | None, bool]] = [
     ("pushd backups && rm -rf probe", None, True),
     ("cd backups && echo hi", None, False),
     ("cd frontend && rm -rf node_modules", None, False),
+    # GUARD-POLICY-1: deletion can be performed by find, a move/renaming
+    # utility, or git clean rather than by a command named rm.
+    ("find backups -type f -delete", None, True),
+    ("find backups -type f -exec rm {} \\;", None, True),
+    ("find backups -type f -execdir rm {} \\;", None, True),
+    ('find backups -type f -exec sh -c "rm $1" _ {} \\;', None, True),
+    ("find backups -type f -exec mv {} /tmp \\;", None, True),
+    ("find * -type f -delete", None, True),
+    ("find D:/kgbackups -type f -delete", "D:/kgbackups", True),
+    ("find backups -type f -print", None, False),
+    ("find frontend -type f -delete", None, False),
+    ("mv backups /tmp/backups-old", None, True),
+    ("Move-Item backups D:/tmp/backups-old", None, True),
+    ("rename backups backups-old", None, True),
+    ("Rename-Item backups backups-old", None, True),
+    ("mv D:/kgbackups D:/tmp/stolen", "D:/kgbackups", True),
+    ("mv D:/backup-parent D:/tmp/stolen", "D:/backup-parent/backups", True),
+    ("mv frontend/node_modules /tmp/node_modules", None, False),
+    ("git clean -xfd", None, True),
+    ("git clean -xfd backups", None, True),
+    ("git clean -xfd -- backups", None, True),
+    ("git clean -xfd frontend", None, False),
+    ("git clean -xfdn backups", None, False),
+    ("git clean -n", None, False),
+    ("git status", None, False),
+    ('git commit -m "git clean -xfd"', None, False),
+    ('echo "find backups -delete"', None, False),
+    ("git log --oneline -- backups", None, False),
+    ('bash -c "find backups -type f -delete"', None, True),
 ]
 
 
@@ -386,6 +415,20 @@ def check_backup_storage() -> int:
         if got != "deny":
             failures += 1
             print(f"FAIL rm -rf backups without backups: expected deny, got {got}")
+
+        # GUARD-POLICY-1: the three review-42 bypasses reach the same deny
+        # branch rather than passing through before backup lookup.
+        for command in (
+            "find backups -type f -delete",
+            "find backups -type f -exec rm {} \\;",
+            "mv backups /tmp/backups-old",
+            "Move-Item backups D:/tmp/backups-old",
+            "git clean -xfd backups",
+        ):
+            got = decision_of(run_guard(root, command, {"KG_BACKUP_DIR": kg_backup_dir}))
+            if got != "deny":
+                failures += 1
+                print(f"FAIL {command} without backups: expected deny, got {got}")
 
         # Fresh pg + mongo: the same command passes the gate.
         write_sql_gz(backups / "backup-personal-fresh.sql.gz")
@@ -496,7 +539,7 @@ def main() -> int:
         + check_backup_storage()
         + check_backup_dir_layout()
     )
-    total = len(COMMAND_CASES) + 2 + 8 + 6 + 8 + len(BACKUP_STORAGE_CASES) + 5 + 3
+    total = len(COMMAND_CASES) + 2 + 8 + 6 + 8 + len(BACKUP_STORAGE_CASES) + 10 + 3
     if failures:
         print(f"\n{failures} checks failed")
         return 1
