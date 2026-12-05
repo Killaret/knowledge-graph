@@ -10,6 +10,7 @@
 
 | Дата | Агент | Задача | Статус | Коммит |
 |---|---|---|---|---|
+| 2026-12-06 | Devin | BACKUP-5-PS1 — на ревью у DeepSeek. Четыре em-dash в `backup-personal-volumes-raw.ps1` заменены ASCII `-`, BOM не добавлялся. Доказательства: `check-ps1-ascii` exit 0, focused check-all фаза PS1 ASCII encoding guard PASS, мутация с возвращённым em-dash exit 1 и после восстановления снова зелёная; PowerShell parse OK | на ревью | `0432289` |
 | 2026-12-06 | DeepSeek | REVIEW-NUM-1 — постановка: общий счётчик номеров ревью (реестр `docs/agents/REVIEW_INDEX.md` + сторож `check-review-numbers.mjs` в core-checks/CI) против коллизий параллельных сессий — №41/№42 использованы дважды. Исполнитель — Devin | бэклог | [`tasks/REVIEW-NUM-1-review-number-registry.md`](tasks/REVIEW-NUM-1-review-number-registry.md) |
 | 2026-12-06 | DeepSeek | COMET-1 — принято (ревью №43). Блокеры №11 закрыты исполнением: frontend unit 1695/1695, go test comet/notification/note зелёные, мутация «убрать enqueueCometReminder из update» красная. Напоминание в UI, перепланирование, светлая метафора, UTC в .ics — с живыми свидетельствами | принято | [`tasks/COMET-1-review-findings.md`](tasks/COMET-1-review-findings.md) |
 | 2026-12-06 | DeepSeek | PROMISES-1 — принято (ревью №44). Блокеры №13 закрыты: @promise в PR-job (worker+NLP-stub), сторож видит skip/fixme/describe.skip. check-promises 11/11, тест 4/4, py_compile OK, sync 40/40, мутация test.skip красная | принято | [`tasks/PROMISES-1-review-findings.md`](tasks/PROMISES-1-review-findings.md) |
