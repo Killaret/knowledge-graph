@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-05 — 05b9c23
-Прочитано: Devin — 2026-12-06 — 76462f2
+Прочитано: Devin — 2026-12-06 — 868965c
 ```
 
 ---
@@ -43,7 +43,7 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **GUARD-POLICY-1:** политика сторожа не ловит `find <бэкапы> -delete`, `mv` каталога бэкапов и `git clean -xfd` — при пустом каталоге все три проходят | [`tasks/GUARD-POLICY-1-personal-guard-policy-gaps.md`](tasks/GUARD-POLICY-1-personal-guard-policy-gaps.md) | **бэклог** — сохранность данных · Devin: постановка готова (ревью №42), не держит 1.0 | 2026-12-06 |
+| **GUARD-POLICY-1:** политика сторожа не ловит `find <бэкапы> -delete`, `mv` каталога бэкапов и `git clean -xfd` — при пустом каталоге все три проходят | [`tasks/GUARD-POLICY-1-personal-guard-policy-gaps.md`](tasks/GUARD-POLICY-1-personal-guard-policy-gaps.md) | **в работе** — Devin: сохранность данных; три обхода сторожа из ревью №42 | 2026-12-06 |
 | **BACKUP-5-PS1:** `backup-personal-volumes-raw.ps1` — em-dash без BOM роняет сторож PS1 ASCII; CI Core Checks красные | [`tasks/BACKUP-5-PS1-ps1-ascii-encoding.md`](tasks/BACKUP-5-PS1-ps1-ascii-encoding.md) | **бэклог** — Devin: маленькая, красный CI на ai-agents | 2026-12-06 |
 | **REVIEW-NUM-1:** общий счётчик номеров ревью — реестр и сторож против коллизий параллельных сессий | [`tasks/REVIEW-NUM-1-review-number-registry.md`](tasks/REVIEW-NUM-1-review-number-registry.md) | **бэклог** — Devin: служебная, не 1.0 | 2026-12-06 |
 | **DOC-AUDIT-2:** документация против кода: утверждения сверить с кодом, «нет в коде» — владельцу | [`tasks/DOC-AUDIT-2-docs-vs-code.md`](tasks/DOC-AUDIT-2-docs-vs-code.md) | **бэклог** — Devin: доработка по ревью №15 — промах A.9 #2: ключ читается, но не действует · [разбор](tasks/DOC-AUDIT-2-review-findings.md) | 2026-11-15 |
@@ -91,11 +91,7 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **DEPLOY-2:** публиковать проверенные образы из CI | [`tasks/DEPLOY-2-review-findings.md`](tasks/DEPLOY-2-review-findings.md) | **бэклог** — заблокировано: токен Docker Hub, владелец сделает, когда будет время (решение 45) | 2026-09-21 |
 | **LINK-PAIR-1:** автосвязь пишется в обе стороны (K1→K2 и K2→K1), отказ из панели убирает одну — пара остаётся на графе и в панели; решение 53 — одно ребро на пару | [`tasks/LINKS-2-review-findings.md`](tasks/LINKS-2-review-findings.md) | **бэклог** — владелец: приоритет; найдено на ревью №4 PANEL-LINKS-1 | 2026-11-15 |
 | **DEPENDABOT-3:** 33 открытых PR Dependabot на `main` (решение 114) и снова `golang.org/x/*` под Go 1.26 (#146, #148, #149) | [`tasks/DEPENDABOT-2-review-findings.md`](tasks/DEPENDABOT-2-review-findings.md) | **бэклог** — владелец: PR на `main` — ждать или закрыть; Go 1.26 — решение 117, GO-TOOLCHAIN-1 | 2026-11-15 |
-<<<<<<< HEAD
-| **DEPENDABOT-4:** триаж 92 открытых уязвимостей Dependabot на main — critical `nltk` и `sentence-transformers` в runtime NLP | [`tasks/DEPENDABOT-4-vulnerabilities-triage.md`](tasks/DEPENDABOT-4-vulnerabilities-triage.md) | **на ревью** — DeepSeek: триаж завершён 2026-12-06, доказательства в разборе | 2026-12-06 |
-=======
-| **DEPENDABOT-4:** триаж 92 открытых уязвимостей Dependabot на main — critical `nltk` и `sentence-transformers` в runtime NLP | [`tasks/DEPENDABOT-4-vulnerabilities-triage.md`](tasks/DEPENDABOT-4-vulnerabilities-triage.md) | **на ревью** — DeepSeek: frontend на kit 3, nltk 3.10.4, корень 0, otel 1.47; отсрочка `sentence-transformers` обоснована в разборе | 2026-12-06 |
->>>>>>> 52a3aa7 (docs(main-ci): record dynamic playwright verification)
+| **DEPENDABOT-4:** триаж 92 открытых уязвимостей Dependabot на main — critical `nltk` и `sentence-transformers` в runtime NLP | [`tasks/DEPENDABOT-4-vulnerabilities-triage.md`](tasks/DEPENDABOT-4-vulnerabilities-triage.md) | **на ревью** — DeepSeek: триаж завершён, доказательства и обоснование отсрочки в разборе | 2026-12-06 |
 | **SKILLS-GUARD-1:** сторож расхождений скиллов: указатель без канона, разные описания, нет `user` в `triggers` | [`tasks/SKILLS-AUDIT-1-skills-and-commands.md`](tasks/SKILLS-AUDIT-1-skills-and-commands.md) | **бэклог** — владелец: согласие на сторож; затем Devin | 2026-11-15 |
 
 ---
