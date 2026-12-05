@@ -390,6 +390,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | RULES-IMPORT-1-external-skill-set.md | не начат |
 | RELEASE-TEST-1-manual-run-1.0.md | не начат |
 | RELEASE-TEST-2-verify-by-spec-rework.md | не начат |
+| REVIEW-NUM-1-review-number-registry.md | не начат |
 | GUARD-HARNESS-1-dsh-personal-data-guard.md | не начат |
 | GUARD-HARNESS-1-review-findings.md | не начат |
 | GUARD-POLICY-1-personal-guard-policy-gaps.md | не начат |
