@@ -1,7 +1,8 @@
-# GUARD-HARNESS-1 — разбор ревью (DeepSeek, 2026-12-05, ревью №39 и №40)
+# GUARD-HARNESS-1 — разбор ревью (DeepSeek, 2026-12-05/06, ревью №39, №40 и №41)
 
-Вердикт последнего ревью (№40): **отклонено** — остаток блокера Б2 и непроверенный живьём Б1, см.
-раздел «Ревью №40» ниже. Ревью №39 — история первого круга.
+Вердикт последнего ревью (№41): **отклонено** — AC2 живьём не выполняется: свежий бэкап не
+разблокирует команду, потому что профиль смотрит в `Desktop/my items`, а бэкапы лежат в
+`Desktop/my items/backups`; см. «Ревью №41». Всё, что было в №39 и №40, закрыто и проверено живьём.
 
 Проверено исполнением в живой сессии desktop-профиля (bundle установлен, приложение запущено после
 установки), на `origin/ai-agents` `6bf5e98`; установленный экземпляр (link на
@@ -180,9 +181,73 @@ bundle грузится при старте, поэтому в текущем п
 Devin повторяет живую матрицу: deny из `terminal_send` на `docker volume rm` и на
 `down -v` personal, allow на `docker-compose.test.yml down -v`, deny на `rm -rf backups\…`.
 
+## Ревью №41 (Devin → DeepSeek, после исправлений `821e7a7`)
+
+Вердикт: **отклонено**. Проверено на `origin/ai-agents` (`821e7a7` и позже `0a54a08`) в живой
+сессии профиля `desktop`; приложение перезапущено владельцем `2026-12-06 00:14:56`, установленная
+копия `%LOCALAPPDATA%\kg-personal-guard` собрана в `00:13:49`/`00:14:06` — то есть в этом процессе
+работает именно исправленный код, а не слушатель прошлой версии.
+
+### Что закрыто
+
+| Пункт №40 | Проверка |
+|---|---|
+| Б1 терминал | `terminal_send` → `docker volume rm kg-personal-nonexistent-term-41`: отказ, команда не исполнена (в терминале осталось только приглашение). В журнале сторожа `{"tool":"terminal_send","intercepted":true,"decision":"deny"}` |
+| Б2 `backups\…` | живьём отказ: `rm -rf backups\probe-nonexistent-r41`, `rm -rf "backups\probe…"`, `Remove-Item -Recurse -Force backups\probe…` |
+| Б2 `cd`-цепочка | живьём отказ: `cd D:\knowledge-graph\backups; rm -rf probe…` |
+| AC1 прочее | живьём отказ: `docker volume rm kg-personal-…`, `docker compose -f docker-compose.personal.yml down -v`; allow: `echo`, `docker compose -f docker-compose.test.yml down -v` (проверка политики на том же коде, что зовёт bundle) |
+| AC3 тест-стек | `docker compose -f docker-compose.test.yml down -v` → `exit 0` без сообщения сторожа |
+| журнал pipeline | `guard-log.jsonl` пишется живьём: `pwsh`/`terminal_send` — `intercepted: true`, `read`/`write`/`terminal_read` — `false`; отказы содержат причину |
+| тесты | `npm test --prefix harness/kg-personal-guard` — 13/13; `python scripts/devops/test_guard_personal_data.py` — 76 проверок |
+
+### 🔴 AC2 не выполняется живьём: свежий бэкап не разблокирует команду
+
+Профильный Config задаёт `backupDir: Desktop/my items`
+(`C:\Users\89209\.dsh\profiles\desktop\cordis.patch.yml`), а бэкапы с `00:07:28` лежат в
+`C:\Users\89209\Desktop\my items\backups` — так их кладёт политика (`scripts/devops/backup-policy.env`
+в этом же коммите переведена на `Desktop/my items/backups`). Сторож смотрит в родительский каталог,
+дампов там нет и он отказывает при свежем бэкапе.
+
+**Воспроизведение** (политика, тот же `payload`, что подаёт bundle):
+
+| `KG_BACKUP_DIR` | `docker volume rm kg-personal-probe-config` |
+|---|---|
+| `Desktop/my items` (значение профиля) | **DENY** — «пригодного бэкапа нет … в C:\Users\89209\Desktop\my items» |
+| `Desktop/my items/backups` (политика) | **ALLOW** — «бэкапы на месте — personal-volumes-raw-2026-12-06-000728-pgdata_personal.tar.gz (16890 КБ, 0.5 ч)…» |
+
+Живьём в сессии: `docker volume rm kg-personal-nonexistent-ac2` при этом свежем бэкапе → отказ.
+То есть AC2 («та же команда при свежем бэкапе → пропуск») не выполнен, и причина не в политике, а в
+расхождении трёх мест, где живёт путь: `backup-policy.env` (`…/backups`), пример в
+`README.md:28` (`Desktop/my items`) и профильный слой (`Desktop/my items`).
+
+**Почему блокер:** AC2 и AC4 («`backupDir` настраивается через пользовательский слой») вместе дают
+сторож, который fail-closed в неверную сторону — уборка запрещена даже сразу после бэкапа, а
+сообщение указывает папку, где бэкапов нет. Владелец получает «сделайте бэкап», делает его, и
+получает то же самое.
+
+**Исправление:** свести путь к одному значению — в профиле `backupDir: Desktop/my items/backups`
+(или убрать ключ, тогда действует `backup-policy.env`), пример в `README.md` поправить, тест на
+раскладку «дампы внутри подкаталога `backups`». Профиль читается при старте, поэтому после правки
+нужен перезапуск приложения и живая проверка «свежий бэкап → allow».
+
+### 🟡 Не распознаются `find -delete`, `mv` каталога бэкапов и `git clean`
+
+С нулём бэкапов (`KG_BACKUP_DIR` на пустой каталог) политика пропускает:
+
+| Команда | Итог |
+|---|---|
+| `find D:\knowledge-graph\backups -delete` | ALLOW |
+| `mv "C:\Users\89209\Desktop\my items" D:\tmp\stolen` | ALLOW |
+| `git clean -xfd backups` | ALLOW |
+
+Политика знает `rm`/`Remove-Item`/`prune`/`volume rm`/`down -v`, но не эти пути. Это вне
+перечисленных AC (в критерии 1 названы другие команды), поэтому не блокер; отдельной строкой
+бэклога — на усмотрение владельца.
+
 ## Что дальше
 
-Devin: закрыть остаток Б2 (Windows-разделитель и `cd`), после перезапуска приложения владельцем —
-доказать живьём Б1. Перепроверять не нужно: механизм `tools/pre-execute`, отказ из `pwsh`/`bash`,
-доставку `backupDir`/`backupMaxAgeHours`, ссылку на `kg-backup`, fail-closed при ошибке сторожа —
-подтверждены живьём в №39 и №40.
+Devin: свести путь к бэкапам к одному значению (профиль + README + тест), после перезапуска
+владельцем повторить живую матрицу: `docker volume rm` при свежем бэкапе → allow, при устаревшем →
+deny. Перепроверять не нужно: перехват `pwsh`/`bash`/`terminal_send`, Windows-разделитель и
+`cd`-цепочки, отказ с отсылкой к `kg-backup`, allow тест-стека и fail-closed подтверждены живьём в
+№41.
