@@ -1,4 +1,4 @@
-import { test, expect, type APIRequestContext } from "@playwright/test";
+import { test, expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
 const FRONTEND_URL = process.env.FRONTEND_URL || "http://127.0.0.1:3002";
 const BACKEND_URL = process.env.BACKEND_URL || "http://127.0.0.1:18083";
@@ -23,6 +23,42 @@ async function createComet(
   return body.data.id as string;
 }
 
+/**
+ * Center one graph node at maximum useful zoom and capture it. The overview
+ * frame proves the graph renders, but comet urgency is a glyph-level metaphor
+ * and is illegible at the auto-fit scale.
+ */
+async function captureCometCloseup(
+  page: Page,
+  canvas: Locator,
+  title: string,
+  path: string
+): Promise<void> {
+  const box = await canvas.boundingBox();
+  expect(box).toBeTruthy();
+
+  const found = await page.evaluate(
+    ({ title: wantedTitle, width, height }) => {
+      const graph = (window as any).__graphCanvas;
+      const node = graph
+        .getSimulationNodes()
+        .find((candidate: { title?: string }) => candidate.title === wantedTitle);
+      if (!node) return false;
+
+      const k = 4;
+      graph.transform.k = k;
+      graph.transform.x = width / 2 - node.x * k;
+      graph.transform.y = height / 2 - node.y * k;
+      return true;
+    },
+    { title, width: box!.width, height: box!.height }
+  );
+  expect(found).toBeTruthy();
+
+  await page.waitForTimeout(150); // one rendered frame after the camera move
+  await canvas.screenshot({ path });
+}
+
 test.describe("COMET-1 stage F (live stack)", () => {
   test.setTimeout(180_000);
 
@@ -41,8 +77,10 @@ test.describe("COMET-1 stage F (live stack)", () => {
     });
     const pastTitle = `COMET-F live past ${run}`;
     const pastId = await createComet(request, pastTitle, { due_at: iso(-86_400_000) });
-    await createComet(request, `COMET-F live soon ${run}`, { due_at: iso(6 * 3600_000) });
-    await createComet(request, `COMET-F live far ${run}`, { due_at: iso(30 * 86_400_000) });
+    const soonTitle = `COMET-F live soon ${run}`;
+    const farTitle = `COMET-F live far ${run}`;
+    await createComet(request, soonTitle, { due_at: iso(6 * 3600_000) });
+    await createComet(request, farTitle, { due_at: iso(30 * 86_400_000) });
     await createComet(request, `COMET-F live undated ${run}`);
 
     // .ics export: VEVENT in UTC + VALARM.
@@ -95,6 +133,24 @@ test.describe("COMET-1 stage F (live stack)", () => {
     await expect(canvas).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(6_000); // let the force layout settle
     await canvas.screenshot({ path: "../docs/agents/screenshots/comet-1/graph-comets.png" });
+    await captureCometCloseup(
+      page,
+      canvas,
+      soonTitle,
+      "../docs/agents/screenshots/comet-1/graph-comet-soon.png"
+    );
+    await captureCometCloseup(
+      page,
+      canvas,
+      farTitle,
+      "../docs/agents/screenshots/comet-1/graph-comet-far.png"
+    );
+    await captureCometCloseup(
+      page,
+      canvas,
+      pastTitle,
+      "../docs/agents/screenshots/comet-1/graph-comet-past.png"
+    );
 
     // Past-due comet offers archive; click converts to debris and closes the offer.
     // The overdue item may sit below the panel's internal scroll — dispatch the
