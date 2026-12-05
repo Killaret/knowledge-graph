@@ -25,15 +25,11 @@ powershell -ExecutionPolicy Bypass -File harness/kg-personal-guard/install.ps1
 - id: kg-personal-guard
   config:
     repoRoot: C:/Users/89209/AppData/Local/kg-personal-guard
-    backupDir: Desktop/my items
-    backupMaxAgeHours: 24
-    pythonCommand: python
-    timeoutMs: 15000
 ```
 
 `repoRoot` должен указывать на стабильную копию — тогда политика не зависит от `workdir` вызываемой команды (ревью В3). Без него пакет ищет `scripts/devops/guard-personal-data.py` от `workdir` вверх, затем от собственного расположения — поведение, пригодное только для разработки самого bundle.
 
-`backupDir` и `backupMaxAgeHours` переводятся в `KG_BACKUP_DIR` и `KG_BACKUP_MAX_AGE_HOURS` только для подпроцесса сторожа.
+`backupDir` и `backupMaxAgeHours` в пользовательском слое обычно **не задают**: тогда действует `backup-policy.env` из снапшота — единственный источник истины о пороге и каталоге бэкапов, общий со всеми остальными потребителями политики. Задавать их имеет смысл только для временной переустановки (например, тестовый стенд): они переводятся в `KG_BACKUP_DIR` и `KG_BACKUP_MAX_AGE_HOURS` подпроцесса и перекрывают файл. Расхождение этих ключей с `backup-policy.env` — дефект ревью №41: сторож смотрел в `Desktop/my items`, тогда как бэкапы лежат в `Desktop/my items/backups`, и свежий бэкап не разблокировал команды. Опциональные ключи `pythonCommand` (по умолчанию `python`) и `timeoutMs` (по умолчанию 15000) тоже доступны.
 
 ## Наблюдаемость
 

@@ -416,6 +416,76 @@ def check_backup_storage() -> int:
     return failures
 
 
+def run_guard_copy(guard_copy: Path, cwd: Path, command: str, home: Path) -> dict:
+    """Run a copied guard with a fake home and no KG_BACKUP_DIR override."""
+    env = {k: v for k, v in os.environ.items() if k != "KG_BACKUP_DIR"}
+    env["HOME"] = str(home)
+    env["USERPROFILE"] = str(home)
+    payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})
+    result = subprocess.run(
+        [sys.executable, str(guard_copy)],
+        input=payload,
+        capture_output=True,
+        text=True,
+        cwd=cwd,
+        env=env,
+    )
+    out = result.stdout.strip()
+    return json.loads(out) if out else {}
+
+
+def check_backup_dir_layout() -> int:
+    """Review 41 regression: the committed backup-policy.env layout is
+    `<home>/Desktop/my items/backups`, and the guard must honour exactly that
+    subdirectory — neither the parent nor a missing one. A mismatch here is
+    what made a fresh backup fail to unlock destructive commands live.
+    """
+    failures = 0
+    policy_text = GUARD.with_name("backup-policy.env").read_text(encoding="utf-8")
+    dir_lines = [l.split("=", 1)[1].strip() for l in policy_text.splitlines() if l.strip().startswith("KG_BACKUP_DIR=")]
+    if len(dir_lines) != 1 or not dir_lines[0].replace("\\", "/").rstrip("/").endswith("backups"):
+        failures += 1
+        print(f"FAIL committed KG_BACKUP_DIR must end with the backups subdirectory: {dir_lines}")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        subprocess.run(["git", "init", "-q"], cwd=root, capture_output=True)
+        home = root / "home"
+        backups = home / "Desktop" / "my items" / "backups"
+        backups.mkdir(parents=True)
+
+        guard_dir = root / "devops"
+        guard_dir.mkdir()
+        (guard_dir / "backup-policy.env").write_text(policy_text, encoding="utf-8")
+        guard_copy = guard_dir / "guard-personal-data.py"
+        guard_copy.write_bytes(GUARD.read_bytes())
+
+        destructive = "docker volume prune -f"
+
+        # Dumps inside the canonical `backups` subdirectory unlock the gate.
+        write_sql_gz(backups / "backup-personal-fresh.sql.gz")
+        write_mongo_gz(backups / "backup-personal-fresh.mongo.gz")
+        got = decision_of(run_guard_copy(guard_copy, root, destructive, home))
+        if got != "allow":
+            failures += 1
+            print(f"FAIL fresh dumps in the canonical backups subdirectory: expected allow, got {got}")
+
+        # The review-41 mismatch: the same dumps in the parent directory must
+        # NOT count — the policy names the subdirectory exactly.
+        parent = home / "Desktop" / "my items"
+        for f in parent.iterdir():
+            if f.is_file():
+                f.unlink()
+        for f in backups.iterdir():
+            f.rename(parent / f.name)
+        got = decision_of(run_guard_copy(guard_copy, root, destructive, home))
+        if got != "deny":
+            failures += 1
+            print(f"FAIL dumps in the parent dir instead of backups/: expected deny, got {got}")
+
+    return failures
+
+
 def main() -> int:
     failures = (
         check_commands()
@@ -424,8 +494,9 @@ def main() -> int:
         + check_newest_usable_backup()
         + check_backup_gate()
         + check_backup_storage()
+        + check_backup_dir_layout()
     )
-    total = len(COMMAND_CASES) + 2 + 8 + 6 + 8 + len(BACKUP_STORAGE_CASES) + 5
+    total = len(COMMAND_CASES) + 2 + 8 + 6 + 8 + len(BACKUP_STORAGE_CASES) + 5 + 3
     if failures:
         print(f"\n{failures} checks failed")
         return 1

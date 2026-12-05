@@ -58,5 +58,6 @@ Write-Host 'Add or keep in the profile cordis.patch.yml:'
 Write-Host '  - id: kg-personal-guard'
 Write-Host '    config:'
 Write-Host ('      repoRoot: ' + ($Target -replace '\\', '/'))
-Write-Host '      backupDir: Desktop/my items'
-Write-Host '      backupMaxAgeHours: 24'
+Write-Host 'Do NOT set backupDir/backupMaxAgeHours there: the snapshot backup-policy.env'
+Write-Host 'is the single source of truth (review 41 — a divergent backupDir made fresh'
+Write-Host 'backups fail to unlock destructive commands).'
