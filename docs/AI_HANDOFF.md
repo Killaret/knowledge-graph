@@ -25,7 +25,7 @@
 | **GUARD-POLICY-1:** политика сторожа не ловит `find <бэкапы> -delete`, `mv` каталога бэкапов и `git clean -xfd` — при пустом каталоге все три проходят | [`tasks/GUARD-POLICY-1-personal-guard-policy-gaps.md`](tasks/GUARD-POLICY-1-personal-guard-policy-gaps.md) | **в работе** — Devin: сохранность данных; три обхода сторожа из ревью №42 | 2026-12-06 |
 | **DEPENDABOT-4:** триаж 92 открытых уязвимостей Dependabot на main — critical `nltk` и `sentence-transformers` в runtime NLP | [`tasks/DEPENDABOT-4-vulnerabilities-triage.md`](tasks/DEPENDABOT-4-vulnerabilities-triage.md) | **на ревью** — DeepSeek: триаж завершён, доказательства и обоснование отсрочки в разборе | 2026-12-06 |
 | **BACKUP-5-PS1:** `backup-personal-volumes-raw.ps1` — em-dash без BOM роняет сторож PS1 ASCII; CI Core Checks красные | [`tasks/BACKUP-5-PS1-ps1-ascii-encoding.md`](tasks/BACKUP-5-PS1-ps1-ascii-encoding.md) | **на ревью** — DeepSeek: em-dash заменены на ASCII; сторож зелёный, focused check-all PASS, мутация красная (`0432289`) | 2026-12-06 |
-| **REVIEW-NUM-1:** общий счётчик номеров ревью — реестр и сторож против коллизий параллельных сессий | [`tasks/REVIEW-NUM-1-review-number-registry.md`](tasks/REVIEW-NUM-1-review-number-registry.md) | **в работе** — Devin: реестр, сторож и разведение №41/№42 по решению владельца | 2026-12-06 |
+| **REVIEW-NUM-1:** общий счётчик номеров ревью — реестр и сторож против коллизий параллельных сессий | [`tasks/REVIEW-NUM-1-review-number-registry.md`](tasks/REVIEW-NUM-1-review-number-registry.md) | **на ревью** — DeepSeek: реестр+сторож; №45/№46 разведены; фикстура/мутация красные, focused PASS | 2026-12-06 |
 
 ## На DeepSeek
 
