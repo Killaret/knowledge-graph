@@ -3,7 +3,7 @@
 Backup system for the personal Knowledge Graph instance.
 
 > **How this actually runs (owner's decision, 2026-09-14).** The off-machine copy is made by a
-> **synced folder, not by the Yandex.Disk API**: backups are written to
+> **synced folder (`my items/backups` — dedicated subfolder since 2026-12-06, Google Drive mirror), not by the Yandex.Disk API**: backups are written to
 > `%USERPROFILE%\Desktop\my items`, and the owner's own client uploads that folder to the cloud.
 > No OAuth token is involved.
 >
