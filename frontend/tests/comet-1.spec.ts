@@ -34,9 +34,9 @@ test.describe("COMET-1 stage F (live stack)", () => {
     const run = now.toString(36); // unique titles — repeat runs leave comets behind
     const iso = (offsetMs: number) => new Date(now + offsetMs).toISOString();
 
-    // Reminder comet: remind_at ≈ now + 10s (due −80s + 70s remind_before).
+    // Reminder comet: remind_at ≈ now + 50s (due −120s + 70s remind_before).
     const remindId = await createComet(request, `COMET-F live reminder ${run}`, {
-      due_at: iso(80_000),
+      due_at: iso(120_000),
       remind_before_seconds: 70,
     });
     const pastTitle = `COMET-F live past ${run}`;
