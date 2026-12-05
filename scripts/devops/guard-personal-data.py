@@ -127,6 +127,10 @@ ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 OPERATORS = {"&&", "||", ";", "|", "&", "(", ")", "\n"}
 RISKY_EXECUTABLES = {"docker", "docker-compose", "rm", "rmdir", "del"}
 
+# Programs that delete files or directories. `Remove-Item` is the PowerShell
+# spelling of what `rm` aliases to in pwsh; both are deletion entry points.
+DELETION_EXECUTABLES = {"rm", "rmdir", "del", "remove-item"}
+
 # Shells that carry a nested command in an argument; the payload is inspected
 # instead of the wrapper, so `bash -c "docker volume prune"` is not a bypass.
 SHELL_WRAPPERS = {"bash", "sh", "zsh", "pwsh", "powershell", "cmd"}
@@ -172,6 +176,87 @@ def nested_command(segment: list[str]) -> str | None:
         if word in SHELL_COMMAND_FLAGS and index + 1 < len(words):
             return " ".join(words[index + 1 :])
     return None
+
+
+def deletion_segments(command: str, depth: int = 0) -> list[list[str]]:
+    """Segments that invoke a deletion program, unwrapping shell wrappers."""
+    try:
+        segments = split_segments(command)
+    except ValueError:
+        segments = [command.split()]
+    found: list[list[str]] = []
+    for segment in segments:
+        if depth < MAX_WRAPPER_DEPTH:
+            payload = nested_command(segment)
+            if payload:
+                found.extend(deletion_segments(payload, depth + 1))
+        name = executable_of(segment).lower().removesuffix(".exe")
+        if name in DELETION_EXECUTABLES:
+            found.append(segment)
+    return found
+
+
+def _path_parts(token: str) -> tuple[list[str], bool]:
+    """Case-folded path segments of a token, plus whether it is absolute.
+
+    Both Windows and MSYS spellings are unified: `C:/x` and `/c/x` yield the
+    same parts, so a command can spell the backup directory either way.
+    """
+    text = token.strip().strip("\"").strip("'")
+    if not text:
+        return [], False
+    text = os.path.expanduser(text)
+    is_abs = text.startswith("/") or bool(re.match(r"^[A-Za-z]:[/\\]", text))
+    text = text.replace("\\", "/")
+    parts: list[str] = []
+    for segment in text.split("/"):
+        if segment in ("", "."):
+            continue
+        if segment == "..":
+            if parts:
+                parts.pop()
+            continue
+        parts.append(segment.lower())
+    # MSYS drive spelling: /c/Users/... -> c:/Users/...
+    if parts and len(parts[0]) == 1 and parts[0].isalpha() and token.startswith("/"):
+        parts[0] = parts[0] + ":"
+    return parts, is_abs
+
+
+def _within(inner: list[str], outer: list[str]) -> bool:
+    return len(inner) > len(outer) and inner[: len(outer)] == outer
+
+
+def targets_backup_storage(command: str, backup_dir, depth: int = 0) -> bool:
+    """True when a deletion command can destroy the backup storage itself.
+
+    Two independent rules, both deliberately conservative:
+
+    - Rule A: an absolute target equal to, inside, or an ancestor of the
+      resolved backup directory (KG_BACKUP_DIR). Ancestors count because
+      `rm -rf` of a parent removes the backups with it.
+    - Rule B: any target path carrying a `backups` segment, whatever its
+      spelling — repository-local backup copies live under that name.
+    """
+    backup_parts: list[str] = []
+    if backup_dir is not None:
+        backup_parts, _ = _path_parts(str(backup_dir))
+    for segment in deletion_segments(command):
+        for word in segment:
+            if ENV_ASSIGNMENT.match(word) or word.startswith("-"):
+                continue
+            parts, is_abs = _path_parts(word)
+            if not parts and is_abs:
+                # `/` alone is an ancestor of everything.
+                return True
+            if not parts:
+                continue
+            if "backups" in parts:
+                return True
+            if is_abs and backup_parts:
+                if parts == backup_parts or _within(parts, backup_parts) or _within(backup_parts, parts):
+                    return True
+    return False
 
 
 def targets_personal_data(command: str, depth: int = 0) -> bool:
@@ -313,7 +398,12 @@ def main() -> None:
         return
 
     command = str(payload.get("tool_input", {}).get("command", ""))
-    if not command or not targets_personal_data(command):
+    if not command:
+        return
+    personal = targets_personal_data(command)
+    # Deletion commands need the backup directory resolved before their target
+    # can be classified, so they cannot take the early pass-through.
+    if not personal and not deletion_segments(command):
         return
 
     try:
@@ -322,6 +412,10 @@ def main() -> None:
         deny(f"Команда может уничтожить данные Personal-стека, но не удалось "
              f"определить каталог бэкапа: {exc}. Проверьте "
              "scripts/devops/backup-policy.env.")
+
+    backupwise = targets_backup_storage(command, backup_dir)
+    if not personal and not backupwise:
+        return
 
     missing = []
     stale = []

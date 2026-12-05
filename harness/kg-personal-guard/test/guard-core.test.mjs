@@ -32,11 +32,18 @@ function writeGoodBackups(dir, stale = false) {
   }
 }
 
-test('shellCommandOf intercepts only bash/pwsh command strings', () => {
+test('shellCommandOf intercepts bash/pwsh commands and terminal_send text', () => {
   assert.equal(shellCommandOf(execOf('echo ok')), 'echo ok')
   assert.equal(shellCommandOf(execOf('echo ok', repoRoot, 'pwsh')), 'echo ok')
   assert.equal(shellCommandOf(execOf('echo ok', repoRoot, 'read')), undefined)
   assert.equal(shellCommandOf({ name: 'bash', arguments: {} }), undefined)
+  // terminal_send carries the input in `text`, not `command` (review Б1).
+  assert.equal(
+    shellCommandOf({ name: 'terminal_send', arguments: { sessionId: 't1', text: 'echo ok' } }),
+    'echo ok',
+  )
+  assert.equal(shellCommandOf({ name: 'terminal_send', arguments: { sessionId: 't1' } }), undefined)
+  assert.equal(shellCommandOf({ name: 'terminal_open', arguments: {} }), undefined)
 })
 
 test('parseGuardOutput maps Python deny and appends kg-backup hint', () => {
@@ -135,4 +142,54 @@ test('index apply registers a prepended tools/pre-execute listener and records d
   )
   assert.equal(delegated, true)
   assert.deepEqual(decision, { kind: 'allow' })
+})
+
+test('apply listener denies a destructive pwsh command without calling next', async () => {
+  // Mutation guard for review В1: removing `if (ours.kind === 'deny') return ours`
+  // from index.js must turn this test red — the fall-through would call next()
+  // and the destructive command would execute.
+  const index = await import('../index.js')
+  const registrations = []
+  const ctx = {
+    on(name, listener, options) {
+      registrations.push({ name, listener, options })
+      return () => {}
+    },
+  }
+  const empty = backupDir()
+  index.apply(ctx, { backupDir: empty })
+  let nextCalled = false
+  const decision = await registrations[0].listener(
+    { name: 'pwsh', arguments: { command: 'docker volume rm pgdata_personal', workdir: repoRoot } },
+    async () => {
+      nextCalled = true
+      return { kind: 'allow' }
+    },
+  )
+  assert.equal(decision.kind, 'deny')
+  assert.equal(nextCalled, false)
+  assert.match(decision.reason, /kg-backup/)
+})
+
+test('terminal_send destructive text is denied, harmless text passes', async () => {
+  const empty = backupDir()
+  const denied = await evaluateExecution(
+    { name: 'terminal_send', arguments: { sessionId: 't1', text: 'docker volume rm pgdata_personal' } },
+    { backupDir: empty },
+    {},
+  )
+  assert.equal(denied.kind, 'deny')
+  assert.match(denied.reason, /kg-backup/)
+  const allowed = await evaluateExecution(
+    { name: 'terminal_send', arguments: { sessionId: 't1', text: 'echo ok' } },
+    { backupDir: empty },
+    {},
+  )
+  assert.deepEqual(allowed, { kind: 'allow' })
+  const backupsDeletion = await evaluateExecution(
+    { name: 'terminal_send', arguments: { sessionId: 't1', text: 'rm -rf backups' } },
+    { backupDir: empty },
+    {},
+  )
+  assert.equal(backupsDeletion.kind, 'deny')
 })

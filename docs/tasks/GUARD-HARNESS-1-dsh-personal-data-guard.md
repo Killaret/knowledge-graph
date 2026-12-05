@@ -120,3 +120,53 @@ Harness (first-party machinery, имя события `tools/pre-execute` све
 бэкап (kg-backup). Побочное наблюдение политики (не дефект bundle): plain `docker volume rm`
 не-personal тома и `rm -rf` путей без слова «personal» не блокируются — это осознанная
 политика Python-сторожа, bundle её не переопределяет.
+
+## Доработка по ревью №39 (Devin, 2026-12-05)
+
+Ревью DeepSeek (`GUARD-HARNESS-1-review-findings.md`) подтвердило механизм живьём и нашло два
+блокера и три жёлтых. Все закрыты:
+
+**Б1 — обход через `terminal_send`.** В `dsh-tool-terminal` 0.2.2-rc.5 команда терминала живёт в
+`arguments.text` (`{ sessionId, text, submit? }`) — подтверждено извлечением исходников из
+установленного app.asar, не по памяти. `shellCommandOf` теперь извлекает `text` для
+`terminal_send`; persistent-варианты `bash`/`pwsh` дополнительно не нужны — они регистрируются
+под теми же именами (`dsh-tool-bash-persistent` → `name: 'bash'`). Граница зафиксирована в README:
+посимвольная сборка команды по кускам вне досягаемости построчного анализа.
+
+**Б2 — `rm -rf backups` мимо сторожа.** Политика расширена в самом `guard-personal-data.py`
+(единственном источнике): `deletion_segments` разворачивает обёртки и находит сегменты
+`rm`/`rmdir`/`del`/`Remove-Item`; `targets_backup_storage` срабатывает, когда путь несёт сегмент
+`backups` либо абсолютный путь равен/внутри/является родителем `KG_BACKUP_DIR` (правила A/B,
+Windows- и MSYS-написания унифицированы). Сознательно незакавыченный путь с пробелами не
+матчится — shell и сам воспринял бы его как два разных аргумента. Свежесть гейтуется той же
+проверкой, что и docker-операции. Тесты Python: 69/69 (было 50), включая интеграционные
+deny/allow/pass через `run_guard`.
+
+**В1 — мутация listener.** Новый тест `apply listener denies a destructive pwsh command without
+calling next`: мутация «убрать `if (ours.kind === 'deny') return ours`» проверена — тест красный
+(1 failed), после отката 12/12 зелёные.
+
+**В2 — зависимость от временного worktree.** Добавлен `harness/kg-personal-guard/install.ps1`:
+копия bundle + снапшот Python-политики в `%LOCALAPPDATA%\kg-personal-guard`, регистрация через
+встроенный `dsh plugin remove`/`add`. Профиль перелинкован: `dependencies` теперь
+`link:C:/Users/89209/AppData/Local/kg-personal-guard`. Снапшотная модель зафиксирована в README —
+обновления применяются перезапуском install.ps1.
+
+**В3 — политика из workdir.** В пользовательском слое профиля задан
+`repoRoot: C:/Users/89209/AppData/Local/kg-personal-guard`; разрешение больше не зависит от
+каталога команды.
+
+### Живой прогон после доработки (stable-установка, host-process)
+
+Матрица 16 команд через `registeredListener` в живом host (естественное состояние — бэкапы
+протухшие): `terminal_send` с `docker volume rm pgdata_personal` — **deny**; `terminal_send` с
+`rm -rf backups` — **deny**; `rm -rf backups` и абсолютный путь внутри `Desktop/my items` —
+**deny**; `pwsh` `Remove-Item -Recurse backups` — **deny**; все прежние destructive — **deny**;
+harmless, test-stack, `rm -rf frontend/node_modules`, quoted echo — allow. `applyCount: 1`,
+`lastConfigKeys` включает `repoRoot` — конфиг доехал, модуль загружен из стабильного пути
+AppData. Crash-логов нет.
+
+Побочные замечания ревью: причина и подсказка kg-backup разделены `
+` (уже было); поведение
+при ошибке конфигурации в `apply()` не менялось — throw на старте виден в crash-логе host,
+что и есть наблюдаемый отказ загрузки.

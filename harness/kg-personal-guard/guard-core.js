@@ -5,6 +5,10 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
 export const SHELL_TOOLS = new Set(['bash', 'pwsh'])
+// Persistent terminals execute whatever text is sent to them; the command
+// text lives in `text`, not `command` (verified against dsh-tool-terminal
+// of 0.2.2-rc.5: terminal_send { sessionId, text, submit? }).
+export const TERMINAL_TOOLS = new Set(['terminal_send'])
 export const DEFAULT_GUARD_SCRIPT = 'scripts/devops/guard-personal-data.py'
 export const DEFAULT_TIMEOUT_MS = 15000
 
@@ -84,9 +88,16 @@ export function resolveRepoRoot(config = {}, workdir, env = process.env) {
 }
 
 export function shellCommandOf(exec) {
-  if (!exec || !SHELL_TOOLS.has(exec.name)) return undefined
-  const command = exec.arguments?.command
-  return typeof command === 'string' && command.trim() !== '' ? command : undefined
+  if (!exec) return undefined
+  if (SHELL_TOOLS.has(exec.name)) {
+    const command = exec.arguments?.command
+    return typeof command === 'string' && command.trim() !== '' ? command : undefined
+  }
+  if (TERMINAL_TOOLS.has(exec.name)) {
+    const text = exec.arguments?.text
+    return typeof text === 'string' && text.trim() !== '' ? text : undefined
+  }
+  return undefined
 }
 
 function withSkillHint(reason) {

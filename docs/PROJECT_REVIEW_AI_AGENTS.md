@@ -1452,6 +1452,15 @@ interfaces/api/  → Gin handlers, middleware, DTOs
   i18n EN/RU, компонентные тесты.
 
 
+
+## 40. GUARD-HARNESS-1 — доработка по ревью №39 (2026-12-05)
+
+- Б1: перехват `terminal_send` (`arguments.text`); persistent bash/pwsh уже покрыты — делят имена инструментов.
+- Б2: Python-политика расширена на удаление хранилища бэкапов (сегмент `backups`, путь внутри/равный/родитель `KG_BACKUP_DIR`; `rm`/`rmdir`/`del`/`Remove-Item`); 69/69.
+- В1: тест-мутант на короткий выход deny — красный при мутации, зелёный после; bundle tests 12/12.
+- В2/В3: `install.ps1` копирует bundle+политику в `%LOCALAPPDATA%\kg-personal-guard`; профиль перелинкован, `repoRoot` задан в пользовательском слое.
+- Живая матрица 16 команд в host-process: все destructive deny, весь harmless allow, crash-логов нет.
+
 ## 39. GUARD-HARNESS-1 — сторож Personal-стека для Harness (2026-12-05)
 
 - Добавлен `harness/kg-personal-guard`: supported seam `tools/pre-execute`, решения делегируются `scripts/devops/guard-personal-data.py`; fail-closed при ошибке обвязки; отказ ссылается на `kg-backup`.

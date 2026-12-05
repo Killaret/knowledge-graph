@@ -333,6 +333,78 @@ def check_backup_gate() -> int:
     return failures
 
 
+# (command, backup dir or None, expected to target backup storage)
+BACKUP_STORAGE_CASES: list[tuple[str, str | None, bool]] = [
+    ("rm -rf backups", None, True),
+    ("rm -rf backups/probe-123", None, True),
+    ("rm -rf ./backups/old", None, True),
+    ("rmdir backups", None, True),
+    ("echo hi", None, False),
+    ("rm -rf frontend/node_modules", None, False),
+    ("rm backups-old-file.sql", None, False),
+    ("rm -rf D:/kgbackups/probe", "D:/kgbackups", True),
+    ("rm -rf /d/kgbackups/probe", "D:/kgbackups", True),
+    ("rm -rf D:/kgbackups", "D:/kgbackups", True),
+    ('bash -c "rm -rf backups/x"', None, True),
+    ("Remove-Item -Recurse backups", None, True),
+    ("cd backend && rm -rf backups", None, True),
+    ("rm -rf D:/temp/build-cache", "D:/kgbackups", False),
+]
+
+
+def check_backup_storage() -> int:
+    """Backup-storage deletion is destructive in its own right (review Б2):
+    without it `rm -rf backups` sailed through while `docker volume prune`
+    was gated."""
+    failures = 0
+    for command, backup_dir, expected in BACKUP_STORAGE_CASES:
+        actual = guard.targets_backup_storage(command, backup_dir)
+        if actual != expected:
+            failures += 1
+            print(f"FAIL targets_backup_storage expected={expected} actual={actual} | {command}")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        subprocess.run(["git", "init", "-q"], cwd=root, capture_output=True)
+        backups = root / "home" / "Desktop" / "my items"
+        backups.mkdir(parents=True)
+        kg_backup_dir = str(backups)
+
+        # No usable backup: deleting the backup storage is denied outright.
+        got = decision_of(run_guard(root, "rm -rf backups", {"KG_BACKUP_DIR": kg_backup_dir}))
+        if got != "deny":
+            failures += 1
+            print(f"FAIL rm -rf backups without backups: expected deny, got {got}")
+
+        # Fresh pg + mongo: the same command passes the gate.
+        write_sql_gz(backups / "backup-personal-fresh.sql.gz")
+        write_mongo_gz(backups / "backup-personal-fresh.mongo.gz")
+        got = decision_of(run_guard(root, "rm -rf backups", {"KG_BACKUP_DIR": kg_backup_dir}))
+        if got != "allow":
+            failures += 1
+            print(f"FAIL rm -rf backups with fresh backups: expected allow, got {got}")
+
+        # An absolute path inside the backup directory is gated as well.
+        probe = str(backups).replace("\\", "/") + "/probe"
+        got = decision_of(run_guard(root, f'rm -rf "{probe}"', {"KG_BACKUP_DIR": kg_backup_dir}))
+        if got != "allow":
+            failures += 1
+            print(f"FAIL rm -rf inside backup dir with fresh backups: expected allow, got {got}")
+
+        # An unrelated deletion is never gated.
+        got = decision_of(run_guard(root, "rm -rf frontend/node_modules", {"KG_BACKUP_DIR": kg_backup_dir}))
+        if got != "pass":
+            failures += 1
+            print(f"FAIL rm -rf frontend/node_modules: expected pass, got {got}")
+
+        # A shell-wrapped deletion of backups does not bypass the gate.
+        got = decision_of(run_guard(root, 'bash -c "rm -rf backups/x"', {"KG_BACKUP_DIR": kg_backup_dir}))
+        if got != "allow":
+            failures += 1
+            print(f"FAIL bash-wrapped rm -rf backups/x: expected allow, got {got}")
+    return failures
+
+
 def main() -> int:
     failures = (
         check_commands()
@@ -340,8 +412,9 @@ def main() -> int:
         + check_backup_has_data()
         + check_newest_usable_backup()
         + check_backup_gate()
+        + check_backup_storage()
     )
-    total = len(COMMAND_CASES) + 2 + 8 + 6 + 8
+    total = len(COMMAND_CASES) + 2 + 8 + 6 + 8 + len(BACKUP_STORAGE_CASES) + 5
     if failures:
         print(f"\n{failures} checks failed")
         return 1
