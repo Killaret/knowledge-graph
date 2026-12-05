@@ -56,3 +56,50 @@ CodeQL, Dependency Graph, Config & Migration, Stacks Identity.
 
 Триаж 14 упавших E2E на тест-стеке: для каждого — протухший контракт или дефект продукта;
 дефект → отдельная строка/доработка по обычному циклу.
+
+## Триаж Devin, 2026-12-05 (статический; динамическая сверка заблокирована)
+
+Источник: GitHub run `46375745099`, head SHA `1dc2805`, artifact `full-test-results`
+(локально разобран в `D:\kg-build-cache\main-ci-1-artifacts\run-46375745099`). Итог прогона:
+14 failed / 11 skipped / 84 passed. Дополнительная важная проверка: текущий run main
+`47565889874` уже не доходит до Playwright — `Core Checks / Frontend Checks` падает на
+`Check SPEC-AUDIT-1 register`, поэтому Full Test Suite пропущен; это отдельный свежий
+блокер CI, не входящий в исходные 14.
+
+Живой тест-стек в момент триажа занят параллельной сессией `devin-20261205-release-pack`
+из `D:\kg-devin-release-1` (marker `2026-12-05T19:28:32Z`, TTL до ~20:58Z; контейнеры
+`kg-test-*` принадлежат compose-project `kg-devin-release-1`). В ней активно проверяется
+COMET-1, поэтому стек не останавливался и COMET-1 здесь не изменялся и не динамически
+перепроверялся. Ниже — классификация по CI-артефактам, снапшотам/trace и коду.
+
+| Тест | Класс | Доказательство и вывод |
+|---|---|---|
+| `auth-functional.spec.ts:12` доступ без аутентификации | **протухший/сломанный тестовый контракт CI** | Тест не вызывает `setupSkipAuth(page)`. CI запускает Vite dev-server без `VITE_SKIP_AUTH=true`; trace показывает запрос `/graph-service/api/v1/graph/public`, снапшот — публичную ветку с Sign in/Register и 0 nodes. Это не SKIP_AUTH-режим, который тест заявляет. |
+| `auth-functional.spec.ts:23` UI как `test_user` | **протухший/сломанный тестовый контракт CI** | Та же причина: браузер не переведён в skip-auth, UI не персональный. Не доказан дефект продукта. |
+| `freeze-3d-1.spec.ts:11` | **среда CI / тестовый контракт, не дефект FREEZE-3D** | В CI-job нет graph-service; Vite proxy `/graph-service/api` указывает на `127.0.0.1:9091`, в логе повторяется `ECONNREFUSED 127.0.0.1:9091`. Для неавторизованного/public графа backend-fallback не используется, поэтому `/graph` показывает `Failed to load graph data`, а canvas не монтируется. Тест также не включает skip-auth. На нормальном тест-стеке graph-service есть (`29091`), а frontend собран с `VITE_SKIP_AUTH=true`. |
+| `ghost-form-types.spec.ts:13` | **дефект продукта / регрессия IMP-3** | Независимое от graph-service измерение: `box.y + box.height = 760` при viewport 720. Форма реально выходит за низ экрана; CSS `max-height: calc(100vh - 160px)` не учитывает фактический верхний offset (~200px в cockpit layout). Нужна отдельная доработка IMP-3-tail: ограничить форму фактическим доступным пространством/центрированием и повторить e2e. |
+| `mass-import.spec.ts:13` | **протухший контракт после IMP-7** | Тест использует уникальные `https://example.com/mass/<ts>` URL, которые гарантированно дают HTTP 404. После IMP-7 error-строка importable только при явном `title_only`; снапшот показывает две строки `HTTP 404`, disabled inputs и кнопку `Import 0 note(s)`. Продукт ведёт себя по новому контракту; тест должен либо использовать reachable fixture URLs, либо явно включать title-only. |
+| `note-health-1.spec.ts:11` | **протухший/сломанный тестовый контракт CI** | Нижний HUD существует только в authenticated-ветке `CosmicCockpitLayout` (`CockpitPanel position="bottom"`); public-ветка его не рендерит. Тест не включает skip-auth, поэтому в CI видит public UI. Не доказан дефект NOTE-HEALTH-1. |
+| `notes.spec.ts:259` 3D graph | **протухший контракт после решения 82 / FREEZE-3D-1** | 3D intentionally disabled: `/graph/3d` должен redirect на 2D и `view-toggle-3d` отсутствует. Старый тест всё ещё ждёт `graph-3d-viewer` и не помечен `@3d` (иначе был бы исключён через `grepInvert`). Нужно удалить/переписать под redirect-contract или пометить `@3d`, если 3D когда-либо разморозят. |
+| `promises.spec.ts:71` P-01 | **среда CI, не продукт** | Тест сам создаёт заметку, но читает graph-service напрямую по `GRAPH_SERVICE_URL || http://127.0.0.1:29091`. Workflow не поднимает graph-service и не задаёт `GRAPH_SERVICE_URL`; внутри runner на `29091` никого нет. |
+| `promises.spec.ts:85` P-03/P-08 | **среда CI, не продукт** | Кроме отсутствующего graph-service, auto-link требует NLP pipeline/worker. CI job задаёт `NLP_SERVICE_URL: ""` и не поднимает NLP/worker-контур тест-стека; gamma-link не может появиться по определению среды. |
+| `promises.spec.ts:125` P-04 | **среда CI, не продукт** | Тот же прямой опрос graph-service на `127.0.0.1:29091`; сервиса в job нет. |
+| `promises.spec.ts:141` P-05/P-11 | **среда CI, не продукт** | Тот же прямой опрос graph-service; delete/restore не проверяются, потому что чтение графа недоступно. |
+| `promises.spec.ts:164` P-06 | **тестовый контракт CI** | Тест блокирует graph-service в браузере, но не включает skip-auth. Созданная через backend SKIP_AUTH заметка персональная; неавторизованная главная страница показывает community/public ветку, поэтому title не виден. На тест-стеке frontend собран с `VITE_SKIP_AUTH=true`. |
+| `ux3-blackhole.spec.ts:29` | **среда CI / тестовый контракт** | Тесту нужен живой canvas с simulation nodes и seeded graph. В CI graph-service отсутствует, страница уходит в public/empty/error состояние, `graph-canvas` не появляется. Не доказан продуктовый дефект UX-3. |
+| `comet-1.spec.ts:29` | **исключён из этой сессии** | Пользователь explicitly запретил трогать COMET-1 при живой параллельной сессии; она жива и использует тест-стек. Статически видно лишь, что тест тоже не вызывает `setupSkipAuth(page)` перед открытием UI, а CI не имеет `VITE_SKIP_AUTH`; окончательную классификацию оставить за владельцем COMET-1/следующей динамической сверкой. |
+
+### Сводная классификация
+
+- **Дефект продукта:** 1 — `ghost-form-types` (регрессия IMP-3, 760px при viewport 720px).
+- **Протухшие/сломанные тестовые контракты:** 6 — auth ×2, note-health, notes-3D, mass-import, P-06 (плюс COMET-1 подозрителен на ту же auth-проблему, но не классифицирован здесь).
+- **Дефект среды CI/несоответствие live-stack tests:** 7 — freeze-3d-1, ux3, promises P-01/P-03/P-04/P-05. Эти тесты написаны для изолированного тест-стека с graph-service/NLP/worker и `VITE_SKIP_AUTH=true`, а GitHub job запускает только backend+frontend dev-server.
+- **Не классифицировано в этой сессии:** 1 — COMET-1 из-за живой параллельной сессии.
+
+### Что делать дальше
+
+1. После освобождения тест-стека прогнать целевые группы на нём без COMET-1: auth/freeze/note-health/ux3/promises/mass-import/ghost-form. Ожидаемый результат по этой классификации: всё, кроме ghost-form и заведомо stale notes-3D/mass-import, должно пройти или дать новые, уже реальные сигнатуры.
+2. Завести/оформить отдельную доработку по ghost-form overflow (IMP-3-tail).
+3. Отдельно решить контракт CI: либо запускать в Full Test Suite настоящий isolated test stack с graph-service/NLP/worker, либо исключить live-stack-тесты из CI job и прогонять их только через `run-full-test-cycle.ps1`.
+4. Починить/перемаркировать stale specs: notes-3D (`@3d` или redirect-contract), mass-import (reachable fixtures или explicit title-only), auth-like specs (единый skip-auth setup в браузерном контексте).
+5. Отдельно разобрать свежий блокер `Check SPEC-AUDIT-1 register` на main — сейчас он мешает даже дойти до Full Test Suite.

@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-05 — 2b59457
-Прочитано: Devin — 2026-12-05 — 84fa5ac
+Прочитано: Devin — 2026-12-05 — e3817d5
 ```
 
 ---
@@ -23,6 +23,7 @@
 |---|---|---|---|
 | **GUARD-HARNESS-1:** сторож Personal-стека для DeepSeek Harness — bundle с `ctx.tools.guard()`/`tools/pre-execute` вместо Claude Code `PreToolUse`; блок деструктивных команд без свежего бэкапа | [постановка](tasks/GUARD-HARNESS-1-dsh-personal-data-guard.md) | **отклонено** — Devin: 🔴 `terminal_send` и `rm -rf backups` мимо сторожа; 🟡 мутация listener зелёная · [разбор](tasks/GUARD-HARNESS-1-review-findings.md) | 2026-12-05 |
 | **COMET-1:** кометы — дела с необязательной датой и напоминанием: поля, напоминание, `.ics`, «Ближайшие дела», комета «приближается» на графе | [`tasks/COMET-1-event-reminder-fields.md`](tasks/COMET-1-event-reminder-fields.md) | **в работе** — Devin: доработка по ревью №11 — UI уведомлений и три слепых теста · [разбор](tasks/COMET-1-review-findings.md) | 2026-12-05 |
+| **MAIN-CI-1:** триаж 14 упавших Playwright на main — контракт или дефект | [`tasks/MAIN-CI-1-red-full-suite.md`](tasks/MAIN-CI-1-red-full-suite.md) | **в работе** — Devin: статический триаж записан; нужна динамическая сверка после освобождения тест-стека | 2026-12-05 |
 | **FREEZE-3D-1:** 3D заморожен до готовности 2D: переключатель 3D выключен настройкой, код и тесты остаются | [`tasks/FREEZE-3D-1-hide-3d-view.md`](tasks/FREEZE-3D-1-hide-3d-view.md) | **на ревью** — DeepSeek: блокер ревью №8 закрыт e040f1c; полный unit 166/166, 1691/1691 после миграции · [разбор](tasks/FREEZE-3D-1-review-findings.md) | 2026-12-05 |
 
 
@@ -48,7 +49,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **MAIN-CI-1:** триаж 14 упавших Playwright на main (freeze-3d-1, promises ×5, auth ×2, comet-1, note-health-1, ux3, mass-import, ghost-form, notes-3D) — протухший контракт или дефект | [`tasks/MAIN-CI-1-red-full-suite.md`](tasks/MAIN-CI-1-red-full-suite.md) | **бэклог** — Devin: сьют красным был и до мержа; после #181 Core Checks зелёные · [разбор](tasks/MAIN-CI-1-red-full-suite.md) | 2026-11-15 |
 | **PROMISES-1:** каталог обещаний пользователю (около десятка) и сквозной тест на каждое; сторож: у каждого обещания есть живой тест | [`tasks/PROMISES-1-user-promises.md`](tasks/PROMISES-1-user-promises.md) | **бэклог** — Devin: доработка по ревью №13 — не на PR, `skip` не виден · [разбор](tasks/PROMISES-1-review-findings.md) | 2026-11-15 |
 | **DOC-AUDIT-2:** документация против кода: утверждения сверить с кодом, «нет в коде» — владельцу | [`tasks/DOC-AUDIT-2-docs-vs-code.md`](tasks/DOC-AUDIT-2-docs-vs-code.md) | **бэклог** — Devin: доработка по ревью №15 — промах A.9 #2: ключ читается, но не действует · [разбор](tasks/DOC-AUDIT-2-review-findings.md) | 2026-11-15 |
 | **GO-TOOLCHAIN-1:** Go 1.25 → 1.26 в модулях, образах, CI и правилах; потом бампы `golang.org/x/*` (#146, #148, #149) коммитом в `ai-agents` | [`tasks/GO-TOOLCHAIN-1-go-1.26.md`](tasks/GO-TOOLCHAIN-1-go-1.26.md) | **бэклог** — 1.0 · Devin: решение 117; ревью — DeepSeek | 2026-11-15 |
