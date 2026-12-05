@@ -210,7 +210,13 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
       {
         onNodeDragStart: (nodeId) => {
           if (nodeId === "ghost") {
-            openNoteForm(context.noteFormState, e.clientX, e.clientY);
+            const rect = canvas.getBoundingClientRect();
+            openConstrainedNoteForm(
+              context.noteFormState,
+              rect,
+              e.clientX - rect.left,
+              e.clientY - rect.top
+            );
             context.redraw();
           }
         },
@@ -542,6 +548,31 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
     );
   }
 
+  function openConstrainedNoteForm(
+    state: NoteFormState,
+    rect: DOMRect,
+    desiredX: number,
+    desiredY: number
+  ) {
+    // Position the ghost form in a safe canvas area so it does not overlap
+    // the top floating controls, the left graph controls, or the edges.
+    const FORM_WIDTH = 360;
+    const FORM_HEIGHT = 480;
+    const MARGIN_LEFT = 88; // left graph-controls + padding
+    const MARGIN_TOP = 80; // top floating-controls + padding
+    const MARGIN_RIGHT = 24;
+    const MARGIN_BOTTOM = 24;
+    const BEVEL_BORDER_ALLOWANCE = 4;
+
+    const maxX = Math.max(MARGIN_LEFT, rect.width - FORM_WIDTH - MARGIN_RIGHT);
+    const maxY = Math.max(MARGIN_TOP, rect.height - FORM_HEIGHT - MARGIN_BOTTOM);
+    const x = Math.max(MARGIN_LEFT, Math.min(maxX, desiredX));
+    const y = Math.max(MARGIN_TOP, Math.min(maxY, desiredY));
+    const maxHeight = Math.max(0, rect.height - y - MARGIN_BOTTOM - BEVEL_BORDER_ALLOWANCE);
+
+    openNoteForm(state, x, y, maxHeight);
+  }
+
   function handleKeyDown(e: KeyboardEvent) {
     if (context.readonly) return;
     handleKeyDownEvent(
@@ -573,24 +604,15 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
           if (!canvas) return;
           const rect = canvas.getBoundingClientRect();
 
-          // Position the ghost form in a safe screen area so it does not overlap
-          // the top floating controls, the left graph controls, or the edges.
-          const FORM_WIDTH = 360;
-          const FORM_HEIGHT = 480;
-          const MARGIN_LEFT = 88; // left graph-controls + padding
-          const MARGIN_TOP = 80; // top floating-controls + padding
-          const MARGIN_RIGHT = 24;
-          const MARGIN_BOTTOM = 24;
-
-          const maxX = Math.max(MARGIN_LEFT, rect.width - FORM_WIDTH - MARGIN_RIGHT);
-          const maxY = Math.max(MARGIN_TOP, rect.height - FORM_HEIGHT - MARGIN_BOTTOM);
-          const x = Math.max(MARGIN_LEFT, Math.min(maxX, (rect.width - FORM_WIDTH) / 2));
-          const y = Math.max(MARGIN_TOP, Math.min(maxY, (rect.height - FORM_HEIGHT) / 2));
-
           context.setGhostNode(
             createGhostNode(rect.width, rect.height, getSimulationNodes(context.simState))
           );
-          openNoteForm(context.noteFormState, x, y);
+          openConstrainedNoteForm(
+            context.noteFormState,
+            rect,
+            (rect.width - 360) / 2,
+            (rect.height - 480) / 2
+          );
           context.redraw();
         },
         onNodeDelete: (nodeId) => {

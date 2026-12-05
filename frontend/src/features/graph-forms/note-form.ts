@@ -10,6 +10,7 @@ export interface NoteFormState {
   newDueAtLocal: string;
   newRemindChoice: RemindChoice;
   newCustomMinutes: number;
+  noteFormMaxHeight: number | null;
 }
 
 export interface NoteFormCallbacks {
@@ -35,12 +36,19 @@ export function createNoteFormState(): NoteFormState {
     newDueAtLocal: "",
     newRemindChoice: "none",
     newCustomMinutes: 60,
+    noteFormMaxHeight: null,
   };
 }
 
-export function openNoteForm(state: NoteFormState, x: number, y: number): void {
+export function openNoteForm(
+  state: NoteFormState,
+  x: number,
+  y: number,
+  maxHeight: number | null = null
+): void {
   state.showNoteForm = true;
   state.noteFormPosition = { x, y };
+  state.noteFormMaxHeight = maxHeight;
   state.newNoteTitle = "";
   state.newNoteContent = "";
   state.newNoteType = NOTE_DEFAULT_TYPE;
@@ -57,6 +65,7 @@ export function closeNoteForm(state: NoteFormState): void {
   state.newDueAtLocal = "";
   state.newRemindChoice = "none";
   state.newCustomMinutes = 60;
+  state.noteFormMaxHeight = null;
 }
 
 export function createNote(state: NoteFormState, callbacks: NoteFormCallbacks): void {

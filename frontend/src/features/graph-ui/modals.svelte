@@ -43,7 +43,12 @@
     style="position: absolute; left: {noteFormState.noteFormPosition.x}px; top: {noteFormState
       .noteFormPosition.y}px; z-index: 100;"
   >
-    <div class="ghost-note-form">
+    <div
+      class="ghost-note-form"
+      style={noteFormState.noteFormMaxHeight != null
+        ? `max-height: ${noteFormState.noteFormMaxHeight}px;`
+        : undefined}
+    >
       <div class="ghost-note-header">
         <h3 class="ghost-note-title">{t("graphModals.createNoteTitle")}</h3>
         <button
