@@ -268,6 +268,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | DEPENDABOT-2-open-prs-2026-09.md | не начат |
 | DEPENDABOT-2-review-findings.md | разбор исполнения — 9 безопасных PR проверены, список владельцу |
 | DEPENDABOT-4-vulnerabilities-triage.md | не начат |
+| DEPENDABOT-4-review-findings.md | разбор исполнения — миграция SvelteKit 3 принята (ревью №42) |
 | AUD-3-token-transport.md | не начат |
 | AUD-4-yandex-oauth-contract.md | не начат |
 | AUD-5-perimeter-separation.md | не начат |
