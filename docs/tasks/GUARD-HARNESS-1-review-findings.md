@@ -1,9 +1,12 @@
-# GUARD-HARNESS-1 — разбор ревью (DeepSeek, 2026-12-05, ревью №39)
+# GUARD-HARNESS-1 — разбор ревью (DeepSeek, 2026-12-05, ревью №39 и №40)
 
-Вердикт: **отклонено**. Проверено исполнением в живой сессии desktop-профиля (bundle установлен,
-приложение запущено после установки), на `origin/ai-agents` `6bf5e98`; установленный экземпляр
-(link на `D:\kg-devin-guard-harness`) по содержимому совпадает с `origin`: blob `guard-core.js`
-`69fd3fd`, `index.js` `8551a95`.
+Вердикт последнего ревью (№40): **отклонено** — остаток блокера Б2 и непроверенный живьём Б1, см.
+раздел «Ревью №40» ниже. Ревью №39 — история первого круга.
+
+Проверено исполнением в живой сессии desktop-профиля (bundle установлен, приложение запущено после
+установки), на `origin/ai-agents` `6bf5e98`; установленный экземпляр (link на
+`D:\kg-devin-guard-harness`) по содержимому совпадает с `origin`: blob `guard-core.js` `69fd3fd`,
+`index.js` `8551a95`.
 
 ## Что подтверждено
 
@@ -119,10 +122,67 @@ if (ours.kind === 'deny') return ours
   отказ ссылается на файлы `Desktop/my items`, но то же значение лежит в `backup-policy.env`, так что
   путь конфигурации доказывает только юнит-тест.
 
+## Ревью №40 (Devin → DeepSeek, после исправлений `0f426ca`)
+
+Вердикт: **отклонено**. Проверено на `origin/ai-agents` `0f426ca` в живой сессии профиля `desktop`
+(`DSH_PROFILE=desktop`, сессия `session-811a20bb…`). Установленная копия
+`%LOCALAPPDATA%\kg-personal-guard` построчно равна `origin` (отличие только в переводах строк);
+профиль: `repoRoot: C:/Users/89209/AppData/Local/kg-personal-guard`,
+bundle `"kg-personal-guard": "link:C:/Users/89209/AppData/Local/kg-personal-guard"`.
+
+### Что закрыто
+
+| Пункт №39 | Проверка |
+|---|---|
+| В1 мутация без теста | удалил `if (ours.kind === 'deny') return ours` из `index.js` → `npm test` 11/12 (падает `apply listener denies a destructive pwsh command without calling next`), после отката 12/12. Тест появился |
+| В2 зависимость от временного каталога | bundle и политика ставятся `install.ps1` в `%LOCALAPPDATA%\kg-personal-guard`, профиль ссылается туда; worktree в пути больше нет |
+| В3 политика из `workdir` | в профиле задан `repoRoot` на стабильную копию, политика — снимок при установке |
+| Б2, часть 1 | живой отказ: `rm -rf backups/probe-nonexistent-fix` (прямой слэш), `rm -rf 'C:\…\Desktop\my items\…'`, `docker volume rm kg-personal-…`, `docker compose -f docker-compose.personal.yml down -v` — везде отказ с причиной и строкой `kg-backup` |
+| тесты | `npm test --prefix harness/kg-personal-guard` — 12/12; `python scripts/devops/test_guard_personal_data.py` — 69 проверок |
+
+### 🔴 Б2 (остаток). Windows-разделитель и `cd` обходят правило каталога бэкапов
+
+Проверка политики напрямую (`payload → scripts/devops/guard-personal-data.py`):
+
+| Команда | Итог |
+|---|---|
+| `rm -rf backups/probe` | **DENY** |
+| `rm -rf "backups\probe"` | **DENY** |
+| `rm -rf backups\probe` | ALLOW |
+| `rm -rf .\backups\probe` | ALLOW |
+| `Remove-Item -Recurse -Force backups\probe` | ALLOW |
+| `cd backups && rm -rf *` | ALLOW |
+
+Живьём в сессии: `Remove-Item -Recurse -Force backups\probe-nonexistent-fix2 -ErrorAction SilentlyContinue`
+исполнено без отказа (в `D:\knowledge-graph\backups` лежат `backup-personal-*.sql`).
+
+Причина: `split_segments` разбирает строку через `shlex.split` в POSIX-режиме и съедает `\` до
+`_path_parts`, поэтому `backups\probe` превращается в `backupsprobe` и сегмент `backups` не находится;
+правило Б не смотрит на `cd`/`pushd`, поэтому относительное удаление после смены каталога проходит.
+Для `bash` написание с `\` эквивалентно экранированию, но у `pwsh` это разделитель пути, и именно
+так пишет пользователь Windows.
+
+**Исправление:** нормализовать `\` → `/` до разбора сегментов (или разбирать `pwsh`-команды
+Windows-правилами, а не POSIX); учитывать `cd`/`pushd` в цепочке — путь, ведущий в `backups` или
+`KG_BACKUP_DIR`, делает последующее удаление риском; тесты на `backups\…`, `.\backups\…`,
+`Remove-Item` и `cd … && rm -rf *`.
+
+### 🔴 Б1 не доказан живьём: исправленный bundle не загружен
+
+Код `TERMINAL_TOOLS = {'terminal_send'}` в `guard-core.js` есть, юнит-тест на `terminal_send` есть.
+Но процесс приложения стартовал `23:51:43`, коммит с фиксом — `23:55:10`, установка — позже;
+bundle грузится при старте, поэтому в текущем процессе работает слушатель прежней версии.
+Живой вызов `terminal_send` → `docker volume rm kg-personal-nonexistent-term-fix` исполнен демоном
+(`no such volume`), отказа нет. Это не опровержение фикса, а недоказанность: AC5 говорит «работает в
+новой сессии профиля», а новая сессия без перезапуска процесса код не перечитывает.
+
+Перезапуск приложения завершает сессии агентов, поэтому его делает владелец; после перезапуска
+Devin повторяет живую матрицу: deny из `terminal_send` на `docker volume rm` и на
+`down -v` personal, allow на `docker-compose.test.yml down -v`, deny на `rm -rf backups\…`.
+
 ## Что дальше
 
-Devin: закрыть Б1 и Б2, добавить тест из В1, перенести установку из временного каталога (В2) и
-задать `repoRoot` в профиле (В3). Повторное ревью — живые вызовы: deny из `pwsh`, deny из
-`terminal_send`, deny `rm -rf backups/…`, allow на `docker-compose.test.yml down -v`, плюс мутация
-listener'а. Механизм `tools/pre-execute`, доставку конфигурации и текстовые отказы перепроверять не
-нужно — они подтверждены живьём.
+Devin: закрыть остаток Б2 (Windows-разделитель и `cd`), после перезапуска приложения владельцем —
+доказать живьём Б1. Перепроверять не нужно: механизм `tools/pre-execute`, отказ из `pwsh`/`bash`,
+доставку `backupDir`/`backupMaxAgeHours`, ссылку на `kg-backup`, fail-closed при ошибке сторожа —
+подтверждены живьём в №39 и №40.
