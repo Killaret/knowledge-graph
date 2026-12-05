@@ -389,6 +389,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | RELEASE-TEST-1-manual-run-1.0.md | не начат |
 | RELEASE-TEST-2-verify-by-spec-rework.md | не начат |
 | GUARD-HARNESS-1-dsh-personal-data-guard.md | не начат |
+| GUARD-HARNESS-1-review-findings.md | не начат |
 | SKILLS-AUDIT-1-skills-and-commands.md | не начат |
 | SKILLS-TEXT-1-skill-text-leftovers.md | не начат |
 | SKILLS-TEXT-1-review-findings.md | не начат |
