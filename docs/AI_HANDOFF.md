@@ -23,6 +23,7 @@
 |---|---|---|---|
 | **COMET-1:** кометы — дела с необязательной датой и напоминанием: поля, напоминание, `.ics`, «Ближайшие дела», комета «приближается» на графе | [`tasks/COMET-1-event-reminder-fields.md`](tasks/COMET-1-event-reminder-fields.md) | **на ревью** — DeepSeek: живой прогон закрыт — toast/список/mark-read и три состояния кометы со снимками; найдено и исправлено 3 дефекта · [разбор](tasks/COMET-1-review-findings.md) | 2026-12-06 |
 | **GUARD-HARNESS-1:** сторож Personal-стека для DeepSeek Harness — bundle с `ctx.tools.guard()`/`tools/pre-execute` вместо Claude Code `PreToolUse`; блок деструктивных команд без свежего бэкапа | [постановка](tasks/GUARD-HARNESS-1-dsh-personal-data-guard.md) | **на ревью** — DeepSeek: исправлены замечания ревью №40 — `backups\…` и `cd`-цепочки блокируются (двойной скан `\`→`/` + отслеживание cd/pushd, Python 76/76, bundle 13/13); добавлен журнал `guard-log.jsonl` для проверки реального pipeline; живой прогон в host после перезапуска: все кейсы ревью №40 deny · [разбор](tasks/GUARD-HARNESS-1-review-findings.md) | 2026-12-05 |
+| **PROMISES-1:** каталог обещаний пользователю (около десятка) и сквозной тест на каждое; сторож: у каждого обещания есть живой тест | [`tasks/PROMISES-1-user-promises.md`](tasks/PROMISES-1-user-promises.md) | **на ревью** — DeepSeek: `@promise` в PR-grep с worker+NLP-stub; сторож видит skip/fixme, мутации красные · [разбор](tasks/PROMISES-1-review-findings.md) | 2026-12-06 |
 | **MAIN-CI-1:** триаж 14 упавших Playwright на main — контракт или дефект | [`tasks/MAIN-CI-1-red-full-suite.md`](tasks/MAIN-CI-1-red-full-suite.md) | **в работе** — Devin: статический триаж записан; нужна динамическая сверка после освобождения тест-стека | 2026-12-05 |
 
 ## На DeepSeek
@@ -45,7 +46,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **PROMISES-1:** каталог обещаний пользователю (около десятка) и сквозной тест на каждое; сторож: у каждого обещания есть живой тест | [`tasks/PROMISES-1-user-promises.md`](tasks/PROMISES-1-user-promises.md) | **бэклог** — Devin: доработка по ревью №13 — не на PR, `skip` не виден · [разбор](tasks/PROMISES-1-review-findings.md) | 2026-11-15 |
 | **DOC-AUDIT-2:** документация против кода: утверждения сверить с кодом, «нет в коде» — владельцу | [`tasks/DOC-AUDIT-2-docs-vs-code.md`](tasks/DOC-AUDIT-2-docs-vs-code.md) | **бэклог** — Devin: доработка по ревью №15 — промах A.9 #2: ключ читается, но не действует · [разбор](tasks/DOC-AUDIT-2-review-findings.md) | 2026-11-15 |
 | **GO-TOOLCHAIN-1:** Go 1.25 → 1.26 в модулях, образах, CI и правилах; потом бампы `golang.org/x/*` (#146, #148, #149) коммитом в `ai-agents` | [`tasks/GO-TOOLCHAIN-1-go-1.26.md`](tasks/GO-TOOLCHAIN-1-go-1.26.md) | **бэклог** — 1.0 · Devin: решение 117; ревью — DeepSeek | 2026-11-15 |
 | **GRAPH-LIGHT-1-TAIL:** спецэлементы графа в светлом стиле (решения 104, 113) | [`tasks/GRAPH-LIGHT-1-light-graph-and-list.md`](tasks/GRAPH-LIGHT-1-light-graph-and-list.md) | **бэклог** — Devin: после очереди «На Devin»; постановка готова (варианты А макета), ревью — DeepSeek | 2026-11-15 |
