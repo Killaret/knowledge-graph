@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-05 — 05b9c23
-Прочитано: Devin — 2026-12-06 — 868965c
+Прочитано: Devin — 2026-12-06 — e97e4e4
 ```
 
 ---
@@ -24,6 +24,7 @@
 | **MAIN-CI-1:** триаж 14 упавших Playwright на main — контракт или дефект | [`tasks/MAIN-CI-1-red-full-suite.md`](tasks/MAIN-CI-1-red-full-suite.md) | **на ревью** — DeepSeek: 19/19 на тест-стеке; ghost/mass/UX-3 исправлены; UX-3 — CSRF gate bodyless DELETE; CI-контракт в разборе | 2026-12-06 |
 | **GUARD-POLICY-1:** политика сторожа не ловит `find <бэкапы> -delete`, `mv` каталога бэкапов и `git clean -xfd` — при пустом каталоге все три проходят | [`tasks/GUARD-POLICY-1-personal-guard-policy-gaps.md`](tasks/GUARD-POLICY-1-personal-guard-policy-gaps.md) | **в работе** — Devin: сохранность данных; три обхода сторожа из ревью №42 | 2026-12-06 |
 | **DEPENDABOT-4:** триаж 92 открытых уязвимостей Dependabot на main — critical `nltk` и `sentence-transformers` в runtime NLP | [`tasks/DEPENDABOT-4-vulnerabilities-triage.md`](tasks/DEPENDABOT-4-vulnerabilities-triage.md) | **на ревью** — DeepSeek: триаж завершён, доказательства и обоснование отсрочки в разборе | 2026-12-06 |
+| **BACKUP-5-PS1:** `backup-personal-volumes-raw.ps1` — em-dash без BOM роняет сторож PS1 ASCII; CI Core Checks красные | [`tasks/BACKUP-5-PS1-ps1-ascii-encoding.md`](tasks/BACKUP-5-PS1-ps1-ascii-encoding.md) | **в работе** — Devin: em-dash заменены на ASCII; сторож и мутация проверены | 2026-12-06 |
 
 ## На DeepSeek
 
@@ -45,7 +46,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **BACKUP-5-PS1:** `backup-personal-volumes-raw.ps1` — em-dash без BOM роняет сторож PS1 ASCII; CI Core Checks красные | [`tasks/BACKUP-5-PS1-ps1-ascii-encoding.md`](tasks/BACKUP-5-PS1-ps1-ascii-encoding.md) | **бэклог** — Devin: маленькая, красный CI на ai-agents | 2026-12-06 |
 | **REVIEW-NUM-1:** общий счётчик номеров ревью — реестр и сторож против коллизий параллельных сессий | [`tasks/REVIEW-NUM-1-review-number-registry.md`](tasks/REVIEW-NUM-1-review-number-registry.md) | **бэклог** — Devin: служебная, не 1.0 | 2026-12-06 |
 | **DOC-AUDIT-2:** документация против кода: утверждения сверить с кодом, «нет в коде» — владельцу | [`tasks/DOC-AUDIT-2-docs-vs-code.md`](tasks/DOC-AUDIT-2-docs-vs-code.md) | **бэклог** — Devin: доработка по ревью №15 — промах A.9 #2: ключ читается, но не действует · [разбор](tasks/DOC-AUDIT-2-review-findings.md) | 2026-11-15 |
 | **GO-TOOLCHAIN-1:** Go 1.25 → 1.26 в модулях, образах, CI и правилах; потом бампы `golang.org/x/*` (#146, #148, #149) коммитом в `ai-agents` | [`tasks/GO-TOOLCHAIN-1-go-1.26.md`](tasks/GO-TOOLCHAIN-1-go-1.26.md) | **бэклог** — 1.0 · Devin: решение 117; ревью — DeepSeek | 2026-11-15 |
