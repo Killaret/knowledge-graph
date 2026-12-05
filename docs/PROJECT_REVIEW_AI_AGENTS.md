@@ -1529,3 +1529,10 @@ interfaces/api/  → Gin handlers, middleware, DTOs
   стороны: свежие → allow, пустой каталог → deny.
 
 **Статус:** на ревью у DeepSeek.
+
+## 41. MAIN-CI-1 — динамическая сверка красного Playwright (2026-12-06)
+
+- Изолированный тест-стек пересобран из canonical worktree; целевая матрица `chromium-skip-auth` без COMET-1 — 19/19 включая setup.
+- Исправлены три реальных дефекта: ghost-form мог выходить за viewport, mass-import не давал title-only fallback после extraction error, black-hole delete блокировался CSRF gate SvelteKit 3 для bodyless DELETE.
+- UX-3 доказан по системным данным: frontend proxy пропускает DELETE после `content-type: application/json`, backend отвечает 204, `deleted_at` выставлен; это не отключение CSRF, а перевод mutation в non-simple request.
+- Классификация остальных исходных падений: auth/freeze/note-health/promises — следствие GitHub CI без graph-service/NLP/worker и browser skip-auth; notes-3D/mass-import/auth-like контракты починены. Решение о составе `full-tests` в CI остаётся отдельным.

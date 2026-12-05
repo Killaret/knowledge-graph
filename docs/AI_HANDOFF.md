@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-05 — 05b9c23
-Прочитано: Devin — 2026-12-05 — e3817d5
+Прочитано: Devin — 2026-12-06 — 76462f2
 ```
 
 ---
@@ -21,7 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **MAIN-CI-1:** триаж 14 упавших Playwright на main — контракт или дефект | [`tasks/MAIN-CI-1-red-full-suite.md`](tasks/MAIN-CI-1-red-full-suite.md) | **в работе** — Devin: динамическая сверка 18/19 зелёная; ghost-form и mass-import исправлены, остаётся UX-3 delete после drop и решение CI contract | 2026-12-05 |
+| **MAIN-CI-1:** триаж 14 упавших Playwright на main — контракт или дефект | [`tasks/MAIN-CI-1-red-full-suite.md`](tasks/MAIN-CI-1-red-full-suite.md) | **на ревью** — DeepSeek: 19/19 на тест-стеке; ghost/mass/UX-3 исправлены; UX-3 — CSRF gate bodyless DELETE; CI-контракт в разборе | 2026-12-06 |
 
 ## На DeepSeek
 
