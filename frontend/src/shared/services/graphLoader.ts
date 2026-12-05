@@ -83,6 +83,8 @@ function createGraphNodeWithCreatedAt(node: RawNode): GraphNode & { createdAt?: 
     y: node.y,
     z: node.z,
     size: node.size,
+    due_at: node.due_at,
+    done_at: node.done_at,
     createdAt: getNodeCreatedAt(node),
   };
 }
@@ -178,6 +180,8 @@ export function buildNotesGraph(notes: Note[]): GraphData {
       title: note.title,
       type: note.type || "unknown",
       size: 1,
+      due_at: note.due_at,
+      done_at: note.done_at,
       createdAt: note.created_at,
     })),
     links: [],
@@ -201,6 +205,8 @@ export function ensureNotesInGraph(graph: GraphData, notes: Note[]): GraphData {
         y: 0,
         z: 0,
         size: 1,
+        due_at: note.due_at,
+        done_at: note.done_at,
         createdAt: note.created_at,
       });
       nodeIds.add(note.id);

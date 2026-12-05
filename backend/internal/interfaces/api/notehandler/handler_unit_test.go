@@ -1124,6 +1124,27 @@ func TestListNotes_Success(t *testing.T) {
 	assert.Contains(t, w.Body.String(), "Listed")
 }
 
+// COMET-1: list payloads carry the scheduling fields too — the graph fallback
+// is built from GET /notes when graph-service is unavailable.
+func TestListNotes_CometFields(t *testing.T) {
+	h, repo, _, _, _, _ := setupUnitHandler(t)
+	n := newTestNote(t, "ListedComet", "Content", "comet")
+	due := time.Now().UTC().Add(24 * time.Hour).Truncate(time.Second)
+	var remind int64 = 900
+	require.NoError(t, n.SetCometFields(&due, &remind, nil))
+
+	repo.On("List", mock.Anything, mock.Anything, 20, 0).Return([]*note.Note{n}, int64(1), nil)
+
+	w, c := newContext(t, http.MethodGet, "/notes?limit=20&offset=0", "")
+	h.List(c)
+
+	assert.Equal(t, http.StatusOK, c.Writer.Status())
+	body := w.Body.String()
+	assert.Contains(t, body, due.Format(time.RFC3339))
+	assert.Contains(t, body, `"remind_before_seconds":900`)
+	assert.Contains(t, body, `"done_at":null`)
+}
+
 func TestListNotes_DefaultPagination(t *testing.T) {
 	h, repo, _, _, _, _ := setupUnitHandler(t)
 
