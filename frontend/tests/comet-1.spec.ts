@@ -45,10 +45,12 @@ async function captureCometCloseup(
         .find((candidate: { title?: string }) => candidate.title === wantedTitle);
       if (!node) return false;
 
-      const k = 4;
+      // Keep the glyph in the left-center clear zone: the deletion black
+      // hole grows with zoom and would cover a perfectly centered node.
+      const k = 2.2;
       graph.transform.k = k;
-      graph.transform.x = width / 2 - node.x * k;
-      graph.transform.y = height / 2 - node.y * k;
+      graph.transform.x = width * 0.35 - node.x * k;
+      graph.transform.y = height * 0.45 - node.y * k;
       return true;
     },
     { title, width: box!.width, height: box!.height }
