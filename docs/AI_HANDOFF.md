@@ -21,7 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **MAIN-CI-1:** триаж 14 упавших Playwright на main — контракт или дефект | [`tasks/MAIN-CI-1-red-full-suite.md`](tasks/MAIN-CI-1-red-full-suite.md) | **в работе** — Devin: статический триаж записан; нужна динамическая сверка после освобождения тест-стека | 2026-12-05 |
+| **MAIN-CI-1:** триаж 14 упавших Playwright на main — контракт или дефект | [`tasks/MAIN-CI-1-red-full-suite.md`](tasks/MAIN-CI-1-red-full-suite.md) | **в работе** — Devin: динамическая сверка 18/19 зелёная; ghost-form и mass-import исправлены, остаётся UX-3 delete после drop и решение CI contract | 2026-12-05 |
 
 ## На DeepSeek
 
@@ -91,7 +91,11 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **DEPLOY-2:** публиковать проверенные образы из CI | [`tasks/DEPLOY-2-review-findings.md`](tasks/DEPLOY-2-review-findings.md) | **бэклог** — заблокировано: токен Docker Hub, владелец сделает, когда будет время (решение 45) | 2026-09-21 |
 | **LINK-PAIR-1:** автосвязь пишется в обе стороны (K1→K2 и K2→K1), отказ из панели убирает одну — пара остаётся на графе и в панели; решение 53 — одно ребро на пару | [`tasks/LINKS-2-review-findings.md`](tasks/LINKS-2-review-findings.md) | **бэклог** — владелец: приоритет; найдено на ревью №4 PANEL-LINKS-1 | 2026-11-15 |
 | **DEPENDABOT-3:** 33 открытых PR Dependabot на `main` (решение 114) и снова `golang.org/x/*` под Go 1.26 (#146, #148, #149) | [`tasks/DEPENDABOT-2-review-findings.md`](tasks/DEPENDABOT-2-review-findings.md) | **бэклог** — владелец: PR на `main` — ждать или закрыть; Go 1.26 — решение 117, GO-TOOLCHAIN-1 | 2026-11-15 |
+<<<<<<< HEAD
 | **DEPENDABOT-4:** триаж 92 открытых уязвимостей Dependabot на main — critical `nltk` и `sentence-transformers` в runtime NLP | [`tasks/DEPENDABOT-4-vulnerabilities-triage.md`](tasks/DEPENDABOT-4-vulnerabilities-triage.md) | **на ревью** — DeepSeek: триаж завершён 2026-12-06, доказательства в разборе | 2026-12-06 |
+=======
+| **DEPENDABOT-4:** триаж 92 открытых уязвимостей Dependabot на main — critical `nltk` и `sentence-transformers` в runtime NLP | [`tasks/DEPENDABOT-4-vulnerabilities-triage.md`](tasks/DEPENDABOT-4-vulnerabilities-triage.md) | **на ревью** — DeepSeek: frontend на kit 3, nltk 3.10.4, корень 0, otel 1.47; отсрочка `sentence-transformers` обоснована в разборе | 2026-12-06 |
+>>>>>>> 52a3aa7 (docs(main-ci): record dynamic playwright verification)
 | **SKILLS-GUARD-1:** сторож расхождений скиллов: указатель без канона, разные описания, нет `user` в `triggers` | [`tasks/SKILLS-AUDIT-1-skills-and-commands.md`](tasks/SKILLS-AUDIT-1-skills-and-commands.md) | **бэклог** — владелец: согласие на сторож; затем Devin | 2026-11-15 |
 
 ---

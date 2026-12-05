@@ -103,3 +103,19 @@ COMET-1, поэтому стек не останавливался и COMET-1 з
 3. Отдельно решить контракт CI: либо запускать в Full Test Suite настоящий isolated test stack с graph-service/NLP/worker, либо исключить live-stack-тесты из CI job и прогонять их только через `run-full-test-cycle.ps1`.
 4. Починить/перемаркировать stale specs: notes-3D (`@3d` или redirect-contract), mass-import (reachable fixtures или explicit title-only), auth-like specs (единый skip-auth setup в браузерном контексте).
 5. Отдельно разобрать свежий блокер `Check SPEC-AUDIT-1 register` на main — сейчас он мешает даже дойти до Full Test Suite.
+
+
+## Динамическая сверка Devin, 2026-12-06
+
+Стек пересобран и поднят из `D:\knowledge-graph-ai-agents` после освобождения COMET-1: все `kg-test-*` healthy, seed 20/10/42 зелёный (`Graph service: 20 nodes, 41 links`). Перед этим найден инфраструктурный блокер воспроизведения: `go.mod` уже требовал Go 1.26, а оба Dockerfile оставались на `golang:1.25-alpine` с `GOTOOLCHAIN=local`; сборка graph-service падала до старта. Починено в `8d617d7` как точечный блокер MAIN-CI-1; полная GO-TOOLCHAIN-1 (CI, нормы, документы) остаётся отдельной строкой бэклога.
+
+Авторитетный прогон на чистом стеке (`chromium-skip-auth`, без COMET-1): **18 passed / 1 failed** для auth ×6, freeze-3d-1, ghost-form-types, mass-import, note-health-1, promises ×7 и ux3. Отдельно focused notes/3D после переписывания под FREEZE-3D-1: **2 passed** включая setup. Это подтвердило статическую классификацию auth/freeze/note-health/promises как следствия среды CI, а не регрессии продукта.
+
+Подтверждённые продуктовые дефекты и состояние:
+
+1. **ghost-form overflow — исправлен.** Форма получает canvas-relative координаты и измеренный `max-height` от фактического canvas rect (`e821b34`); unit mutation/прогон зелёный, e2e `ghost-form-types` в авторитетном прогоне зелёный.
+2. **mass-import preview — исправлен.** При extraction error backend не заполнял `IsNew`, поэтому IMP-7 title-only fallback был недоступен. Мутация «вернуть HEAD» краснит новый Go-тест (`Should be true`), после исправления `go test ./internal/application/import` зелёный; e2e `mass-import` в авторитетном прогоне зелёный (`6a8df23`).
+3. **UX-3 — открытый продуктовый подозреваемый/дефект воспроизведения.** После стабилизации теста modal подтверждения появляется и кликается, но canvas не удаляет выбранную seeded node за 15 секунд; в Postgres `deleted_at` остаётся NULL, а в backend log нет DELETE для этой node. Первоначальная проверка по общему count была нечестной из-за параллельных тестов, поэтому тест изолирован на собственную seeded node (`77e95ee`) и всё равно красный. Нужна отдельная отладка click→`handleDeleteConfirm`→`deleteNote`: либо handler не вызывается/выходит раньше, либо состояние `noteToDelete` теряется. Это уже не исходная CI-среда: canvas, legend, drop и modal работают.
+4. **CI contract остаётся открытым решением:** GitHub `full-tests` не поднимает graph-service/NLP/worker, поэтому live-stack тесты там красны даже после исправления браузерного skip-auth. Нужно либо поднимать isolated test stack в CI, либо исключить live-stack тесты из этого job.
+
+Коммиты доказательств уже в `ai-agents`: `6a8df23`, `e821b34`, `1a92a33`, `7a79519`, `8d617d7`, `77e95ee`. Скриншоты freeze/note-health обновлены авторитетным прогоном.
