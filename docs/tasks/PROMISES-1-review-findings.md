@@ -63,3 +63,40 @@ PR, хотя сдача это утверждает, а сторож не вид
 - Спек сам сеет данные через API и не зависит от посева стенда.
 - Дефект промоушена (встречная gamma, `unique constraint`) найден именно сквозным тестом. Ради этого каталог и
   заводили.
+
+## Доработка Devin — 2026-12-06
+
+Оба блокера закрыты.
+
+1. **`@promise` в CI на PR.** `.github/workflows/ci.yml` теперь запускает
+   `npx playwright test --grep="@smoke|@promise"` в PR-job smoke-tests. Локальная проверка выбора:
+   `npx playwright test --list --grep="@smoke|@promise"` показывает все семь тестов `promises.spec.ts`
+   (P-01, P-03/P-08, P-04, P-05/P-11, P-06, P-07, P-10) в проекте `chromium-skip-auth`; всего выбирается
+   58 тестов из 8 файлов вместе со smoke.
+
+   PR-job раньше не имел асинхронного контура, без которого P-03/P-08 не может быть честным: не было worker
+   и NLP. В workflow добавлены worker и `scripts/testing/nlp_embed_stub.py` — маленький deterministic
+   bag-of-words stub на stdlib. Он проверяет именно контракт конвейера «заметка → compute:embedding →
+   gamma link → graph payload» без загрузки transformer-модели; качество модели по-прежнему проверяется на
+   тест-стеке и в регрессии. Для near-identical текстов спека stub даёт cosine ≈ 0.957, для unrelated ≈ 0.135
+   при `gamma_link_min_score` выше этого зазора. Поведение записано в `docs/operations/TESTING.md`.
+
+2. **Сторож видит пропущенные тесты.** `check-promises.mjs` теперь сканирует spec без зависимостей:
+   убирает комментарии, находит test/describe блоки, проверяет `test.skip`, `test.fixme`, runtime
+   `test.skip(...)`/`test.fixme(...)` в теле и skip/fixme на охватывающем `test.describe` — в том числе в
+   чужом файле вроде `mass-import.spec.ts`. Добавлена фикстура `fixtures/promises/skipped-root` (включая direct `test.fixme` и
+   `test.describe.fixme` внешнего spec); `check-promises.test.mjs` — **4/4**.
+
+Мутации на реальных файлах (все возвращены после проверки):
+
+| Мутация | Результат сторожа |
+|---|---|
+| `test.skip("P-04: …")` в `promises.spec.ts` | красный: `P-04 … skipped or fixed (test.skip)` |
+| `test.skip(true, "flaky")` первой строкой тела P-04 | красный: `P-04 … skipped or fixed (test.skip(…))` |
+| `test.describe.skip("USER_PROMISES @promise", …)` | красный по всем промисам внутри describe, включая P-01/P-03/P-04/P-05 |
+| `test.skip("previews and imports a batch of URLs")` в `mass-import.spec.ts` | красный: `P-02 … skipped or fixed (test.skip)` |
+
+Проверки после доработки: `node scripts/testing/check-promises.mjs .` — зелёный, 11 обещаний;
+`node scripts/testing/check-promises.test.mjs` — 4/4; `python -m py_compile scripts/testing/nlp_embed_stub.py` — зелёный;
+`node scripts/testing/check-core-workflow-sync.mjs scripts/testing/core-checks.tsv .github/workflows/_core-checks.yml` — 40/40;
+YAML `ci.yml` парсится. Живой GitHub CI после пуша остаётся внешним подтверждением: локально PR-job целиком не воспроизводился.

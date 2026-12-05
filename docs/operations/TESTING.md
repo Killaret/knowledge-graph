@@ -709,6 +709,14 @@ The test stack can be integrated into CI/CD pipelines:
   run: ./scripts/testing/stop-test.sh
 ```
 
+The pull-request smoke job runs Playwright with `--grep="@smoke|@promise"`. The
+`@promise` surface includes the asynchronous auto-link pipeline, so the workflow
+also starts the Go worker and `scripts/testing/nlp_embed_stub.py`. The stub is a
+small deterministic bag-of-words embedding service: it proves the CI pipeline
+contract (note → embedding task → gamma link → graph payload) without loading
+the transformer model. Model quality and the production NLP service remain part
+of the isolated test stack and regression runs, not the PR smoke job.
+
 ## References
 
 - [Manual Test Checklist](../archive/MANUAL_TEST_CHECKLISTS_RU.md)
