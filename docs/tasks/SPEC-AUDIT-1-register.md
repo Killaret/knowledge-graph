@@ -289,6 +289,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | BACKUP-3-automatic-backups.md | не начат |
 | BACKUP-3-review-findings.md | не начат |
 | BACKUP-4-backup-gaps.md | не начат |
+| BACKUP-5-PS1-ps1-ascii-encoding.md | не начат |
 | BACKUP-DIR-1-review-findings.md | не начат |
 | CI-1-circular-dependency.md | не начат |
 | CI-3-local-check-runner.md | не начат |
@@ -391,6 +392,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | RELEASE-TEST-2-verify-by-spec-rework.md | не начат |
 | GUARD-HARNESS-1-dsh-personal-data-guard.md | не начат |
 | GUARD-HARNESS-1-review-findings.md | не начат |
+| GUARD-POLICY-1-personal-guard-policy-gaps.md | не начат |
 | SKILLS-AUDIT-1-skills-and-commands.md | не начат |
 | SKILLS-TEXT-1-skill-text-leftovers.md | не начат |
 | SKILLS-TEXT-1-review-findings.md | не начат |
