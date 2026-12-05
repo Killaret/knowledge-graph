@@ -80,6 +80,16 @@ export const api = ky.create({
   hooks: {
     beforeRequest: [
       async ({ request }) => {
+        // SvelteKit classifies bodyless mutations as simple form requests and
+        // blocks them before the /api proxy; JSON content type keeps them non-simple.
+        if (
+          ["POST", "PUT", "PATCH", "DELETE"].includes(request.method) &&
+          request.body === null &&
+          !request.headers.has("content-type")
+        ) {
+          request.headers.set("content-type", "application/json");
+        }
+
         // Add access token for JWT auth.
         const token = accessToken();
         if (token) {
