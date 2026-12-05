@@ -153,6 +153,28 @@ describe("light glyphs", () => {
     expect(live.createLinearGradient).toHaveBeenCalled();
   });
 
+  it("COMET-1: urgency makes tomorrow's light-glyph tail longer than next month's", () => {
+    ensureCelestialBodyDrawers();
+    const drawTailLength = (dueAt: string) => {
+      const ctx = createMockCanvasContext();
+      CelestialBody.COMET.drawFunction!(ctx, {
+        x: 0,
+        y: 0,
+        r: 16,
+        angle: 0,
+        nodeId: "c",
+        dueAt,
+      });
+      const call = (ctx.createLinearGradient as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+      return Math.hypot(call[2] - call[0], call[3] - call[1]);
+    };
+
+    const now = Date.now();
+    const tomorrow = drawTailLength(new Date(now + 24 * 3600_000).toISOString());
+    const nextMonth = drawTailLength(new Date(now + 30 * 24 * 3600_000).toISOString());
+    expect(tomorrow).toBeGreaterThan(nextMonth);
+  });
+
   it("keeps the halo still in snapshot mode and lets it breathe otherwise", () => {
     ensureCelestialBodyDrawers();
     const drawAt = (time: number, stable: boolean) => {

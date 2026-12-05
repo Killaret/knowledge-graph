@@ -308,6 +308,14 @@ GET  /api/v1/notifications              # {items:[], unread_count} — 50 newest
 POST /api/v1/notifications/{id}/read    # 204; 404 for missing or foreign
 ```
 
+The authenticated application shell polls this endpoint every 15 seconds while
+it is open. The bell in the top-right corner carries the unread count and opens
+the «Reminders» list; rows can be marked read or used to navigate to the source
+note. A reminder that becomes unread between polls — including a comet reminder
+whose asynq task fires while the app is open — also raises an in-app toast.
+Notifications already unread on the first load are shown in the list rather than
+replayed as a popup storm.
+
 ## 12.2 «Add to calendar» — .ics export (COMET-1 stage D)
 
 ```bash

@@ -1,6 +1,7 @@
 <script lang="ts">
   import "$shared/styles/global.css";
   import ToastNotification from "$widgets/notification/ToastNotification.svelte";
+  import NotificationsCenter from "$widgets/notification/NotificationsCenter.svelte";
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
@@ -22,6 +23,12 @@
   import { Theme } from "$entities";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
   import { isPublicRoute } from "$shared/utils/route-match";
+  import {
+    consumeNewInAppNotifications,
+    inAppNotifications,
+    startInAppNotificationsPolling,
+    stopInAppNotificationsPolling,
+  } from "$widgets/notification/in-app-notifications.svelte";
 
   const locale = getCurrentLocale();
   const t = (key: string) => formatMessage(key, locale);
@@ -95,6 +102,28 @@
     };
   });
 
+  // COMET-1: poll in-app reminders while the application is open.
+  $effect(() => {
+    if (!isAuthenticated()) return;
+
+    startInAppNotificationsPolling();
+    return () => {
+      stopInAppNotificationsPolling();
+    };
+  });
+
+  // New unread reminders arriving between polls surface as a toast; the list
+  // itself lives in NotificationsCenter.
+  $effect(() => {
+    if (inAppNotifications.newItems.length === 0) return;
+    const arrivals = consumeNewInAppNotifications();
+    if (arrivals.length === 0) return;
+    const first = arrivals[0];
+    toastMessage = first.body ? `${first.title} — ${first.body}` : first.title;
+    toastType = "info";
+    showToast = true;
+  });
+
   // Achievement notifications
   $effect(() => {
     const newAchievements = achievementsState.new;
@@ -140,6 +169,10 @@
     {@render children()}
   </main>
 </div>
+
+{#if isAuthenticated()}
+  <NotificationsCenter />
+{/if}
 
 {#if showToast}
   <ToastNotification
