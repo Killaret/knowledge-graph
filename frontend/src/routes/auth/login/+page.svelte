@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { page } from "$app/stores";
+  import { page } from "$app/state";
   import LoginForm from "$components/organisms/LoginForm.svelte";
   import AuthCard from "$widgets/auth/AuthCard.svelte";
   import PreloadIndicator from "$components/organisms/PreloadIndicator.svelte";
@@ -14,7 +14,7 @@
 
   // Redirect if already authenticated (but allow viewing auth pages in skip-auth tests)
   $effect(() => {
-    const redirectTo = $page.url.searchParams.get("redirect") || "/";
+    const redirectTo = page.url.searchParams.get("redirect") || "/";
     useAnonymousGuard(redirectTo);
   });
 

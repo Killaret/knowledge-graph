@@ -59,16 +59,16 @@ frontend/src` находит только поля формы и i18n «Напо
 
 ### Мутации — на `9255429`, во временном worktree
 
-| Мутация | Результат |
-|---|---|
-| сверка `remind_at` снята (`reminder.go`) | красная: `TestHandleReminder_StaleWhenRescheduled` |
-| удалённая заметка не пропускается | красная: `TestHandleReminder_SkipsDeleted` |
+| Мутация                                                                   | Результат                                                    |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| сверка `remind_at` снята (`reminder.go`)                                  | красная: `TestHandleReminder_StaleWhenRescheduled`           |
+| удалённая заметка не пропускается                                         | красная: `TestHandleReminder_SkipsDeleted`                   |
 | «сделано» не гасит: `RemindAt()` без `doneAt`, затем и проверка в сервисе | красная: `TestNote_RemindAt`, `TestHandleReminder_SkipsDone` |
-| перепланирование в `Update` убрано (`note_handler.go:1300`) | **зелёная** — блокер 2 |
-| `TRIGGER` смещён на 60 с (`ics.go:36`) | красная: `TestBuildICS_VeventAndValarm` |
-| `DTSTART` без `.UTC()` (`ics.go:25`) | **зелёная** — блокер 4 |
-| близость в светлом глифе постоянна (`glyphs.ts:188`) | **зелёная** — блокер 3 |
-| близость в классическом рендерере = 0 (`node-renderers.ts:221`) | красная: `drawNode sets correct fillStyle` |
+| перепланирование в `Update` убрано (`note_handler.go:1300`)               | **зелёная** — блокер 2                                       |
+| `TRIGGER` смещён на 60 с (`ics.go:36`)                                    | красная: `TestBuildICS_VeventAndValarm`                      |
+| `DTSTART` без `.UTC()` (`ics.go:25`)                                      | **зелёная** — блокер 4                                       |
+| близость в светлом глифе постоянна (`glyphs.ts:188`)                      | **зелёная** — блокер 3                                       |
+| близость в классическом рендерере = 0 (`node-renderers.ts:221`)           | красная: `drawNode sets correct fillStyle`                   |
 
 ### Критерии
 
@@ -93,3 +93,28 @@ frontend/src` находит только поля формы и i18n «Напо
   второго письма, мутация «письмо поверх дедупа» была красной ещё у Devin.
 - Ошибка письма не перезапускает задачу: факт уже в приложении.
 - Живой прогон этапа F нашёл и закрыл дефект `GET /notes/{id}` без полей кометы, с регрессионным тестом.
+
+## Доработка Devin — 2026-12-05
+
+Закрытые части блокеров:
+
+1. **UI уведомлений.** Добавлены клиент `shared/api/notifications.ts`, polling-store
+   `widgets/notification/in-app-notifications.svelte.ts` с интервалом 15 секунд, `NotificationsCenter.svelte`
+   (колокольчик, счётчик непрочитанных, список «Напоминания», отметка прочитанного, переход к заметке) и toast
+   для уведомлений, ставших непрочитанными между опросами. Первый опрос — baseline, чтобы старые непрочитанные
+   не давали лавину popup. i18n en/ru добавлен. Документация: `docs/api/API_EN.md` §12.1.
+   Тесты: `NotificationsCenter.spec.ts` (4), `in-app-notifications.spec.ts` (1).
+2. **Перепланирование.** Добавлен `TestUpdateNote_CometDueChangeReschedulesReminder`: перенос `due_at`
+   ставит `comet:remind` на новое `due_at − remind_before`. Мутация «убран вызов `enqueueCometReminder` в
+   `Update`» — красная.
+3. **Светлый глиф.** Добавлен тест «завтра хвост длиннее, чем через месяц» в `light-style.test.ts`.
+   Мутация «urgency постоянна» — красная.
+4. **ICS UTC.** `TestBuildICS_VeventAndValarm` теперь подаёт `MSK (+03:00)` и ждёт `DTSTART/DTEND` на три часа
+   раньше в UTC. Мутация «без `.UTC()`» — красная.
+
+Проверка: `go test ./internal/application/comet ./internal/interfaces/api/notehandler/` — зелёный;
+`vitest` для `NotificationsCenter.spec.ts`, `in-app-notifications.spec.ts`, `light-style.test.ts` — зелёный;
+`npm run check` — 0 ошибок/предупреждений.
+
+Не закрыто в этом коммите: живой прогон напоминания в приложении со снимком в `MANUAL_TEST_FEEDBACK.md` и
+снимки трёх состояний кометы. Тест-стек в момент доработки не был поднят.

@@ -189,6 +189,7 @@ For new AI tooling configuration (skills, prompts, rules, MCP configs, project s
 ## How to act
 
 - Be concise, direct, and technically accurate. Do not validate the user's beliefs when they conflict with the codebase or best practices; correct respectfully.
+- Opinion before work (mandatory, decision 124): every request first gets your honest opinion — agree and why, or partially agree / disagree with what exactly and what instead, plus consequences the author may not see — then the work in the same response; on disagreement the work waits for the owner's answer. No agreement for agreement's sake. Norm: "Opinion Before Work" in `.windsurfrules`; detail in the `collab` skill.
 - Use `<ref_file ... />` and `<ref_snippet ... />` tags when referencing files or code ranges.
 - Do not use emojis unless the user explicitly asks.
 - Do not guess URLs, secrets, or file contents. Verify with tools or file reads.

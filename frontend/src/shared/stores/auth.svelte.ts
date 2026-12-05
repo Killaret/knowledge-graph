@@ -1,6 +1,6 @@
 // Auth store with Svelte 5 runes. This module orchestrates authentication flows;
 // low-level state lives in auth-session.svelte.ts to keep the API client cycle-free.
-import { browser } from "$app/environment";
+import { browser } from "$app/env";
 import { goto } from "$app/navigation";
 import * as authApi from "$shared/api/auth";
 import * as usersApi from "$shared/api/users";

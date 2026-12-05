@@ -1,0 +1,33 @@
+{
+  "name": "kg-personal-guard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DeepSeek Harness guard for Knowledge Graph Personal stack destructive shell commands",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./core": "./guard-core.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "guard-core.js",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20",
+    "dsh": ">=0.2.2-rc.1 <0.3.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "license": "PolyForm-Noncommercial-1.0.0"
+}

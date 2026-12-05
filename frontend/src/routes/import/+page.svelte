@@ -1,7 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
-  import { page } from "$app/stores";
+  import { page } from "$app/state";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
   import { isAuthenticated, initAuth } from "$shared/stores/auth.svelte.js";
   import { useRequireAuth } from "$shared/composables/auth";
@@ -27,7 +27,7 @@
       return;
     }
 
-    const params = $page.url.searchParams;
+    const params = page.url.searchParams;
     const title = params.get("title") || "";
     const url = params.get("url") || "";
     const text = params.get("text") || "";

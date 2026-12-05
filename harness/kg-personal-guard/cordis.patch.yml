@@ -1,0 +1,14 @@
+# Bundle layer for the Knowledge Graph Personal-stack guard.
+# User overrides belong in the profile's own cordis.patch.yml, for example:
+#   - id: kg-personal-guard
+#     config:
+#       repoRoot: D:/knowledge-graph
+#       backupDir: Desktop/my items
+#       backupMaxAgeHours: 24
+- insert:
+    - id: kg-personal-guard
+      name: kg-personal-guard
+      config:
+        guardScript: scripts/devops/guard-personal-data.py
+        pythonCommand: python
+        timeoutMs: 15000

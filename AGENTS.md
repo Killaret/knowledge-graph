@@ -46,6 +46,8 @@ DeepSeek: постановки задач, документация, конфи�
 - `kg-layers` — [границы слоёв](.devin/skills/kg-layers/SKILL.md)
 - `kg-new-chat` — [пора ли новая сессия и передача дел](.devin/skills/kg-new-chat/SKILL.md)
 - `kg-board` — сводка доски из `origin/ai-agents`
+- `kg-chat` — [проверка обвязки агентов](.devin/skills/kg-chat/SKILL.md)
+- `kg-harness` — [установка и плагины DeepSeek Harness desktop](.devin/skills/kg-harness/SKILL.md)
 - `kg-work` — [прочитать доску и сделать свою часть](.devin/skills/kg-work/SKILL.md)
 - `knowledge-graph` — [базовый workflow Devin](.devin/skills/knowledge-graph/SKILL.md)
 - `verify-by-spec` — [доказательное тестирование по спецификации](.devin/skills/verify-by-spec/SKILL.md)

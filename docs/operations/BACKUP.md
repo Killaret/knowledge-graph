@@ -74,6 +74,8 @@ Retention is per-producer: the worker deletes only `backup-personal-auto-*` olde
 
 **What counts as a backup (BACKUP-4).** `guard-personal-data.py` and `check-personal-backup.{ps1,sh}` accept a file only when it provably holds data: `.sql[.gz]` must contain a `COPY`/`INSERT` for the `notes` table (the 913-byte envelope dump that used to pass is rejected), `.dump` must list tables via `pg_restore --list` (no `pg_restore` → unverifiable → rejected), `.mongo.gz` must mention the `knowledge_personal.` namespace, `personal-volumes-raw-*` counts for its own datastore by name (`pgdata`/`mongodbdata`). A usable state needs a fresh file for **both** Postgres and MongoDB — a single fresh dump no longer covers the other store.
 
+**Harness guard (GUARD-HARNESS-1).** DeepSeek Harness receives the same policy through the workspace bundle `harness/kg-personal-guard`: its `tools/pre-execute` listener intercepts `bash`/`pwsh`, sends the command to `guard-personal-data.py`, and fails closed when the guard cannot run or answer. The bundle does not reimplement destructive-command or backup-content policy. User overrides live in the Harness profile `cordis.patch.yml` under `kg-personal-guard.config` (`repoRoot`, `backupDir`, `backupMaxAgeHours`, `pythonCommand`, `timeoutMs`); `backupDir`/`backupMaxAgeHours` are translated to the canonical `KG_BACKUP_DIR`/`KG_BACKUP_MAX_AGE_HOURS` only for the guard subprocess.
+
 **Where the stack may start (BACKUP-4).** `start-personal.{ps1,sh}` refuse to run unless the Compose project name resolves to `knowledge-graph` (`COMPOSE_PROJECT_NAME`, else the directory name). Compose prefixes named volumes with the project name, so a start from another worktree would boot on empty volumes and its backups would overwrite the real ones — the 2026-09-30 incident.
 
 ### Event-driven backup flow
@@ -460,6 +462,22 @@ docker cp backup-personal-daily-2026-11-15-020000.mongo.gz kg-mongo-personal:/tm
 docker exec kg-mongo-personal mongorestore --archive=/tmp/restore.mongo.gz --gzip --drop --nsInclude 'knowledge_personal.*'
 docker exec kg-mongo-personal mongosh --quiet knowledge_personal --eval 'db.getCollectionNames().forEach(c => print(c, db.getCollection(c).countDocuments()))'
 ```
+
+**Git Bash on Windows rewrites the container path** (review no. 18 of BACKUP-4): MSYS converts
+`/tmp/restore.mongo.gz` inside `--archive=` into the Windows `%TEMP%` path before docker sees it, so
+`mongorestore` reports `Failed: stat C:/Users/.../restore.mongo.gz: no such file or directory` and
+restores nothing — while the `docker cp` above succeeds, because its argument is not converted. Either
+prefix the command with `MSYS_NO_PATHCONV=1`, or wrap it in `sh -c` (the form `backup-personal.ps1`
+uses):
+
+```bash
+MSYS_NO_PATHCONV=1 docker exec kg-mongo-personal mongorestore --archive=/tmp/restore.mongo.gz --gzip --drop --nsInclude 'knowledge_personal.*'
+docker exec kg-mongo-personal sh -c 'mongorestore --archive=/tmp/restore.mongo.gz --gzip --drop --nsInclude "knowledge_personal.*"'
+```
+
+The tail `0 document(s) restored successfully` is **not** proof of anything: `mongorestore` prints it
+both for a missing file and after a failed restore, with exit code 1. Judge by the counts from the
+`mongosh` line above, and by the exit code.
 
 `--drop` replaces every collection that is in the dump. A collection that is not in the dump stays
 as it was.

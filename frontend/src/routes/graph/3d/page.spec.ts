@@ -68,7 +68,7 @@ describe("Graph 3D page - auth ordering", () => {
 
     await waitFor(() =>
       expect(vi.mocked(goto)).toHaveBeenCalledWith("/graph", {
-        replaceState: true,
+        replace: true,
       })
     );
     await Promise.resolve();

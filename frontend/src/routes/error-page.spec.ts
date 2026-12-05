@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/svelte";
-import { writable } from "svelte/store";
 import ErrorPage from "./+error.svelte";
 
-vi.mock("$app/stores", () => ({
-  page: writable({ status: 500, error: new Error("Test 500") }),
-}));
+vi.mock("$app/state", async () => {
+  const { createStateMock } = await import("$shared/mocks/app/state.svelte.js");
+  return createStateMock({ status: 500, error: new Error("Test 500") });
+});
 
 vi.mock("$app/navigation", () => ({
   goto: vi.fn(),

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { page } from "$app/stores";
+  import { page } from "$app/state";
   import { goto } from "$app/navigation";
   import SmartGraph from "$widgets/graph-canvas/SmartGraph.svelte";
   import { getGraphData } from "$shared/api/graph";
@@ -26,7 +26,7 @@
   let error = $state("");
 
   function getRouteId(): string {
-    const id = $page.params.id;
+    const id = page.params.id;
     if (!id) throw new Error("Missing route parameter: id");
     return id;
   }
@@ -67,7 +67,7 @@
   onSearch={() => {}}
   onFilter={() => {}}
   onToggleView={(view) => {
-    if (view === "3d") goto(`/graph/3d/${$page.params.id}`);
+    if (view === "3d") goto(`/graph/3d/${page.params.id}`);
     else if (view === "list") goto("/");
   }}
   onSignIn={() => goto("/auth/login")}

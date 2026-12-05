@@ -27,6 +27,24 @@ expect() {
     fi
 }
 
+# materialize_skill_fixture <источник> — собрать временный корень с реальными
+# скрытыми именами контуров (.devin/.agents/.claude). В репозитории фикстуры
+# лежат в нейтральных devin/agents/claude, чтобы IDE не находила их как проектные
+# скиллы.
+materialize_skill_fixture() {
+    src="$1"
+    dst="$(mktemp -d)"
+    for pair in devin:.devin agents:.agents claude:.claude docs:docs; do
+        from="${pair%%:*}"
+        to="${pair#*:}"
+        if [ -e "$src/$from" ]; then
+            cp -R "$src/$from" "$dst/$to"
+        fi
+    done
+    [ -f "$src/AGENTS.md" ] && cp "$src/AGENTS.md" "$dst/AGENTS.md"
+    printf '%s\n' "$dst"
+}
+
 echo "== pre-commit: техническая логика =="
 
 # Устаревшие сторожа в папке агента — отказ. Временный репозиторий:
@@ -105,6 +123,95 @@ echo "$OUT" | grep -q "не перематываются дольше суток
 rm -f "$T-wt/dirty.txt"; FFS $((B + 90120)) >/dev/null
 [ ! -s "$T/.git/ff-stuck" ] && echo "ok   ff: перемотанная папка выпала из списка застрявших" \
     || { echo "FAIL ff: перемотанная папка осталась в списке застрявших"; FAIL=1; }
+
+# Автопush end-to-end во временном remote: коммит папки агента уходит в origin/main,
+# чистая отставшая detached-папка перематывается, каноническая папка на локальной ветке
+# main перематывается ff-only, runner сам обновляет runtime из origin/main.
+T5="$(mktemp -d)"
+mkdir -p "$T5/state" "$T5/runtime" "$T5/bin"
+G init -q --bare "$T5/origin.git"
+G init -q "$T5/main"
+mkdir -p "$T5/main/scripts/ai"
+cp scripts/ai/autopush.sh scripts/ai/ff-agent-folders.sh scripts/ai/heal-analyst-folder.sh \
+    scripts/ai/agent-folders.sh scripts/ai/run-hidden.vbs scripts/ai/autopush-runner.sh "$T5/main/scripts/ai/"
+cp scripts/ai/autopush.sh scripts/ai/ff-agent-folders.sh scripts/ai/heal-analyst-folder.sh "$T5/bin/"
+echo v1 > "$T5/main/f.txt"
+G -C "$T5/main" checkout -qb main
+G -C "$T5/main" add -A
+G -C "$T5/main" -c user.name=t -c user.email=t@t commit -qm v1 --no-verify
+G -C "$T5/main" remote add origin "$T5/origin.git"
+G -C "$T5/main" push -q origin main
+G -C "$T5/origin.git" symbolic-ref HEAD refs/heads/main
+V51="$(G -C "$T5/main" rev-parse HEAD)"
+G -C "$T5/main" worktree add -q --detach "$T5/kg-deepseek-test" origin/main 2>/dev/null
+echo v2 > "$T5/kg-deepseek-test/f.txt"
+G -C "$T5/kg-deepseek-test" -c user.name=t -c user.email=t@t commit -qam agent --no-verify
+V52="$(G -C "$T5/kg-deepseek-test" rev-parse HEAD)"
+G -C "$T5/main" worktree add -q --detach "$T5/kg-devin-stale" "$V51" 2>/dev/null
+env -u GIT_DIR -u GIT_WORK_TREE KG_BASE_BRANCH=main KG_AUTOPUSH_REPO="$T5/main" \
+    KG_AUTOPUSH_STATE_DIR="$T5/state" KG_AGENT_DIRS="$T5/kg-deepseek-test $T5/kg-devin-stale" \
+    sh "$T5/bin/autopush.sh" >/dev/null 2>&1
+ORG5="$(G -C "$T5/main" rev-parse origin/main)"
+STALE5="$(G -C "$T5/kg-devin-stale" rev-parse HEAD)"
+[ "$ORG5" = "$V52" ] && [ "$STALE5" = "$V52" ] \
+    && echo "ok   autopush: коммит агента запушен, отставшая detached-папка перемотана" \
+    || { echo "FAIL autopush end-to-end: origin=$ORG5 stale=$STALE5 want=$V52"; FAIL=1; }
+G clone -q "$T5/origin.git" "$T5/kg-devin-branch" 2>/dev/null
+G -C "$T5/kg-devin-branch" checkout -q -B main "$V51"
+env -u GIT_DIR -u GIT_WORK_TREE KG_BASE_BRANCH=main sh scripts/ai/ff-agent-folders.sh "$T5/kg-devin-branch" >/dev/null 2>&1
+[ "$(G -C "$T5/kg-devin-branch" rev-parse HEAD)" = "$V52" ] \
+    && echo "ok   ff: чистая папка на ветке main перемотана ff-only" \
+    || { echo "FAIL ff не перемотал чистую папку на ветке main"; FAIL=1; }
+printf '# stale\n' > "$T5/runtime/autopush.sh"
+env -u GIT_DIR -u GIT_WORK_TREE KG_BASE_BRANCH=main KG_AUTOPUSH_REPO="$T5/main" \
+    KG_AUTOPUSH_STATE_DIR="$T5/state" KG_AUTOPUSH_RUNTIME="$T5/runtime" KG_AGENT_DIRS="$T5/no-such-dir" \
+    sh scripts/ai/autopush-runner.sh autopush >/dev/null 2>&1
+cmp -s "$T5/runtime/autopush.sh" scripts/ai/autopush.sh && [ ! -e "$T5/state/autopush-runner-autopush.lock" ]  && [ -f "$T5/runtime/.runner-exec-autopush.sh" ] \
+    && echo "ok   autopush-runner: runtime обновлён из origin, замок снят" \
+    || { echo "FAIL autopush-runner не обновил runtime или оставил замок"; FAIL=1; }
+# Короткий предохранитель mv: зависшая замена runtime-файла не держит runner.
+mkdir -p "$T5/mvbin"
+printf '#!/bin/sh\ncase "$3" in *autopush.sh) sleep 10;; *) /usr/bin/mv "$@";; esac\n' > "$T5/mvbin/mv"
+chmod +x "$T5/mvbin/mv"
+printf '# stale-after-update\n' > "$T5/runtime/autopush.sh"
+START5=$(date +%s)
+env -u GIT_DIR -u GIT_WORK_TREE KG_BASE_BRANCH=main KG_AUTOPUSH_REPO="$T5/main" \
+    KG_AUTOPUSH_STATE_DIR="$T5/state" KG_AUTOPUSH_RUNTIME="$T5/runtime" KG_AGENT_DIRS="$T5/no-such-dir" \
+    KG_AUTOPUSH_MV_TIMEOUT=1 PATH="$T5/mvbin:$PATH" sh scripts/ai/autopush-runner.sh autopush >/dev/null 2>&1
+RCMV5=$?; ELMV5=$(( $(date +%s) - START5 ))
+grep -q "не смог заменить autopush.sh" "$T5/state/autopush.log" && [ "$ELMV5" -lt 8 ] \
+    && echo "ok   autopush-runner: зависший mv остановлен timeout, причина записана" \
+    || { echo "FAIL autopush-runner mv timeout rc=$RCMV5 elapsed=$ELMV5"; FAIL=1; }
+
+# Предохранитель runner: зависший целевой скрипт завершается timeout, прогон не живёт часами.
+printf '#!/bin/sh\nsleep 10\n' > "$T5/main/scripts/ai/autopush.sh"
+G -C "$T5/main" add scripts/ai/autopush.sh
+G -C "$T5/main" -c user.name=t -c user.email=t@t commit -qm hanging-autopush --no-verify
+G -C "$T5/main" push -q origin main
+START5=$(date +%s)
+env -u GIT_DIR -u GIT_WORK_TREE KG_BASE_BRANCH=main KG_AUTOPUSH_REPO="$T5/main" \
+    KG_AUTOPUSH_STATE_DIR="$T5/state" KG_AUTOPUSH_RUNTIME="$T5/runtime" KG_AGENT_DIRS="$T5/no-such-dir" \
+    KG_AUTOPUSH_TIMEOUT=1 sh scripts/ai/autopush-runner.sh autopush >/dev/null 2>&1
+RC5=$?; EL5=$(( $(date +%s) - START5 ))
+[ "$RC5" = 124 ] && [ "$EL5" -lt 8 ] \
+    && echo "ok   autopush-runner: зависший прогон остановлен timeout (rc 124)" \
+    || { echo "FAIL autopush-runner timeout rc=$RC5 elapsed=$EL5"; FAIL=1; }
+WROOT5=$(cd "$T5" && pwd -W 2>/dev/null || echo "$T5")
+mkdir -p "$T5/root" "$T5/requests"
+touch "$T5/requests/deepseek-demo.create"
+env -u GIT_DIR -u GIT_WORK_TREE KG_BASE_BRANCH=main KG_AUTOPUSH_REPO="$T5/main" \
+    KG_AGENT_FOLDERS_DIR="$T5/requests" KG_AGENT_WORKTREE_ROOT="$WROOT5/root" \
+    sh scripts/ai/agent-folders.sh >/dev/null 2>&1
+CREATED5=0; [ -d "$T5/root/kg-deepseek-demo" ] && CREATED5=1
+touch "$T5/requests/deepseek-demo.remove"
+env -u GIT_DIR -u GIT_WORK_TREE KG_BASE_BRANCH=main KG_AUTOPUSH_REPO="$T5/main" \
+    KG_AGENT_FOLDERS_DIR="$T5/requests" KG_AGENT_WORKTREE_ROOT="$WROOT5/root" \
+    sh scripts/ai/agent-folders.sh >/dev/null 2>&1
+[ "$CREATED5" = 1 ] && [ ! -d "$T5/root/kg-deepseek-demo" ] \
+    && echo "ok   agent-folders: deepseek-worktree создан и чисто убран по заявке" \
+    || { echo "FAIL agent-folders create/remove"; FAIL=1; }
+rm -rf "$T5"
+
 # Новый хук + старый check-board без --board-archive-file: коммит доски
 # в папке владельца не отказывает. Временный репозиторий — основной worktree, не папка агента.
 T3="$(mktemp -d)"
@@ -396,9 +503,9 @@ echo "$OUT" | grep -q "ровно два дня\|закрытый\|трека ga
 
 echo "== check-skills: карта скиллов =="
 
-python scripts/ai/check-skills.py --root "$FIX/skills-bad" >/dev/null 2>&1
+SKB="$(materialize_skill_fixture "$FIX/skills-bad")"
+python scripts/ai/check-skills.py --root "$SKB" >/dev/null 2>&1
 expect 1 "check-skills: битая фикстура даёт код 1" "$?"
-SKB="$FIX/skills-bad"
 OUT="$(python scripts/ai/check-skills.py --root "$SKB" 2>&1)"
 echo "$OUT" | grep -q "bad/SKILL.md.*name" && echo "$OUT" | grep -q "ghost без оригинала" \
     && echo "ok   check-skills: неверный name, пропуски README/AGENTS, призрак — адресные ошибки" \
@@ -418,8 +525,9 @@ echo "$OUT" | grep -q "битый путь \`scripts/nope.py\`" \
 echo "$OUT" | grep -q "неоднозначная ссылка docs/AI_HANDOFF.md" \
     && echo "ok   check-skills: «битая от файла, живая от корня» — неоднозначная" \
     || { echo "FAIL check-skills: базу ссылки угадывает (от файла или от корня)"; FAIL=1; }
+rm -rf "$SKB"
 
-SKF="$FIX/skills-fm"
+SKF="$(materialize_skill_fixture "$FIX/skills-fm")"
 OUT="$(python scripts/ai/check-skills.py --root "$SKF" 2>&1)"; python scripts/ai/check-skills.py --root "$SKF" >/dev/null 2>&1
 expect 1 "check-skills: рассинхрон фронтматтера указателя — код 1" "$?"
 echo "$OUT" | grep -q "description не совпадает с оригиналом .devin/skills/good/SKILL.md" \
@@ -434,6 +542,7 @@ echo "$OUT" | grep -q "нет указателя" \
 echo "$OUT" | grep -q "name «" \
     && { echo "FAIL check-skills: лишняя ошибка name (совпадает с оригиналом): $OUT"; FAIL=1; } \
     || echo "ok   check-skills: name указателя совпадает — ошибки нет"
+rm -rf "$SKF"
 
 echo "== pre-commit: untracked-постановки =="
 
@@ -451,6 +560,22 @@ expect 1 "pre-commit: untracked-постановка — отказ" "$?"
   sh "$HOOK" >/dev/null 2>&1 )
 expect 0 "pre-commit: постановка застейджена этим коммитом — проходит" "$?"
 rm -rf "$T6"
+
+echo "== SKILLS-TEXT-1: текстовые инварианты =="
+
+# Ревью №35: падеж и жёсткий путь чужого проекта в session-claim не должны вернуться.
+if grep -qE 'владелецу|C:.*project' "$ROOT/scripts/ai/session-claim.sh"; then
+    echo "FAIL session-claim: вернулись «владелецу» или жёсткий путь C:\project"; FAIL=1
+else
+    echo "ok   session-claim: нет «владелецу» и жёсткого пути C:\project"
+fi
+
+# Ревью №35: kg-backup не должен снова привязывать сторожа к Claude Code/PreToolUse.
+if grep -qE 'Claude Code|PreToolUse' "$ROOT/.devin/skills/kg-backup/SKILL.md"; then
+    echo "FAIL kg-backup: вернулась привязка сторожа к Claude Code/PreToolUse"; FAIL=1
+else
+    echo "ok   kg-backup: сторожа назван без Claude Code/PreToolUse"
+fi
 
 echo
 [ "$FAIL" = 0 ] && echo "Все проверки прошли." || echo "Есть упавшие проверки."

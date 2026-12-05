@@ -15,7 +15,7 @@ import * as preloadService from "$shared/services/PreloadService";
 import * as graph3d from "$features/graph-3d";
 import { CelestialBody } from "$entities";
 
-vi.mock("$app/environment", () => ({
+vi.mock("$app/env", () => ({
   browser: true,
 }));
 

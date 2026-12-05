@@ -5,7 +5,7 @@ import * as graphApi from "$shared/api/graph";
 import { mockGraphData, mockGraphError } from "./__mocks__/PreloadService.mocks";
 
 // Мокаем зависимости
-vi.mock("$app/environment", () => ({
+vi.mock("$app/env", () => ({
   browser: true,
 }));
 

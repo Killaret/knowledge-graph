@@ -1,6 +1,6 @@
 // Low-level auth session state. This module must not import the API client
 // or PreloadService to avoid circular dependencies.
-import { browser } from "$app/environment";
+import { browser } from "$app/env";
 import type { User, AuthTokens } from "$shared/types";
 
 const API_KEY = "api_key";

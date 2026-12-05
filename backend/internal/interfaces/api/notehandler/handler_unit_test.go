@@ -1363,6 +1363,32 @@ func TestCreateNote_CometWithoutReminderNoEnqueue(t *testing.T) {
 	assert.Empty(t, tq.cometRemindCalls)
 }
 
+// COMET-1 review №11 blocker 2: moving the date reschedules the reminder.
+// Without the enqueue in Update the moved comet would silently keep only the
+// stale queued task, which no-ops at fire time.
+func TestUpdateNote_CometDueChangeReschedulesReminder(t *testing.T) {
+	h, repo, tq, _, _, _ := setupUnitHandler(t)
+	userID := uuid.New()
+	n := newTestNote(t, "Comet", "Content", "comet")
+	oldDue := time.Date(2026, 10, 5, 10, 0, 0, 0, time.UTC)
+	var remind int64 = 3600
+	require.NoError(t, n.SetCometFields(&oldDue, &remind, nil))
+
+	repo.On("FindByID", mock.Anything, n.ID()).Return(n, nil)
+	repo.On("Save", mock.Anything, mock.AnythingOfType("*note.Note")).Return(nil)
+
+	newDue := oldDue.Add(48 * time.Hour)
+	body := fmt.Sprintf(`{"due_at":%q}`, newDue.Format(time.RFC3339))
+	_, c := newContext(t, http.MethodPut, "/notes/"+n.ID().String(), body, userID)
+	withID(c, n.ID())
+	h.Update(c)
+
+	assert.Equal(t, http.StatusOK, c.Writer.Status())
+	require.Len(t, tq.cometRemindCalls, 1, "moving due_at must enqueue the replacement comet:remind")
+	assert.Equal(t, n.ID(), tq.cometRemindCalls[0].noteID)
+	assert.Equal(t, newDue.Add(-time.Hour), tq.cometRemindCalls[0].remindAt)
+}
+
 func TestUpdateNote_CometFieldsMergeAndClear(t *testing.T) {
 	h, repo, _, _, _, _ := setupUnitHandler(t)
 	userID := uuid.New()

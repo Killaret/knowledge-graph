@@ -28,7 +28,7 @@ Single source of truth for all AI-assisted development in this project.
 | Visualization | D3-force v3, Three.js v0.184 |
 | NLP | Python FastAPI, sentence-transformers, HuggingFace |
 | Testing (BE) | testify v1.11, testcontainers-go v0.40, miniredis v2.38 |
-| Testing (FE) | Vitest v3, Playwright v1.59, @testing-library/svelte v5 |
+| Testing (FE) | Vitest v5, Playwright v1.59, @testing-library/svelte v5 |
 | BDD | @cucumber/cucumber v12 |
 | Infra | Docker multi-stage, nginx gateway |
 
@@ -379,6 +379,17 @@ This rule exists because it was broken repeatedly on 2026-09-08: three
 list, a documented section, and a port belonging to a different stack.
 
 ---
+
+## Opinion Before Work (MANDATORY)
+
+Every request from the owner — even a short one ("remove this column", "rename it") — first gets the agent's honest opinion, then the work, in the same response:
+
+- **Agree** — one or two sentences why, and the work follows in the same reply.
+- **Partially agree / disagree** — with what exactly, and what instead; the work then waits for the owner's answer.
+- **Consequences the author may not see** — name them before the work, even when agreeing overall.
+- No agreement for agreement's sake, no objection for objection's sake. When there is nothing to add — one line: "agreed: <reason>".
+
+Counterweight: the owner's questions are decided by the owner. An opinion is not a delay — the agent works its board queue instead of re-discussing it. The interaction detail (ask-or-decide table, review format) lives in the `collab` skill; this section is the norm.
 
 ## Documentation (MANDATORY)
 

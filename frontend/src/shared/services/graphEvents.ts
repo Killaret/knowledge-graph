@@ -5,7 +5,7 @@
  * events; on it the client fetches /graph/delta itself. Polling stays the
  * fallback — a dead stream only means the 30 s interval works again.
  */
-import { browser } from "$app/environment";
+import { browser } from "$app/env";
 import { accessToken } from "$shared/stores/auth.svelte";
 
 export interface GraphEventsHandle {

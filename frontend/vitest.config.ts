@@ -26,7 +26,7 @@ export default defineConfig({
   resolve: {
     alias: [
       {
-        find: /^\$app\/environment$/,
+        find: /^\$app\/env$/,
         replacement: path.resolve(__dirname, "./src/shared/mocks/app/environment.ts"),
       },
       {
@@ -34,14 +34,14 @@ export default defineConfig({
         replacement: path.resolve(__dirname, "./src/shared/mocks/app/navigation.ts"),
       },
       {
-        find: /^\$app\/stores$/,
-        replacement: path.resolve(__dirname, "./src/shared/mocks/app/stores.ts"),
+        find: /^\$app\/state$/,
+        replacement: path.resolve(__dirname, "./src/shared/mocks/app/state.svelte.ts"),
       },
       {
         find: /^\$config$/,
         replacement: path.resolve(__dirname, "../knowledge-graph.config.json"),
       },
-      // FSD aliases (must match svelte.config.js)
+      // FSD aliases (must match the sveltekit() alias config in vite.config.ts)
       {
         find: /^\$shared/,
         replacement: path.resolve(__dirname, "./src/shared"),

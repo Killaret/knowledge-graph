@@ -12,7 +12,7 @@ import (
 )
 
 func TestBuildICS_VeventAndValarm(t *testing.T) {
-	due := time.Date(2026, 11, 3, 15, 30, 0, 0, time.UTC)
+	due := time.Date(2026, 11, 3, 15, 30, 0, 0, time.FixedZone("MSK", 3*3600))
 	var sec int64 = 900
 	n := cometNote(t, uuid.New(), due, sec, nil)
 
@@ -20,8 +20,8 @@ func TestBuildICS_VeventAndValarm(t *testing.T) {
 
 	assert.Contains(t, ics, "BEGIN:VCALENDAR\r\n")
 	assert.Contains(t, ics, "BEGIN:VEVENT\r\n")
-	assert.Contains(t, ics, "DTSTART:20261103T153000Z\r\n")
-	assert.Contains(t, ics, "DTEND:20261103T153000Z\r\n")
+	assert.Contains(t, ics, "DTSTART:20261103T123000Z\r\n")
+	assert.Contains(t, ics, "DTEND:20261103T123000Z\r\n")
 	assert.Contains(t, ics, "UID:"+n.ID().String()+"@knowledge-graph\r\n")
 	assert.Contains(t, ics, "BEGIN:VALARM\r\n")
 	assert.Contains(t, ics, "TRIGGER:-PT900S\r\n")

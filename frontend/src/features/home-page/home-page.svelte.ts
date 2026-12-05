@@ -1,6 +1,6 @@
 import { onMount, untrack, type Component } from "svelte";
 import { goto } from "$app/navigation";
-import { browser } from "$app/environment";
+import { browser } from "$app/env";
 import {
   getNotes,
   createNote,

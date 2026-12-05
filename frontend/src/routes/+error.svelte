@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { page } from "$app/stores";
+  import { page } from "$app/state";
   import { goto } from "$app/navigation";
   import { getCurrentLocale, formatMessage } from "$shared/utils/i18n";
   import StateIllustration from "$components/atoms/StateIllustration.svelte";
@@ -7,9 +7,9 @@
   const locale = getCurrentLocale();
 
   const illustrationType =
-    $page.status === 404
+    page.status === 404
       ? "404"
-      : $page.status >= 500 && $page.status < 600
+      : page.status >= 500 && page.status < 600
         ? "server-error"
         : "error";
 
@@ -28,7 +28,7 @@
   }
 
   const isDev = import.meta.env.DEV;
-  const pageError = $page.error as Error | null | undefined;
+  const pageError = page.error as Error | null | undefined;
 </script>
 
 <div class="error-page" role="alert" aria-live="assertive" data-testid="error-page">
@@ -37,14 +37,14 @@
       <StateIllustration type={illustrationType} />
     </div>
     <h1 class="error-title">
-      {#if $page.status === 500}
+      {#if page.status === 500}
         {t("error.500.title")}
       {:else}
-        {t("error.unknown.title", { status: $page.status })}
+        {t("error.unknown.title", { status: page.status })}
       {/if}
     </h1>
     <p class="error-message">
-      {#if $page.status === 500}
+      {#if page.status === 500}
         {t("error.500.message")}
       {:else}
         {t("error.unknown.message")}

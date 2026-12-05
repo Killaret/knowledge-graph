@@ -267,6 +267,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | ISOLATION-1-review-findings.md | разбор доработки — `creator_id`-scope в обоих запросах |
 | DEPENDABOT-2-open-prs-2026-09.md | не начат |
 | DEPENDABOT-2-review-findings.md | разбор исполнения — 9 безопасных PR проверены, список владельцу |
+| DEPENDABOT-4-vulnerabilities-triage.md | не начат |
 | AUD-3-token-transport.md | не начат |
 | AUD-4-yandex-oauth-contract.md | не начат |
 | AUD-5-perimeter-separation.md | не начат |
@@ -276,6 +277,11 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | AUD-10-handoff-loop.md | не начат |
 | AUD-10-review-findings.md | не начат |
 | AUTO-1-push-and-trigger.md | не начат |
+| KG-WORK-121-review-findings.md | разобран — хвостов нет |
+| AUTOPUSH-2-ai-agents-runtime.md | не начат |
+| AUTOPUSH-3-review-findings.md | разобран — хвостов нет |
+| AUTOPUSH-3-runner-timeout.md | разобран — хвостов нет |
+| AUTOPUSH-2-review-findings.md | разобран — хвостов нет |
 | BACKUP-1-cloud-backup-setup.md | не начат |
 | BACKUP-2-backup-location-single-source.md | не начат |
 | BACKUP-2-review-findings.md | не начат |
@@ -287,6 +293,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | CI-3-local-check-runner.md | не начат |
 | CI-3-review-findings.md | не начат |
 | CI-MAIN-1-review-findings.md | не начат |
+| CI-STEPS-1-review-findings.md | разобран — хвостов нет |
 | CLEAN-1-docker-cleanup-honesty.md | не начат |
 | CLEAN-1-review-findings.md | не начат |
 | CLEAN-2-ps1-encoding-and-backup-gate.md | не начат |
@@ -372,6 +379,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | OVERLAY-1-agent-skills-overlay.md | не начат |
 | OVERLAY-1-review-findings.md | не начат |
 | SKILLS-AUDIT-1-review-findings.md | не начат |
+| KG-WORK-121-review-findings.md | не начат |
 | KG-WORK-REVIEW-1-review-findings.md | не начат |
 | LICENSE-1-repository-license.md | не начат |
 | PROJECT-SKILLS-1-review-findings.md | не начат |
@@ -379,8 +387,13 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | RELEASE-1-scope-1.0.md | не начат |
 | RULES-IMPORT-1-external-skill-set.md | не начат |
 | RELEASE-TEST-1-manual-run-1.0.md | не начат |
+| RELEASE-TEST-2-verify-by-spec-rework.md | не начат |
+| GUARD-HARNESS-1-dsh-personal-data-guard.md | не начат |
 | SKILLS-AUDIT-1-skills-and-commands.md | не начат |
+| SKILLS-TEXT-1-skill-text-leftovers.md | не начат |
+| SKILLS-TEXT-1-review-findings.md | не начат |
 | SPEC-AUDIT-1-specs-vs-code.md | не начат (сама постановка) |
+| WORKTREES-2-review-findings.md | не начат |
 | VERIFY-SPEC-1-evidence-testing-pilot.md | не начат |
 | VERIFY-ANCHORS-1-requirements-anchors.md | не начат |
 | SPEC-AUDIT-1-review-findings.md | не начат (разбор этой задачи) |

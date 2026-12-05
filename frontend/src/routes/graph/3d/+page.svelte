@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { browser } from "$app/environment";
+  import { browser } from "$app/env";
   import { goto } from "$app/navigation";
   import { GraphPageShell } from "$widgets/graph-page";
   import { CelestialBody } from "$entities";
@@ -71,7 +71,7 @@
     if (!browser) return;
     // FREEZE-3D-1: with 3D disabled the route shows the 2D graph instead.
     if (!isGraph3DEnabled()) {
-      void goto("/graph", { replaceState: true });
+      void goto("/graph", { replace: true });
       return;
     }
     // Wait for session restore before loading: a refresh may be in flight,

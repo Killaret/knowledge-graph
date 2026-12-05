@@ -1,6 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
-  import { browser } from "$app/environment";
+  import { browser } from "$app/env";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
 
   const t = (key: string) => formatMessage(key, getCurrentLocale());
@@ -29,8 +29,8 @@
     stroke-linejoin="round"
     aria-hidden="true"
   >
-    <path d="M19 12H5" />
-    <path d="M12 19l-7-7 7-7" />
+    <path d="M19 12H5"></path>
+    <path d="M12 19l-7-7 7-7"></path>
   </svg>
   <span>{text}</span>
 </button>

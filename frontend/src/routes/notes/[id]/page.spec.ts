@@ -1,8 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/svelte";
-import { writable } from "svelte/store";
 import { goto } from "$app/navigation";
-import { page } from "$app/stores";
 import { isAuthenticated } from "$shared/stores/auth.svelte";
 
 vi.mock("$shared/api/notes", () => ({
@@ -36,18 +34,13 @@ vi.mock("$shared/stores/auth.svelte", async () => {
   };
 });
 
-vi.mock("$app/stores", () => ({
-  page: writable({
+vi.mock("$app/state", async () => {
+  const { createStateMock } = await import("$shared/mocks/app/state.svelte.js");
+  return createStateMock({
     url: new URL("http://localhost/notes/note-1"),
     params: { id: "note-1" },
-    route: { id: null },
-    status: 200,
-    error: null,
-    data: {},
-    form: undefined,
-  }),
-  updated: { subscribe: vi.fn(() => () => {}), check: vi.fn() },
-}));
+  });
+});
 
 import { getNote, getSuggestions } from "$shared/api/notes";
 import type { Note } from "$shared/api/notes";

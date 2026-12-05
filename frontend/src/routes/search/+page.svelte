@@ -1,6 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
-  import { page } from "$app/stores";
+  import { page } from "$app/state";
   import { searchNotes, type Note } from "$shared/api/notes";
   import { SearchQuery } from "$entities";
   import { isAuthenticated } from "$shared/stores/auth.svelte";
@@ -23,8 +23,8 @@
 
   // Get parameters from URL and perform search
   $effect(() => {
-    const q = SearchQuery.fromURL($page.url.searchParams.get("q"));
-    const pageParam = $page.url.searchParams.get("page");
+    const q = SearchQuery.fromURL(page.url.searchParams.get("q"));
+    const pageParam = page.url.searchParams.get("page");
     const pageNum = pageParam ? parseInt(pageParam, 10) : 1;
     currentPage = pageNum > 0 ? pageNum : 1;
 
@@ -54,7 +54,7 @@
   // Navigate to different page
   function goToPage(newPage: number) {
     if (newPage < 1 || newPage > totalPages) return;
-    const q = SearchQuery.fromURL($page.url.searchParams.get("q"));
+    const q = SearchQuery.fromURL(page.url.searchParams.get("q"));
     goto(`/search?q=${q.toURL()}&page=${newPage}`);
   }
 
@@ -93,18 +93,16 @@
     </div>
   {:else if error}
     <div class="error-message">{error}</div>
-  {:else if $page.url.searchParams.get("q") && notes.length === 0}
+  {:else if page.url.searchParams.get("q") && notes.length === 0}
     <div class="no-results">
       <StateIllustration type="no-results" />
       <h2>{t("search.noResultsTitle")}</h2>
       <p>
-        {t("search.noResultsForQuery", {
-          query: $page.url.searchParams.get("q") || "",
-        })}
+        {t("search.noResultsForQuery", { query: page.url.searchParams.get("q") || "" })}
       </p>
       <p>{t("search.tryDifferent")}</p>
     </div>
-  {:else if $page.url.searchParams.get("q")}
+  {:else if page.url.searchParams.get("q")}
     <div class="search-stats">
       {t("search.found")}
       {total}
@@ -116,7 +114,7 @@
         <NoteCard
           {note}
           animationIndex={index}
-          highlightQuery={$page.url.searchParams.get("q") || ""}
+          highlightQuery={page.url.searchParams.get("q") || ""}
           readonly={!isAuthenticated()}
         />
       {/each}

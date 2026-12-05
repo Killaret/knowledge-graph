@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/svelte";
-import { writable } from "svelte/store";
 import Page from "./+page.svelte";
 
 const mockGoto = vi.fn();
@@ -16,20 +15,9 @@ vi.mock("$app/navigation", () => ({
   preloadCode: vi.fn(),
 }));
 
-vi.mock("$app/stores", () => {
-  const page = writable({
-    url: new URL("http://localhost/search"),
-    params: {},
-    route: { id: "/search" },
-    status: 200,
-    error: null,
-    data: {},
-    form: undefined,
-  });
-  return {
-    page,
-    updated: { subscribe: vi.fn(() => () => {}), check: vi.fn() },
-  };
+vi.mock("$app/state", async () => {
+  const { createStateMock } = await import("$shared/mocks/app/state.svelte.js");
+  return createStateMock({ url: new URL("http://localhost/search") });
 });
 
 vi.mock("$shared/stores/auth.svelte", () => ({
@@ -66,8 +54,8 @@ describe("Search page", () => {
   });
 
   it("renders empty state without query", async () => {
-    const { page } = await import("$app/stores");
-    (page as any).set({
+    const { page } = await import("$app/state");
+    Object.assign(page, {
       url: createPageStore(),
       params: {},
       route: { id: "/search" },
@@ -83,7 +71,7 @@ describe("Search page", () => {
   });
 
   it("performs a search and displays results", async () => {
-    const { page } = await import("$app/stores");
+    const { page } = await import("$app/state");
     mockSearchNotes.mockResolvedValue({
       data: [
         {
@@ -100,7 +88,7 @@ describe("Search page", () => {
       totalPages: 1,
     });
 
-    (page as any).set({
+    Object.assign(page, {
       url: createPageStore("test"),
       params: {},
       route: { id: "/search" },
@@ -118,10 +106,10 @@ describe("Search page", () => {
   });
 
   it("displays no-results state", async () => {
-    const { page } = await import("$app/stores");
+    const { page } = await import("$app/state");
     mockSearchNotes.mockResolvedValue({ data: [], total: 0, totalPages: 0 });
 
-    (page as any).set({
+    Object.assign(page, {
       url: createPageStore("nothing"),
       params: {},
       route: { id: "/search" },
@@ -137,10 +125,10 @@ describe("Search page", () => {
   });
 
   it("displays error state", async () => {
-    const { page } = await import("$app/stores");
+    const { page } = await import("$app/state");
     mockSearchNotes.mockRejectedValue(new Error("boom"));
 
-    (page as any).set({
+    Object.assign(page, {
       url: createPageStore("bad"),
       params: {},
       route: { id: "/search" },
@@ -156,7 +144,7 @@ describe("Search page", () => {
   });
 
   it("handles pagination", async () => {
-    const { page } = await import("$app/stores");
+    const { page } = await import("$app/state");
     mockSearchNotes.mockResolvedValue({
       data: [
         {
@@ -173,7 +161,7 @@ describe("Search page", () => {
       totalPages: 3,
     });
 
-    (page as any).set({
+    Object.assign(page, {
       url: createPageStore("test", "2"),
       params: {},
       route: { id: "/search" },
@@ -191,7 +179,7 @@ describe("Search page", () => {
     fireEvent.click(previous);
     expect(mockGoto).toHaveBeenLastCalledWith("/search?q=test&page=1");
 
-    (page as any).set({
+    Object.assign(page, {
       url: createPageStore("test", "1"),
       params: {},
       route: { id: "/search" },
@@ -208,8 +196,8 @@ describe("Search page", () => {
   });
 
   it("respects negative or zero page numbers", async () => {
-    const { page } = await import("$app/stores");
-    (page as any).set({
+    const { page } = await import("$app/state");
+    Object.assign(page, {
       url: createPageStore("test", "-1"),
       params: {},
       route: { id: "/search" },
@@ -225,7 +213,7 @@ describe("Search page", () => {
   });
 
   it("renders notes in readonly for anonymous users", async () => {
-    const { page } = await import("$app/stores");
+    const { page } = await import("$app/state");
     mockIsAuthenticated.mockReturnValue(false);
     mockSearchNotes.mockResolvedValue({
       data: [
@@ -243,7 +231,7 @@ describe("Search page", () => {
       totalPages: 1,
     });
 
-    (page as any).set({
+    Object.assign(page, {
       url: createPageStore("test"),
       params: {},
       route: { id: "/search" },

@@ -180,3 +180,46 @@ KG-BOARD-1 возвращает счётчик к 5/5, но критерий 8 �
 таймаут reaper testcontainers, пакет `notehandler` на повторном прогоне зелёный (23,6 с);
 `hooks-active` и `board-lint-tests` — среда: в новом worktree нет `.husky/_`, `sh` в PATH — после
 активации хука и запуска через Git Bash обе фазы зелёные.
+
+## Ревью круга 2 — DeepSeek, 2026-11-30 (ревью №23)
+
+Доработка: `67ecbc3`. Проверено в `D:\kg-deepseek-board` на `67ecbc3`: прогоны тестов и сторожей,
+мутации, временные git-репозитории, `check-skills.py`, `check-all.ps1` без `-Quick`.
+
+**Вердикт: принято.** Все четыре блокера ревью №22 сняты и проверены исполнением, а не по отчёту.
+
+### Блокеры ревью №22
+
+| Блокер | Как проверено |
+|---|---|
+| Б1. Предупреждение о неудачном `fetch` | Код: `if (!ok && after)` (`board-status.mjs:131`). Репозиторий с битым remote: первая строка — `board-status: fetch не удался, доска на 882d15d`, код 0. Ветка достижима, как и требовала постановка п. 2 |
+| Б2. Хук старта и копия `kg-work` | `.devin/config.yml`: `rules` и `hooks.on_start` запускают `node scripts/testing/board-status.mjs .`; чтения доски в `on_start` нет. `.claude/commands/` пуст — копия удалена, канон один (`.devin/skills/kg-work/SKILL.md`, шаг 1 — сводка) |
+| Б3. Тест источника | Подмена `git show origin/...` на чтение рабочей копии — `board-status.test.mjs` краснеет: `FAIL — origin-read: маркер рабочей копии не показан`; контроль — 24/24 зелёные. Мутация 6 п. 9 закрыта настоящим тестом на временном репозитории |
+| П. 8. Скилл `kg-board` | Канон `.devin/skills/kg-board/SKILL.md` (`triggers: [user, model]`) и указатели в `.agents/skills/` и `.claude/skills/`; строки в `knowledge-graph/SKILL.md:44`, `skills/README.md:11`, `AGENTS.md:48`. `python scripts/ai/check-skills.py --root .` — `OK (11 скиллов, 0 расхождений)` |
+
+### Критерии
+
+| № | Итог |
+|---|---|
+| 1, 2, 3, 4, 4б, 5 | выполнены (проверены в ревью №22, код не откатывался) |
+| 4а | не проверяем буквально (переименование агента) — как и в ревью №22 |
+| 6 | **выполнен**: мутация 6 (источник — рабочая копия) теперь красная, остальные семь красные с ревью №22 |
+| 7 | **выполнен**: хук старта Devin и `kg-work`, шаг 1, запускают сводку |
+| 8 | `check-all` без `-Quick` на `67ecbc3`: **36 PASS, 3 FAIL, 2 SKIP**; разбор ниже |
+
+### `check-all` — разбор красных
+
+| Фаза | Чем является |
+|---|---|
+| Frontend unit — `home-page.svelte.test.ts` «switches views» | FREEZE-3D-1 в бэклоге, красный с 01.10, вне задачи |
+| Backend integration — `TestShareHandler` 60,7 с | таймаут старта testcontainers; пакет на повторном прогоне зелёный — 8,6 с. В прошлом прогоне тем же путём падал `notehandler` — среда, не код |
+| Core workflow sync | **остаток этой работы:** `board-status-tests` есть в `core-checks.tsv`, но шага `Run board status summary tests` нет в `.github/workflows/_core-checks.yml`; там же `board-lint` и `board-lint-tests` из OVERLAY-1. Манифест общий, правка одна — она передана блокером к ревью OVERLAY-1 круга 3, чтобы не заводить второй круг здесь |
+
+Пока `Core workflow sync` красный, Core Checks на `ai-agents` красные — это записано и в журнале, и в
+строке доски OVERLAY-1. `Board limits` на сдаче зелёный (5/5), замечание отчёта «6 строк, структурно
+незакрываемо» к моменту ревью уже неактуально: SYNC-1 принят, очередь разгружается.
+
+### Мелочи
+
+- В `board-status.test.mjs` появились проверки `origin-read` и `fetch-warning` — обе краснеют от своих
+  мутаций, это закрывает и находку ревью №22 о тавтологичном тесте.

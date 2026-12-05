@@ -109,3 +109,50 @@ inventory, frontend circular/lint/format/types/BDD-tsc. **FAIL одна:**
 
 Разбор см. журнал `docs/AI_LOG.md` от 2026-11-15 и секцию «Исполнение Devin
 (2026-11-15)» в [`BACKUP-4-backup-gaps.md`](BACKUP-4-backup-gaps.md).
+
+---
+
+## Доработка №2 — DeepSeek, 2026-11-30 (п. 4, после ревью №18)
+
+Дефект 1 закрыт в `docs/operations/BACKUP.md`, раздел «Restoring MongoDB from a `.mongo.gz` dump»:
+оговорка про MSYS стоит там же, где ломается, — двумя способами (`MSYS_NO_PATHCONV=1` и обёртка
+`sh -c`, как в `backup-personal.ps1:106`), плюс фраза, что хвост `0 document(s) restored successfully`
+доказательством не является: его печатает и неудачное восстановление, с кодом 1.
+
+Воспроизведено живьём на одноразовом `mongo:7` (`docker run --rm mongo:7`, файла `/tmp/nope.mongo.gz`
+нет намеренно), из Git Bash:
+
+```text
+$ docker exec kgsmoke-mongo sh -c 'mongorestore --archive=/tmp/nope.mongo.gz'
+Failed: stat /tmp/nope.mongo.gz: no such file or directory
+0 document(s) restored successfully. 0 document(s) failed to restore.
+
+$ docker exec kgsmoke-mongo mongorestore --archive=/tmp/nope.mongo.gz
+Failed: stat C:/Users/89209/AppData/Local/Temp/nope.mongo.gz: no such file or directory
+0 document(s) restored successfully. 0 document(s) failed to restore.
+```
+
+Вторая команда — ровно дефект ревью №18: путь переписан MSYS до docker, а хвост выглядит успехом.
+Обе формы теперь в документе; контейнер удалён после прогона.
+
+Наблюдение ревью (то же подвержение в «Making a raw archive») закрыто имеющимся предупреждением
+раздела, повторять его не стал — по оценке самого ревью «покрыто, если читать раздел целиком».
+
+---
+
+## Приёмка — Devin, 2026-11-30 (ревью №28)
+
+Доработка: `8744ca2`. Проверено в `D:\knowledge-graph-ai-agents` на `58bc7e8` (проверяемые файлы не менялись после `8744ca2`): чтение `docs/operations/BACKUP.md`, повторное воспроизведение MSYS path conversion на одноразовом `mongo:7` из Git Bash, полный `check-all.ps1` без `-Quick`.
+
+**Вердикт: принято.** Дефект ревью №18 закрыт там, где возникает: предупреждение и обе рабочие формы стоят непосредственно в разделе `.mongo.gz`, а фраза про недоказуемость хвоста `restored successfully` подтверждена исполнением.
+
+| Проверка | Результат |
+|---|---|
+| Место исправления | `docs/operations/BACKUP.md:464-478` — сам раздел «Restoring MongoDB from a `.mongo.gz` dump», а не только раздел сырых архивов |
+| Команда без обёртки | `docker exec <mongo> mongorestore --archive=/tmp/nope.mongo.gz` из Git Bash печатает `Failed: stat C:/Users/89209/AppData/Local/Temp/nope.mongo.gz...` — MSYS переписывает путь до docker, дефект воспроизводится |
+| `sh -c` | `docker exec <mongo> sh -c 'mongorestore --archive=/tmp/nope.mongo.gz'` печатает `Failed: stat /tmp/nope.mongo.gz...` — путь в контейнере не переписан |
+| `MSYS_NO_PATHCONV=1` | та же команда без `sh -c` оставляет `/tmp/nope.mongo.gz` — обе формы из документа работают |
+| Мнимый успех | во всех трёх прогонах хвост `0 document(s) restored successfully. 0 document(s) failed to restore.` присутствует, exit code — 1; формулировка документа точна |
+| Наблюдение про raw archive | раздел «Restoring from raw volume archives» уже имеет предупреждение про MSYS перед командами; новый дефект не найден |
+
+`check-all.ps1` (без `-Quick`) на `58bc7e8`: **39 PASS / 1 FAIL / 1 SKIP**. Единственный FAIL — `Core workflow sync`: три локальных шага board status/lint не имеют шагов в `_core-checks.yml` (известный долг CI-STEPS-1); SKIP — `golangci-lint` не установлен. Frontend unit — 1685/1685, backend integration, graph-service integration и NLP 136/136 зелёные. Этот несвязанный красный не относится к доработке: она меняет только документацию восстановления и разбор задачи.

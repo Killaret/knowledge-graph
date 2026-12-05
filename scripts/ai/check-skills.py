@@ -115,6 +115,23 @@ for n in sorted(skills):
     if not (ROOT / ".agents" / "skills" / n / "SKILL.md").is_file():
         err(f".agents/skills/{n}/SKILL.md: нет указателя для скилла {n}")
 
+# 4б. Указатели .claude/skills/* — второй контур harness (Claude Code /
+# DeepSeek Harness читают .claude/). Лакуна 2026-11-30: kg-work жил только
+# в .claude/commands/, при удалении команды по ревью KG-BOARD-1 исчез из
+# контура целиком — сторож этого не видел, потому что проверял лишь
+# согласованность существующих указателей. Исключение — knowledge-graph:
+# скилл рабочего процесса Devin, в контуре .claude ему делать нечего.
+CLAUDE_EXEMPT = {"knowledge-graph"}
+cld = ROOT / ".claude" / "skills"
+if cld.is_dir():
+    for f in cld.glob("*/SKILL.md"):
+        check_pointer(f, f".devin/skills/{f.parent.name}/SKILL.md", strict_fm=True)
+for n in sorted(skills):
+    if n in CLAUDE_EXEMPT:
+        continue
+    if not (cld / n / "SKILL.md").is_file():
+        err(f".claude/skills/{n}/SKILL.md: нет указателя для скилла {n}")
+
 # 5. Локальные ссылки и однозначные пути в обратных кавычках в оригиналах и
 # README. База не угадывается: Markdown-ссылка — от каталога файла (№ 3: «битая
 # от файла, живая от корня» — отдельное сообщение «неоднозначная»); бэктик-путь

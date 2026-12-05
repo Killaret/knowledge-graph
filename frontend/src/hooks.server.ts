@@ -1,5 +1,4 @@
-import { sequence } from "@sveltejs/kit/hooks";
-import type { Handle } from "@sveltejs/kit";
+import { sequence, type Handle } from "@sveltejs/kit/hooks";
 
 /**
  * Backend API proxy middleware
@@ -63,10 +62,7 @@ const backendApiProxy: Handle = async ({ event, resolve }) => {
       headers.delete("content-encoding");
       headers.delete("content-length"); // Let SvelteKit recalculate
 
-      return new Response(response.body, {
-        status: response.status,
-        headers: headers,
-      });
+      return new Response(response.body, { status: response.status, headers });
     } catch (error) {
       if (import.meta.env.DEV) {
         console.error("[Backend API Proxy] Error:", error);
@@ -161,10 +157,7 @@ const graphServiceProxy: Handle = async ({ event, resolve }) => {
       headers.delete("content-encoding");
       headers.delete("content-length"); // Let SvelteKit recalculate
 
-      return new Response(response.body, {
-        status: response.status,
-        headers: headers,
-      });
+      return new Response(response.body, { status: response.status, headers });
     } catch (error) {
       if (import.meta.env.DEV) {
         console.error("[Graph Service Proxy] Error:", error);

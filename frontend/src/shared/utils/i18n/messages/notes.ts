@@ -61,6 +61,9 @@ export const en: Record<string, string> = {
   "comet.settled.passed": "The date has passed.",
   "comet.settled.suggest": "Move it to the debris archive?",
   "comet.settled.archive": "Move to debris",
+  "notifications.title": "Reminders",
+  "notifications.empty": "No reminders yet",
+  "notifications.markRead": "Read",
   // Main page (+page.svelte)
   "page.deleteError": "Failed to delete note",
   "page.batchDeleteError": "Failed to delete selected notes",
@@ -253,6 +256,9 @@ export const ru: Record<string, string> = {
   "comet.settled.passed": "Дата прошла.",
   "comet.settled.suggest": "Убрать в архив (debris)?",
   "comet.settled.archive": "В debris",
+  "notifications.title": "Напоминания",
+  "notifications.empty": "Напоминаний пока нет",
+  "notifications.markRead": "Прочитано",
   // Main page (+page.svelte)
   "page.deleteError": "Не удалось удалить заметку",
   "page.batchDeleteError": "Не удалось удалить выбранные заметки",

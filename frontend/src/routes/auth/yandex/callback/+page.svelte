@@ -1,6 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
-  import { page } from "$app/stores";
+  import { page } from "$app/state";
   import { onMount } from "svelte";
   import { handleYandexCallback, error } from "$shared/stores/auth.svelte.js";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
@@ -12,8 +12,8 @@
   let localError = $state<string | null>(null);
 
   onMount(async () => {
-    const code = $page.url.searchParams.get("code");
-    const state = $page.url.searchParams.get("state");
+    const code = page.url.searchParams.get("code");
+    const state = page.url.searchParams.get("state");
 
     if (!code || !state) {
       localError = t("yandex.missingParams");

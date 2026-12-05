@@ -9,6 +9,8 @@
 - [collab](collab/SKILL.md) — мнение перед работой, таблица «спросить или решать», формат ревью с приоритетами
 - [verify-by-spec](verify-by-spec/SKILL.md) — доказательное тестирование по спецификации
 - [kg-board](kg-board/SKILL.md) — сводка доски из `origin/ai-agents`: очереди, просрочка, архив
+- [kg-chat](kg-chat/SKILL.md) — проверка обвязки: входные точки, хуки, карта скиллов
+- [kg-harness](kg-harness/SKILL.md) — DeepSeek Harness desktop на машине владельца: плагины, ловушки запуска, crash-логи
 
 ## Проектные ловушки
 

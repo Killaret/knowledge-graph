@@ -3,7 +3,7 @@ import { authState } from "./auth-session.svelte";
 import { graphView } from "./graph-view.svelte";
 import type { User } from "$shared/types";
 
-vi.mock("$app/environment", () => ({ browser: true }));
+vi.mock("$app/env", () => ({ browser: true }));
 
 function createStorage() {
   const data = new Map<string, string>();

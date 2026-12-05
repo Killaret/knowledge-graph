@@ -1,21 +1,22 @@
 #!/bin/sh
-# Перемотка папок агентов до origin/$BASE_BRANCH (housekeeping-24, решение владельца 27.10).
+# Перемотка папок агентов до origin/$BASE_BRANCH.
 #
-# Папка агента — linked worktree с detached HEAD. Сторожа и скиллы в ней — той версии, на
-# которой стоит папка; если агента запустили без work-entry, отставание никто не заметит до
-# коммита. Поэтому автопуш раз в минуту вызывает этот скрипт для всех папок агентов:
-#   sh scripts/ff-agents-folders.sh /d/kg-deepseek*/ /d/kg-devin*/
+# Сторожа и скиллы в папке — той версии, на которой стоит папка; если агента
+# запустили без work-entry, отставание никто не заметит до коммита. Поэтому
+# автопуш раз в минуту вызывает этот скрипт для управляемых папок агентов:
+#   sh scripts/ai/ff-agent-folders.sh /d/kg-deepseek*/ /d/kg-devin*/
 #
-# Папка перематывается (`git checkout --detach origin/$BASE_BRANCH`), только если всё сразу:
+# Папка перематывается только если всё сразу:
 #   - HEAD отстаёт от origin/$BASE_BRANCH и является его предком — своих непушенных коммитов нет;
-#   - HEAD отцеплён (на ветке — не трогаем);
+#   - HEAD отцеплён, либо папка стоит ровно на ветке $BASE_BRANCH
+#     (каноническая папка Devin `D:\knowledge-graph-ai-agents`); чужая ветка не трогается;
 #   - дерево чистое: `git status --porcelain` пуст (незакоммиченные правки — не трогаем);
 #   - нет rebase/merge в процессе;
 #   - нет `.run-lock` моложе 4 часов в корне папки — идёт прогон тестов: перемотка посреди
 #     прогона подменила бы тесты, и прогон перестал бы быть доказательным.
 # Печатает по строке на папку, где что-то сделано или отложено, с отставанием; exit всегда 0.
 #
-# Застрявшие папки (housekeeping-25, 27.10). FF_STATE=<файл> — скрипт ведёт в нём список папок,
+# Застрявшие папки. FF_STATE=<файл> — скрипт ведёт в нём список папок,
 # которые отстают и не перематываются: `имя<TAB>с когда<TAB>последняя запись<TAB>причина`
 # (unixtime). Папка, которую перемотали или которая не отстаёт, из списка выпадает. Застряла
 # дольше суток — строка «застряла с …» раз в сутки: её пишет в журнал автопуш, а
@@ -25,7 +26,7 @@
 # в строке журнала и в reflog папки (`git reflog`); вернуть — `git checkout --detach <коммит>`.
 
 set -u
-BASE_BRANCH="${KG_BASE_BRANCH:-ai-agents}"  # до перехода на main — ai-agents (OVERLAY-1); переход — акт владельца
+BASE_BRANCH="${KG_BASE_BRANCH:-ai-agents}"
 LOCK_TTL=14400   # 4 ч: дольше любого прогона; зависший замок снимается сам
 STUCK_AFTER=86400  # сутки: дольше — папка застряла, об этом пишется раз в сутки
 ORIGIN=refs/remotes/origin/$BASE_BRANCH
@@ -60,8 +61,10 @@ for d in "$@"; do
     behind=$(git -C "$d" rev-list --count "HEAD..$ORIGIN" 2>/dev/null || echo 0)
     [ "${behind:-0}" -gt 0 ] || continue
     lag="отстаёт на $behind"
-    if git -C "$d" symbolic-ref -q HEAD >/dev/null 2>&1; then
-        skip "$name" "на ветке — перемотки нет ($lag)"; continue
+
+    branch=$(git -C "$d" symbolic-ref -q --short HEAD 2>/dev/null || echo "")
+    if [ -n "$branch" ] && [ "$branch" != "$BASE_BRANCH" ]; then
+        skip "$name" "на ветке $branch — перемотки нет ($lag)"; continue
     fi
     if ! git -C "$d" merge-base --is-ancestor HEAD "$ORIGIN" 2>/dev/null; then
         skip "$name" "свои коммиты не в origin/$BASE_BRANCH — перемотки нет ($lag)"; continue
@@ -82,9 +85,18 @@ for d in "$@"; do
     if [ -z "$gd" ] || [ -d "$gd/rebase-merge" ] || [ -d "$gd/rebase-apply" ] || [ -f "$gd/MERGE_HEAD" ]; then
         skip "$name" "rebase или merge в процессе — перемотки нет ($lag)"; continue
     fi
+
     old=$(git -C "$d" rev-parse --short HEAD)
-    if git -C "$d" checkout -q --detach "$ORIGIN" 2>/dev/null; then
-        # прежний коммит — в строке журнала: вернуть папку — git checkout --detach <прежний>
+    if [ -n "$branch" ]; then
+        # Каноническая папка Devin стоит на BASE_BRANCH. Здесь безопасен только ff-only merge:
+        # checkout --detach менял бы форму каталога, а rebase/reset — запрещены.
+        if git -C "$d" merge --ff-only -q "$ORIGIN" 2>/dev/null; then
+            echo "$name: перемотана $old → $(git -C "$d" rev-parse --short HEAD) (+$behind)"
+        else
+            skip "$name" "перемотка ветки не прошла ($lag)"
+        fi
+    elif git -C "$d" checkout -q --detach "$ORIGIN" 2>/dev/null; then
+        # Прежний коммит — в строке журнала: вернуть папку — git checkout --detach <прежний>.
         echo "$name: перемотана $old → $(git -C "$d" rev-parse --short HEAD) (+$behind)"
     else
         skip "$name" "перемотка не прошла ($lag)"

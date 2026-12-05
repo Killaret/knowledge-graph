@@ -3,7 +3,7 @@ import { render, cleanup } from "@testing-library/svelte";
 import CosmicBackground from "./CosmicBackground.svelte";
 
 // Mock browser environment
-vi.mock("$app/environment", () => ({
+vi.mock("$app/env", () => ({
   browser: true,
 }));
 

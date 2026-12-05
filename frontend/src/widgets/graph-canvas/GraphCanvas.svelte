@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { browser } from "$app/environment";
+  import { browser } from "$app/env";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
   import { graphConfig2D, graphDependencyHighlightDepth } from "$shared/config";
   import type { GraphDeltaData } from "$shared/api/graph";
@@ -86,6 +86,7 @@
     createDragDropState,
     type DragDropState,
   } from "$features/graph-interaction/drag-and-drop";
+
   import {
     createHotkeysState,
     resetInactivityTimer,
@@ -152,6 +153,11 @@
         }
       | undefined
     >(),
+
+    /** Click on empty graph space (UI-PANELS-1 — dismiss unpinned panels). */
+    /** UI-LOAD-1: reveal large graphs in batches instead of all at once. */
+    /** GRAPH-LIGHT-1: the canvas waits under the list view for the way back. */
+    /** GRAPH-LIGHT-1: fly notes to the list cards and back; calls onDone when finished. */
   }: {
     nodes: Array<{
       id: string;
@@ -170,7 +176,6 @@
       last_weight_update?: string;
     }>;
     onNodeClick?: (node: { id: string; title: string; type?: string }) => void;
-    /** Click on empty graph space (UI-PANELS-1 — dismiss unpinned panels). */
     onBackgroundClick?: () => void;
     onLinkEdit?: (link: {
       id?: string;
@@ -209,9 +214,7 @@
     disableVariation?: boolean;
     readonly?: boolean;
     showLinkTypeLegend?: boolean;
-    /** UI-LOAD-1: reveal large graphs in batches instead of all at once. */
     progressiveReveal?: boolean;
-    /** GRAPH-LIGHT-1: the canvas waits under the list view for the way back. */
     underList?: boolean;
     className?: string;
     controller?: {
@@ -221,7 +224,6 @@
       toggleFocus: () => void;
       fogEnabled: boolean;
       toggleFog: () => void;
-      /** GRAPH-LIGHT-1: fly notes to the list cards and back; calls onDone when finished. */
       startMorph?: (request: ListMorphRequest) => void;
     };
   } = $props();
@@ -739,6 +741,7 @@
       const hoveredNode = canvasState.hoveredNodeId
         ? (nodeMap.get(canvasState.hoveredNodeId) ?? null)
         : null;
+
       const hoveredNeighborIds = getHoveredNeighborIds(effectiveHoverId, simState.simLinks);
       // LINK-TYPES-1: hovering a node with dependency links highlights the
       // whole chain through it (both directions, bounded depth); when there
@@ -748,6 +751,7 @@
         simState.simLinks,
         graphDependencyHighlightDepth
       );
+
       fogState.update(
         width,
         height,

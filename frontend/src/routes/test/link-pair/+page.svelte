@@ -10,8 +10,8 @@
    * - sourceType: star | planet | comet | galaxy | asteroid (default: star)
    * - targetType: star | planet | comet | galaxy | asteroid (default: planet)
    */
-  import { page } from "$app/stores";
-  import { browser } from "$app/environment";
+  import { page } from "$app/state";
+  import { browser } from "$app/env";
   import type { GraphNode, GraphLink } from "$shared/api/graph";
 
   // Dynamic import for browser-only component
@@ -24,9 +24,9 @@
   }
 
   // Get query params (reactive)
-  $: linkType = $page.url.searchParams.get("linkType") || "reference";
-  $: sourceType = $page.url.searchParams.get("sourceType") || "star";
-  $: targetType = $page.url.searchParams.get("targetType") || "planet";
+  $: linkType = page.url.searchParams.get("linkType") || "reference";
+  $: sourceType = page.url.searchParams.get("sourceType") || "star";
+  $: targetType = page.url.searchParams.get("targetType") || "planet";
 
   // Create two nodes with link (reactive)
   $: sourceNode = {

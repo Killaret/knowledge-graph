@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { browser } from "$app/environment";
+  import { browser } from "$app/env";
   import LoginForm from "$components/organisms/LoginForm.svelte";
   import RegisterForm from "$components/organisms/RegisterForm.svelte";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";

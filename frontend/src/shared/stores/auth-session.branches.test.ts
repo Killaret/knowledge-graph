@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mockEnv = vi.hoisted(() => ({ browser: true }));
 
-vi.mock("$app/environment", () => mockEnv);
+vi.mock("$app/env", () => mockEnv);
 
 async function importAuthSession() {
   vi.resetModules();

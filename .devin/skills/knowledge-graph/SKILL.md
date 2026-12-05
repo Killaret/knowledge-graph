@@ -47,6 +47,7 @@ Stored once under `.devin/skills/`; `.claude/skills/` holds pointers to the same
 - `kg-backup` — Personal stack data safety
 - `kg-layers` — layer boundaries and how to check them
 - `kg-new-chat` — when to start a fresh session and how to hand over (decision 107)
+- `kg-harness` — DeepSeek Harness desktop on the owner machine: plugins, launch traps, crash logs
 
 ### Note type taxonomy
 
@@ -91,6 +92,10 @@ New surfaces require two phases of coverage; the second is not optional:
 The distinction is discovery, not final syntax: a phase-one negative checks a known contract (required field, documented max+1, known unauthorized request); phase two attacks an implementation-specific assumption found by tracing the real path (reverse direction, legacy NULL, a dropped field, a missing side effect). It must first fail on broken code or a mutation of the real path, then stays as a green regression. A green suite cannot prove provenance, so record attempted mutations and findings in the task file, including an explicit “no new defect” result when applicable.
 
 Adversarial tests carry no special name or marker; a test earns its place by failing on broken code. What is recorded is **what the phase found** — list the defects in the task file, as `tasks/BATCH-TEST-1-strategy.md` does.
+
+## Opinion before work
+
+Mirror of `## Opinion Before Work` in `.windsurfrules` (decision 124). Every owner request — even a short one — first gets an honest opinion, then the work in the same response: agree and why (one or two sentences); partially agree / disagree — with what exactly and what instead, then the work waits for the owner's answer; consequences the author may not see are named before the work even when agreeing. No agreement for agreement's sake; nothing to add — one line. The owner's questions are decided by the owner; an opinion is not a delay and the board queue is not re-discussed. Interaction detail — the `collab` skill.
 
 ## Task Routing
 
@@ -146,7 +151,7 @@ cd nlp-service; pytest tests/ -v
 
 | Trigger | Action |
 |---|---|
-| `/kg-work` | Отдельный skill `.devin/skills/kg-work`. Единственная проектная команда: прочитать `docs/AI_HANDOFF.md`, выбрать режим по доске (есть непроверенная работа DeepSeek → ревью и только оно; иначе — своя очередь «На Devin» сверху вниз). Самопроверка запрещена. По окончании обновить доску и `docs/AI_LOG.md`. |
+| `/kg-work` | Отдельный skill `.devin/skills/kg-work`. Основная проектная команда: прочитать `docs/AI_HANDOFF.md`, выбрать режим по доске (есть непроверенная работа DeepSeek → ревью и только оно; иначе — своя очередь «На Devin» сверху вниз). Самопроверка запрещена. По окончании обновить доску и `docs/AI_LOG.md`. |
 
 ## Priority
 

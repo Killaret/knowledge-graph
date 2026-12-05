@@ -3,7 +3,7 @@ import { render, cleanup, fireEvent, waitFor } from "@testing-library/svelte";
 import AuthCard from "./AuthCard.svelte";
 
 // Mock browser environment
-vi.mock("$app/environment", () => ({
+vi.mock("$app/env", () => ({
   browser: true,
 }));
 

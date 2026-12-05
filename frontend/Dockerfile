@@ -1,5 +1,5 @@
 # Build stage
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 
 # Accept build argument for API target
 ARG VITE_API_URL=http://localhost:18080
@@ -32,7 +32,7 @@ RUN npm run build
 RUN find build -name "*.map" -type f -delete && find . -type f -name '*.map' -delete
 
 # Production stage
-FROM node:20-alpine
+FROM node:24-alpine
 
 WORKDIR /app
 

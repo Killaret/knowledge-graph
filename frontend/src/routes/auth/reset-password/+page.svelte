@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { page } from "$app/stores";
+  import { page } from "$app/state";
   import ResetPasswordForm from "$components/organisms/ResetPasswordForm.svelte";
   import AuthCard from "$widgets/auth/AuthCard.svelte";
   import ConstellationIcon from "$components/atoms/ConstellationIcon.svelte";
@@ -14,12 +14,12 @@
   let token = $state("");
 
   $effect(() => {
-    token = $page.url.searchParams.get("token") || "";
+    token = page.url.searchParams.get("token") || "";
   });
 
   // Redirect if already authenticated (but allow viewing auth pages in skip-auth tests)
   $effect(() => {
-    const redirectTo = $page.url.searchParams.get("redirect") || "/";
+    const redirectTo = page.url.searchParams.get("redirect") || "/";
     useAnonymousGuard(redirectTo);
   });
 </script>
@@ -28,10 +28,8 @@
   <AuthCard
     title={t("auth.resetPasswordTitle")}
     subtitle={t("auth.resetPasswordSubtitle")}
-    showIcon={true}
+    showIcon={true}><ResetPasswordForm {token} /></AuthCard
   >
-    <ResetPasswordForm {token} />
-  </AuthCard>
 {:else}
   <AuthCard title={t("error.fallback")} subtitle={t("auth.resetTokenMissing")} showIcon={false}>
     <div class="error-content">

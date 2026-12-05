@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { page } from "$app/stores";
+  import { page } from "$app/state";
   import { goto } from "$app/navigation";
   import { getNote, updateNote } from "$shared/api/notes";
   import type { Note } from "$shared/api/notes";
@@ -17,7 +17,7 @@
   let loading = $state(true);
 
   function getRouteId(): string {
-    const id = $page.params.id;
+    const id = page.params.id;
     if (!id) throw new Error("Missing route parameter: id");
     return id;
   }

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
-  import { page } from "$app/stores";
-  import { browser } from "$app/environment";
+  import { page } from "$app/state";
+  import { browser } from "$app/env";
   import { onMount, untrack } from "svelte";
   import { SearchQuery } from "$entities";
   import { addJitter } from "$shared/utils/jitter";
@@ -19,7 +19,7 @@
   // Sync with URL parameter when URL changes (not when query changes)
   // Use untrack to prevent this effect from re-running when query changes
   $effect(() => {
-    const q = SearchQuery.fromURL($page.url.searchParams.get("q")).value;
+    const q = SearchQuery.fromURL(page.url.searchParams.get("q")).value;
     if (q !== untrack(() => query)) {
       query = q;
     }

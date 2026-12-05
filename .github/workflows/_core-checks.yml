@@ -268,6 +268,18 @@ jobs:
         working-directory: .
         run: node scripts/testing/check-board-limits.test.mjs
 
+      - name: Run board status summary tests
+        working-directory: .
+        run: node scripts/testing/board-status.test.mjs
+
+      - name: Run board and journal lint
+        working-directory: .
+        run: python scripts/ai/check-board.py
+
+      - name: Run board lint tests
+        working-directory: .
+        run: sh scripts/ai/test-guards.sh
+
       - name: Check user promises
         working-directory: .
         run: node scripts/testing/check-promises.mjs .
