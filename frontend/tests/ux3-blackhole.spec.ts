@@ -32,7 +32,7 @@ test.describe("UX-3 black hole beside the expanded legend", () => {
     request,
   }) => {
     await setupSkipAuth(page);
-    await createNote(request, {
+    const seed = await createNote(request, {
       title: `UX-3 black hole seed ${Date.now()}`,
       content: "self-seeded node for the black-hole drop test",
     });
@@ -71,17 +71,17 @@ test.describe("UX-3 black hole beside the expanded legend", () => {
     await page.screenshot({ path: "test-results/ux3-blackhole-legend.png" });
 
     // Drag a real note onto the hole: it must accept the drop.
-    const api = await page.evaluate(() => {
+    const api = await page.evaluate((seedId) => {
       const gc = window.__graphCanvas!;
       const node = gc
         .getSimulationNodes()
-        .find((n: any) => n.x != null && n.y != null && n.type !== "technical") as any;
+        .find((n: any) => n.id === seedId && n.x != null && n.y != null) as any;
       return {
         transform: { ...gc.transform },
         node: { id: node.id, x: node.x, y: node.y },
         count: gc.getSimulationNodes().length,
       };
-    });
+    }, seed.data.id);
     const nodeScreenX = canvasBox!.x + api.node.x * api.transform.k + api.transform.x;
     const nodeScreenY = canvasBox!.y + api.node.y * api.transform.k + api.transform.y;
     const holeScreenX = canvasBox!.x + hole!.x;
@@ -99,8 +99,8 @@ test.describe("UX-3 black hole beside the expanded legend", () => {
     await confirm.click();
 
     await page.waitForFunction(
-      (n) => window.__graphCanvas!.getSimulationNodes().length < n,
-      api.count,
+      (id) => !window.__graphCanvas!.getSimulationNodes().some((n) => n.id === id),
+      api.node.id,
       { timeout: 15000 }
     );
   });
