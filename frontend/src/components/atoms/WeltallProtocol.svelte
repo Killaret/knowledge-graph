@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { fade, fly } from "svelte/transition";
-  import { browser } from "$app/environment";
+  import { browser } from "$app/env";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
 
   const t = (key: string) => formatMessage(key, getCurrentLocale());

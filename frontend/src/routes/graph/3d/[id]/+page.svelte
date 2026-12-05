@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { browser } from "$app/environment";
-  import { page } from "$app/stores";
+  import { browser } from "$app/env";
+  import { page } from "$app/state";
   import { goto } from "$app/navigation";
   import { GraphPageShell } from "$widgets/graph-page";
   import { CelestialBody } from "$entities";
@@ -34,7 +34,7 @@
   let Graph3DViewer: Component<Graph3DViewerProps> | null = $state(null);
 
   function getRouteId(): string {
-    const id = $page.params.id;
+    const id = page.params.id;
     if (!id) throw new Error("Missing route parameter: id");
     return id;
   }
@@ -43,7 +43,7 @@
     if (!browser) return;
     // FREEZE-3D-1: with 3D disabled the route shows the 2D graph instead.
     if (!isGraph3DEnabled()) {
-      await goto(`/graph/${getRouteId()}`, { replaceState: true });
+      await goto(`/graph/${getRouteId()}`, { replace: true });
       return;
     }
     // Wait for session restore before loading: a refresh may be in flight,
@@ -83,7 +83,7 @@
   onSearch={() => {}}
   onFilter={() => {}}
   onToggleView={(view) => {
-    if (view === "graph") goto(`/graph/${$page.params.id}`);
+    if (view === "graph") goto(`/graph/${page.params.id}`);
     else if (view === "list") goto("/");
   }}
   onNodeSelect={(id) => (graphStore.selectedNodeId = id)}
@@ -110,7 +110,7 @@
       <Graph3DViewer
         nodes={graphData.nodes}
         links={graphData.links}
-        centerNodeId={$page.params.id}
+        centerNodeId={page.params.id}
         selectedNodeId={graphStore.selectedNodeId}
         onNodeClick={(node: { id: string }) => (graphStore.selectedNodeId = node.id)}
       />

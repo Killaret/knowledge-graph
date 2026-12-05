@@ -1,6 +1,6 @@
 // API client wrapper для ky
 import ky from "ky";
-import { browser } from "$app/environment";
+import { browser } from "$app/env";
 import { goto } from "$app/navigation";
 import {
   getApiKey,

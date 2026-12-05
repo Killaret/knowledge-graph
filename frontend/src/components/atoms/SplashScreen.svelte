@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { browser } from "$app/environment";
+  import { browser } from "$app/env";
   import { fade } from "svelte/transition";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
 
@@ -58,21 +58,27 @@
         <defs>
           <!-- Gradient matching cosmic theme -->
           <linearGradient id="grad-x" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" style="stop-color:#40a9ff;stop-opacity:1" />
-            <stop offset="50%" style="stop-color:#ffcc00;stop-opacity:1" />
-            <stop offset="100%" style="stop-color:#ff3333;stop-opacity:1" />
+            <stop offset="0%" style="stop-color:#40a9ff;stop-opacity:1"></stop>
+
+            <stop offset="50%" style="stop-color:#ffcc00;stop-opacity:1"></stop>
+
+            <stop offset="100%" style="stop-color:#ff3333;stop-opacity:1"></stop>
           </linearGradient>
           <!-- Roughness filter for organic feel -->
           <filter id="roughness">
-            <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="noise" />
-            <feDisplacementMap in="SourceGraphic" in2="noise" scale="2" />
+            <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="noise"
+            ></feTurbulence>
+
+            <feDisplacementMap in="SourceGraphic" in2="noise" scale="2"></feDisplacementMap>
           </filter>
           <!-- Glow filter -->
+
           <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="3" result="coloredBlur" />
+            <feGaussianBlur stdDeviation="3" result="coloredBlur"></feGaussianBlur>
+
             <feMerge>
-              <feMergeNode in="coloredBlur" />
-              <feMergeNode in="SourceGraphic" />
+              <feMergeNode in="coloredBlur"></feMergeNode>
+              <feMergeNode in="SourceGraphic"></feMergeNode>
             </feMerge>
           </filter>
         </defs>
@@ -88,19 +94,24 @@
           stroke-width="1"
           opacity="0.5"
           filter="url(#glow)"
-        />
+        ></circle>
 
         <!-- The cross symbol -->
         <g filter="url(#roughness)">
           <!-- Vertical bar -->
-          <rect x="46" y="20" width="8" height="60" fill="url(#grad-x)" rx="1" />
+
+          <rect x="46" y="20" width="8" height="60" fill="url(#grad-x)" rx="1"></rect>
+
           <!-- Horizontal bar -->
-          <rect x="20" y="46" width="60" height="8" fill="url(#grad-x)" rx="1" />
+
+          <rect x="20" y="46" width="60" height="8" fill="url(#grad-x)" rx="1"></rect>
         </g>
 
         <!-- Center gem -->
+
         <circle cx="50" cy="50" r="8" fill="#ffcc00" filter="url(#glow)">
-          <animate attributeName="opacity" values="0.8;1;0.8" dur="2s" repeatCount="indefinite" />
+          <animate attributeName="opacity" values="0.8;1;0.8" dur="2s" repeatCount="indefinite"
+          ></animate>
         </circle>
       </svg>
     </div>

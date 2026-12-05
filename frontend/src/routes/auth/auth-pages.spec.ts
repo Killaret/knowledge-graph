@@ -1,8 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/svelte";
-import { writable } from "svelte/store";
 import { goto } from "$app/navigation";
-import { page } from "$app/stores";
+import { page } from "$app/state";
 import {
   isAuthenticated,
   skipAuthMode,
@@ -45,21 +44,13 @@ vi.mock("$shared/stores/auth.svelte", async () => {
   };
 });
 
-vi.mock("$app/stores", () => ({
-  page: writable({
-    url: new URL("http://localhost"),
-    params: {},
-    route: { id: null },
-    status: 200,
-    error: null,
-    data: {},
-    form: undefined,
-  }),
-  updated: { subscribe: vi.fn(() => () => {}), check: vi.fn() },
-}));
+vi.mock("$app/state", async () => {
+  const { createStateMock } = await import("$shared/mocks/app/state.svelte.js");
+  return createStateMock();
+});
 
 function setPageUrl(urlString: string) {
-  (page as any).set({
+  Object.assign(page, {
     url: new URL(urlString),
     params: {},
     route: { id: null },

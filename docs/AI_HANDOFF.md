@@ -25,6 +25,8 @@
 | **COMET-1:** кометы — дела с необязательной датой и напоминанием: поля, напоминание, `.ics`, «Ближайшие дела», комета «приближается» на графе | [`tasks/COMET-1-event-reminder-fields.md`](tasks/COMET-1-event-reminder-fields.md) | **в работе** — Devin: доработка по ревью №11 — UI уведомлений и три слепых теста · [разбор](tasks/COMET-1-review-findings.md) | 2026-12-05 |
 
 
+| **DEPENDABOT-4 (frontend):** миграция на SvelteKit 3 / adapter-node 6 / TS 6 / Vitest 5 / happy-dom 21 — `npm audit` 0 уязвимостей, все проверки зелёные | [`tasks/DEPENDABOT-4-vulnerabilities-triage.md`](tasks/DEPENDABOT-4-vulnerabilities-triage.md) | **на ревью** — DeepSeek: major-миграция фронтенда, закрывает красный Security Audit на main после слияния | 2026-12-05 |
+
 ## На DeepSeek
 
 RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Очередь DeepSeek — по держателю (решение 116): строки «на ревью» в разделе «На Devin», затем строки бэклога «DeepSeek: ревью №N» и прочие с держателем «DeepSeek», сверху вниз.

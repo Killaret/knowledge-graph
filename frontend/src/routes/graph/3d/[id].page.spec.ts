@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, waitFor } from "@testing-library/svelte";
-import { readable } from "svelte/store";
 import Page from "./[id]/+page.svelte";
 import { goto } from "$app/navigation";
 import { isGraph3DEnabled } from "$shared/config/config";
@@ -29,18 +28,14 @@ vi.mock("$shared/stores/auth.svelte", async () => {
   };
 });
 
-vi.mock("$app/stores", () => ({
-  page: readable({
+vi.mock("$app/state", async () => {
+  const { createStateMock } = await import("$shared/mocks/app/state.svelte.js");
+  return createStateMock({
     url: new URL("http://localhost/graph/3d/note-1"),
     params: { id: "note-1" },
-    route: { id: "/graph/3d/[id]" },
-    status: 200,
-    error: null,
-    data: {},
-    form: undefined,
-  }),
-  updated: { subscribe: vi.fn(() => () => {}), check: vi.fn() },
-}));
+    routeId: "/graph/3d/[id]",
+  });
+});
 
 vi.mock("$widgets/graph-3d-viewer/Graph3DViewer.svelte", () => ({
   default: null,
@@ -66,7 +61,7 @@ describe("Graph 3D focused page - auth ordering", () => {
     render(Page);
 
     await waitFor(() =>
-      expect(vi.mocked(goto)).toHaveBeenCalledWith("/graph/note-1", { replaceState: true })
+      expect(vi.mocked(goto)).toHaveBeenCalledWith("/graph/note-1", { replace: true })
     );
     await Promise.resolve();
     expect(loadMock).not.toHaveBeenCalled();

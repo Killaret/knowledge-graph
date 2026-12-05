@@ -140,7 +140,7 @@
   - `$shared/*` → `src/shared/*`
   - `$components/*` → `src/components/*`
   - `$features/*` → `src/features/*`
-  - `$lib` — удалён (legacy `src/lib` больше не существует)
+  - `#lib` — удалён (legacy `src/lib` больше не существует)
   - `$config$` → `../knowledge-graph.config.json`
 - `vitest-setup.ts` запускает MSW и задаёт глобальные fallback-обработчики.
 - Тесты покрывают API-слой, компоненты, auth, graph и визуальные состояния.

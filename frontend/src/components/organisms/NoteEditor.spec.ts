@@ -22,11 +22,10 @@ vi.mock("$app/navigation", () => ({
 }));
 
 // Мокируем stores
-vi.mock("$app/stores", () => ({
-  page: {
-    subscribe: vi.fn(),
-  },
-}));
+vi.mock("$app/state", async () => {
+  const { createStateMock } = await import("$shared/mocks/app/state.svelte.js");
+  return createStateMock();
+});
 
 describe("NoteEditor", () => {
   beforeEach(() => {

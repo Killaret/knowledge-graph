@@ -56,3 +56,32 @@
 4. Выводы GITHUB-SECURITY-1 по `nltk`/`sentence-transformers` обновлены или подтверждены.
 
 Ревью — DeepSeek.
+
+## Ход работ: миграция фронтенда на SvelteKit 3 (2026-12-05, Devin)
+
+Причина: `security.yml` красный на `main` — `@sveltejs/kit` 2.x не имеет бэкпорта high-фиксов (минимум исправленный — 3.1.1), `happy-dom` 20 требовал 21.0.4. Принято решение владельца «надо main обновить» — major-переход выполнен в ветке `ai-agents` до 1.0, вопреки первоначальному плану «после 1.0».
+
+Выполнено (`frontend/`):
+
+| Пакет | Было | Стало |
+|---|---|---|
+| `@sveltejs/kit` | 2.70.3 | ^3.4.1 |
+| `@sveltejs/adapter-node` | 5.x | 6.0.6 |
+| `@sveltejs/vite-plugin-svelte` | — | 7.3.2 |
+| `svelte` | 5.x | 5.59.2 |
+| `typescript` | 5.x | 6.0.3 (typescript-eslint 8.74 ограничивает `<6.1.0`) |
+| `vite` | 8.3.0 | 8.4.0 |
+| `vitest`, `@vitest/coverage-v8` | 3.x | 5.1.2 |
+| `happy-dom` | 20.14.x | 21.0.4 |
+
+Миграция по официальному гайду kit 3: `svelte.config.js` удалён, конфигурация (включая CSP и алиасы) перенесена в `sveltekit()` плагин `vite.config.ts`; `$app/environment` → `$app/env` (~40 файлов); `$app/stores` → `$app/state` (спеки переведены на реактивный мок `src/shared/mocks/app/state.svelte.ts`); `goto(..., { replaceState })` → `{ replace }`; `json()` в `/health` → `Response.json`; tsconfig расширяет `.svelte-kit/tsconfig.json`. `engines.node` — `>=22.17.0`, Dockerfile переведён на `node:24-alpine` (CI уже на Node 24).
+
+Доказательства на момент коммита: `npm audit` — **0 уязвимостей** (было 22: 1 critical, 9 high); `npm run test:unit` — 1685/1685; `npm run check` — 0 ошибок; `npm run lint` — 0 ошибок; `npm run format:check` — зелёный; `npm run build` — зелёный, adapter-node 6 собрал output; `check:circular` — зелёный, мутация (искусственный цикл a↔b) обнаруживается madge 8 под TypeScript 6; `npm ci` на чистой копии каталога проходит без `--legacy-peer-deps`.
+
+Известные остатки (не блокеры, кандидаты в бэклог после 1.0):
+
+1. `config_option_deprecated_alias` — kit 3 объявил `kit.alias` устаревшим в пользу subpath imports (`package.json#imports`). Переход — отдельная задача: ~250 файлов с импортами `$shared/`/`$features/`/…
+2. `tsconfig_invalid` — kit предупреждает, что ручные `paths` перекрывают сгенерированные; на практике `svelte-check` зелёный, но при переходе на subpath imports блок уйдёт вместе с алиасами.
+3. `Dockerfile.frontend-test` остаётся на `mcr.microsoft.com/playwright:v1.40.0-jammy` — образ тащит старый Node; при обновлении Playwright-стека сверить с engines.
+
+Охват DEPENDABOT-4 этой работой — только frontend-манифест (34 алерта). NLP (`nltk` 3.10.4 patch, `sentence-transformers` major) и корневой `package-lock.json` остаются в очереди задачи.

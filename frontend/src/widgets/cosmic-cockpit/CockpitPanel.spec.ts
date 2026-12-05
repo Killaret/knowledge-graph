@@ -3,7 +3,7 @@ import { render, screen, cleanup, fireEvent } from "@testing-library/svelte";
 import CockpitPanel from "./CockpitPanel.svelte";
 import { COCKPIT_CLOSE_DELAY, COCKPIT_EDGE_SIZE, cockpitStore } from "$features/cosmic-cockpit";
 
-vi.mock("$app/environment", () => ({
+vi.mock("$app/env", () => ({
   browser: true,
 }));
 

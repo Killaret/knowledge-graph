@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { subscribeGraphEvents, type EventSourceLike } from "./graphEvents";
 
-vi.mock("$app/environment", () => ({ browser: true }));
+vi.mock("$app/env", () => ({ browser: true }));
 
 class FakeEventSource implements EventSourceLike {
   static instances: FakeEventSource[] = [];

@@ -35,6 +35,7 @@ declare const process: {
     DATABASE_URL?: string;
     REDIS_URL?: string;
     SKIP_AUTH?: string;
+    PLAYWRIGHT_DEV_SERVER?: string;
     ARGOS_TOKEN?: string;
     ARGOS_UPLOAD_LOCAL?: string;
   };

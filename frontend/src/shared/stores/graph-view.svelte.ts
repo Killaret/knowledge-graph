@@ -1,4 +1,4 @@
-import { browser } from "$app/environment";
+import { browser } from "$app/env";
 import { accessToken, currentUser, getApiKey, isAuthenticated } from "./auth-session.svelte";
 
 export type GraphViewMode = "personal" | "community";

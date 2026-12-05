@@ -28,7 +28,7 @@ Single source of truth for all AI-assisted development in this project.
 | Visualization | D3-force v3, Three.js v0.184 |
 | NLP | Python FastAPI, sentence-transformers, HuggingFace |
 | Testing (BE) | testify v1.11, testcontainers-go v0.40, miniredis v2.38 |
-| Testing (FE) | Vitest v3, Playwright v1.59, @testing-library/svelte v5 |
+| Testing (FE) | Vitest v5, Playwright v1.59, @testing-library/svelte v5 |
 | BDD | @cucumber/cucumber v12 |
 | Infra | Docker multi-stage, nginx gateway |
 

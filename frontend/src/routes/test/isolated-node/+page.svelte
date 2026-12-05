@@ -5,8 +5,8 @@
    * Test page for isolated node rendering
    * Used for visual regression testing of individual celestial body types
    */
-  import { page } from "$app/stores";
-  import { browser } from "$app/environment";
+  import { page } from "$app/state";
+  import { browser } from "$app/env";
   import type { GraphNode, GraphLink } from "$shared/api/graph";
 
   // Dynamic import for browser-only component
@@ -28,7 +28,7 @@
 
   // Get type from query param
   let nodeType = "star";
-  $: nodeType = $page.url.searchParams.get("type") || "star";
+  $: nodeType = page.url.searchParams.get("type") || "star";
 
   // Create isolated node (reactive)
   $: isolatedNode = {
@@ -42,9 +42,7 @@
 </script>
 
 <div class="test-container" data-testid="isolated-node-test">
-  <div class="info">
-    <h1>Isolated {nodeType} node</h1>
-  </div>
+  <div class="info"><h1>Isolated {nodeType} node</h1></div>
 
   <div class="canvas-wrapper">
     {#if GraphCanvas}

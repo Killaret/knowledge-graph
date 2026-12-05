@@ -10,7 +10,7 @@ const preloadMocks = vi.hoisted(() => ({
 }));
 
 // Мокаем зависимости
-vi.mock("$app/environment", () => ({
+vi.mock("$app/env", () => ({
   browser: true,
 }));
 

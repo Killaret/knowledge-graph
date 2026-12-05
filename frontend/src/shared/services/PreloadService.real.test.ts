@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { mockGraphData } from "./__mocks__/PreloadService.mocks";
 
 const mockEnv = vi.hoisted(() => ({ browser: true }));
-vi.mock("$app/environment", () => mockEnv);
+vi.mock("$app/env", () => mockEnv);
 
 const mockAuth = vi.hoisted(() => ({
   isAuthenticated: vi.fn(() => false),

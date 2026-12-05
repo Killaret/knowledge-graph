@@ -136,7 +136,7 @@ Vite в режиме разработки требует `'unsafe-eval'`. Пол
 
 ## Результат (Devin, 2026-09-21)
 
-**Реализация.** `kit.csp` в `frontend/svelte.config.js`, `mode: "auto"` (нонс для инлайнового скрипта гидратации считает SvelteKit). В nginx заголовок не дублируется — проверено по ответу `http://127.0.0.1:3002/`: ровно один `content-security-policy`, второго нет. `CSP_REPORT_ONLY=true` при сборке переводит целевую политику в `Report-Only` (SvelteKit требует `report-uri`, добавлен `/api/csp-report` — эндпоинт необязателен для сбора через консоль). Dev-режим получает свою политику: `script-src` +`'unsafe-eval'`, `connect-src` +`ws:` (Vite HMR); в прод-политике их нет.
+**Реализация.** `kit.csp` в `frontend/vite.config.ts` (в SvelteKit 3 конфигурация переехала из удалённого `svelte.config.js` в плагин `sveltekit()` — DEPENDABOT-4, 2026-12-05), `mode: "auto"` (нонс для инлайнового скрипта гидратации считает SvelteKit). В nginx заголовок не дублируется — проверено по ответу `http://127.0.0.1:3002/`: ровно один `content-security-policy`, второго нет. `CSP_REPORT_ONLY=true` при сборке переводит целевую политику в `Report-Only` (SvelteKit требует `report-uri`, добавлен `/api/csp-report` — эндпоинт необязателен для сбора через консоль). Dev-режим получает свою политику: `script-src` +`'unsafe-eval'`, `connect-src` +`ws:` (Vite HMR); в прод-политике их нет.
 
 **Список нарушений из режима отчётов (до дополнения политики).** Прогон `CSP_REPORT_ONLY=true` сборки, Playwright-проект `csp` без `bypassCSP`, 9 экранов:
 

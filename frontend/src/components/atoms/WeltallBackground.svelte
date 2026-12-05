@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { browser } from "$app/environment";
+  import { browser } from "$app/env";
 
   // Parallax intensity (0 = disabled, 1 = full)
   const parallaxIntensity = 0.3;
@@ -47,9 +47,9 @@
   <div class="cross-watermark" style="transform: translate({offsetX * 0.1}px, {offsetY * 0.1}px)">
     <svg viewBox="0 0 100 100" width="300" height="300" opacity="0.03">
       <g stroke="#ffcc00" stroke-width="2" fill="none">
-        <line x1="50" y1="20" x2="50" y2="80" />
-        <line x1="20" y1="50" x2="80" y2="50" />
-        <circle cx="50" cy="50" r="35" />
+        <line x1="50" y1="20" x2="50" y2="80"></line>
+        <line x1="20" y1="50" x2="80" y2="50"></line>
+        <circle cx="50" cy="50" r="35"></circle>
       </g>
     </svg>
   </div>

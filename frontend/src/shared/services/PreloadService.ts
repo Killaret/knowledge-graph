@@ -1,5 +1,5 @@
 // PreloadService - фоновая предзагрузка данных для ускорения первого взаимодействия после входа
-import { browser } from "$app/environment";
+import { browser } from "$app/env";
 import { isAuthenticated } from "$shared/stores/auth-session.svelte";
 import { graphView } from "$shared/stores/graph-view.svelte";
 import {

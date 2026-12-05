@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { browser } from "$app/environment";
-  import { page } from "$app/stores";
+  import { browser } from "$app/env";
+  import { page } from "$app/state";
   import {
     getNote,
     getSuggestions,
@@ -95,7 +95,7 @@
   }
 
   function getRouteId(): string {
-    const id = $page.params.id;
+    const id = page.params.id;
     if (!id) throw new Error("Missing route parameter: id");
     return id;
   }
@@ -216,9 +216,11 @@
                   {t("note.editButton")}
                 </Button>
               {/if}
-              <Button variant="ghost" onClick={() => (createChildModalOpen = true)}>
-                {t("note.createChildButton")}
-              </Button>
+
+              <Button variant="ghost" onClick={() => (createChildModalOpen = true)}
+                >{t("note.createChildButton")}</Button
+              >
+
               <Button
                 variant="secondary"
                 onClick={() => note && goto("/graph/" + note.id)}
@@ -317,9 +319,10 @@
         {:else}
           <section class="links-section links-empty">
             <p>{t("note.noLinks")}</p>
-            <Button variant="ghost" onClick={() => (createChildModalOpen = true)}>
-              {t("note.createFirstLink")}
-            </Button>
+
+            <Button variant="ghost" onClick={() => (createChildModalOpen = true)}
+              >{t("note.createFirstLink")}</Button
+            >
           </section>
         {/if}
 

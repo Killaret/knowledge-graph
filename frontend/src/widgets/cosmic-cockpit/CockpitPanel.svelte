@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { browser } from "$app/environment";
+  import { browser } from "$app/env";
   import {
     COCKPIT_CLOSE_DELAY,
     COCKPIT_EDGE_SIZE,
@@ -305,10 +305,8 @@
             stroke-width="2.5"
             stroke-linecap="round"
             stroke-linejoin="round"
-            aria-hidden="true"
+            aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg
           >
-            <polyline points="9 18 15 12 9 6" />
-          </svg>
         </span>
       </div>
     {/if}
@@ -380,10 +378,8 @@
             stroke-width="2.5"
             stroke-linecap="round"
             stroke-linejoin="round"
-            aria-hidden="true"
+            aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg
           >
-            <polyline points="9 18 15 12 9 6" />
-          </svg>
         </span>
       </div>
     {/if}

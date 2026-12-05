@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { browser } from "$app/environment";
+  import { browser } from "$app/env";
   import { goto } from "$app/navigation";
   import { initAuth } from "$shared/stores/auth.svelte";
   import { graphView } from "$shared/stores/graph-view.svelte";
@@ -459,10 +459,8 @@
             type="button"
             class="refresh-chip-close"
             aria-label={t("close")}
-            onclick={() => (error = "")}
+            onclick={() => (error = "")}>×</button
           >
-            ×
-          </button>
         </div>
       {/if}
     {:else if loading}

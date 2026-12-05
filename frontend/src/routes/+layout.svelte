@@ -1,7 +1,7 @@
 <script lang="ts">
   import "$shared/styles/global.css";
   import ToastNotification from "$widgets/notification/ToastNotification.svelte";
-  import { page } from "$app/stores";
+  import { page } from "$app/state";
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import {
@@ -71,7 +71,7 @@
 
   // Route protection — wait for initAuth(); isLoading() is only for login/register actions, not bootstrap
   $effect(() => {
-    const currentPath = $page.url.pathname;
+    const currentPath = page.url.pathname;
 
     if (
       isInitialized() &&

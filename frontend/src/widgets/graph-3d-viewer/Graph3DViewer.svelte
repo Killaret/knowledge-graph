@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { browser } from "$app/environment";
+  import { browser } from "$app/env";
   import { fade } from "svelte/transition";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
   import { LinkTypeLegend } from "$features/graph-ui";

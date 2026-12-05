@@ -1,8 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/svelte";
-import { writable } from "svelte/store";
 import { goto } from "$app/navigation";
-import { page } from "$app/stores";
 import { getNote, updateNote } from "$shared/api/notes";
 import type { Note } from "$shared/api/notes";
 
@@ -20,18 +18,13 @@ vi.mock("$shared/api/notes", () => ({
   searchNotes: vi.fn(),
 }));
 
-vi.mock("$app/stores", () => ({
-  page: writable({
+vi.mock("$app/state", async () => {
+  const { createStateMock } = await import("$shared/mocks/app/state.svelte.js");
+  return createStateMock({
     url: new URL("http://localhost/notes/note-1/edit"),
     params: { id: "note-1" },
-    route: { id: null },
-    status: 200,
-    error: null,
-    data: {},
-    form: undefined,
-  }),
-  updated: { subscribe: vi.fn(() => () => {}), check: vi.fn() },
-}));
+  });
+});
 
 describe("Edit note page", () => {
   beforeEach(() => {
