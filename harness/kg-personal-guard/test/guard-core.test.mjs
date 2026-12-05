@@ -1,0 +1,110 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, writeFileSync, utimesSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { gzipSync } from 'node:zlib'
+import {
+  evaluateExecution,
+  normalizeConfig,
+  parseGuardOutput,
+  resolveRepoRoot,
+  shellCommandOf,
+} from '../guard-core.js'
+
+const repoRoot = path.resolve(fileURLToPath(new URL('../../../', import.meta.url)))
+const destructive = 'docker volume prune -f'
+const execOf = (command, workdir = repoRoot, name = 'bash') => ({ name, arguments: { command, workdir } })
+
+function backupDir() {
+  return mkdtempSync(path.join(tmpdir(), 'kg-personal-guard-'))
+}
+function writeGoodBackups(dir, stale = false) {
+  const sql = path.join(dir, 'backup-personal-test.sql.gz')
+  const mongo = path.join(dir, 'backup-personal-test.mongo.gz')
+  writeFileSync(sql, gzipSync('COPY public.notes (id) FROM stdin;\n'))
+  writeFileSync(mongo, gzipSync('\0hdr\0knowledge_personal.notes\0data'))
+  if (stale) {
+    const old = new Date(Date.now() - 72 * 3600 * 1000)
+    utimesSync(sql, old, old)
+    utimesSync(mongo, old, old)
+  }
+}
+
+test('shellCommandOf intercepts only bash/pwsh command strings', () => {
+  assert.equal(shellCommandOf(execOf('echo ok')), 'echo ok')
+  assert.equal(shellCommandOf(execOf('echo ok', repoRoot, 'pwsh')), 'echo ok')
+  assert.equal(shellCommandOf(execOf('echo ok', repoRoot, 'read')), undefined)
+  assert.equal(shellCommandOf({ name: 'bash', arguments: {} }), undefined)
+})
+
+test('parseGuardOutput maps Python deny and appends kg-backup hint', () => {
+  const stdout = JSON.stringify({
+    hookSpecificOutput: {
+      hookEventName: 'PreToolUse',
+      permissionDecision: 'deny',
+      permissionDecisionReason: 'нет пригодного бэкапа',
+    },
+  })
+  const decision = parseGuardOutput({ stdout })
+  assert.equal(decision.kind, 'deny')
+  assert.match(decision.reason, /нет пригодного бэкапа/)
+  assert.match(decision.reason, /kg-backup/)
+})
+
+test('parseGuardOutput fails closed on malformed or failed guard output', () => {
+  assert.equal(parseGuardOutput({ stdout: 'not json' }).kind, 'deny')
+  assert.equal(parseGuardOutput({ stdout: '{}', code: 1, stderr: 'boom' }).kind, 'deny')
+  assert.equal(parseGuardOutput({ timedOut: true }).kind, 'deny')
+  assert.deepEqual(parseGuardOutput({ stdout: '' }), { kind: 'allow' })
+})
+
+test('config validation and repo-root resolution are explicit', () => {
+  assert.throws(() => normalizeConfig({ timeoutMs: 10 }), /timeoutMs/)
+  assert.equal(resolveRepoRoot({}, repoRoot, {}), repoRoot)
+  assert.throws(() => resolveRepoRoot({ repoRoot: backupDir() }, backupDir(), {}), /configured repo root has no/)
+})
+
+test('destructive command without usable backups is denied by the real Python guard', async () => {
+  const dir = backupDir()
+  const decision = await evaluateExecution(execOf(destructive), { backupDir: dir }, {})
+  assert.equal(decision.kind, 'deny')
+  assert.match(decision.reason, /Postgres|MongoDB/)
+  assert.match(decision.reason, /kg-backup/)
+})
+
+test('the same destructive command is allowed with fresh pg and mongo backups', async () => {
+  const dir = backupDir()
+  writeGoodBackups(dir)
+  const decision = await evaluateExecution(execOf(destructive), { backupDir: dir }, {})
+  assert.deepEqual(decision, { kind: 'allow' })
+})
+
+test('test-stack down -v and ordinary commands pass without backup gating', async () => {
+  const dir = backupDir()
+  for (const command of [
+    'docker compose -f docker-compose.test.yml down -v',
+    'npm run test:unit',
+  ]) {
+    const decision = await evaluateExecution(execOf(command), { backupDir: dir }, {})
+    assert.deepEqual(decision, { kind: 'allow' }, command)
+  }
+})
+
+test('backupMaxAgeHours config reaches the Python guard', async () => {
+  const dir = backupDir()
+  writeGoodBackups(dir, true)
+  const denied = await evaluateExecution(execOf(destructive), { backupDir: dir }, {})
+  assert.equal(denied.kind, 'deny')
+  const allowed = await evaluateExecution(execOf(destructive), { backupDir: dir, backupMaxAgeHours: 999 }, {})
+  assert.deepEqual(allowed, { kind: 'allow' })
+})
+
+test('a missing guard installation fails closed with a teaching reason', async () => {
+  const empty = backupDir()
+  const decision = await evaluateExecution(execOf(destructive, empty), { repoRoot: empty }, {})
+  assert.equal(decision.kind, 'deny')
+  assert.match(decision.reason, /configured repo root has no scripts\/devops\/guard-personal-data\.py/)
+  assert.match(decision.reason, /kg-backup/)
+})
