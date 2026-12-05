@@ -154,7 +154,7 @@
 
 | # | Утверждение | Место | Вердикт | Доказательство | Действие |
 |---|---|---|---|---|---|
-| 1 | Overview: SvelteKit, Svelte 5 runes, FSD | :3-19 | верно | `frontend/svelte.config.js:1`, `frontend/src/` | нет |
+| 1 | Overview: SvelteKit, Svelte 5 runes, FSD | :3-19 | верно | `frontend/vite.config.ts:1` (конфигурация kit 3 — DEPENDABOT-4, 2026-12-05), `frontend/src/` | нет |
 | 2 | Technology stack: Svelte 5, TS strict, ky, D3, Three.js | :20-30 | верно | `frontend/package.json:78` (svelte ^5.57.0), `:82` (typescript ^5.9.3), `:46` (ky), `:43` (d3-force), `:47` (three) | нет |
 | 3 | Three.js module architecture + «Progressive Rendering (Fog of War)» | :31-52 | расхождение → верно | `frontend/src/features/graph-3d/lib/fog.ts:54`, `engine.ts:56` | уточнено — `47797c9` |
 | 4 | Architecture diagram | :53-85 | верно (файлы есть) | FSD-дерево `frontend/src/`; точка входа `frontend/src/routes/+page.svelte` | нет |
@@ -300,7 +300,7 @@
 | 2 | «dev-стек без memory limits» | tech debt | расхождение → верно | `docker-compose.yml:23` (`deploy:`/`mem_limit` на месте) | исправлено этим коммитом |
 | 3 | Архитектура graph-событий | BACKLOG | расхождение → верно | `backend/internal/infrastructure/outbox/link_repo.go:26` + relayer (коммит `49c2de3`) | исправлено этим коммитом |
 | 4 | Файлы `autopilot.ts`/`diveIntoCluster` | BACKLOG | расхождение → верно | файлов нет в `frontend/src/features/graph-3d/` — ссылки убраны; `frontend/src/features/graph-3d/lib/engine.ts:34` | исправлено этим коммитом |
-| 5 | CSP-концессия `style-src-attr` | BACKLOG | расхождение → верно | `frontend/svelte.config.js:19` — CSP `style-src` концессия | исправлено этим коммитом |
+| 5 | CSP-концессия `style-src-attr` | BACKLOG | расхождение → верно | `frontend/vite.config.ts:27` — CSP `style-src` концессия (перенесена при миграции на kit 3 из удалённого файла конфигурации — DEPENDABOT-4, 2026-12-05) | исправлено этим коммитом |
 | 6 | SSE-секция: browser polling vs Pub/Sub | BACKLOG | расхождение → верно | Pub/Sub service-to-service `services/graph-service/internal/subscriber/pubsub.go:46`; браузер поллит HTTP — текст исправлен | исправлено этим коммитом |
 | 7 | ✅-секции (manual testing, cockpit UI, graph-service 1-5, publish, bookmarklet) | BACKLOG | устарело → убрано | CHANGELOG `[Unreleased]` покрывает сделанное | `93c06bc` |
 | 8 | Ссылка `API_TEST_COVERAGE_PLAN.md` | BACKLOG | расхождение → верно (файл есть) | `docs/archive/API_TEST_COVERAGE_PLAN.md` — перенесён (`93c06bc`) | исправлено — `93c06bc` |
