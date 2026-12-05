@@ -20,9 +20,11 @@
   worktree с TTL 90 минут. Каталог занят живой сессией — агент заказывает свой
   `D:\kg-devin-<трек>` / `D:\kg-deepseek-<трек>` файлом-заявкой `devin-<имя>.create` / `deepseek-<имя>.create` в
   `D:\knowledge-graph\.git\agents-folders\` — папку создаёт планировщик `project-agents-folders`
-  (раз в минуту) из `origin/ai-agents`. Нужен сразу — `git worktree add --detach <путь> origin/ai-agents` вручную; оба пути не конфликтуют.
-  и работает там. Заявку это не отменяет и папку владельца `D:\knowledge-graph` агент не трогает —
-  session-claim отказывает в ней сам.
+  (раз в минуту) из `origin/ai-agents`. Разница между путями — время: папка по заявке появляется
+  после прогона планировщика, до минуты, и работать в ней можно только с этого момента; нужна сразу —
+  ручной `git worktree add --detach <путь> origin/ai-agents` даёт готовую папку немедленно. Оба пути
+  не конфликтуют: worktree, созданный вручную, планировщик видит и заявку закрывает как выполненную.
+  Папку владельца `D:\knowledge-graph` агент не трогает — session-claim отказывает в ней сам.
 - **HEAD трековых каталогов агентов отцеплён**, пуш — в `ai-agents` и только fast-forward;
   при отказе — rebase поверх `origin/ai-agents`, force запрещён всегда. Канонический каталог Devin
   `D:\knowledge-graph-ai-agents` остаётся на ветке `ai-agents` и перематывается только ff-only.
