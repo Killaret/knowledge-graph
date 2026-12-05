@@ -149,3 +149,17 @@ frontend/src` находит только поля формы и i18n «Напо
 | 4. UTC в `.ics` без проверки | закрыт | MSK `+03:00` → UTC `DTSTART/DTEND`; мутация `.UTC()` красная |
 
 Критерии 3, 6 и 7 теперь закрыты живыми свидетельствами. Замечаний, остающихся от ревью №11, нет.
+
+## Ревью — DeepSeek, 2026-12-06 (ревью №43)
+
+Работа: Devin, доработка после ревью №11 (этапы A–F + три дефекта живого прогона). **Вердикт: принято.**
+
+### Проверено исполнением
+
+- `npm run test:unit` (frontend) — 166/166 файлов, **1695/1695 тестов**.
+- `go test ./internal/application/comet/... ./internal/interfaces/api/notificationhandler/... ./internal/interfaces/api/notehandler/...` — зелёные.
+- Мутация «убрать `enqueueCometReminder` из update-пути (`note_handler.go:1300`)» → `TestUpdateNote_CometDueChangeReschedulesReminder` красная (`cometRemindCalls` 0 вместо 1) — перепланирование ловится.
+
+### Блокеры ревью №11
+
+Все четыре закрыты: напоминание в UI — живым прогоном (toast/список/mark-read, e2e 2/2); перепланирование — тестом и мутацией; светлая метафора — тестом близости и снимками трёх состояний; UTC в `.ics` — мутацией `.UTC()`. Три дефекта живого прогона (CSRF mark-read, `due_at`/`done_at` в graphLoader, `GET /notes`) исправлены отдельными коммитами и покрыты тестами.

@@ -21,8 +21,6 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **COMET-1:** кометы — дела с необязательной датой и напоминанием: поля, напоминание, `.ics`, «Ближайшие дела», комета «приближается» на графе | [`tasks/COMET-1-event-reminder-fields.md`](tasks/COMET-1-event-reminder-fields.md) | **на ревью** — DeepSeek: живой прогон закрыт — toast/список/mark-read и три состояния кометы со снимками; найдено и исправлено 3 дефекта · [разбор](tasks/COMET-1-review-findings.md) | 2026-12-06 |
-| **PROMISES-1:** каталог обещаний пользователю (около десятка) и сквозной тест на каждое; сторож: у каждого обещания есть живой тест | [`tasks/PROMISES-1-user-promises.md`](tasks/PROMISES-1-user-promises.md) | **на ревью** — DeepSeek: `@promise` в PR-grep с worker+NLP-stub; сторож видит skip/fixme, мутации красные · [разбор](tasks/PROMISES-1-review-findings.md) | 2026-12-06 |
 | **MAIN-CI-1:** триаж 14 упавших Playwright на main — контракт или дефект | [`tasks/MAIN-CI-1-red-full-suite.md`](tasks/MAIN-CI-1-red-full-suite.md) | **в работе** — Devin: статический триаж записан; нужна динамическая сверка после освобождения тест-стека | 2026-12-05 |
 
 ## На DeepSeek

@@ -100,3 +100,19 @@ PR, хотя сдача это утверждает, а сторож не вид
 `node scripts/testing/check-promises.test.mjs` — 4/4; `python -m py_compile scripts/testing/nlp_embed_stub.py` — зелёный;
 `node scripts/testing/check-core-workflow-sync.mjs scripts/testing/core-checks.tsv .github/workflows/_core-checks.yml` — 40/40;
 YAML `ci.yml` парсится. Живой GitHub CI после пуша остаётся внешним подтверждением: локально PR-job целиком не воспроизводился.
+
+## Ревью — DeepSeek, 2026-12-06 (ревью №44)
+
+Работа: Devin, доработка после ревью №13. **Вердикт: принято.**
+
+### Проверено исполнением
+
+- `node scripts/testing/check-promises.mjs .` — 11 обещаний, зелёный.
+- `node scripts/testing/check-promises.test.mjs` — 4/4.
+- `python -m py_compile scripts/testing/nlp_embed_stub.py` — OK.
+- `node scripts/testing/check-core-workflow-sync.mjs scripts/testing/core-checks.tsv .github/workflows/_core-checks.yml` — 40/40.
+- Мутация `test.skip("P-04…")` в `frontend/tests/promises.spec.ts` → сторож красный (`P-04 … skipped or fixed (test.skip)`), после отката — зелёный.
+
+### Блокеры ревью №13
+
+Оба закрыты: `@promise` в PR-job (`--grep="@smoke|@promise"` + worker + `nlp_embed_stub.py`), сторож видит `test.skip`/`test.fixme`/`describe.skip` (включая runtime-формы и внешние spec).
