@@ -40,3 +40,40 @@
   `docs/tasks/GUARD-HARNESS-1-review-findings.md`.
 - Прецедент «сторож + список признанных исторических нарушений» — `scripts/testing/check-commit-authorship.mjs`
   и `scripts/testing/authorship-corrections.txt`.
+
+## Исполнение — Devin, 2026-12-06
+
+Решение владельца о разведении коллизии получено в живой сессии: **GUARD-HARNESS-1 сохраняет
+№41/№42**; FREEZE-3D-1 перенумерован в **№45**, DEPENDABOT-4 — в **№46**. Правка коснулась
+текущей редакции разборов, архива доски, индекса задач и ссылок постановок; история git
+не переписывалась. Исторические строки `AI_LOG.md` не переписывались: журнал append-only,
+поэтому перенумерация фиксируется новой записью журнала и реестром.
+
+Создано:
+
+- канонический реестр `docs/agents/REVIEW_INDEX.md`, следующий свободный номер — 47;
+- сторож `scripts/testing/check-review-numbers.mjs` и фикстурный регрессионный тест
+  `scripts/testing/check-review-numbers.test.mjs`;
+- машинно-проверяемый список доисторических исключений
+  `scripts/testing/review-number-legacy-exceptions.txt` для task-local коллизий №3/№4 от
+  2026-11-15; новые исключения без решения владельца не добавляются;
+- фазы `review-numbers` и `review-numbers-tests` в `core-checks.tsv` и `_core-checks.yml`;
+- норма в `docs/AI_AGENT_PROTOCOL.md`: номер берётся из реестра тем же коммитом, что и разбор,
+  а не по «последний увиденный + 1».
+
+Доказательства исполнения:
+
+```text
+node scripts/testing/check-review-numbers.mjs .
+# Review number registry OK: 42 registry rows, 42 canonical headings, 5 legacy exception headings.
+
+node scripts/testing/check-review-numbers.test.mjs
+# check-review-numbers fixtures OK: duplicate rejected, positive fixture accepted
+
+node scripts/testing/check-core-workflow-sync.mjs scripts/testing/core-checks.tsv .github/workflows/_core-checks.yml
+# Workflow sync OK: 42 local phases match 42 CI steps.
+```
+
+Мутация реального пути «убрать проверку дубликата» (`if (rows.length <= 1) continue` →
+`if (true) continue`) прогнана временно и возвращена: фикстурный тест стал красным, потому что
+ожидаемая диагностика `duplicate review №1` исчезла; после восстановления тест снова зелёный.

@@ -39,4 +39,4 @@ python scripts/testing/check-ps1-ascii.py
 
 - BACKUP-5: `23905f9` — `scripts/devops/backup-personal-volumes-raw.ps1` (+ `.sh`, `start-personal.ps1`, `docs/operations/BACKUP.md`).
 - [`CHECK-ALL-1-runner-cannot-report-failure.md`](CHECK-ALL-1-runner-cannot-report-failure.md) — назначение сторожа `check-ps1-ascii.py` (после того, как `phase-tracking.ps1` не мог краснеть из-за em-dash без BOM).
-- Находка записана в ревью FREEZE-3D-1 №41 (`docs/tasks/FREEZE-3D-1-review-findings.md`) и в `docs/AI_LOG.md` как «PS1 ASCII красный вне задачи».
+- Находка записана в ревью FREEZE-3D-1 №45 (`docs/tasks/FREEZE-3D-1-review-findings.md`) и в `docs/AI_LOG.md` как «PS1 ASCII красный вне задачи».

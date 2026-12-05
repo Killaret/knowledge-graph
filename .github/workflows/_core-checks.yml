@@ -236,6 +236,14 @@ jobs:
         working-directory: .
         run: node scripts/testing/check-decisions.mjs .
 
+      - name: Check review number registry
+        working-directory: .
+        run: node scripts/testing/check-review-numbers.mjs .
+
+      - name: Run review number registry guard tests
+        working-directory: .
+        run: node scripts/testing/check-review-numbers.test.mjs
+
       - name: Check task index
         working-directory: .
         run: node scripts/testing/check-tasks-index.mjs .

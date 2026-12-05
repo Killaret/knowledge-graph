@@ -15,6 +15,8 @@ frontend-format	Frontend formatting	frontend-checks	Check formatting	frontend	np
 frontend-types	Frontend TypeScript	frontend-checks	Check TypeScript	frontend	npm run check	npm run check	0	npm
 frontend-config	Generated config sync	frontend-checks	Verify generated config is in sync	.	@config-sync	npm run build-config && git diff --exit-code knowledge-graph.config.json	0	npm
 docs-links	Documentation links	frontend-checks	Check documentation links	.	node scripts/testing/check-docs-links.mjs .	node scripts/testing/check-docs-links.mjs .	0	node
+review-numbers	Review number registry	frontend-checks	Check review number registry	.	node scripts/testing/check-review-numbers.mjs .	node scripts/testing/check-review-numbers.mjs .	0	node
+review-numbers-tests	Review number registry guard tests	frontend-checks	Run review number registry guard tests	.	node scripts/testing/check-review-numbers.test.mjs	node scripts/testing/check-review-numbers.test.mjs	0	node
 tasks-index	Task index guard	frontend-checks	Check task index	.	node scripts/testing/check-tasks-index.mjs .	node scripts/testing/check-tasks-index.mjs .	0	node
 doc-audit-2-register	DOC-AUDIT-2 register guard	frontend-checks	Check DOC-AUDIT-2 register	.	node scripts/testing/check-doc-audit-2-register.mjs .	node scripts/testing/check-doc-audit-2-register.mjs .	0	node
 spec-audit-1-register	SPEC-AUDIT-1 register guard	frontend-checks	Check SPEC-AUDIT-1 register	.	node scripts/testing/check-spec-audit-1-register.mjs .	node scripts/testing/check-spec-audit-1-register.mjs .	0	node

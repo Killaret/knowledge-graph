@@ -1,0 +1,8 @@
+# Признанные исторические исключения глобальной нумерации ревью.
+# Формат: number|task|review-file|reason
+# Добавление новой строки возможно только с записью обоснования в docs/agents/REVIEW_INDEX.md.
+3|SYNC-1|SYNC-1-review-findings.md|pre-registry task-local numbering collision of 2026-11-15
+3|UX-1|UX-1-review-findings.md|pre-registry task-local numbering collision of 2026-11-15
+4|LINKS-2|LINKS-2-review-findings.md|pre-registry task-local numbering collision of 2026-11-15
+4|SYNC-1|SYNC-1-review-findings.md|pre-registry task-local numbering collision of 2026-11-15
+4|UX-1|UX-1-review-findings.md|pre-registry task-local numbering collision of 2026-11-15
