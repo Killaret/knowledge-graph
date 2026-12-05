@@ -46,6 +46,7 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
+| **BACKUP-5-PS1:** `backup-personal-volumes-raw.ps1` — em-dash без BOM роняет сторож PS1 ASCII; CI Core Checks красные | [`tasks/BACKUP-5-PS1-ps1-ascii-encoding.md`](tasks/BACKUP-5-PS1-ps1-ascii-encoding.md) | **бэклог** — Devin: маленькая, красный CI на ai-agents | 2026-12-06 |
 | **DOC-AUDIT-2:** документация против кода: утверждения сверить с кодом, «нет в коде» — владельцу | [`tasks/DOC-AUDIT-2-docs-vs-code.md`](tasks/DOC-AUDIT-2-docs-vs-code.md) | **бэклог** — Devin: доработка по ревью №15 — промах A.9 #2: ключ читается, но не действует · [разбор](tasks/DOC-AUDIT-2-review-findings.md) | 2026-11-15 |
 | **GO-TOOLCHAIN-1:** Go 1.25 → 1.26 в модулях, образах, CI и правилах; потом бампы `golang.org/x/*` (#146, #148, #149) коммитом в `ai-agents` | [`tasks/GO-TOOLCHAIN-1-go-1.26.md`](tasks/GO-TOOLCHAIN-1-go-1.26.md) | **бэклог** — 1.0 · Devin: решение 117; ревью — DeepSeek | 2026-11-15 |
 | **GRAPH-LIGHT-1-TAIL:** спецэлементы графа в светлом стиле (решения 104, 113) | [`tasks/GRAPH-LIGHT-1-light-graph-and-list.md`](tasks/GRAPH-LIGHT-1-light-graph-and-list.md) | **бэклог** — Devin: после очереди «На Devin»; постановка готова (варианты А макета), ревью — DeepSeek | 2026-11-15 |
