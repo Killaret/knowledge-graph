@@ -21,7 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **GUARD-HARNESS-1:** сторож Personal-стека для DeepSeek Harness — bundle с `ctx.tools.guard()`/`tools/pre-execute` вместо Claude Code `PreToolUse`; блок деструктивных команд без свежего бэкапа | [постановка](tasks/GUARD-HARNESS-1-dsh-personal-data-guard.md) | **в работе** — Devin: bundle kg-personal-guard для Harness; политика переиспользует guard-personal-data.py | 2026-12-05 |
+| **GUARD-HARNESS-1:** сторож Personal-стека для DeepSeek Harness — bundle с `ctx.tools.guard()`/`tools/pre-execute` вместо Claude Code `PreToolUse`; блок деструктивных команд без свежего бэкапа | [постановка](tasks/GUARD-HARNESS-1-dsh-personal-data-guard.md) | **на ревью** — DeepSeek: проверить живой deny/allow в пользовательской сессии Harness · bundle установлен, loading/config доказаны inspector; политика и мутация зелёные | 2026-12-05 |
 | **COMET-1:** кометы — дела с необязательной датой и напоминанием: поля, напоминание, `.ics`, «Ближайшие дела», комета «приближается» на графе | [`tasks/COMET-1-event-reminder-fields.md`](tasks/COMET-1-event-reminder-fields.md) | **в работе** — Devin: доработка по ревью №11 — UI уведомлений и три слепых теста · [разбор](tasks/COMET-1-review-findings.md) | 2026-12-05 |
 | **FREEZE-3D-1:** 3D заморожен до готовности 2D: переключатель 3D выключен настройкой, код и тесты остаются | [`tasks/FREEZE-3D-1-hide-3d-view.md`](tasks/FREEZE-3D-1-hide-3d-view.md) | **в работе** — Devin: блокер ревью №8 закрыт e040f1c; проверяю весь unit-набор · [разбор](tasks/FREEZE-3D-1-review-findings.md) | 2026-12-05 |
 

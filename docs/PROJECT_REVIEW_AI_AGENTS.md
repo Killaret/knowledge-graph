@@ -1451,6 +1451,13 @@ interfaces/api/  → Gin handlers, middleware, DTOs
   наведению, «Доработать», «Перезабрать» для stub/truncated с source_url),
   i18n EN/RU, компонентные тесты.
 
+
+## 39. GUARD-HARNESS-1 — сторож Personal-стека для Harness (2026-12-05)
+
+- Добавлен `harness/kg-personal-guard`: supported seam `tools/pre-execute`, решения делегируются `scripts/devops/guard-personal-data.py`; fail-closed при ошибке обвязки; отказ ссылается на `kg-backup`.
+- Проверки: bundle tests 10/10, Python guard regression 50/50, мутация allow красная; desktop-профиль перезапущен без новых crash-логов.
+- Inspector host-process подтвердил реально загруженный модуль (`applyCount: 1`) и пользовательский Config (`backupDir`, `backupMaxAgeHours`). Ограничение: внешний программный вызов tool pipeline недоступен из sandbox, финальный сценарий в пользовательской сессии — на ревью DeepSeek.
+
 ## 38. AUTOPUSH-2 — автопуш-модель агентов на `ai-agents` (2026-11-30)
 
 ### 38.1 Решение и состояние

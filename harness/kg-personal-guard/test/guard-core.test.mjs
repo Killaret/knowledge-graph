@@ -108,3 +108,30 @@ test('a missing guard installation fails closed with a teaching reason', async (
   assert.match(decision.reason, /configured repo root has no scripts\/devops\/guard-personal-data\.py/)
   assert.match(decision.reason, /kg-backup/)
 })
+
+test('index apply registers a prepended tools/pre-execute listener and records diagnostics', async () => {
+  const index = await import('../index.js')
+  const before = index.runtimeState.applyCount
+  const registrations = []
+  const ctx = {
+    on(name, listener, options) {
+      registrations.push({ name, listener, options })
+      return () => {}
+    },
+  }
+  index.apply(ctx, { timeoutMs: 15000 })
+  assert.equal(index.runtimeState.applyCount, before + 1)
+  assert.equal(registrations.length, 1)
+  assert.equal(registrations[0].name, 'tools/pre-execute')
+  assert.deepEqual(registrations[0].options, { prepend: true })
+  let delegated = false
+  const decision = await registrations[0].listener(
+    { name: 'read', arguments: {} },
+    async () => {
+      delegated = true
+      return { kind: 'allow' }
+    },
+  )
+  assert.equal(delegated, true)
+  assert.deepEqual(decision, { kind: 'allow' })
+})
