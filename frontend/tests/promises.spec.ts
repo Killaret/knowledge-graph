@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
+import { setupSkipAuth } from "./helpers/testUtils";
 
 const FRONTEND_URL = process.env.FRONTEND_URL || "http://127.0.0.1:3002";
 const BACKEND_URL = process.env.BACKEND_URL || "http://127.0.0.1:18083";
@@ -167,6 +168,7 @@ test.describe("USER_PROMISES @promise", () => {
   }) => {
     const title = `P-06 promise ${Date.now().toString(36)}`;
     await createNote(request, title);
+    await setupSkipAuth(page);
 
     // Block every graph-service call — the UI must still serve the notes.
     await page.route("**/graph-service/**", (route) => route.abort());

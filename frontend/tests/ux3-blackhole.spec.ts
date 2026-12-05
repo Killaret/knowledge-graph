@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
+import { createNote, setupSkipAuth } from "./helpers/testUtils";
 
 const FRONTEND_URL = process.env.FRONTEND_URL || "http://127.0.0.1:3002";
 
@@ -26,12 +27,21 @@ async function waitForGraphCanvas(page: Page): Promise<Locator> {
  * docs/tasks/UX-3-review-findings.md.
  */
 test.describe("UX-3 black hole beside the expanded legend", () => {
-  test("hole glyph clears the expanded legend and accepts a note drop", async ({ page }) => {
+  test("hole glyph clears the expanded legend and accepts a note drop", async ({
+    page,
+    request,
+  }) => {
+    await setupSkipAuth(page);
+    await createNote(request, {
+      title: `UX-3 black hole seed ${Date.now()}`,
+      content: "self-seeded node for the black-hole drop test",
+    });
     await page.goto(`${FRONTEND_URL}/`, { timeout: 60000, waitUntil: "networkidle" });
     // The splash screen overlays the canvas during boot — wait for it to
     // leave so screenshots show the real graph.
     await expect(page.locator(".splash-screen")).toBeHidden({ timeout: 30000 });
     const canvas = await waitForGraphCanvas(page);
+    await page.evaluate(() => window.__graphCanvas?.stopSimulation?.());
     const canvasBox = await canvas.boundingBox();
     expect(canvasBox).not.toBeNull();
 
