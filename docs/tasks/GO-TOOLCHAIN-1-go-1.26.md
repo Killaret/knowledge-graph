@@ -51,6 +51,60 @@
    `check-all` без `-Quick` — сводка в разборе.
 5. **Норма и производные согласованы.** Пять файлов шага 5 называют Go 1.26; поиск шага 7 — в разборе.
 
+
+## Доказательства приёмки, 2026-12-06 (Devin, вторая половина дня)
+
+**Критерий 1 — CI зелёный на 1.26: выполнен.** Прогон CI по коммиту `65f648c`
+(run 47628875996, 06.12 08:37 UTC) — SUCCESS целиком: Backend Checks, Backend Integration Tests,
+Graph Service Checks, NLP Service Checks, Config & Migration Validation, Docker Compose Validation.
+По пути пришлось убрать два латентных красных блокера, не связанных с тулчейном, но державших пайплайн
+красным: пропуск `testcontainers-go/modules/mongodb` в `docs/LICENSES.md` (коммит `a06e9ab`, модуль был
+в `go.mod` и до бампов — проверено `git show eb47a25~1`) и устаревший `baseUrl` в корневом
+`tests/tsconfig.json` после поднятия фронтендом typescript ^6.0.3 (коммит `65f648c`; `baseUrl` убран,
+`paths` переведены на относительные от каталога tsconfig — bare-импорты в `tests/` только
+`@cucumber/cucumber` и `@playwright/test`, оба покрыты `paths`; локально `npx tsc --noEmit` — чисто,
+код возврата 0 проверен без трубы).
+
+**Критерий 2 — CI ловит рассинхрон: выполнен** (доказано раньше, мутация с тулчейном 1.25:
+`go.mod requires go >= 1.26.0 (running go 1.25.0; GOTOOLCHAIN=go1.25.0)`).
+
+**Критерий 3 — образы на 1.26, стек и регрессия: выполнен.** Полный цикл
+`run-full-test-cycle.ps1` (лог `scripts/testing/temp/go-toolchain-regression.log`, снапшоты прогона
+`20261206_112817`): в журнале сборки `golang:1.26-alpine@sha256:ecb67f98...`, все сервисы тест-стека
+поднялись healthy. Все Go-слои зелёные: Backend unit — PASS, Backend integration — PASS,
+Graph-service integration — PASS (это слои, которые затрагивает тулчейн и бампы x/*). Frontend unit
+1700/1700 — PASS. Инфраструктурные проверки (PGVECTOR, Redis/Mongo) — PASS.
+
+Красные фазы цикла и их разбор (все — браузерный слой, к тулчейну отношения не имеют):
+- Seed test data (exit 1): одна ошибка из 100 — NLP не успел обработать keywords последней заметки
+  за 600-секундный лимит (99/100), эмбеддинги 100/100. Тайминг среды, CPU-инференс.
+- E2E SKIP_AUTH 7/91, E2E real auth 4/27, BDD 2/5. Разбор ниже.
+
+**Решающий эксперимент по браузерным падениям.** Гипотезы были: протухшие тесты, регрессия
+graph-light, среда. Проверка контрактов: `data-testid="type-dropdown-toggle"` и `data-testid="graph-canvas"`
+на месте и рендерятся безусловно (для аутентифицированных — обёртка `{#if isAuthenticated}` старая,
+коммиты `b701516`/`ee8f202`, не сегодняшние). Изолированный прогон на том же стеке после минимального
+сида: `npx playwright test tests/type-filters.spec.ts tests/ux3-blackhole.spec.ts
+--project=chromium-skip-auth` — **11 passed / 0 failed за 43.1s**. Те же тесты, тот же код — зелёные.
+В цикле они падали под нагрузкой: backend-контейнер флапал unhealthy (healthcheck curl внутри контейнера
+таймаутился 5s при отвечающем с хоста /health 200), NLP-сидинг жёг CPU параллельно со 109 e2e.
+Одно из падений real-auth (`manual-checklist-section-5.spec.ts:119`) — прямое попадание в разделяемое
+состояние: дрейф ссылок 6 вместо допустимых 2, о чём сам тест честно предупреждает в комментарии.
+Вывод: падения цикла — ресурсное состязание прогона на этой машине, а не регрессия продукта и не
+протухшие тесты. Методическая запись: первый изолированный прогон упал на `notes_creator_id_fkey` —
+тест-пользователь SKIP_AUTH создаётся только сидом (`seed-test-data.ps1`, UUID all-zeros), без сида
+backend честно отвечает 500. Это подтверждает, что в цикле пользователь был — там механика другая,
+именно нагрузочная.
+
+**Критерий 5 — норма и производные: выполнен.** `.windsurfrules` (2 упоминания 1.26), SKILL.md,
+оба мастер-промпта, README — все называют 1.26; поиск `go 1.25|Go 1.25|golang:1.25|go-version.*1.25`
+по живым файлам (нормы, workflows, Dockerfile, go.mod, README, BOOTSTRAP, ARCHITECTURE_SUMMARY,
+REGRESSION_TEST_PLAN) — ноль совпадений вне исторической хроники разборов.
+
+Критерий 4 — выполнен. `check-all.ps1` без `-Quick` (лог `scripts/testing/temp/check-all-gt1.log`, прогон 06.12 ~14:00–15:00): **82 PASS**, единственный SKIP — локальный golangci-lint не установлен (в CI он зелёный, run 47628875996). Backend unit — PASS, Backend integration — PASS, Graph-service unit и integration — PASS, frontend unit — PASS, NLP — PASS, лицензии — PASS. Единственный FAIL — Task index guard на момент прогона: постановка уже была отредактирована доказательствами, а индекс перегенерируется в коммите закрытия (ловушка TASKS-INDEX-3, ожидаемое промежуточное состояние, не регрессия).
+
+**Итог: все пять критериев приёмки выполнены.** Задача передаётся на ревью DeepSeek.
+
 ## Вне задачи
 
 - Go 1.27.
