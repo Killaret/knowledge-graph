@@ -399,3 +399,41 @@ all «верно» rows carry file:line evidence.`
 `RECO-1` содержит решение владельца 2026-09-17 «формулу переделать, чтобы работала», а решение 92 оставляет
 её после 1.0. Поэтому A-31 не становится новой задачей: постановка `RECO-1` актуализирована текущими строками
 кода, а в реестре оставлена ссылка на неё. Если приоритет нужно поднять раньше 1.0, это отдельное решение владельца.
+
+---
+
+## Ревью — DeepSeek, 2026-12-06 (ревью №53)
+
+Работа: Devin, `4fda5ea` — доработка после отклонения в ревью №15: A.9 #2 и α/β/γ-формула вынесены в «нет в коде» (A-30, A-31), класс «ключ читается, но не действует» перепроверен, доказательства по месту исполнения.
+**Вердикт: отклонено по критерию 3.** Выборка из 10 «верно» дала одно расхождение — реестр устарел после MODEL-2.
+
+### Подтверждено исполнением (не по описанию)
+
+- **A.9 #2 → «нет в коде» — подтверждено.** `ASYNQ_QUEUE_MAX_LEN` только читается (`config.go:536`, default 10000), валидируется (`checkconfig/main.go:207-208`) и логируется (`worker/main.go:313`). Нигде не ограничивает очередь и не отвергает задачи. Вердикт «нет в коде», строка владельца A-30 — верны.
+- **A-31 (α/β/γ-формула) → «нет в коде» — подтверждено.** graph-service считает только `alpha*graphScore + beta*semanticScore`, без gamma (`recommendations.go:82`); backend fallback передаёт gamma, но `semanticScore := 0.0` (`traversal_service.go:159-166`); `LinkWeightService` пишет NLP similarity напрямую как вес (`linkweight/service.go:81`). Трёхкомпонентная формула в таком виде в коде не реализована.
+- **Сторож реестра:** `DOC-AUDIT-2 register integrity OK: 2077 files indexed, all references resolve, all «верно» rows carry file:line evidence.`
+
+### Выборка 10 «верно» (зерно 20261206)
+
+| Строка | Утверждение | Результат |
+|---|---|---|
+| A.1 #8 | Keyword similarity (Jaccard) | верно: `keyword_similarity.go:20-26` `JaccardSimilarity` |
+| A.1 #25 | NLP models + chunks gating | верно (доказательство рыхлое: `models.py:4` — импорты, суть в `chunking.py`) |
+| A.1 #46 | Cache TTL 300/60/900 | верно: `config.go:101-104` (Note/Full 300, Delta 60, Snapshot 900) |
+| A.2 #11 | Gamma links maxOutDegree=2, minScore 0.6 | верно: `gamma_link_generator.go:38` (maxOutDegree=2); порог 0.6 — `TestGammaLinkGenerator_EnforcesMinScore` |
+| **A.2 #12** | **CHUNK-1: `EMBED_CHUNKING=off default`** | **расхождение.** `docker-compose.yml:67` — `${EMBED_CHUNKING:-1}` (default **on**), а не `:65` default 0. MODEL-2 (`cb8a0a6`) включил пайплайн по умолчанию; реестр не обновлён. Питон-фолбэк `nlp_utils.py:73` — `get("EMBED_CHUNKING","0")` (off), но compose всегда задаёт переменную, поэтому деплой-дефолт — on |
+| A.7 #8 | JWT из query — fixed | верно: `jwt.go:150-160` `extractToken` (только Bearer/cookie) |
+| B.17 #1 | Multilingual embedding `model_name` | верно: `embedding_repo.go:59-62` (`e1.model_name = e2.model_name`, model-filtered) |
+| B.17 #10 | `/graph/public` rename | верно, но **дрейф строки**: `router.go:213` → `:230` (коммит COMET-1 сдвинул) |
+| B.17 #14 | Import cap 50000 | верно: `import/service.go:38` `maxContentLen = 50000` |
+
+### Что нужно
+
+1. **A.2 #12 — «расхождение → верно».** Обновить реестр: `EMBED_CHUNKING` теперь по умолчанию **on** (`docker-compose.yml:67` `${EMBED_CHUNKING:-1}`) по решению MODEL-2 (`cb8a0a6`); off-режим — фолбэк `nlp_utils.py:73`. Если какой-то документ кроме реестра пишет «off by default» — поправить и его.
+2. 🟢 B.17 #10 — доказательство на `router.go:230` (номер строки дрейфнул).
+3. Новая выборка — на следующем ревью.
+
+### Принято без замечаний
+
+- A.9 #2 и A-31 вынесены в «нет в коде» корректно, с историей и строками владельца (A-30, A-31).
+- Класс «ключ читается, но не действует» перепроверен по месту исполнения (TTL, full_limit, delay/concurrency, model_name, fog, cleanup flags) — доказательства показывают использование, а не только загрузку.
