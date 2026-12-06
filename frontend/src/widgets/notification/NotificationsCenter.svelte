@@ -10,14 +10,38 @@
   const t = (key: string) => formatMessage(key, locale);
 
   let open = $state(false);
+  let markReadFailed = $state(false);
+  let bellEl: HTMLButtonElement | undefined = $state();
+  let panelEl: HTMLElement | undefined = $state();
 
   function timeLabel(value: string): string {
     return new Date(value).toLocaleString(locale);
   }
 
+  // DEFECT-FIX-1 FB-10: opening the panel moves focus inside so keyboard and
+  // screen-reader users land in the dialog; closing returns focus to the bell.
+  $effect(() => {
+    if (open && panelEl) {
+      panelEl.focus();
+    }
+  });
+
+  function closePanel() {
+    if (!open) return;
+    open = false;
+    bellEl?.focus();
+  }
+
+  function handleWindowKeydown(event: KeyboardEvent) {
+    if (event.key === "Escape") closePanel();
+  }
+
   async function markRead(event: MouseEvent, id: string) {
     event.stopPropagation();
-    await markInAppNotificationRead(id);
+    // DEFECT-FIX-1 FB-02: a failed mark-read leaves the item unread and tells
+    // the user instead of failing silently.
+    const saved = await markInAppNotificationRead(id);
+    markReadFailed = !saved;
   }
 
   function openNote(noteId: string | null) {
@@ -27,12 +51,16 @@
   }
 </script>
 
+<svelte:window onkeydown={handleWindowKeydown} />
+
 <div class="notifications-center">
   <button
     type="button"
     class="notifications-bell"
+    bind:this={bellEl}
     onclick={() => (open = !open)}
     aria-expanded={open}
+    aria-controls="notifications-panel"
     aria-label={t("notifications.title")}
     data-testid="notifications-bell"
   >
@@ -45,14 +73,23 @@
   </button>
 
   {#if open}
-    <section
+    <div
       class="notifications-panel"
+      id="notifications-panel"
       data-testid="notifications-panel"
-      aria-label={t("notifications.title")}
+      role="dialog"
+      aria-labelledby="notifications-panel-title"
+      tabindex="-1"
+      bind:this={panelEl}
     >
       <header class="panel-header">
-        <h2>{t("notifications.title")}</h2>
+        <h2 id="notifications-panel-title">{t("notifications.title")}</h2>
       </header>
+      {#if markReadFailed}
+        <p class="panel-error" role="alert" data-testid="notifications-mark-read-error">
+          {t("notifications.markReadError")}
+        </p>
+      {/if}
       <div class="panel-list">
         {#each inAppNotifications.items as item (item.id)}
           <article
@@ -82,7 +119,7 @@
           <p class="empty" data-testid="notifications-empty">{t("notifications.empty")}</p>
         {/each}
       </div>
-    </section>
+    </div>
   {/if}
 </div>
 
@@ -212,6 +249,18 @@
     font-size: 11px;
     cursor: pointer;
     white-space: nowrap;
+  }
+
+  .panel-error {
+    margin: 0;
+    padding: 8px 14px;
+    border-bottom: 1px solid rgba(239, 68, 68, 0.35);
+    color: #fca5a5;
+    font-size: 12px;
+  }
+
+  .notifications-panel:focus {
+    outline: none;
   }
 
   .empty {

@@ -47,7 +47,7 @@
 
 - **Класс:** продукт
 - **Тяжесть:** средняя
-- **Статус:** подтвердить минимальным тестом/ручным сценарием
+- **Статус:** закрыто — DEFECT-FIX-1: сброс состояния при старте polling новой сессии; тест «logout/login: первый refresh — baseline», мутация «убрать сброс» красная
 - **Источник:** ревизия изменений COMET-1, 2026-12-06
 - **Файлы:** `frontend/src/widgets/notification/in-app-notifications.svelte.ts`
 - **Что найдено:** `initialized`, `knownUnreadIds`, `consecutiveErrors` и `timer` живут на уровне модуля. `startInAppNotificationsPolling()` сбрасывает только `consecutiveErrors`; после logout/login без полной перезагрузки `initialized` может остаться `true`, а `knownUnreadIds` — от прежнего пользователя.
@@ -61,7 +61,7 @@
 
 - **Класс:** продукт
 - **Тяжесть:** низкая
-- **Статус:** подтвердить минимальным тестом
+- **Статус:** закрыто — DEFECT-FIX-1: catch в store, boolean компоненту, error-line в панели; тесты на оба плеча, мутация «убрать catch» красная
 - **Источник:** ревизия изменений COMET-1, 2026-12-06
 - **Файлы:** `frontend/src/widgets/notification/in-app-notifications.svelte.ts`, `frontend/src/widgets/notification/NotificationsCenter.svelte`
 - **Что найдено:** `markInAppNotificationRead()` сначала ждёт API, затем оптимистично меняет state. Ошибка API пробрасывается выше и нигде не перехватывается.
@@ -75,7 +75,7 @@
 
 - **Класс:** обвязка
 - **Тяжесть:** низкая
-- **Статус:** новое
+- **Статус:** частично закрыто — DEFECT-FIX-1: изоляция модульного state в тестах уведомлений через `resetInAppNotificationsState()` в beforeEach; остальные тестовые файлы — пачка обвязки
 - **Источник:** ревизия изменений COMET-1, 2026-12-06
 - **Файлы:** `frontend/src/widgets/notification/NotificationsCenter.spec.ts`, `frontend/src/widgets/notification/in-app-notifications.spec.ts`
 - **Что найдено:** `beforeEach` сбрасывает только часть полей (`items`, `unreadCount`); `newItems`, `loaded`, внутреннее состояние store (`initialized`, `knownUnreadIds`) остаются между тестами.
@@ -87,7 +87,7 @@
 
 - **Класс:** обвязка
 - **Тяжесть:** низкая
-- **Статус:** новое
+- **Статус:** закрыто — DEFECT-FIX-1: emission вынесен в arrival-handler, вызываемый из refresh в момент обнаружения; reactive read+mutate цикл устранён, `newItems`/`consume` удалены; мутация «без suppression» красная
 - **Источник:** ревизия изменений COMET-1, 2026-12-06
 - **Файлы:** `frontend/src/routes/+layout.svelte`, `frontend/src/widgets/notification/in-app-notifications.svelte.ts`
 - **Что найдено:** `$effect` зависит от `inAppNotifications.newItems.length`, затем вызывает `consumeNewInAppNotifications()`, который обнуляет `newItems`.
@@ -160,7 +160,7 @@
 
 - **Класс:** доступность
 - **Тяжесть:** низкая
-- **Статус:** новое
+- **Статус:** закрыто — DEFECT-FIX-1: role=dialog + aria-labelledby, Esc-to-close, фокус в панель при открытии и возврат на bell; keyboard-тест, мутация «без возврата фокуса» красная
 - **Источник:** ревизия изменений COMET-1, 2026-12-06
 - **Файлы:** `frontend/src/widgets/notification/NotificationsCenter.svelte`
 - **Что найдено:** панель не объявлена как dialog/menu, нет управления фокусом, нет закрытия по Esc и нет возврата фокуса на bell.
@@ -172,7 +172,7 @@
 
 - **Класс:** продукт
 - **Тяжесть:** низкая
-- **Статус:** подтвердить минимальным тестом
+- **Статус:** закрыто — DEFECT-FIX-1: прогресс по wall-clock от перехода armed (`black-hole-fade.ts`); fake-rAF тесты, мутация «без детекции перехода» красная (4/5)
 - **Источник:** независимое ревью GRAPH-LIGHT-1-TAIL, 2026-12-06
 - **Файлы:** `frontend/src/widgets/graph-canvas/GraphCanvas.svelte`, `frontend/src/entities/graph-canvas/lib/light/service-tools.ts`
 - **Что найдено:** прогресс `blackHole.visibility` увеличивается на `elapsed / 70`, где `elapsed` — время с последнего **отрисованного** кадра. На стабильном светлом графе с ambient idle-кадры идут с `idle_fps = 10`; если пользователь начал drag незадолго до следующего кадра, в первый же кадр перетаскивания в `visibility` попадает время, прошедшее до начала drag.

@@ -21,7 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **DEFECT-FIX-1:** продуктовые дефекты перед 1.0 — уведомления (FB-01 смена пользователя, FB-02 ошибка mark-read, FB-04 toast-эффект, FB-10 dialog semantics) и воронка удаления (FB-11); prerequisite — изоляция тестов уведомлений (FB-03 ч.) | [`tasks/DEFECT-FIX-1-product-defects-before-1.0.md`](tasks/DEFECT-FIX-1-product-defects-before-1.0.md) | **в работе** — 1.0 · Devin: постановка по решению владельца 2026-12-06 после первого триажа DEFECT-BACKLOG-1; ревью — DeepSeek | 2026-12-06 |
+| **DEFECT-FIX-1:** продуктовые дефекты перед 1.0 — уведомления (FB-01 смена пользователя, FB-02 ошибка mark-read, FB-04 toast-эффект, FB-10 dialog semantics) и воронка удаления (FB-11); prerequisite — изоляция тестов уведомлений (FB-03 ч.) | [`tasks/DEFECT-FIX-1-product-defects-before-1.0.md`](tasks/DEFECT-FIX-1-product-defects-before-1.0.md) | **на ревью** — DeepSeek: FB-01/02/04/10/11 исправлены тестами с красными мутациями, изоляция FB-03 в тестах уведомлений; 1712/1712 vitest, svelte-check 0/0 · строки реестра закрыты | 2026-12-06 |
 ## На DeepSeek
 
 RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Очередь DeepSeek — по держателю (решение 116): строки «на ревью» в разделе «На Devin», затем строки бэклога «DeepSeek: ревью №N» и прочие с держателем «DeepSeek», сверху вниз.

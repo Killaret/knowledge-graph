@@ -29,6 +29,7 @@
     type DragState,
     type BlackHoleState,
     createBlackHole,
+    createZoneFadeStepper,
     updateBlackHolePosition,
     updateBlackHolePulse,
     updateBlackHoleZoom,
@@ -372,6 +373,9 @@
   let focusMix = 0;
   let focusNodeId: string | null = null;
   let lastLoopTimestamp = 0;
+  // DEFECT-FIX-1 FB-11: fade progression is wall-clock from the armed/disarmed
+  // transition, not the interval since the previous drawn frame.
+  const stepBlackHoleVisibility = createZoneFadeStepper();
   function prefersReducedMotion(): boolean {
     return (
       typeof window !== "undefined" &&
@@ -712,12 +716,7 @@
 
       lastDrawTimestamp = timestamp;
       if (fadingZone) {
-        blackHole.visibility =
-          !ambient || canvasState.focusMode
-            ? targetVisibility
-            : blackHole.armed
-              ? Math.min(1, blackHole.visibility + elapsed / 70)
-              : Math.max(0, blackHole.visibility - elapsed / 200);
+        stepBlackHoleVisibility(blackHole, timestamp, !ambient || canvasState.focusMode);
       }
 
       // In stable render mode keep animation time fixed for deterministic screenshots

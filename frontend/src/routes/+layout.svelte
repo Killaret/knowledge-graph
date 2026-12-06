@@ -24,8 +24,7 @@
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
   import { isPublicRoute } from "$shared/utils/route-match";
   import {
-    consumeNewInAppNotifications,
-    inAppNotifications,
+    setInAppNotificationsArrivalHandler,
     startInAppNotificationsPolling,
     stopInAppNotificationsPolling,
   } from "$widgets/notification/in-app-notifications.svelte";
@@ -102,26 +101,24 @@
     };
   });
 
-  // COMET-1: poll in-app reminders while the application is open.
+  // COMET-1: poll in-app reminders while the application is open. New unread
+  // reminders arriving between polls surface as a toast through the arrival
+  // handler (DEFECT-FIX-1 FB-04) — the list itself lives in NotificationsCenter.
   $effect(() => {
     if (!isAuthenticated()) return;
 
+    setInAppNotificationsArrivalHandler((arrivals) => {
+      const first = arrivals[0];
+      if (!first) return;
+      toastMessage = first.body ? `${first.title} — ${first.body}` : first.title;
+      toastType = "info";
+      showToast = true;
+    });
     startInAppNotificationsPolling();
     return () => {
+      setInAppNotificationsArrivalHandler(null);
       stopInAppNotificationsPolling();
     };
-  });
-
-  // New unread reminders arriving between polls surface as a toast; the list
-  // itself lives in NotificationsCenter.
-  $effect(() => {
-    if (inAppNotifications.newItems.length === 0) return;
-    const arrivals = consumeNewInAppNotifications();
-    if (arrivals.length === 0) return;
-    const first = arrivals[0];
-    toastMessage = first.body ? `${first.title} — ${first.body}` : first.title;
-    toastType = "info";
-    showToast = true;
   });
 
   // Achievement notifications
