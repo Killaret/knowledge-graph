@@ -73,7 +73,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | E2E-C.1 | readonly = интерактивен: pan/zoom/dblclick не отсекаются | есть+тест | `features/graph-interaction/event-bridge.ts`, `drag-and-drop.ts` (параметр readonly); юнит `zooms on wheel in readonly mode` в `features/graph-interaction/event-bridge.test.ts` + e2e `readonly public graph allows zoom and pan but not node drag` (`tests/cockpit-canvas-controls.spec.ts:267`) — мутация красная (разбор в архиве доски) |
 | E2E-C.2 | `GraphTopBar` вариант `floating` с canvas-контролами анониму | есть+тест | `features/graph-ui/GraphTopBar.svelte`; e2e `public graph top bar exposes canvas controls and fog toggle` (`tests/cockpit-canvas-controls.spec.ts:72`); 7/7 real-auth на живом стеке |
 | E2E-C.3 | Гард `dataKey === lastDataKey` без `simState.isRunning` | есть, без теста | `widgets/graph-canvas/GraphCanvas.svelte:548-553` — гард на месте, именованного теста на него нет |
-| E2E-C.4 | `data-testid="graph-empty-state"` | есть+тест | `routes/+page.svelte`; e2e `empty public graph shows empty state and no canvas controls` (`tests/cockpit-canvas-controls.spec.ts:211`) |
+| E2E-C.4 | `data-testid="graph-empty-state"` | есть+тест | `frontend/src/routes/graph/+page.svelte:444`; e2e `empty public graph shows empty state and no canvas controls` (`tests/cockpit-canvas-controls.spec.ts:211`) |
 
 ### FE-COVERAGE-1-frontend-vitest5.md — принято (AI_LOG 2026-09-12)
 
@@ -166,43 +166,188 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 
 ## Этап B. Сбор и заметки
 
+Разобран Devin 2026-12-06 на HEAD `7d0601e`; финальная сверка полноты — после добавления AGMEM-1 на `26ecf78`. «Принято» — исторический вердикт ревью; текущее присутствие проверено по коду и точечными прогонами. `COMET-1-review-findings.md` и `PROMISES-1-review-findings.md` относятся к этому этапу и перенесены сюда из этапа E.
+
 | Файл | Статус разбора |
 |---|---|
-| API-1-openapi-contract-and-handover.md | не начат |
-| API-1-review-findings.md | не начат |
-| BATCH-1-api-design.md | не начат |
-| BATCH-1-review-findings.md | не начат |
-| BATCH-DDD-1-validation.md | не начат |
-| BATCH-TEST-1-strategy.md | не начат |
-| COMET-1-event-reminder-fields.md | не начат |
-| IMP-1-import-type-restrictions.md | не начат |
-| IMP-1-review-findings.md | не начат |
-| IMP-3-import-ghost-type-ux.md | не начат |
-| IMP-3-review-findings.md | не начат |
-| IMP-4-claude-review.md | не начат |
-| IMP-4-import-recommendations-and-java-batch.md | не начат |
-| IMP-4-review-findings.md | не начат |
-| IMP-5-import-url-splitting-and-utf8.md | не начат |
-| IMP-5-review-findings.md | не начат |
-| IMP-6-import-nonhttp-scheme-batch-rejection.md | не начат |
-| IMP-6-review-findings.md | не начат |
-| IMP-7-import-title-only-fallback.md | не начат |
-| IMP-8-import-failed-item-description.md | не начат |
-| NOTE-DELETE-1-review-findings.md | не начат |
-| NOTE-DELETE-1-soft-delete.md | не начат |
-| NOTE-HEALTH-1-technical-and-user-health.md | не начат |
-| NOTE-QUALITY-1-quality-loop.md | не начат |
-| NOTE-QUALITY-1-review-findings.md | не начат |
-| NOTES-LIMIT-1-notes-list-cap.md | не начат |
-| NOTES-LIMIT-1-review-findings.md | разбор — пагинация `getNotes` до `total`, граф без фильтров не теряет узлы |
-| NOTE-TYPES-1-type-taxonomy-review.md | не начат |
-| NOTE-TYPE-TAXONOMY.md | не начат |
-| PROMISES-1-user-promises.md | не начат |
-| URL-HEADING-1-findings-probe.md | не начат |
-| URL-HEADING-1-heading-extraction.md | не начат |
-| URL-HEADING-1-review-findings.md | не начат |
-| SMART-CREATE-1-document-button-via-source-text-handler.md | не начат |
-| SMART-CREATE-1-review-findings.md | не начат |
+| API-1-openapi-contract-and-handover.md | разобран — принято |
+| API-1-review-findings.md | разобран — хвостов нет |
+| BATCH-1-api-design.md | разобран — реализация принята; дизайн Java-контракта после 1.0 |
+| BATCH-1-review-findings.md | разобран — два открытых хвоста |
+| BATCH-DDD-1-validation.md | разобран — принято |
+| BATCH-TEST-1-strategy.md | разобран — принято как процессная норма |
+| COMET-1-event-reminder-fields.md | разобран — принято ревью №43 |
+| COMET-1-review-findings.md | разобран — хвостов нет после №43 |
+| IMP-1-import-type-restrictions.md | разобран — UI принято; backend-гвард отложен решением 96 |
+| IMP-1-review-findings.md | разобран — открытый хвост backend-гварда |
+| IMP-3-import-ghost-type-ux.md | разобран — принято после `5adf09f` |
+| IMP-3-review-findings.md | разобран — хвостов нет |
+| IMP-4-import-recommendations-and-java-batch.md | разобран — ключевое требование не сделано (F-3) |
+| IMP-4-claude-review.md | разобран — вопросы ушли в BATCH-DESIGN-1/SMART-CREATE-1 |
+| IMP-4-review-findings.md | разобран — блокер актуален |
+| IMP-5-import-url-splitting-and-utf8.md | разобран — принято |
+| IMP-5-review-findings.md | разобран — хвостов нет |
+| IMP-6-import-nonhttp-scheme-batch-rejection.md | разобран — принято после `5adf09f` |
+| IMP-6-review-findings.md | разобран — хвостов нет |
+| IMP-7-import-title-only-fallback.md | разобран — принято |
+| IMP-8-import-failed-item-description.md | разобран — бэклог, не сделано |
+| NOTE-DELETE-1-soft-delete.md | разобран — принято вместе с TAIL ревью №27 |
+| NOTE-DELETE-1-review-findings.md | разобран — хвост закрыт №27 |
+| NOTE-HEALTH-1-technical-and-user-health.md | разобран — этап 0 принят №12, этапы 1–2 после зависимостей |
+| NOTE-QUALITY-1-quality-loop.md | разобран — этап 1 принят; TAIL и этап 1б открыты |
+| NOTE-QUALITY-1-review-findings.md | разобран — TAIL зафиксирован на доске |
+| NOTES-LIMIT-1-notes-list-cap.md | разобран — принято |
+| NOTES-LIMIT-1-review-findings.md | разобран — хвостов нет |
+| NOTE-TYPES-1-type-taxonomy-review.md | разобран — осознанно после 1.0, решение 100 |
+| NOTE-TYPE-TAXONOMY.md | разобран — принято |
+| PROMISES-1-user-promises.md | разобран — принято ревью №44 |
+| PROMISES-1-review-findings.md | разобран — хвостов нет после №44 |
+| SMART-CREATE-1-document-button-via-source-text-handler.md | разобран — отклонено, откачено и отложено до Java (решение 115) |
+| SMART-CREATE-1-review-findings.md | разобран — блокеры актуальны для будущей доработки |
+| URL-HEADING-1-heading-extraction.md | разобран — этап A принят; этап B не сделан |
+| URL-HEADING-1-review-findings.md | разобран — блокеры этапа A закрыты |
+| URL-HEADING-1-findings-probe.md | разобран — исходные наблюдения; ошибки зонда закрыты этапом A |
+
+### API-1 — контракт OpenAPI и handover
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| API-1.1 | OpenAPI 3.0.3; union заменены nullable | есть, проверяется конфигурацией | `backend/openAPI.yaml:3`; ревью — 0 union, 8 nullable |
+| API-1.2 | Swagger UI отрисовывает операции без ошибки | есть+тест/живое свидетельство | ревью API-1: `ops:72 errors:0`, снимок `docs/assets/api-1/swagger-render.png` |
+| API-1.3 | `GET /graph/analytics`, `PUT /links/{id}` задокументированы | есть+тест | `TestRouterMatchesOpenAPISpec` (`backend/cmd/server/router_contract_test.go:58`) |
+| API-1.4 | Контрактный тест ловит расхождения в обе стороны и называет маршрут | есть+тест | тот же тест; ревью проверило router-only/spec-only мутации |
+| API-1.5 | Полная комплектация роутера и нижняя граница числа маршрутов | есть+тест | `router_contract_test.go:53,:73` |
+| API-1.6 | `backend/docs`, blind import и Docker COPY удалены | есть, проверяется конфигурацией | ревью API-1 §5; каталога нет |
+| API-1.7 | `docs/api/API_EN.md` есть и проиндексирован | есть, проверяется конфигурацией | `docs/api/API_EN.md`; ссылки в `docs/README.md` и корневом README |
+
+### BATCH-1/BATCH-DDD-1/NOTE-TYPE-TAXONOMY/BATCH-TEST-1
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| BATCH-1.1 | `POST /notes/batch/create` до 50 заметок, best-effort | есть+тест | маршрут `backend/cmd/server/router.go:180`; `TestCreateBatchNotes` (`note_handler_test.go:819`) |
+| BATCH-1.2 | title/content/type валидируются; пустой массив — 400 | есть+тест | `note_handler.go:213-221`; validation-тесты в `note_handler_test.go` |
+| BATCH-1.3 | Постобработка созданной batch-заметки совпадает с одиночной | есть+тест | `postprocessCreatedNote` в `note_handler.go`; mock-ожидания `handler_unit_test.go` |
+| BATCH-1.4 | `POST /notes/batch/delete` проверяет UUID и владение | есть+тест | мутация снятия `IsOwnedBy` красная: `TestDeleteBatchNotes_ForeignNote` |
+| BATCH-1.5 | Старый `POST /notes/batch` удалён | есть, проверяется конфигурацией | маршрута нет; фронт использует `/batch/delete` |
+| BATCH-1.6 | `POST /import/batch` создаёт notes затем links; клиентские id разрешены внутри пачки | есть+тест | `TestImportBatch_NotesOnly` (`note_handler_import_test.go:291`), `TestImportBatch_NotesAndLinks` `:316` |
+| BATCH-1.7 | Связь на несуществующую заметку не создаётся | есть+тест | проверка `FindByID` в import-links ветке `note_handler.go`; adversarial-дефект закрыт |
+| BATCH-1.8 | `source_url` сохраняется в metadata | есть+тест | `TestImportBatch_PreservesSourceURL` |
+| BATCH-1.9 | `metadata.type` проходит доменную валидацию | есть+тест | мутация `NewType` роняет три handler-теста (BATCH-1-review) |
+| BATCH-1.10 | Контракт ссылок для Java без UUID | не сделано | BATCH-DESIGN-1 после 1.0, решение 100 |
+| BATCH-1.11 | Отдельные лимиты/авторизация import batch | не сделано | тоже BATCH-DESIGN-1 |
+| BATCH-R.1 | import batch не должен подтверждать существование чужого id | есть, без теста — открытый риск | `note_handler.go:718` всё ещё отвечает `note with this id already exists` по `FindByID` без owner-scope |
+| BATCH-R.2 | batch-delete ограничен `max=50` | не сделано | `deleteBatchRequest.IDs` (`note_handler.go:210`) без `max` |
+| DDD-1.1 | `NoteType` value object и валидация | есть+тест | `backend/internal/domain/note/type.go:42`; `TestNewType` (`type_test.go:11`) |
+| DDD-1.2 | Interface layer делегирует домену | есть+тест | `IsValidCelestialBodyType` делегирует `note.NewType`; мутации домена красные |
+| TYPE-1.1 | UI-порядок 11 типов, `moon` включён, дефолт `star` | есть+тест | `CelestialBody.UI_TYPES` (`celestial-body.ts:543`); `celestial-body.test.ts:40` |
+| TYPE-1.2 | OpenAPI синхронизирован | есть, проверяется конфигурацией | enum-списки в `backend/openAPI.yaml`; reflect/OpenAPI guard не сделан — хвост синхронизации |
+| NOTE-TYPES-1.1 | Развести тип и стадию (`dust/debris` и др.) | не сделано | осознанно после 1.0, решение 100 |
+| BATCH-T.1 | Двухфазная adversarial-модель и «практическое исчерпание» | есть, проверяется конфигурацией | `.windsurfrules`, BATCH-TEST-1, решение 100; кода не требует |
+
+### IMP-1/IMP-3/IMP-4/IMP-5/IMP-6/IMP-7/IMP-8
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| IMP-1.1 | `/import/bookmarks` использует только `UI_TYPES` | есть+тест | `+page.svelte:409`; `import-bookmarks.spec.ts:39,69` |
+| IMP-1.2 | Все 11 UI-типов и i18n доступны | есть+тест | тот же spec; живое дерево доступности в IMP-1-review |
+| IMP-1.3 | Прямой API импорта отклоняет `technical`/anomaly | не сделано | воспроизведено curl в IMP-1-review; отложено решением 96 |
+| IMP-1.4 | Одиночный `/import` не получает селектор без запроса | есть, проверяется конфигурацией | IMP-1-review, «принято без замечаний» |
+| IMP-3.1 | В импорте у каждого типа есть подсказка description/example | есть+тест | `TypeSelector.spec.ts:20`; доработка `5adf09f` принята |
+| IMP-3.2 | Ghost-форма вмещает/прокручивает все типы при 720 px | есть+тест | `frontend/tests/ghost-form-types.spec.ts:13` — debris кликабелен |
+| IMP-3.3 | В ghost-форме emoji и описание у типов | есть+тест | `TypeSelector.spec.ts:20`; review доработки |
+| IMP-4.1 | Все пути создания ставят `RefreshRecommendations` | не сделано | `application/import/service.go` не вызывает `EnqueueRefreshRecommendations`; подтверждённый дефект F-3 |
+| IMP-4.2 | Batch endpoint для Java | сделано иначе | generic `POST /notes/batch/create` и `POST /import/batch`; Java-specific endpoint удалён решением владельца |
+| IMP-4.3 | Java может проверить постановку рекомендаций | не сделано | открытый Java-контракт, BATCH-DESIGN-1/SMART-CREATE-1 |
+| IMP-4.4 | Регрессия рекомендаций после массового импорта | не сделано | теста на `RefreshRecommendations` в import нет |
+| IMP-4.5 | GammaLinkGenerator и normalized score | есть+тест | `TestGammaLinkGenerator_RespectsMaxOutDegree`; score [0,1] подтверждён REG-1 |
+| IMP-5.1 | Склеенные URL делятся и дедуплицируются | есть+тест | `extractURLs` (`extract-urls.ts:106`); `extract-urls.test.ts:5`; мутация красная |
+| IMP-5.2 | windows-1251 и рунная обрезка UTF-8 | есть+тест | `textutil/utf8.go:7`; `utf8_test.go:11`; `import_fetcher_test.go:121` |
+| IMP-5.3 | HTML-файл закладок разбирается и чанкуется по 50 | есть+тест | `extractURLsFromHTML` (`extract-urls.ts:125`); живой контракт 50/51 в IMP-5-review |
+| IMP-5.4 | `BuildContent`/bookmarklet используют общий безопасный путь | есть+тест | `service_test.go`, `utf8_test.go` |
+| IMP-6.1 | JSON body ≥10 КБ восстанавливается после logging middleware | есть+тест | `TestLoggingMiddlewareRestoresLargeRequestBody` (`logging_test.go:83`) |
+| IMP-6.2 | Безсхемный URL даёт per-item error, не 400 всей пачки | есть+тест | `TestImportBookmarksPreview_SchemelessURL` (`note_handler_import_test.go:183`); мутация красная |
+| IMP-6.3 | Preview фетчит параллельно, frontend timeout 120с | есть+тест/конфигурация | `previewConcurrency=10`; живой прогон файла владельца 200/200/200 |
+| IMP-7.1 | Error-строка может быть импортирована title-only по opt-in | есть+тест | `isImportable` (`import-preview-items.ts:8`); 7 тестов `import-preview-items.test.ts` |
+| IMP-7.2 | Дубликаты/обычные ошибки не становятся importable случайно | есть+тест | те же тесты предиката |
+| IMP-8.1 | Поле «что это», подсветка stub, автоподсказка | не сделано | статус бэклог; сознательная отсрочка владельца |
+
+### NOTE-DELETE-1/NOTE-HEALTH-1/NOTE-QUALITY-1/NOTES-LIMIT-1
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| DEL-1.1 | Одиночное/пакетное удаление мягкое, связи помечаются | есть+тест | `note_repo.go:166-168`; `TestNoteSoftDelete_DeleteKeepsRowAndMarksLinks` (`note_soft_delete_integration_test.go:56`) |
+| DEL-1.2 | Удалённые невидимы во всех путях чтения | есть+тест | search/link reads `:155,:179`; `TestEmbeddingRepository_FindSimilarNotesBatch_SkipsDeleted` (`embedding_repo_test.go:265`); graph/keywords mutations — ревью №27 |
+| DEL-1.3 | Restore возвращает заметку и связанные с ней связи; standalone link не воскресает | есть+тест | `RestoreBringsNoteAndLinksBack` `:88`, `StandaloneDeletedLinkStaysDead` `:111`; `TestRestoreRouteSeesTrashedNote` (`router_test.go:244`) |
+| DEL-1.4 | Через 89 дней строка есть, через 91 очищается | есть+тест | `TestNoteSoftDelete_PurgeHorizon` (`note_soft_delete_integration_test.go:225`) |
+| DEL-1.5 | Живой UX удалить→восстановить→список/граф | есть+тест/живое свидетельство | браузер 7/7 и `MANUAL_TEST_FEEDBACK` в ревью 2026-09-29 |
+| DEL-1.6 | ADR 004 и ARCHITECTURE_SUMMARY обновлены | есть, проверяется конфигурацией | отмечено выполненным в ревью |
+| HEALTH-0.1 | Декоративный HEALTH скрыт до настоящей метрики | есть+тест | `CockpitHUD.spec.ts:54`; мутация красная в ревью №12 |
+| HEALTH-0.2 | «Качество» → «Обработка», только при проблеме и с причиной | есть+тест | `CockpitNoteDetails.quality.spec.ts:97`; мутация красная |
+| HEALTH-1/2 | Пользовательская оценка, раздельное API, библиотека/кластер | не сделано | этапы 1–2 зависят от NOTE-QUALITY-1 и стоят после 1.0 |
+| QUAL-1.1 | Сигналы качества считаются на фикстурах и корпусе | есть+тест | `application/quality`; `signals_test.go`, `TestCorpusSignals` — ревью доработки |
+| QUAL-1.2 | Отсечки `stub/truncated/empty/mojibake` | есть+тест | `Evaluate` (`quality/gates.go:42`); `TestEvaluate_Gates` (`gates_test.go:17`); мутации красные |
+| QUAL-1.3 | Этап 1 не меняет content, не ходит в сеть, не блокирует создание | есть+тест | `TestAssess_NeverFetchesSourceURL`, `TestWorker_HandleAssessQuality_NeverTouchesNoteWrites` |
+| QUAL-1.4 | Правило остановки и кап 3 автооценки | есть+тест | `TestAssess_StopRule_UnchangedSignals`, `TestAssess_AttemptCapAndManualReview`; мутации красные |
+| QUAL-1.5 | Выключатель `nlp.quality.enabled=false` | есть+тест | `TestAsynqClient_QualityGatedByFlag` (`asynq_client_quality_test.go:21`), `quality_test.go:174`, install tests в `cmd/server/quality_install_test.go` |
+| QUAL-1.6 | API/индикатор качества и OpenAPI | есть+тест | `notehandler/quality.go`, `quality_test.go`; router contract |
+| QUAL-1.7 | Перезабор: превью, подтверждение, откат байт в байт | есть+тест | `TestRefetchRestore_ByteExact` (`refetch_test.go:148`) |
+| QUAL-1.8 | Живой стенд пишет artifacts/log и показывает UI | есть+тест/живое свидетельство | ревью 2026-09-27: 100/100 artifacts, 126 log rows, снимок панели |
+| QUAL-TAIL | Старое правило обрезки ошибается в обе стороны | не сделано | NOTE-QUALITY-1-TAIL в бэклоге; review даёт числа 33/40 пропусков и ложные срабатывания |
+| QUAL-1B | Выход из `enrich`, сырая заметка, первая версия, одна загрузка | не сделано | этап 1б после 1.0 |
+| LIMIT-1.1 | Список читает все страницы до `total` | есть+тест | цикл `notes.ts:50`; `notes.test.ts:50`; мутация «одна страница» красная |
+| LIMIT-1.2 | Цикл останавливается на пустой странице | есть+тест | `stop when a page comes back empty` |
+| LIMIT-1.3 | Граф без фильтров не теряет узлы вне списка | есть+тест | `filter-state.ts:90`; `filter-state.test.ts:85`; живьём 400/400 |
+
+### COMET-1/PROMISES-1/URL-HEADING-1/SMART-CREATE-1
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| COMET-1.1 | Поля `due_at/remind_before_seconds/done_at` в БД и API | есть+тест | миграция 038; `Note.SetCometFields` (`entity.go:207`); `TestCreateNote_CometFields` (`handler_unit_test.go:1295`) |
+| COMET-1.2 | Комета без даты создаётся и не получает напоминания | есть+тест | `TestCreateNote_CometWithoutReminderNoEnqueue` |
+| COMET-1.3 | Напоминание на `due_at - remind_before`; перенос/done/delete корректны | есть+тест | `TestCreateNote_CometEnqueuesReminder` (`handler_unit_test.go:1346`); мутации ревью №43 красные |
+| COMET-1.4 | In-app уведомление и письмо через console sender; stale не доставляется | есть+тест | сервисные тесты `application/comet`; живой прогон 2026-12-06 |
+| COMET-1.5 | API/UI списка уведомлений | есть+тест | `GET /api/v1/notifications`; frontend unit и живые свидетельства №43 |
+| COMET-1.6 | `.ics` с VEVENT/VALARM и UTC | есть+тест | `comet/ics.go:13`; `ics_test.go:14`; `TestCalendarICS_DatedComet` (`handler_unit_test.go:1509`) |
+| COMET-1.7 | «Ближайшие дела»: порядок и группы | есть+тест | `TestComets_GroupsOverdueUpcomingUndated`; `CockpitLeftPanel.comets.spec.ts` |
+| COMET-1.8 | Метафора 2D: urgency, хвост, settled/archive | есть+тест | `shared/utils/comet.ts`; `comet.test.ts:52,61`; мутации classic/light красные |
+| COMET-1.9 | Живой e2e напоминания и `.ics` | есть+тест/живое свидетельство | `frontend/tests/comet-1.spec.ts`; ревью №43 приняло живой прогон |
+| COMET-1.10 | Цепочки дел dependency | не сделано | явно вне 1.0 в постановке |
+| PROM-1.1 | Каталог обещаний P-01…P-11 | есть, проверяется конфигурацией | `docs/product/USER_PROMISES.md:13` |
+| PROM-1.2 | У каждого обещания живой `@promise` тест | есть+тест | `frontend/tests/promises.spec.ts:72`; `check-promises` 11/11 зелёный на текущем HEAD |
+| PROM-1.3 | Сторож видит отсутствие теста и skip/fixme | есть+тест | `scripts/testing/check-promises.mjs`; ревью №44 — фикстуры 4/4 |
+| PROM-1.4 | `@promise` идёт в CI на PR | есть, проверяется конфигурацией | ревью №44 подтвердило PR-job |
+| PROM-1.5 | RELEASE-TEST-1 ссылается на каталог | есть, проверяется конфигурацией | ревью №13/44 |
+| URL-A.1 | Золотой набор ≥15/19 названий и оглавлений | есть+тест | `TestGoldenURLHeading` (`page_extract_test.go:61`); 18/18 оцениваемых в ревью |
+| URL-A.2 | Контейнер, шум, outline→Markdown, бюджет 20k | есть+тест | `page_extract.go`; мутации suffix/noise/header/code fence/budget красные |
+| URL-A.3 | Превью отдаёт `title_candidates/outline/noise_dropped/title_source`; OpenAPI/frontend обновлены | есть+тест | `application/import/fetcher.go:27-31`; `openAPI.yaml:1323,1332`; живой POST preview в ревью |
+| URL-A.4 | `related_links` ≤20 и только http(s) | есть+тест | `maxRelatedLinks=20` (`page_extract.go:61`); `page_extract_test.go:240`; мутация красная |
+| URL-A.5 | Кириллица windows-1251/utf-8 без кракозябр через рабочий загрузчик | есть+тест | `TestImportFetcher_Extract_CharsetConversion` (`import_fetcher_test.go:121`) |
+| URL-A.6 | Adversarial phase и документация | есть, проверяется конфигурацией | раздел в постановке; `API_EN.md`, `MASS_IMPORT_TEST_PLAN.md`, `CHANGELOG.md` |
+| URL-A.7 | `metadata.import_truncated` пишется | есть+тест | `TestProcessImportTask_ExtractionMetadata` (`service_test.go:492`) |
+| URL-B.1 | `/rank_titles`, модельный выбор, калибровка λ/τ | не сделано | этап B зависит от MODEL-1 и не начат |
+| SMART-1.1 | Кнопка, listener, задача по ТЗ, статус, frontend | не сделано | реализация отклонена и revert `e1104af`; решение 115 — после Java-сервиса |
+| SMART-1.2 | Контракт строго по ТЗ §3 | не сделано | ревью: тест не ловил отход (`intra_chunk_cohesion/overlap`) |
+| SMART-1.3 | Отправка multipart из SvelteKit не даёт 403 | не сделано | блокер ревью — CSRF без `ORIGIN`; при возврате учесть |
+
+### Сводка, доказательства и список владельцу
+
+**Текущие прогоны аудита 2026-12-06.** Backend: `go test ./cmd/server ./internal/interfaces/api/notehandler ./internal/application/import ./internal/application/comet ./internal/application/quality ./internal/infrastructure/web ./internal/shared/textutil ./internal/interfaces/api/middleware ./internal/infrastructure/queue/... ./internal/domain/note` — зелёный. Frontend: 13 выбранных spec/test files — 145/145 зелёных. Сторожа: `check-promises` 11/11, `check-spec-audit-1-register` 260/260, `check-board-limits` зелёные. Это не полный регрессионный цикл, а воспроизводимая выборка для строк этапа B.
+
+**Мутационная выборка для ревьюера (десять `есть+тест`).** В разборах уже записаны красные мутации: `UI_TYPES` в import spec; возврат hardcoded списка; `TruncateToMaxBytes`; расклейка URL; большой body middleware; возврат `url` validator; цикл одной страницы notes; граф по списку; restore route; `FindSimilarNotesBatch` deleted filter. Рецензент может выбрать эти строки и перепроверить по названным тестам.
+
+**Открытые решения/риски этапа B:**
+
+1. **IMP-4.1/F-3:** массовый импорт не ставит `RefreshRecommendations`. Предложение владельцу: включить в 1.0 как маленький defect-fix.
+2. **BATCH-R.1:** import batch подтверждает существование чужого id сообщением `note with this id already exists`.
+3. **BATCH-R.2:** batch delete не имеет `max=50`.
+4. **IMP-1.3:** прямой API импорта принимает `technical` и anomaly-типы; осознанно после 1.0 (решение 96).
+5. **QUAL-TAIL:** правило обрезки ошибается в обе стороны; уже отдельной строкой NOTE-QUALITY-1-TAIL.
+6. **SMART-CREATE-1:** реализация не принята, откачена и отложена до Java (решение 115); блокеры 403/контракт §3 сохранить.
+7. **URL-B:** `/rank_titles` и калибровка не сделаны, зависят от MODEL-1.
+8. **NOTE-TYPES-1:** тип и стадия не разведены; осознанно после 1.0 (решение 100).
+9. **NOTE-HEALTH 1–2 и NOTE-QUALITY 1б:** осознанно отложены за зависимостями/после 1.0.
+
+Потерянных реализаций на этапе B не найдено: принятые области присутствуют в коде и названных тестах, а несделанные области имеют явное решение/бэклог. SMART-CREATE-1 — не потеря, а зафиксированный revert после отклонения.
 
 ## Этап C. NLP, связи, рекомендации
 
@@ -344,6 +489,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 
 | Файл | Статус разбора |
 |---|---|
+| AGMEM-1-agent-memory-in-db.md | не начат (добавлено после начала аудита) |
 | A-1-review-findings.md | не начат |
 | A-3-review-findings.md | не начат |
 | ARCHIVE-1-discussion-history.md | не начат |
@@ -371,11 +517,9 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | DOC-REORG-1-implementation-notes.md | не начат |
 | DOC-REORG-1-review-findings.md | не начат |
 | DOCS-LINKS-1-review-findings.md | не начат |
-| COMET-1-review-findings.md | не начат |
 | FACE-1-project-face-from-interview.md | не начат |
 | I18N-1-review-findings.md | не начат |
 | P11-3-review-findings.md | не начат |
-| PROMISES-1-review-findings.md | не начат |
 | FREEZE-3D-1-review-findings.md | не начат |
 | GORDON-1-gordon-documents-review.md | не начат |
 | GORDON-2-deployment-package-analysis.md | не начат |
@@ -428,20 +572,23 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 
 | Этап | файлов | есть+тест | без теста | иначе | потеряно | не сделано |
 |---|---|---|---|---|---|---|
-| A | 16 | 32 | 0 | 1 | 0 | 5 |
-| B | 31 | — | — | — | — | — |
-| C | 40 | — | — | — | — | — |
-| D | 60 | — | — | — | — | — |
-| E | 42 | — | — | — | — | — |
-| **Σ** | **189** | | | | | |
+| A | 23 | 32 | 0 | 1 | 0 | 5 |
+| B | 37 | 65 (+12 конф.) | 1 | 1 | 0 | 17 |
+| C | 46 | — | — | — | — | — |
+| D | 80 | — | — | — | — | — |
+| E | 76 | — | — | — | — | — |
+| **Σ** | **261 уникальный** | | | | | |
 
 Счётчики этапа A — по строкам таблиц выше; «не сделано» там — осознанные отсрочки решением
 владельца (SYNC-B/C, UX-1, UI-LOAD-1 3D) и один открытый дефект VIS-1 round2 (F-1).
 «Потерь» на этапе A не найдено — все принятые постановки стоят в коде на текущем HEAD.
 
 Не распределено: `README.md` (генерируемый индекс) и `SPEC-AUDIT-1-register.md` (сам реестр).
-Итого 189 файлов = все постановки и разборы каталога на 2026-09-28, включая постановку и разбор
-SPEC-AUDIT-1. Полнота проверяется повторяемо: `node scripts/testing/check-spec-audit-1-register.mjs .`
+Итого 261 уникальный файл = все постановки и разборы каталога на 2026-12-06 после добавления
+AGMEM-1; сумма строк этапов — 262, потому что `KG-WORK-121-review-findings.md` сознательно учитывается
+в двух классах. В колонке «есть+тест» этапа B в скобках отдельно показаны 12 вердиктов
+«есть, проверяется конфигурацией»: у сводки исторически нет своей колонки для них. Полнота проверяется
+повторяемо: `node scripts/testing/check-spec-audit-1-register.mjs .`
 
 ---
 

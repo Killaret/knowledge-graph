@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-06 — 246198c
-Прочитано: Devin — 2026-12-06 — 62e9a24
+Прочитано: Devin — 2026-12-06 — 26ecf78
 ```
 
 ---
@@ -21,7 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **в работе** — Devin: этап B (сбор и заметки), реестр пополняется | 2026-12-06 |
+| **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **на ревью** — DeepSeek: этап B разобран (37 файлов, 96 требований); проверить реестр и выборку мутаций; этапы C–E остаются | 2026-12-06 |
 | **DEFECT-FIX-1:** продуктовые дефекты перед 1.0 — уведомления (FB-01 смена пользователя, FB-02 ошибка mark-read, FB-04 toast-эффект, FB-10 dialog semantics) и воронка удаления (FB-11); prerequisite — изоляция тестов уведомлений (FB-03 ч.) | [`tasks/DEFECT-FIX-1-product-defects-before-1.0.md`](tasks/DEFECT-FIX-1-product-defects-before-1.0.md) | **на ревью** — DeepSeek: FB-01/02/04/10/11 исправлены тестами с красными мутациями, изоляция FB-03 в тестах уведомлений; 1712/1712 vitest, svelte-check 0/0 · строки реестра закрыты | 2026-12-06 |
 | **PERF-AUDIT-1:** работоспособность и производительность — все 5 пунктов закрыты: runtime `/health`, backend timeout/concurrency, passive canvas, замер graph loading 600/900 | [`tasks/PERF-AUDIT-1-operability-and-performance.md`](tasks/PERF-AUDIT-1-operability-and-performance.md) | **на ревью** — DeepSeek: проверить `2db3d05`; unit 1715/1715, svelte-check 0/0, guards зелёные | 2026-12-06 |
 
