@@ -153,6 +153,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | VIS-1.7 | Блокер round2 «anon search 401 в эталоне» | есть+тест (устранён PUB-1) | `/api/v1/notes/search` в `SkipGETPaths` (`middleware/jwt.go:66`); `Handler.Search` — `uuid.Nil` → поиск по публичным (`note_handler.go:1713`); тест `TestJWTAuthSkipGETPaths` (`middleware/jwt_test.go:329`); эталон надо переснять — старый содержит плашку ошибки |
 | FREEZE-3D-1-hide-3d-view.md | не начат |
 | GRAPH-LIGHT-1-light-graph-and-list.md | не начат |
+| GRAPH-LIGHT-1-TAIL-review-findings.md | не начат |
 | PERF-3D-1-3d-rendering-cost.md | не начат |
 
 Итог по файлу: разделение сделано и держится; открытый дефект один — F-1 (`stableRender` мёртв в трёх сценариях), эталоны после его починки переснять. Повторной сдачи этапа не было.
@@ -290,6 +291,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | BACKUP-3-review-findings.md | не начат |
 | BACKUP-4-backup-gaps.md | не начат |
 | BACKUP-5-PS1-ps1-ascii-encoding.md | не начат |
+| BACKUP-5-PS1-review-findings.md | не начат |
 | BACKUP-DIR-1-review-findings.md | не начат |
 | CI-1-circular-dependency.md | не начат |
 | CI-3-local-check-runner.md | не начат |
@@ -378,6 +380,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | KG-BOARD-1-review-findings.md | не начат |
 | BACKUP-4-review-findings.md | не начат |
 | MAIN-CI-1-red-full-suite.md | не начат |
+| MAIN-CI-1-review-findings.md | не начат |
 | CLOUD-CI-1-cloud-live-stack-ci.md | не начат |
 | OVERLAY-1-agent-skills-overlay.md | не начат |
 | OVERLAY-1-review-findings.md | не начат |

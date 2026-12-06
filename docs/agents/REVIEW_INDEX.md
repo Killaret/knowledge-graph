@@ -48,8 +48,12 @@
 | 46 | DEPENDABOT-4 | 2026-12-05 | DeepSeek | [`../tasks/DEPENDABOT-4-review-findings.md`](../tasks/DEPENDABOT-4-review-findings.md) |
 | 47 | REVIEW-NUM-1 | 2026-12-06 | DeepSeek | [`../tasks/REVIEW-NUM-1-review-findings.md`](../tasks/REVIEW-NUM-1-review-findings.md) |
 | 48 | GUARD-POLICY-1 | 2026-12-06 | DeepSeek | [`../tasks/GUARD-POLICY-1-review-findings.md`](../tasks/GUARD-POLICY-1-review-findings.md) |
+| 49 | MAIN-CI-1 | 2026-12-06 | DeepSeek | [`../tasks/MAIN-CI-1-review-findings.md`](../tasks/MAIN-CI-1-review-findings.md) |
+| 50 | DEPENDABOT-4 | 2026-12-06 | DeepSeek | [`../tasks/DEPENDABOT-4-review-findings.md`](../tasks/DEPENDABOT-4-review-findings.md) |
+| 51 | BACKUP-5-PS1 | 2026-12-06 | DeepSeek | [`../tasks/BACKUP-5-PS1-review-findings.md`](../tasks/BACKUP-5-PS1-review-findings.md) |
+| 52 | GRAPH-LIGHT-1-TAIL | 2026-12-06 | DeepSeek | [`../tasks/GRAPH-LIGHT-1-TAIL-review-findings.md`](../tasks/GRAPH-LIGHT-1-TAIL-review-findings.md) |
 
-Следующий свободный номер: **49**.
+Следующий свободный номер: **53**.
 
 ## Исторические исключения
 
