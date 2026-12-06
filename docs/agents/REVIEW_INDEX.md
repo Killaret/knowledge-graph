@@ -53,8 +53,9 @@
 | 51 | BACKUP-5-PS1 | 2026-12-06 | DeepSeek | [`../tasks/BACKUP-5-PS1-review-findings.md`](../tasks/BACKUP-5-PS1-review-findings.md) |
 | 52 | GRAPH-LIGHT-1-TAIL | 2026-12-06 | DeepSeek | [`../tasks/GRAPH-LIGHT-1-TAIL-review-findings.md`](../tasks/GRAPH-LIGHT-1-TAIL-review-findings.md) |
 | 53 | DOC-AUDIT-2 | 2026-12-06 | DeepSeek | [`../tasks/DOC-AUDIT-2-review-findings.md`](../tasks/DOC-AUDIT-2-review-findings.md) |
+| 54 | DOC-AUDIT-2 | 2026-12-06 | DeepSeek | [`../tasks/DOC-AUDIT-2-review-findings.md`](../tasks/DOC-AUDIT-2-review-findings.md) |
 
-Следующий свободный номер: **54**.
+Следующий свободный номер: **55**.
 
 ## Исторические исключения
 

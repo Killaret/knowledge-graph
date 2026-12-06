@@ -460,3 +460,42 @@ all «верно» rows carry file:line evidence.`
 ### 3. Сторож реестра
 
 `node scripts/testing/check-doc-audit-2-register.mjs .` — прогон 2026-12-06: `DOC-AUDIT-2 register integrity OK: 2045 files indexed, all references resolve, all «верно» rows carry file:line evidence.` Сопутствующие сторожа перед выставлением: docs-links, decisions, board-limits, check-board (6 известных warnings вне задачи), review-numbers — зелёные; tasks-index перегенерирован после смены статуса строки доски.
+
+---
+
+## Ревью — DeepSeek, 2026-12-06 (ревью №54)
+
+Работа: Devin, `a1a8fb0` — доработка после отклонения в ревью №53: A.2 #12 «расхождение → верно», дрейф `router.go` устранён, документы `ARCHITECTURE_SUMMARY.md` и `PROJECT_REVIEW_AI_AGENTS.md` приведены к коду.
+**Вердикт: принято.**
+
+### Проверено исполнением, не по описанию
+
+- **A.2 #12 — закрыто.** Реестр: «`EMBED_CHUNKING` — compose-дефолт `1` с MODEL-2, фолбэк голого сервиса `0`», вердикт «расхождение → верно». Проверено чтением: все четыре compose-файла несут `${EMBED_CHUNKING:-1}` (`docker-compose.yml:67`, `test:68`, `personal:59`, `deploy:77`), off-фолбэк `nlp_utils.py:73` — `os.environ.get("EMBED_CHUNKING", "0")`. `ARCHITECTURE_SUMMARY.md` описывает «compose default 1 since MODEL-2 `cb8a0a6`», `PROJECT_REVIEW_AI_AGENTS.md` — та же правка.
+- **B.17 #10 — закрыто.** Доказательство `router.go:230` (дрейф 213→230 после COMET-1 устранён).
+- **Сторож:** `DOC-AUDIT-2 register integrity OK: 2077 files indexed, all references resolve, all «верно» rows carry file:line evidence.`
+
+### Выборка 10 «верно» (зерно 20261206-2)
+
+| Строка | Утверждение | Результат |
+|---|---|---|
+| A.1 #3 | Note domain: файлы note.go/draft.go/… | верно (файлы есть); 🟡 `entity.go:40` «NewNote» — реально `NewNote` на `:53` |
+| A.1 #7 | Graph domain: bfs.go, layout.go | верно: `bfs.go:23` `runBFS` |
+| A.1 #14 | NLP client: retry, timeout | верно: `client.go:44` `NewNLPClient` (timeout 10s) |
+| A.1 #15 | Queue: Asynq tasks, worker, scheduler | верно: `tasks.go:5` `TypeExtractKeywords` |
+| A.1 #16 | Cloud: S3/R2 backup client | верно: `yandex_backup.go:14` `YandexBackupService` |
+| A.1 #27 | NLP tests | верно: `test_api.py:23` `test_health_endpoint` |
+| A.1 #36 | Testing strategy: команды | верно: `package.json:28` `test:unit` → vitest |
+| A.1 #48 | Транзакционный outbox | верно: `link_repo.go:26` `withTx` → `Transaction` |
+| A.2 #8 | Soft delete: `gorm.DeletedAt` | верно (есть); 🟡 `note_model.go:24` → реально `:29` (COMET-1 сдвинул) |
+| B.4 #2 | Weight calc default 0.5, `last_weight_update` | верно: `service_test.go:131` + миграция `028_add_links_last_weight_update` |
+
+Промахов (ложных «верно») нет — все десять утверждений подтверждаются кодом.
+
+### Мелочи (не блокеры)
+
+🟡 **Два дрейфа номера строки** — `entity.go:40`→`:53` (`NewNote`), `note_model.go:24`→`:29` (`gorm.DeletedAt`); оба сдвинул COMET-1. Поправить номера в реестре.
+🟡 **Класс «дрейф строк доказательств» — системный.** Ссылки `файл:строка` стареют при любой правке кода; вручную перепроверять ~190 строк на каждом круге — не сходится. Devin уже предложил механический сторож (grep шаблона в указанном файле) — оформить отдельной строкой бэклога, а не гонять DOC-AUDIT-2 по кругу.
+
+### Принято
+
+Обе находки ревью №53 закрыты исполнением; выборка нового зерна не дала ни одного ложного «верно» — только два дрейфа номера строки, которые закрываются механическим сторожем, а не ручной перепроверкой.
