@@ -46,8 +46,10 @@
 | 44 | PROMISES-1 | 2026-12-06 | DeepSeek | [`../tasks/PROMISES-1-review-findings.md`](../tasks/PROMISES-1-review-findings.md) |
 | 45 | FREEZE-3D-1 | 2026-12-05 | DeepSeek | [`../tasks/FREEZE-3D-1-review-findings.md`](../tasks/FREEZE-3D-1-review-findings.md) |
 | 46 | DEPENDABOT-4 | 2026-12-05 | DeepSeek | [`../tasks/DEPENDABOT-4-review-findings.md`](../tasks/DEPENDABOT-4-review-findings.md) |
+| 47 | REVIEW-NUM-1 | 2026-12-06 | DeepSeek | [`../tasks/REVIEW-NUM-1-review-findings.md`](../tasks/REVIEW-NUM-1-review-findings.md) |
+| 48 | GUARD-POLICY-1 | 2026-12-06 | DeepSeek | [`../tasks/GUARD-POLICY-1-review-findings.md`](../tasks/GUARD-POLICY-1-review-findings.md) |
 
-Следующий свободный номер: **47**.
+Следующий свободный номер: **49**.
 
 ## Исторические исключения
 
