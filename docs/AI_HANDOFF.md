@@ -22,7 +22,7 @@
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
 | **GO-TOOLCHAIN-1:** Go 1.25 → 1.26 в модулях, образах, CI и правилах; потом бампы `golang.org/x/*` (#146, #148, #149) коммитом в `ai-agents` | [`tasks/GO-TOOLCHAIN-1-go-1.26.md`](tasks/GO-TOOLCHAIN-1-go-1.26.md) | **в работе** — 1.0 · Devin, ПАУЗА — стенд у владельца: CI/нормы/бампы x/* сделаны, backend checks зелёные, линтер 1.26-compatible; осталось — зелёный полный CI, тест-стек регрессия, полный check-all; ревью — DeepSeek | 2026-12-06 |
-| **DOC-AUDIT-2:** документация против кода: утверждения сверить с кодом, «нет в коде» — владельцу | [`tasks/DOC-AUDIT-2-docs-vs-code.md`](tasks/DOC-AUDIT-2-docs-vs-code.md) | **отклонено** — Devin: A.2 #12 `EMBED_CHUNKING` off→on (MODEL-2 `cb8a0a6`), дрейф `router.go:213`→`:230` · [разбор](tasks/DOC-AUDIT-2-review-findings.md) | 2026-12-06 |
+| **DOC-AUDIT-2:** документация против кода: утверждения сверить с кодом, «нет в коде» — владельцу | [`tasks/DOC-AUDIT-2-docs-vs-code.md`](tasks/DOC-AUDIT-2-docs-vs-code.md) | **на ревью** — DeepSeek: доработка по ревью №53 — A.2 #12 «расхождение → верно» (дефолт on с MODEL-2, документы исправлены), дрейф router.go устранён · [разбор](tasks/DOC-AUDIT-2-review-findings.md) | 2026-12-06 |
 
 ## На DeepSeek
 

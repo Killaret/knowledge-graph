@@ -128,7 +128,7 @@
 | 9 | Draft sync: Mongo autosave, TTL-индекс 7 дней | :211-226 | верно | `backend/internal/infrastructure/mongo/draft_repo.go:34` (TTL 604800) | нет |
 | 10 | Performance characteristics (целевые значения + механизмы) | :227-236 | верно (реализация; латентность не замерялась) | `backend/internal/infrastructure/mongo/draft_repo.go:23`, `backend/internal/auth/jwt.go:109`, `backend/internal/infrastructure/queue/worker.go:30` | нет |
 | 11 | Gamma links: maxOutDegree=2, GAMMA_LINK_MIN_SCORE=0.6, three states LINKS-2, suppressions, closure 033 | :237-255 | верно | `backend/internal/application/recommendation/gamma_link_generator.go:37` (`maxOutDegree`), `backend/migrations/033_*.up.sql`, `link_suppressions` | нет |
-| 12 | CHUNK-1 pipeline: chunking.py, EMBED_CHUNKING=off default | :256-275 | верно | `nlp-service/app/core/chunking.py`, `docker-compose.yml:65` (`EMBED_CHUNKING` default 0) | нет |
+| 12 | CHUNK-1 pipeline: chunking.py, `EMBED_CHUNKING` — compose-дефолт `1` с MODEL-2, фолбэк голого сервиса `0` | :248-273 | расхождение → верно | `nlp-service/app/core/chunking.py`, `docker-compose.yml:67` (`${EMBED_CHUNKING:-1}`, то же в test/personal/deploy), `.env.example:222`, off-фолбэк `nlp-service/app/nlp_utils.py:73`; смена дефолта — MODEL-2 `cb8a0a6` | документ исправлен — этот коммит |
 | 13 | NOTE-QUALITY-1/NLP-4 секции | :276-330 | верно | `backend/cmd/quality-recompute/main.go:101`, keyword pipeline `nlp-service/app/main.py:66` | нет |
 | 14 | Разделы событий/воркеров/бекапов | :330-379 | верно | `backend/internal/infrastructure/queue/tasks.go:5` (типы задач Asynq), `scripts/devops/backup-personal.ps1:3-4,54` (retention 7/90 дней) | уточнено — `47797c9` |
 
@@ -454,7 +454,7 @@
 | 7 | URL-HEADING-1 stage A: title candidates, outline, `IMPORT_CONTENT_MAX_RUNES` 20000, `noise_dropped`, `related_links` ≤20, golden suite 19 | :23-30 | верно | `backend/internal/application/import/service.go:35` (IMPORT_CONTENT_MAX_RUNES budget) | нет |
 | 8 | LINKS-2: three states, confirm→`source_type='user'`+`metadata.gamma`, reject→`link_suppressions`, regenerate --dry-run | :31-37 | верно | `backend/internal/interfaces/api/linkhandler/link_handler.go:198` (gamma→user promotion), `:416-418` (reject→`link_suppressions`), `backend/migrations/034_create_link_suppressions.up.sql:4` | нет |
 | 9 | SYNC-1 stage A: delta от снапшота, resync/NotFound, added_links, write-path guard | :41-46 | верно | `scripts/testing/check-graph-write-paths.mjs:1`, `services/graph-service/internal/api/http_server.go:340,367` (delta-handler, resync) | нет |
-| 10 | BREAKING rename public endpoint → `/api/v1/graph/public` | :50 | верно | `backend/cmd/server/router.go:213` (`v1.GET("/graph/public", …)`) | нет |
+| 10 | BREAKING rename public endpoint → `/api/v1/graph/public` | :50 | верно | `backend/cmd/server/router.go:230` (`v1.GET("/graph/public", …)`) | дрейф строки 213→230 после COMET-1 — этот коммит |
 | 11 | Honest regression exit codes | :51-53 | верно | `scripts/testing/test-a3-exit-codes.ps1:14-24` (Register-Phase с ExitCode), `scripts/testing/run-full-test-cycle.ps1:38` (фазы несут код выхода) | нет |
 | 12 | Auto-commit removed from regression | :54 | верно (файл есть; утверждение об отсутствии) | `scripts/testing/run-full-test-cycle.ps1` — `git`-вызовов в файле нет | нет |
 | 13 | 3D readiness после первого кадра | :55-56 | верно | `frontend/src/features/graph-3d/lib/engine.ts:49` (`isReady`), `data-test-stable` | нет |

@@ -437,3 +437,26 @@ all «верно» rows carry file:line evidence.`
 
 - A.9 #2 и A-31 вынесены в «нет в коде» корректно, с историей и строками владельца (A-30, A-31).
 - Класс «ключ читается, но не действует» перепроверен по месту исполнения (TTL, full_limit, delay/concurrency, model_name, fog, cleanup flags) — доказательства показывают использование, а не только загрузку.
+
+---
+
+## Доработка 2026-12-06 (после отклонения в ревью №53)
+
+Обе находки ревью закрыты; правки документов и строк реестра идут одним коммитом, как требует метод аудита.
+
+### 1. A.2 #12 — `EMBED_CHUNKING`: «расхождение → верно»
+
+- **Документы исправлены.** `ARCHITECTURE_SUMMARY.md` (секция CHUNK-1, :248-273): дефолт флага теперь описан как compose-дефолт `1` с MODEL-2 (`cb8a0a6`), фолбэк голого сервиса `0` в `nlp_utils.py`; абзац «Conditional completeness» («the flag stays off until MODEL-2 activates it») заменён на «Status»: конвейер включён по умолчанию с 2026-09-30, модель осталась `paraphrase-multilingual-MiniLM-L12-v2` (решение 88, вариант D). `PROJECT_REVIEW_AI_AGENTS.md` (раздел NLP) — та же правка: «по умолчанию `0`, включается в MODEL-2» → «по умолчанию `1` во всех compose и `.env.example` с MODEL-2 `cb8a0a6`».
+- **Строка реестра A.2 #12** обновлена: вердикт «расхождение → верно», доказательства — `docker-compose.yml:67` (`${EMBED_CHUNKING:-1}`, то же в test/personal/deploy), `.env.example:222`, off-фолбэк `nlp-service/app/nlp_utils.py:73`.
+- **Проверено исполнением (grep по коду):** все четыре compose-файла несут `${EMBED_CHUNKING:-1}` — `docker-compose.yml:67`, `docker-compose.test.yml:68`, `docker-compose.personal.yml:59`, `docker-compose.deploy.yml:77`; `nlp_utils.py:73` — `os.environ.get("EMBED_CHUNKING", "0")`; `.env.example:222` — `EMBED_CHUNKING=1`, `:228` — `NLP_PIPELINE_ENABLED=true`.
+- **Остальные живые документы перепроверены** полным grep по `EMBED_CHUNKING` в `docs/`: `CONFIGURATION_EN.md:643` и `CONFIGURATION_RU.md:665` уже писали правильно («On by default since MODEL-2», дефолт `1`); `ARCHITECTURE_EN.md:503` описывает только поведение при `on`, без дефолта. Исторические документы — постановка `CHUNK-1-structure-aware-chunker.md`, её review-findings, журнал `AI_LOG.md`, архив доски — не тронуты сознательно: они фиксируют замысел и состояние на дату написания, переписывать их задним числом — тот же молчаливый дрейф, только вежливый.
+- Мутация для будущих ревью: если вернуть в реестр «default 0», строка перестанет совпадать с compose-файлами — расхождение видно прямым чтением `docker-compose.yml:67`.
+
+### 2. B.17 #10 — дрейф строки `router.go`
+
+- Доказательство обновлено: `backend/cmd/server/router.go:230` (`v1.GET("/graph/public", cacheControlMiddleware(300), graphHandler.GetPublicGraph)`) — дрейф 213→230 после COMET-1. Проверено прямым чтением файла.
+- Класс «дрейф строк доказательств» — известная ловушка реестра: ссылки `file:line` стареют при любых правках кода. Для следующих выборок — кандидат в механическую проверку сторожа (grep строки-шаблона в указанном файле), но это расширение сторожа за пределами этой доработки.
+
+### 3. Сторож реестра
+
+`node scripts/testing/check-doc-audit-2-register.mjs .` — прогон 2026-12-06: `DOC-AUDIT-2 register integrity OK: 2045 files indexed, all references resolve, all «верно» rows carry file:line evidence.` Сопутствующие сторожа перед выставлением: docs-links, decisions, board-limits, check-board (6 известных warnings вне задачи), review-numbers — зелёные; tasks-index перегенерирован после смены статуса строки доски.

@@ -253,7 +253,10 @@ stateDiagram-v2
   (`;:,`), with a hard `max_tokens` invariant and `forced_split` marking.
   Each chunk carries `idx`, `text`, `heading_path`, `char_span` (exact source
   offsets), `token_count`, `kind`. `aggregate(vectors)` = mean + L2 normalize.
-- Feature flag `EMBED_CHUNKING` (env, default `0`, wired in all compose files):
+- Feature flag `EMBED_CHUNKING` (env, compose default `1` since MODEL-2
+  `cb8a0a6`, wired in all compose files; the bare-service env fallback in
+  `nlp_utils.py` stays `0` — it applies only when no compose file sets the
+  variable):
   - `off` — `/embed` and the keyword `_doc_vector` behave exactly as before;
     the worker sends `content`/`title` as separate fields and the service
     recombines them into the legacy `title + " " + content` string.
@@ -262,8 +265,10 @@ stateDiagram-v2
     title is injected into every chunk's model input; heading-link stubs
     (`## [title](url)`) produce zero chunks and embed the title only.
     `_doc_vector` uses the same structural chunker under the flag.
-- **Conditional completeness:** the flag stays off until MODEL-2 activates it
-  together with the new model and normalized vectors (one recompute), and
+- **Status:** MODEL-2 (`cb8a0a6`, 2026-09-30) activated the pipeline by
+  default — `EMBED_CHUNKING=1` and `NLP_PIPELINE_ENABLED=true` in all compose
+  files and `.env.example`; the model itself stayed
+  `paraphrase-multilingual-MiniLM-L12-v2` (owner decision 88, variant D), and
   corpus measurements must be re-run after NOTE-QUALITY-1 changes the input
   corpus — see `docs/tasks/CHUNK-1-structure-aware-chunker.md`.
 
