@@ -10,6 +10,7 @@
 
 | Дата | Агент | Задача | Статус | Коммит |
 |---|---|---|---|---|
+| 2026-12-06 | Devin | DEFECT-FIX-1 — продуктовые дефекты перед 1.0: FB-01/02/04/10 уведомления, FB-11 воронка; постановка по решению владельца после первого триажа DEFECT-BACKLOG-1 | в работе | [`tasks/DEFECT-FIX-1-product-defects-before-1.0.md`](tasks/DEFECT-FIX-1-product-defects-before-1.0.md) |
 | 2026-12-06 | DeepSeek | MAIN-CI-1 — принято (ревью №49). ghost-form overflow (`e821b34`), mass-import IsNew (`6a8df23`), UX-3 CSRF bodyless DELETE (`fd76c0d`) исправлены и закрыты тестами с краснеющей мутацией; тест-контракты skip-auth/3D к норме; Dockerfile Go 1.26. E2E 19/19 не перегонялся — стенд у владельца. 🟢 юнит ghost-form не покрывает геометрию зажима | принято | [`tasks/MAIN-CI-1-review-findings.md`](tasks/MAIN-CI-1-review-findings.md) |
 | 2026-12-06 | DeepSeek | DEPENDABOT-4 — принято (ревью №50). nltk 3.10.4, otel 1.47.0, корневой package-lock 0 уязвимостей (`7dab7dc`); sentence-transformers отсрочен обоснованно (HF_HUB_OFFLINE=1, локальная модель, узкий контур nltk). 🟡 в постановке хеш корневого lockfile `1a92a33` — реальный `7dab7dc` | принято | [`tasks/DEPENDABOT-4-review-findings.md`](tasks/DEPENDABOT-4-review-findings.md) |
 | 2026-12-06 | DeepSeek | BACKUP-5-PS1 — принято (ревью №51). Четыре em-dash в `backup-personal-volumes-raw.ps1` → ASCII без BOM; сторож `check-ps1-ascii` зелёный, мутация красная (`byte 226, BOM=False`), дерево чистое | принято | [`tasks/BACKUP-5-PS1-review-findings.md`](tasks/BACKUP-5-PS1-review-findings.md) |
