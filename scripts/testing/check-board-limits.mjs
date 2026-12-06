@@ -17,7 +17,9 @@
 //   2. `в работе` + `отклонено` per agent section <= 3; since KG-BOARD-1 the
 //      same statuses are an error in "Бэклог" and "На человеке" - the row
 //      belongs in the holder's section (decision 112, spec п. 5).
-//   3. `на ревью` across the whole board <= 5.
+//   3. `на ревью` across the whole board <= 5. Exact one-off owner exceptions
+//      may be listed in board-review-exceptions.txt with a decision number;
+//      they do not change the standing limit.
 //   4. `бэклог` and `решает владелец` statuses are forbidden inside agent
 //      sections - they belong in "Бэклог" / "На человеке".
 //   5. A backlog row is at most 500 bytes.
@@ -33,7 +35,7 @@
 // Terminal-row retention is not duplicated here; check-decisions.mjs owns it.
 // The archive itself is a directory - docs/archive/board/ - not a section.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { execFileSync } from "node:child_process";
 import {
@@ -42,6 +44,7 @@ import {
     specFileOf,
     updatedOf,
     parseReadMarkers,
+    rowId,
     STATUS_WORDS,
     AGENT_SECTIONS,
     OWNER_SECTION,
@@ -52,10 +55,13 @@ import {
 const args = process.argv.slice(2);
 let repoRoot = ".";
 let boardPath = null;
+let reviewExceptionsPath = null;
 let today = null;
 for (const arg of args) {
     if (arg.startsWith("--board=")) {
         boardPath = resolve(arg.slice("--board=".length));
+    } else if (arg.startsWith("--review-exceptions=")) {
+        reviewExceptionsPath = resolve(arg.slice("--review-exceptions=".length));
     } else if (arg.startsWith("--today=")) {
         today = arg.slice("--today=".length);
     } else {
@@ -64,6 +70,21 @@ for (const arg of args) {
 }
 repoRoot = resolve(repoRoot);
 if (!boardPath) boardPath = join(repoRoot, "docs", "AI_HANDOFF.md");
+if (!reviewExceptionsPath) {
+    reviewExceptionsPath = join(repoRoot, "scripts", "testing", "board-review-exceptions.txt");
+}
+
+function loadReviewExceptions() {
+    if (!existsSync(reviewExceptionsPath)) return new Map();
+    const exceptions = new Map();
+    for (const raw of readFileSync(reviewExceptionsPath, "utf8").split(/\r?\n/)) {
+        const line = raw.trim();
+        if (!line || line.startsWith("#")) continue;
+        const [task, decision, ...note] = line.split("|").map((part) => part.trim());
+        if (task) exceptions.set(task, { decision, note: note.join("|") });
+    }
+    return exceptions;
+}
 
 const BACKLOG_ONLY_STATUSES = ["бэклог", "решает владелец"];
 
@@ -153,11 +174,14 @@ for (const [section, rows] of Object.entries(sections)) {
         if (statusWord(row) === "на ревью") reviewRows.push({ section, row });
     }
 }
-if (reviewRows.length > MAX_ON_REVIEW_TOTAL) {
+const reviewExceptions = loadReviewExceptions();
+const exceptedReviewRows = reviewRows.filter((r) => reviewExceptions.has(rowId(r.row)));
+const countedReviewRows = reviewRows.filter((r) => !reviewExceptions.has(rowId(r.row)));
+if (countedReviewRows.length > MAX_ON_REVIEW_TOTAL) {
     errors.push(
-        `${reviewRows.length} rows in "на ревью" across the board, ` +
+        `${countedReviewRows.length} rows in "на ревью" across the board, ` +
             `limit is ${MAX_ON_REVIEW_TOTAL}: ` +
-            reviewRows.map((r) => `${r.section} ${shortRow(r.row)}`).join("; "),
+            countedReviewRows.map((r) => `${r.section} ${shortRow(r.row)}`).join("; "),
     );
 }
 
@@ -328,6 +352,7 @@ const devinActive = (sections["На Devin"] ?? []).filter((r) =>
 const backlogCount = (sections[BACKLOG_SECTION] ?? []).length;
 console.log(
     `Board limits OK: Devin ${devinActive}/${MAX_ACTIVE_PER_AGENT} в работе, ` +
-        `на ревью ${reviewRows.length}/${MAX_ON_REVIEW_TOTAL}, ` +
+        `на ревью ${countedReviewRows.length}/${MAX_ON_REVIEW_TOTAL}` +
+        `${exceptedReviewRows.length ? ` (+${exceptedReviewRows.length} owner exception${exceptedReviewRows.length === 1 ? "" : "s"})` : ""}, ` +
         `бэклог ${backlogCount} строк.`,
 );

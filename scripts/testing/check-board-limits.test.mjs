@@ -32,6 +32,13 @@ const cases = [
         stderrIncludes: ["6 rows in \"на ревью\"", "limit is 5"],
     },
     {
+        name: "sixth row under review passes only as exact owner exception",
+        fixture: "r2-owner-review-exception.md",
+        expectExit: 0,
+        stdoutIncludes: "(+1 owner exception)",
+        extraArgs: [`--review-exceptions=${join(fixtures, "review-exceptions.txt")}`],
+    },
+    {
         name: "status outside the dictionary",
         fixture: "m3-bad-status-word.md",
         expectExit: 1,

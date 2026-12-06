@@ -1,0 +1,4 @@
+# Exact owner-approved exceptions to the board-wide review queue limit.
+# Format: TASK-ID|decision-number|reason. The standing limit remains 5.
+GRAPH-LIGHT-1-TAIL|129|owner-approved sixth review slot, recorded retroactively
+DOC-AUDIT-2|127|one-time overflow while the review queue is full
