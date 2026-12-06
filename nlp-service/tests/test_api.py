@@ -3,7 +3,9 @@ import sys
 import os
 import re
 import asyncio
+import time
 import numpy as np
+import httpx
 from fastapi.testclient import TestClient
 from unittest.mock import patch, MagicMock
 
@@ -28,6 +30,38 @@ class TestHealthEndpoint:
         assert data["status"] == "healthy"
         assert data["model_loaded"] is True
         assert "version" in data
+
+    def test_health_stays_responsive_while_keywords_are_computed(self):
+        """CPU-bound endpoints run off the event loop, so probes are not starved."""
+
+        async def scenario():
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://testserver"
+            ) as async_client:
+                def slow_extract(*_args):
+                    time.sleep(0.35)
+                    return []
+
+                with (
+                    patch("app.main.extract_keywords", side_effect=slow_extract),
+                    patch("app.main.is_model_loaded", return_value=True),
+                ):
+                    started = time.perf_counter()
+                    extract_task = asyncio.create_task(
+                        async_client.post("/extract_keywords", json={"text": "x"})
+                    )
+                    health_response = await asyncio.create_task(
+                        async_client.get("/health")
+                    )
+                    health_elapsed = time.perf_counter() - started
+
+                    assert health_response.status_code == 200
+                    assert health_elapsed < 0.25
+                    extract_response = await extract_task
+                    assert extract_response.status_code == 200
+
+        asyncio.run(scenario())
 
 
 class TestKeywordsEndpoint:
