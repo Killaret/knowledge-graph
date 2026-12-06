@@ -279,11 +279,138 @@ class AgentMemoryTest(unittest.TestCase):
         with gzip.open(out, "rb") as handle:
             self.assertEqual(handle.read(16), b"SQLite format 3\x00")
 
+    def create_deepseek_source(self, path: Path):
+        src = sqlite3.connect(path)
+        src.executescript(
+            """
+            CREATE TABLE t_sessions(
+              f_id INTEGER PRIMARY KEY AUTOINCREMENT, f_session_id TEXT NOT NULL UNIQUE,
+              f_head_event_id TEXT NOT NULL DEFAULT '', f_head_sequence INTEGER NOT NULL DEFAULT -1,
+              f_version INTEGER NOT NULL, f_created_at INTEGER NOT NULL, f_cwd TEXT,
+              f_parent_session TEXT, f_seed_length INTEGER, f_origin TEXT,
+              f_delegation_depth INTEGER, f_agent_preset TEXT, f_incarnation TEXT NOT NULL,
+              f_revision INTEGER NOT NULL, f_archived_at INTEGER, f_pinned_seq INTEGER,
+              f_last_event_at INTEGER, f_title TEXT, f_title_seq INTEGER
+            );
+            CREATE TABLE t_events(
+              f_id INTEGER PRIMARY KEY AUTOINCREMENT, f_event_id TEXT NOT NULL UNIQUE,
+              f_parent_id TEXT NOT NULL DEFAULT '', f_type TEXT NOT NULL DEFAULT '',
+              f_kind TEXT NOT NULL DEFAULT '', f_role TEXT NOT NULL DEFAULT '',
+              f_name TEXT NOT NULL DEFAULT '', f_action_id TEXT NOT NULL DEFAULT '',
+              f_encoding TEXT NOT NULL DEFAULT '', f_data TEXT NOT NULL,
+              f_created_at INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE t_session_events(
+              f_id INTEGER PRIMARY KEY AUTOINCREMENT, f_session_id TEXT NOT NULL,
+              f_event_id TEXT NOT NULL, f_sequence INTEGER NOT NULL, f_surface_op TEXT
+            );
+            """
+        )
+        src.execute(
+            "INSERT INTO t_sessions(f_session_id,f_version,f_created_at,f_cwd,f_origin,f_delegation_depth,f_agent_preset,f_incarnation,f_revision,f_last_event_at,f_title) "
+            "VALUES('ds1',4,100000,'D:\\knowledge-graph','user',0,'default','inc',1,200000,'DeepSeek session')"
+        )
+        return src
+
+    def add_deepseek_event(self, src, event_id, parent, seq, typ, data, kind="", role="", name="", ts=100000):
+        envelope = {"type": typ, "seq": seq, "time": ts, "data": data}
+        src.execute(
+            "INSERT INTO t_events(f_event_id,f_parent_id,f_type,f_kind,f_role,f_name,f_encoding,f_data,f_created_at) VALUES(?,?,?,?,?,?,'json',?,?)",
+            (event_id, parent or "", typ, kind, role, name, json.dumps(envelope, ensure_ascii=False), ts),
+        )
+        src.execute(
+            "INSERT INTO t_session_events(f_session_id,f_event_id,f_sequence) VALUES('ds1',?,?)",
+            (event_id, seq),
+        )
+
+    def test_deepseek_ingest_normalizes_messages_tools_compaction_and_fts(self):
+        src_path = self.root / "deepseek.sqlite"
+        src = self.create_deepseek_source(src_path)
+        self.add_deepseek_event(src, "u1", "", 0, "user/message", {"role": "user", "content": [{"type": "text", "text": "deepseek memory needle"}], "source": {"kind": "user"}}, kind="message", role="user")
+        self.add_deepseek_event(src, "a1", "u1", 1, "assistant/message", {
+            "turn": 1, "step": 1,
+            "message": {"role": "assistant", "id": "m-a1", "source": {"kind": "model", "provider": "deepseek"}, "content": [
+                {"type": "reasoning", "text": "private reasoning"},
+                {"type": "text", "text": "visible answer"},
+                {"type": "tool-call", "id": "call1", "name": "read", "arguments": "{\"path\":\"x\"}"},
+            ]},
+            "usage": {"inputTokens": 10, "outputTokens": 2}, "stream": [{"chunk": 1}],
+        }, kind="thinking", role="assistant")
+        self.add_deepseek_event(src, "t1", "a1", 2, "tool/result", {"message": {"role": "tool", "toolCallId": "call1", "content": [{"type": "text", "text": "tool output needle"}]}}, kind="tool", role="tool")
+        self.add_deepseek_event(src, "c1", "t1", 3, "compaction/summary", {"summary": [{"type": "text", "text": "compressed memory"}], "shadowedRange": {"start": 0, "end": 2}})
+        self.add_deepseek_event(src, "x1", "c1", 4, "step/start", {"turn": 1}, kind="turn")
+        src.commit()
+        src.close()
+
+        stats = am.ingest_deepseek(self.conn, src_path)
+        self.assertEqual((stats["sessions"], stats["messages"], stats["inserted"]), (1, 4, 4))
+        self.assertEqual(stats["skipped"], 1)
+        self.assertEqual(self.conn.execute("SELECT count(*) FROM messages_fts").fetchone()[0], 4)
+        assistant = self.conn.execute("SELECT role, content, metadata, parent_external_id FROM messages WHERE external_id='a1'").fetchone()
+        self.assertEqual(assistant[0], "assistant")
+        self.assertIn("visible answer", assistant[1])
+        self.assertIn("[tool_call:read]", assistant[1])
+        self.assertNotIn("private reasoning", assistant[1])
+        meta = json.loads(assistant[2])
+        self.assertEqual(meta["reasoning"], ["private reasoning"])
+        self.assertEqual(meta["tool_calls"][0]["name"], "read")
+        self.assertEqual(meta["stream_chunks"], 1)
+        self.assertEqual(assistant[3], "u1")
+        self.assertEqual(self.conn.execute("SELECT role FROM messages WHERE external_id='c1'").fetchone()[0], "system")
+        self.assertEqual(len(am.search_messages(self.conn, "deepseek needle")), 1)
+        self.assertEqual(len(am.search_messages(self.conn, "tool needle")), 1)
+
+    def test_deepseek_incremental_cursor_counts_only_new_message_events(self):
+        src_path = self.root / "deepseek.sqlite"
+        src = self.create_deepseek_source(src_path)
+        self.add_deepseek_event(src, "u1", "", 0, "user/message", {"role": "user", "content": [{"type": "text", "text": "one"}]})
+        src.commit()
+        first = am.ingest_deepseek(self.conn, src_path)
+        self.assertEqual(first["messages"], 1)
+        self.add_deepseek_event(src, "x1", "u1", 1, "step/start", {"turn": 1}, ts=100001)
+        self.add_deepseek_event(src, "u2", "x1", 2, "user/message", {"role": "user", "content": [{"type": "text", "text": "two"}]}, ts=100002)
+        src.commit()
+        src.close()
+        second = am.ingest_deepseek(self.conn, src_path)
+        self.assertEqual((second["messages"], second["skipped"], second["inserted"]), (1, 1, 1))
+        self.assertEqual(self.conn.execute("SELECT count(*) FROM messages").fetchone()[0], 2)
+        third = am.ingest_deepseek(self.conn, src_path)
+        self.assertEqual((third["messages"], third["skipped"]), (0, 0))
+
+    def test_deepseek_max_messages_cap_does_not_skip_the_first_unread_event(self):
+        src_path = self.root / "deepseek.sqlite"
+        src = self.create_deepseek_source(src_path)
+        self.add_deepseek_event(src, "u1", "", 0, "user/message", {"role": "user", "content": [{"type": "text", "text": "one"}]})
+        self.add_deepseek_event(src, "u2", "u1", 1, "user/message", {"role": "user", "content": [{"type": "text", "text": "two"}]}, ts=100001)
+        src.commit()
+        src.close()
+        first = am.ingest_deepseek(self.conn, src_path, max_messages=1)
+        self.assertEqual(first["messages"], 1)
+        second = am.ingest_deepseek(self.conn, src_path)
+        self.assertEqual(second["messages"], 1, "the event at the cap boundary must be read on the next run")
+        self.assertEqual(second["inserted"], 1)
+        self.assertEqual(self.conn.execute("SELECT count(*) FROM messages").fetchone()[0], 2)
+
+    def test_deepseek_malformed_json_is_archived_not_dropped(self):
+        src_path = self.root / "deepseek.sqlite"
+        src = self.create_deepseek_source(src_path)
+        src.execute("INSERT INTO t_events(f_event_id,f_parent_id,f_type,f_kind,f_role,f_name,f_encoding,f_data,f_created_at) VALUES('bad','', 'user/message','message','user','','json','not-json',100000)")
+        src.execute("INSERT INTO t_session_events(f_session_id,f_event_id,f_sequence) VALUES('ds1','bad',0)")
+        src.commit()
+        src.close()
+        stats = am.ingest_deepseek(self.conn, src_path)
+        self.assertEqual(stats["inserted"], 1)
+        row = self.conn.execute("SELECT role, content, metadata FROM messages WHERE external_id='bad'").fetchone()
+        self.assertEqual((row[0], row[1]), ("unknown", "not-json"))
+        self.assertTrue(json.loads(row[2])["parse_error"])
+
     def test_missing_inputs_are_reported(self):
         with self.assertRaises(FileNotFoundError):
             am.ingest_devin(self.conn, self.root / "absent.db")
         with self.assertRaises(FileNotFoundError):
             am.ingest_claude(self.conn, self.root / "absent.tar.gz")
+        with self.assertRaises(FileNotFoundError):
+            am.ingest_deepseek(self.conn, self.root / "absent.sqlite")
 
     def test_cli_search_show_recent_stats(self):
         script = HERE / "agent_memory.py"

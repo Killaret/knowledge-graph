@@ -9,7 +9,7 @@ Do not edit it manually; run the generator after changing the task directory.
 | A-1 | Setup авторизации для визуального эталона. Замечания ревью | [A-1-auth-setup-review-findings.md](A-1-auth-setup-review-findings.md) | — | 2026-09-07 |
 | A-1 | A-1. Замечания верификации на живом стенде | [A-1-review-findings.md](A-1-review-findings.md) | — | 2026-09-22 |
 | A-3 | A-3. Замечания ревью | [A-3-review-findings.md](A-3-review-findings.md) | — | 2026-09-11 |
-| AGMEM-1 | AGMEM-1. Память агентов — перенос в БД | [AGMEM-1-agent-memory-in-db.md](AGMEM-1-agent-memory-in-db.md) | **на ревью** — DeepSeek: v1 SQLite+FTS5 реализован; адаптеры Devin/Claude, CLI search/show/recent, backup; 12/12 тестов, мутации красные, живой архив Claude 21 сессия/29 521 сообщение | 2026-12-06 |
+| AGMEM-1 | AGMEM-1. Память агентов — перенос в БД | [AGMEM-1-agent-memory-in-db.md](AGMEM-1-agent-memory-in-db.md) | **на ревью** — DeepSeek: v1 SQLite+FTS5 расширен по указанию владельца адаптером Harness; Devin/Claude/DeepSeek, CLI search/show/recent, backup; 16/16 тестов, мутации красные, живые архивы Claude 21/29 521 и DeepSeek 90/4 633 | 2026-12-06 |
 | API-1 | API-1. Спецификация API: правдивость по договору и передача второму разработчику | [API-1-openapi-contract-and-handover.md](API-1-openapi-contract-and-handover.md) | — | 2026-09-22 |
 | API-1 | Ревью API-1 (Claude Code, 2026-09-13) | [API-1-review-findings.md](API-1-review-findings.md) | — | 2026-09-22 |
 | ARCHIVE-1 | ARCHIVE-1: Сохранять постановки и обсуждения как историю проекта | [ARCHIVE-1-discussion-history.md](ARCHIVE-1-discussion-history.md) | **принято** — покрыто решениями 61 и 68: архив доски по месяцам, постановки в `docs/tasks/` (решение 100) | 2026-09-29 |

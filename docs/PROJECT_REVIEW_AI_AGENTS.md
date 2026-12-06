@@ -1530,12 +1530,13 @@ interfaces/api/  → Gin handlers, middleware, DTOs
 
 - Добавлена host-local система хранения транскриптов агентов: `scripts/agmem/agent_memory.py`,
   схема `agents/sessions/messages/messages_fts/ingestion_cursors`, CLI ingest/search/show/recent/stats/backup.
-- Источники v1: read-only инкремент Devin `sessions.db` и Claude Code JSONL/tar архив; DeepSeek/ChatGPT ждут экспортов.
+- Источники v1: read-only инкремент Devin `sessions.db`, Claude Code JSONL/tar архив и DeepSeek Harness `sessions.sqlite`; ChatGPT ждёт экспорт.
 - Основная БД — `~/.knowledge-graph/agent-memory.db` (`KG_AGMEM_DB`), вне синхронизируемой папки;
   `backup-personal` на хосте создаёт консистентные `*.agmem.sqlite.gz` через SQLite backup API.
-- Покрытие: 12 синтетических тестов, фаза `agmem-tests` в core checks; adversarial-мутации курсора,
-  FTS-экранирования, partial JSONL и FTS update красные. Живой read-only smoke на 5 сообщениях текущей
-  Devin-сессии успешен без полной загрузки приватного корпуса.
+- Покрытие: 16 синтетических тестов, фаза `agmem-tests` в core checks; adversarial-мутации курсора,
+  FTS-экранирования, partial JSONL, FTS update и DeepSeek reasoning красные. Живой read-only smoke на 5
+  сообщениях текущей Devin-сессии успешен; реальные архивы во временных БД: Claude 21/29 521,
+  DeepSeek 90/4 633 message-like событий.
 - Ограничение: первичный корпус Devin много-гигабайтный, полный ingest/backup требует места на C:;
   v1 архивная и не удаляет сообщения вслед за источником. Документ — `docs/agents/AGENT_MEMORY.md`.
 

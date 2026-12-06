@@ -106,6 +106,12 @@ def default_claude_source() -> Path:
     return resolve_home_path(CLAUDE_ARCHIVE_TAIL)
 
 
+def default_deepseek_source() -> Path:
+    if os.environ.get("KG_DEEPSEEK_SESSIONS_DB"):
+        return resolve_home_path(os.environ["KG_DEEPSEEK_SESSIONS_DB"])
+    return Path.home() / ".dsh" / "sessions" / "sessions.sqlite"
+
+
 # ---------------------------------------------------------------------------
 # SQLite store
 
@@ -944,6 +950,226 @@ def ingest_claude(conn: sqlite3.Connection, source: Path, *, full: bool = False)
 
 
 # ---------------------------------------------------------------------------
+# DeepSeek Harness sessions.sqlite adapter
+
+
+DEEPSEEK_MESSAGE_TYPES = {
+    "user/message",
+    "assistant/message",
+    "tool/result",
+    "system/message",
+    "developer/message",
+    "compaction/summary",
+}
+
+
+def scalar_tree(value: Any, depth: int = 0) -> Any:
+    """Keep small provenance values without copying nested snapshots/streams."""
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    if isinstance(value, list):
+        return {"_type": "list", "length": len(value)}
+    if isinstance(value, dict):
+        if depth >= 2:
+            return {"_type": "dict", "keys": sorted(str(key) for key in value.keys())}
+        return {str(key): scalar_tree(val, depth + 1) for key, val in value.items()}
+    return str(value)
+
+
+def normalize_deepseek_content(content: Any) -> tuple[str, dict[str, Any]]:
+    if isinstance(content, str):
+        return content, {"content_blocks": ["text"]}
+    if not isinstance(content, list):
+        return "", {"content_blocks": [type(content).__name__]}
+
+    parts: list[str] = []
+    reasoning: list[str] = []
+    tool_calls: list[dict[str, Any]] = []
+    block_types: list[str] = []
+    for block in content:
+        if not isinstance(block, dict):
+            if isinstance(block, str) and block.strip():
+                parts.append(block)
+            block_types.append(type(block).__name__)
+            continue
+        block_type = str(block.get("type") or "unknown")
+        block_types.append(block_type)
+        if block_type == "text":
+            text = block.get("text")
+            if isinstance(text, str) and text:
+                parts.append(text)
+        elif block_type == "reasoning":
+            text = block.get("text")
+            if isinstance(text, str) and text:
+                reasoning.append(text)
+        elif block_type == "tool-call":
+            name = str(block.get("name") or "unknown")
+            arguments = block.get("arguments")
+            rendered = arguments if isinstance(arguments, str) else dump_json(arguments or {})
+            tool_calls.append({"id": block.get("id"), "name": name, "arguments": arguments})
+            parts.append(f"[tool_call:{name}] {rendered}")
+        else:
+            rendered = flatten_claude_text(block)
+            parts.append(rendered if rendered else f"[{block_type}]")
+
+    metadata: dict[str, Any] = {"content_blocks": block_types}
+    if reasoning:
+        metadata["reasoning"] = reasoning
+    if tool_calls:
+        metadata["tool_calls"] = tool_calls
+    return "\n\n".join(part for part in parts if part), metadata
+
+
+def normalize_deepseek_event(row: sqlite3.Row) -> dict[str, Any]:
+    event_type = row["f_type"]
+    raw = row["f_data"]
+    try:
+        obj = json.loads(raw)
+    except (TypeError, ValueError):
+        return {"role": "unknown", "content": raw or "", "metadata": {"parse_error": True, "event_type": event_type}, "ts": None}
+    if not isinstance(obj, dict):
+        return {"role": "unknown", "content": dump_json(obj), "metadata": {"parse_error": True, "event_type": event_type}, "ts": None}
+
+    data = obj.get("data") if isinstance(obj.get("data"), dict) else {}
+    ts = iso_from_epoch(obj.get("time") or row["f_created_at"])
+    metadata: dict[str, Any] = {
+        "event_type": event_type,
+        "event_kind": row["f_kind"],
+        "event_name": row["f_name"],
+        "event_seq": obj.get("seq"),
+    }
+    for key in ("turn", "step", "usage"):
+        if key in data:
+            metadata[key] = scalar_tree(data[key])
+
+    if event_type == "compaction/summary":
+        content = flatten_claude_text(data.get("summary"))
+        metadata.update(
+            {
+                "provider": data.get("provider"),
+                "model": data.get("model"),
+                "shadowed_range": scalar_tree(data.get("shadowedRange")),
+                "shadowed_token_count": data.get("shadowedTokenCount"),
+            }
+        )
+        return {"role": "system", "content": content, "metadata": metadata, "ts": ts}
+
+    message = data.get("message") if isinstance(data.get("message"), dict) else data
+    if not isinstance(message, dict):
+        return {"role": "unknown", "content": raw or "", "metadata": {**metadata, "parse_error": True}, "ts": ts}
+    content, content_meta = normalize_deepseek_content(message.get("content"))
+    metadata.update(content_meta)
+    if isinstance(message.get("source"), dict):
+        metadata["source"] = scalar_tree(message["source"])
+    if isinstance(data.get("source"), dict):
+        metadata["event_source"] = scalar_tree(data["source"])
+    if isinstance(data.get("meta"), dict):
+        metadata["tool_meta"] = scalar_tree(data["meta"])
+    for key in ("toolCallId", "isError", "id"):
+        if key in message:
+            metadata[key] = message[key]
+    if isinstance(data.get("stream"), list):
+        metadata["stream_chunks"] = len(data["stream"])
+    role = message.get("role") or row["f_role"] or event_type.split("/", 1)[0]
+    return {"role": str(role), "content": content, "metadata": metadata, "ts": ts}
+
+
+def ingest_deepseek(
+    conn: sqlite3.Connection,
+    source: Path,
+    *,
+    full: bool = False,
+    session_filter: Optional[str] = None,
+    max_messages: Optional[int] = None,
+) -> dict[str, int]:
+    if not source.exists():
+        raise FileNotFoundError(f"DeepSeek sessions database not found: {source}")
+    stats = new_stats()
+    src = connect_readonly_sqlite(source)
+    try:
+        agent_id = get_or_create_agent(conn, "DeepSeek", "deepseek-harness")
+        sessions = src.execute(
+            """
+            SELECT f_session_id, f_title, f_created_at, f_last_event_at, f_archived_at,
+                   f_cwd, f_parent_session, f_origin, f_delegation_depth, f_agent_preset,
+                   f_incarnation, f_revision, f_version, f_head_sequence
+            FROM t_sessions ORDER BY f_created_at, f_session_id
+            """
+        ).fetchall()
+        for session in sessions:
+            external_id = str(session["f_session_id"])
+            if session_filter and external_id != session_filter:
+                continue
+            session_id = upsert_session(
+                conn,
+                agent_id=agent_id,
+                external_id=external_id,
+                title=session["f_title"],
+                started_at=iso_from_epoch(session["f_created_at"]),
+                ended_at=iso_from_epoch(session["f_last_event_at"] or session["f_archived_at"]),
+                source=f"deepseek-sqlite:{source}",
+                working_directory=session["f_cwd"],
+                metadata={
+                    "parent_session": session["f_parent_session"],
+                    "origin": session["f_origin"],
+                    "delegation_depth": session["f_delegation_depth"],
+                    "agent_preset": session["f_agent_preset"],
+                    "incarnation": session["f_incarnation"],
+                    "revision": session["f_revision"],
+                    "version": session["f_version"],
+                    "head_sequence": session["f_head_sequence"],
+                    "archived_at": iso_from_epoch(session["f_archived_at"]),
+                },
+            )
+            stats["sessions"] += 1
+            cursor_row = get_cursor(conn, session_id)
+            cursor = 0 if full or cursor_row is None else int(cursor_row["cursor"] or "0")
+            rows = src.execute(
+                """
+                SELECT se.f_id AS link_id, se.f_sequence, e.f_event_id, e.f_parent_id,
+                       e.f_type, e.f_kind, e.f_role, e.f_name, e.f_data, e.f_created_at
+                FROM t_session_events se
+                JOIN t_events e ON e.f_event_id = se.f_event_id
+                WHERE se.f_session_id=? AND se.f_id>?
+                ORDER BY se.f_id
+                """,
+                (external_id, cursor),
+            )
+            max_link_id = cursor
+            for row in rows:
+                event_type = row["f_type"]
+                if event_type not in DEEPSEEK_MESSAGE_TYPES:
+                    max_link_id = max(max_link_id, int(row["link_id"]))
+                    stats["skipped"] += 1
+                    continue
+                if max_messages is not None and stats["messages"] >= max_messages:
+                    break
+                max_link_id = max(max_link_id, int(row["link_id"]))
+                stats["messages"] += 1
+                normalized = normalize_deepseek_event(row)
+                parent = row["f_parent_id"]
+                outcome = upsert_message(
+                    conn,
+                    session_id=session_id,
+                    external_id=str(row["f_event_id"]),
+                    parent_external_id=str(parent) if parent else None,
+                    ordinal=int(row["f_sequence"]),
+                    ts=normalized["ts"] or iso_from_epoch(row["f_created_at"]),
+                    role=normalized["role"],
+                    content=normalized["content"],
+                    metadata=normalized["metadata"],
+                )
+                stats[outcome] += 1
+            set_cursor(conn, session_id, "deepseek", str(max_link_id), None)
+            conn.commit()
+            if max_messages is not None and stats["messages"] >= max_messages:
+                break
+    finally:
+        src.close()
+    return stats
+
+
+# ---------------------------------------------------------------------------
 # Query and backup operations
 
 
@@ -1180,6 +1406,22 @@ def cmd_ingest_claude(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_ingest_deepseek(args: argparse.Namespace) -> int:
+    conn = connect_store(db_from_args(args), create=True)
+    try:
+        stats = ingest_deepseek(
+            conn,
+            args.source or default_deepseek_source(),
+            full=args.full,
+            session_filter=args.session,
+            max_messages=args.max_messages,
+        )
+    finally:
+        conn.close()
+    print_stats("deepseek ingest", stats)
+    return 0
+
+
 def cmd_ingest_all(args: argparse.Namespace) -> int:
     conn = connect_store(db_from_args(args), create=True)
     total = new_stats()
@@ -1188,6 +1430,7 @@ def cmd_ingest_all(args: argparse.Namespace) -> int:
     try:
         devin_source = args.devin_source or default_devin_source()
         claude_source = args.claude_source or default_claude_source()
+        deepseek_source = args.deepseek_source or default_deepseek_source()
         if devin_source.exists():
             found += 1
             merge_stats(total, ingest_devin(conn, devin_source, full=args.full))
@@ -1198,6 +1441,11 @@ def cmd_ingest_all(args: argparse.Namespace) -> int:
             merge_stats(total, ingest_claude(conn, claude_source, full=args.full))
         else:
             errors.append(f"claude source missing: {claude_source}")
+        if deepseek_source.exists():
+            found += 1
+            merge_stats(total, ingest_deepseek(conn, deepseek_source, full=args.full))
+        else:
+            errors.append(f"deepseek source missing: {deepseek_source}")
     finally:
         conn.close()
     for error in errors:
@@ -1328,10 +1576,19 @@ def build_parser() -> argparse.ArgumentParser:
     claude.add_argument("--full", action="store_true", help="ignore cursors and upsert the complete source")
     claude.set_defaults(func=cmd_ingest_claude)
 
+    deepseek = ingest_sub.add_parser("deepseek", help="ingest DeepSeek Harness sessions.sqlite")
+    add_db_argument(deepseek)
+    deepseek.add_argument("--source", type=Path, default=None, help="DeepSeek sessions.sqlite path")
+    deepseek.add_argument("--full", action="store_true", help="rescan existing events and update changed content")
+    deepseek.add_argument("--session", default=None, help="ingest only this DeepSeek session id")
+    deepseek.add_argument("--max-messages", type=int, default=None, help="smoke-test cap across ingested sessions")
+    deepseek.set_defaults(func=cmd_ingest_deepseek)
+
     all_cmd = ingest_sub.add_parser("all", help="ingest every source whose default/override path exists")
     add_db_argument(all_cmd)
     all_cmd.add_argument("--devin-source", type=Path, default=None)
     all_cmd.add_argument("--claude-source", type=Path, default=None)
+    all_cmd.add_argument("--deepseek-source", type=Path, default=None)
     all_cmd.add_argument("--full", action="store_true")
     all_cmd.set_defaults(func=cmd_ingest_all)
 

@@ -33,7 +33,13 @@
 
 Для файлов JSONL курсор — байтовое смещение после последней строки, завершённой `\n`. Незавершённый хвост не считается прочитанным: если писатель допишет строку позже, она будет прочитана заново и обновлена upsert'ом. Для tar-архива инкремент внутри gzip невозможен; неизменный архив пропускается по fingerprint, изменённый перечитывается с upsert.
 
-DeepSeek и ChatGPT пока не имеют локальных источников на машине; адаптеры добавляются после того, как владелец укажет экспорты.
+### DeepSeek Harness
+
+Источник по умолчанию: `~/.dsh/sessions/sessions.sqlite` (или `KG_DEEPSEEK_SESSIONS_DB`). Это event-sourced SQLite общей истории Harness. В транскрипт импортируются message-like события `user/message`, `assistant/message`, `tool/result`, `system/message`, `developer/message` и `compaction/summary`; lifecycle/config/job/request события пропускаются как служебные. Отдельные `tool/call` не дублируются: те же вызовы уже являются `tool-call` блоками внутри `assistant/message`. `reasoning` сохраняется в JSON-метаданных, но не входит в FTS `content` v1 — так же, как Claude `thinking`.
+
+Курсор — максимальный прочитанный `t_session_events.f_id` по каждой сессии. Родительские ссылки берутся из `f_parent_id`; они могут указывать на служебные события, которые сознательно не импортируются, поэтому dangling parent в архиве допустим. Ограничение `--max-messages` не пропускает boundary-событие: оно будет прочитано следующим прогоном.
+
+ChatGPT пока не имеет локального источника на машине; адаптер добавляется после того, как владелец укажет экспорт.
 
 ## CLI
 
@@ -44,6 +50,7 @@ python scripts/agmem/agent_memory.py init
 # инкрементальная загрузка
 python scripts/agmem/agent_memory.py ingest devin
 python scripts/agmem/agent_memory.py ingest claude
+python scripts/agmem/agent_memory.py ingest deepseek
 python scripts/agmem/agent_memory.py ingest all
 
 # точечная проверка без полной загрузки
@@ -80,4 +87,6 @@ python scripts/agmem/test_agent_memory.py
 Сьют входит в `scripts/testing/core-checks.tsv` и `.github/workflows/_core-checks.yml` как `agmem-tests`.
 Замер на реальном архиве владельца 06.12.2026 (временная БД, без вывода содержимого):
 21 сессия Claude, 29 521 сообщение, 29,4 с первого прогона; повторный прогон неизменного
-архива — 1,2 с, все сессии пропущены по fingerprint.
+архива — 1,2 с, все сессии пропущены по fingerprint. Замер живой истории DeepSeek Harness:
+90 сессий, 4 633 message-like события, 11 939 служебных событий пропущено; первый прогон 7,1 с,
+повторный без новых сообщений — 1,0 с.
