@@ -27,7 +27,7 @@
 | **BACKUP-5-PS1:** `backup-personal-volumes-raw.ps1` — em-dash без BOM роняет сторож PS1 ASCII; CI Core Checks красные | [`tasks/BACKUP-5-PS1-ps1-ascii-encoding.md`](tasks/BACKUP-5-PS1-ps1-ascii-encoding.md) | **на ревью** — DeepSeek: em-dash заменены на ASCII; сторож зелёный, focused check-all PASS, мутация красная (`0432289`) | 2026-12-06 |
 | **REVIEW-NUM-1:** общий счётчик номеров ревью — реестр и сторож против коллизий параллельных сессий | [`tasks/REVIEW-NUM-1-review-number-registry.md`](tasks/REVIEW-NUM-1-review-number-registry.md) | **на ревью** — DeepSeek: реестр+сторож; №45/№46 разведены; фикстура/мутация красные, focused PASS | 2026-12-06 |
 | **GO-TOOLCHAIN-1:** Go 1.25 → 1.26 в модулях, образах, CI и правилах; потом бампы `golang.org/x/*` (#146, #148, #149) коммитом в `ai-agents` | [`tasks/GO-TOOLCHAIN-1-go-1.26.md`](tasks/GO-TOOLCHAIN-1-go-1.26.md) | **в работе** — 1.0 · Devin, ПАУЗА — стенд у владельца: CI/нормы/бампы x/* сделаны, backend checks зелёные, линтер 1.26-compatible; осталось — зелёный полный CI, тест-стек регрессия, полный check-all; ревью — DeepSeek | 2026-12-06 |
-| **DOC-AUDIT-2:** документация против кода: утверждения сверить с кодом, «нет в коде» — владельцу | [`tasks/DOC-AUDIT-2-docs-vs-code.md`](tasks/DOC-AUDIT-2-docs-vs-code.md) | **в работе** — Devin: класс «ключ читается, но не действует» по ревью №15 | 2026-12-06 |
+| **DOC-AUDIT-2:** документация против кода: утверждения сверить с кодом, «нет в коде» — владельцу | [`tasks/DOC-AUDIT-2-docs-vs-code.md`](tasks/DOC-AUDIT-2-docs-vs-code.md) | **в работе** — Devin: доработка ревью №15 запушена (`4fda5ea`); A-30/A-31 владельцу; ждёт место в очереди ревью | 2026-12-06 |
 
 ## На DeepSeek
 
