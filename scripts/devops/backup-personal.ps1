@@ -111,6 +111,16 @@ if (Get-Command mongodump -ErrorAction SilentlyContinue) {
 }
 Write-Host "MongoDB backup completed: $MongoFile"
 
+# Agent-memory SQLite transcripts (AGMEM-1). The primary file is host-local by
+# design; containerized cron callers do not mount it and simply skip this step.
+$AgmemScript = Join-Path $PSScriptRoot "..\agmem\agent_memory.py"
+$AgmemFile = Join-Path $BackupDir "backup-personal-${Mode}-${Timestamp}.agmem.sqlite.gz"
+if ((Get-Command python -ErrorAction SilentlyContinue) -and (Test-Path $AgmemScript)) {
+    & python $AgmemScript backup --dest $BackupDir --output $AgmemFile --missing-ok | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "agent-memory backup failed (exit $LASTEXITCODE)" }
+    if (Test-Path $AgmemFile) { Write-Host "Agent-memory backup completed: $AgmemFile" }
+}
+
 # Optional: Upload to Yandex.Disk via REST API
 if ($env:BACKUP_CLOUD_ENABLED -eq "true") {
     Write-Host "Uploading to Yandex.Disk..."
@@ -162,7 +172,7 @@ if ($env:BACKUP_CLOUD_ENABLED -eq "true") {
 # Clean up old local backups (cloud backups are never deleted)
 if ($env:CLEANUP_OLD_BACKUPS -ne "false" -and $RetentionDays -gt 0) {
     Write-Host "Cleaning up old ${Mode} local backups (keeping last ${RetentionDays} days)..."
-    @("backup-personal-${Mode}-*.sql.gz", "backup-personal-${Mode}-*.mongo.gz") | ForEach-Object {
+    @("backup-personal-${Mode}-*.sql.gz", "backup-personal-${Mode}-*.mongo.gz", "backup-personal-${Mode}-*.agmem.sqlite.gz") | ForEach-Object {
         Get-ChildItem -Path $BackupDir -Filter $_ |
             Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-$RetentionDays) } |
             Remove-Item -Force

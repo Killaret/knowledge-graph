@@ -337,6 +337,10 @@ jobs:
         working-directory: .
         run: python scripts/devops/check-worker-backup-mount.py
 
+      - name: Run agent memory transcript store tests
+        working-directory: .
+        run: python scripts/agmem/test_agent_memory.py
+
       - name: Run unit tests
         run: npm run test:unit
 

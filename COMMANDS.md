@@ -289,6 +289,13 @@ docker compose exec postgres psql -U kb_user -d knowledge_base
 # Резервное копирование
 ./scripts/devops/backup-personal.sh      # Linux/Mac
 ./scripts/devops/backup-personal.ps1    # Windows
+
+# Память агентов AGMEM-1 (host-local SQLite+FTS5)
+python scripts/agmem/agent_memory.py init
+python scripts/agmem/agent_memory.py ingest all
+python scripts/agmem/agent_memory.py search "запрос"
+python scripts/agmem/agent_memory.py recent
+python scripts/agmem/agent_memory.py backup
 ```
 
 ## 🔨 Инфраструктура и CI/CD

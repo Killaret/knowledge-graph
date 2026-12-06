@@ -1525,3 +1525,18 @@ interfaces/api/  → Gin handlers, middleware, DTOs
 - Исправлены три реальных дефекта: ghost-form мог выходить за viewport, mass-import не давал title-only fallback после extraction error, black-hole delete блокировался CSRF gate SvelteKit 3 для bodyless DELETE.
 - UX-3 доказан по системным данным: frontend proxy пропускает DELETE после `content-type: application/json`, backend отвечает 204, `deleted_at` выставлен; это не отключение CSRF, а перевод mutation в non-simple request.
 - Классификация остальных исходных падений: auth/freeze/note-health/promises — следствие GitHub CI без graph-service/NLP/worker и browser skip-auth; notes-3D/mass-import/auth-like контракты починены. Решение о составе `full-tests` в CI остаётся отдельным.
+
+## 42. AGMEM-1 — память агентов v1 на SQLite+FTS5 (2026-12-06)
+
+- Добавлена host-local система хранения транскриптов агентов: `scripts/agmem/agent_memory.py`,
+  схема `agents/sessions/messages/messages_fts/ingestion_cursors`, CLI ingest/search/show/recent/stats/backup.
+- Источники v1: read-only инкремент Devin `sessions.db` и Claude Code JSONL/tar архив; DeepSeek/ChatGPT ждут экспортов.
+- Основная БД — `~/.knowledge-graph/agent-memory.db` (`KG_AGMEM_DB`), вне синхронизируемой папки;
+  `backup-personal` на хосте создаёт консистентные `*.agmem.sqlite.gz` через SQLite backup API.
+- Покрытие: 12 синтетических тестов, фаза `agmem-tests` в core checks; adversarial-мутации курсора,
+  FTS-экранирования, partial JSONL и FTS update красные. Живой read-only smoke на 5 сообщениях текущей
+  Devin-сессии успешен без полной загрузки приватного корпуса.
+- Ограничение: первичный корпус Devin много-гигабайтный, полный ingest/backup требует места на C:;
+  v1 архивная и не удаляет сообщения вслед за источником. Документ — `docs/agents/AGENT_MEMORY.md`.
+
+**Статус:** на ревью у DeepSeek.

@@ -16,7 +16,7 @@ Backup system for the personal Knowledge Graph instance.
 > an absolute path or a tail relative to the user's home directory (`Desktop/my items` by
 > default, which resolves to `%USERPROFILE%\Desktop\my items`). All consumers —
 > `backup-personal.{ps1,sh}`, `check-personal-backup.{ps1,sh}`, `guard-personal-data.py` and
-> `docker-compose.personal.yml` — use the same source. Set `KG_BACKUP_DIR` in `.env` to override
+> `docker-compose.personal.yml` — use the same source. The same file also defines `KG_AGMEM_DB`, the host-local agent-memory transcript database whose consistent copies join these backups (AGMEM-1). Set `KG_BACKUP_DIR` in `.env` to override
 > the default. Decisions 31-32 in [`DECISIONS.md`](../DECISIONS.md).
 
 ## 📋 System Overview
@@ -43,6 +43,8 @@ The backup system includes:
 ┌─────────────────────────────────────────────────────────────┐
 │              Backup Script (backup-personal.sh/ps1)          │
 │              - PostgreSQL pg_dump                             │
+│              - MongoDB mongodump                              │
+│              - Agent-memory SQLite copy (host runs, AGMEM-1)  │
 │              - Gzip compression                               │
 │              - Upload to Yandex.Disk (optional)               │
 └────────────────────────┬────────────────────────────────────┘
@@ -52,6 +54,8 @@ The backup system includes:
 │               Local Storage (the synced folder)               │
 │               %USERPROFILE%\Desktop\my items\              │
 │               backup-personal-<mode>-<timestamp>.sql.gz       │
+│               backup-personal-<mode>-<timestamp>.mongo.gz     │
+│               backup-personal-<mode>-<timestamp>.agmem.sqlite.gz │
 └────────────────────────┬────────────────────────────────────┘
                          │
                          ▼ (if cloud backup enabled)
@@ -66,7 +70,7 @@ The backup system includes:
 |---|---|---|---|---|
 | Worker on note change (`worker_personal`) | ~30 s after any note mutation, 5-min dedup | `/backups` = the synced host folder | `backup-personal-auto-<ts>.sql.gz` + `.mongo.gz` | **Primary path** — fires exactly when there is something to save |
 | `backup_scheduler` cron | 02:00 daily, 23:00 Sun weekly | `/backups` = synced folder | `backup-personal-{daily,weekly}-<ts>.sql.gz` + `.mongo.gz` | Only when the stack is up at that minute — on a laptop that sleeps at night it almost never fires |
-| `scripts/devops/backup-personal.ps1` by hand | When the owner remembers | synced folder | `backup-personal-<mode>-<ts>.sql.gz` + `.mongo.gz` | Not automation; also run as insurance by `start-personal.ps1` when the newest backup is stale |
+| `scripts/devops/backup-personal.ps1` by hand | When the owner remembers | synced folder | `backup-personal-<mode>-<ts>.sql.gz` + `.mongo.gz` (+ `.agmem.sqlite.gz` when the host memory DB exists) | Not automation; also run as insurance by `start-personal.ps1` when the newest backup is stale. Agent memory is host-local, so containerized cron skips that file by design |
 | `scripts/devops/backup-personal-volumes-raw.{ps1,sh}` — cold raw snapshot (BACKUP-5) | automatically by `start-personal.ps1` before the stack boots; by hand anytime | synced folder | `personal-volumes-raw-<ts>-<volume>.tar.gz` | Needs **no running containers** — the only producer that works while the stack is down for weeks; crash-consistent is enough (Postgres/MongoDB journaled), pre-boot it is fully cold. Verified 2026-12-06: restore-test of the pgdata archive booted in `postgres:16-alpine`, `SELECT count(*) FROM notes` = 113 |
 
 Since BACKUP-4 every producer also writes `backup-personal-<mode>-<ts>.mongo.gz` — a `mongodump --archive --gzip` of the personal MongoDB (`nlp_artifacts`, `quality_log`), same timestamp as the SQL file. The worker runs `mongodump` from `mongodb-tools` in its image; the cron container installs the same package; the host scripts fall back to `docker exec kg-mongo-personal` when `mongodump` is not on PATH.

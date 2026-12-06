@@ -96,3 +96,64 @@ Scope расширен: не только уроки-память, а **тран
   покажет владелец, адаптеры добавляются после локальных.
 - Слой уроков поверх транскриптов (дистилляция «что мы выучили») — второй этап после
   работающего хранилища чатов.
+
+## Ход реализации v1 (Devin, 2026-12-06)
+
+Реализовано в `scripts/agmem/agent_memory.py` (stdlib-only Python):
+
+- схема `agents`, `sessions`, `messages`, FTS5 external-content `messages_fts`,
+  `ingestion_cursors`; уникальность сообщений — `(session_id, external_id)`, сессий —
+  `(agent_id, external_id)`; parent links сохраняются как внешние id и допускают ветвление;
+- инкрементальные адаптеры Devin `sessions.db` (курсор `row_id`) и Claude Code JSONL
+  (байтовый курсор файла; неизменный tar-архив пропускается по fingerprint, изменённый
+  перечитывается с upsert);
+- CLI `init`, `ingest devin|claude|all`, `search`, `show`, `recent`, `stats`, `backup`;
+  резервная копия создаётся SQLite backup API и gzip, а не побайтовым копированием живого файла;
+- основной путь `KG_AGMEM_DB` добавлен в `backup-policy.env`; host-запуски
+  `backup-personal.{ps1,sh}` создают `*.agmem.sqlite.gz` и учитывают его в retention;
+- тесты `scripts/agmem/test_agent_memory.py`, фаза CI `agmem-tests` в `core-checks.tsv` и
+  `_core-checks.yml`; пользовательская документация — `docs/agents/AGENT_MEMORY.md`.
+
+Что проверено синтетическими тестами (12/12): все роли включая `tool`; parent tree;
+Unicode/Cyrillic FTS; экранирование обычного запроса от FTS-синтаксиса; инкремент Devin и
+Claude; `--full` для изменённых строк Devin; malformed JSON и нестроковое content;
+незавершённый JSONL-tail; tar-архив; одинаковые external id у разных агентов; пустое и
+большое содержимое; CLI; валидность gzip SQLite backup. Живой read-only smoke Devin на
+сессии `knowing-phone`: 5 сообщений прочитаны, `stats/recent/search` отвечают, содержимое
+в отчётах не раскрывалось. Реальный архив Claude `raw.tar.gz` прочитан целиком во
+временную БД: 21 сессия, 29 521 сообщение, 36 915 неперевязанных служебных записей
+пропущено, первый прогон 29,4 с, повторный — 1,2 с и все 21 сессии пропущены по
+fingerprint; итоговая тестовая БД 72 822 784 байта, счётчики `messages` и `fts_rows` совпали.
+
+Adversarial-фаза и мутации:
+
+- мутация «курсор Devin не сохраняется» — красная (`test_devin_incremental_cursor_and_full_update`);
+- мутация «обычный search передаётся в FTS без экранирования» — красная
+  (`test_plain_search_escapes_fts_syntax_and_supports_unicode`);
+- мутация «незавершённый JSONL-tail считается прочитанным» — красная
+  (`test_claude_unterminated_tail_is_reprocessed_after_completion`);
+- мутация update-trigger «в FTS пишется пустое новое содержимое» — красная;
+- первая попытка мутации `AFTER UPDATE OF content` → `AFTER UPDATE OF role` осталась зелёной:
+  `upsert_message` всегда обновляет и `role`, поэтому такая мутация не проверяла различие.
+  Она записана как слабая мутация и заменена предыдущей, а не как пробел хранилища.
+
+Найденные и исправленные дефекты/ошибки проверки:
+
+1. CLI падал на Windows subprocess с legacy code page при Unicode-выводе `show`
+   (`charmap` encode error) — stdout/stderr переведены на UTF-8.
+2. Первый вариант теста незавершённого JSONL-tail перезаписывал файл, а не дописывал строку;
+   fingerprint rewrite detection мог скрыть дефект курсора. Тест исправлен на реалистичный append,
+   после чего соответствующая мутация красная.
+3. Инкремент Claude перезаписывал `started_at` сессии первым timestamp новой порции. Красный тест
+   показал `10:04` вместо исходного `10:00`; upsert теперь хранит минимум `started_at` и максимум
+   `ended_at`, что соответствует архивной семантике.
+
+Ограничения v1, которые надо честно держать в поле зрения:
+
+- полный Devin-источник на этой машине много-гигабайтный; первая загрузка и gzip-копии требуют
+  свободного места на диске домашнего каталога;
+- удаления из источника не применяются к памяти (архивная семантика);
+- Claude tar.gz нельзя инкрементально резюмировать внутри gzip-потока, поэтому изменённый архив
+  перечитывается целиком с upsert;
+- `thinking` сохраняется в JSON-метаданных сообщения, но не входит в FTS `content` v1;
+- DeepSeek/ChatGPT адаптеры ждут экспортов владельца.
