@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-06 — 246198c
-Прочитано: Devin — 2026-12-06 — 2db3d05
+Прочитано: Devin — 2026-12-06 — 62e9a24
 ```
 
 ---
@@ -21,6 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
+| **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **в работе** — Devin: этап B (сбор и заметки), реестр пополняется | 2026-12-06 |
 | **DEFECT-FIX-1:** продуктовые дефекты перед 1.0 — уведомления (FB-01 смена пользователя, FB-02 ошибка mark-read, FB-04 toast-эффект, FB-10 dialog semantics) и воронка удаления (FB-11); prerequisite — изоляция тестов уведомлений (FB-03 ч.) | [`tasks/DEFECT-FIX-1-product-defects-before-1.0.md`](tasks/DEFECT-FIX-1-product-defects-before-1.0.md) | **на ревью** — DeepSeek: FB-01/02/04/10/11 исправлены тестами с красными мутациями, изоляция FB-03 в тестах уведомлений; 1712/1712 vitest, svelte-check 0/0 · строки реестра закрыты | 2026-12-06 |
 | **PERF-AUDIT-1:** работоспособность и производительность — все 5 пунктов закрыты: runtime `/health`, backend timeout/concurrency, passive canvas, замер graph loading 600/900 | [`tasks/PERF-AUDIT-1-operability-and-performance.md`](tasks/PERF-AUDIT-1-operability-and-performance.md) | **на ревью** — DeepSeek: проверить `2db3d05`; unit 1715/1715, svelte-check 0/0, guards зелёные | 2026-12-06 |
 
@@ -45,7 +46,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
 | **CLOUD-CI-1:** live-stack CI на облачном сервере: isolated test stack, graph-service/NLP/worker, статус и артефакты в GitHub | [`tasks/CLOUD-CI-1-cloud-live-stack-ci.md`](tasks/CLOUD-CI-1-cloud-live-stack-ci.md) | **бэклог** — владелец: сервер, доступ, секреты и refs; затем Devin: агент, запуск и GitHub-интеграция (решение 126) | 2026-12-06 |
-| **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **бэклог** — 1.0 · Devin: этапы B–E по одному; этап A принят 15.11 (ревью №16) · [разбор](tasks/SPEC-AUDIT-1-review-findings.md) | 2026-11-15 |
 | **MODEL-2:** конвейер на текущей модели включён (решение 88), остались пересчёт и разметка | [`tasks/MODEL-2-e5-base-migration.md`](tasks/MODEL-2-e5-base-migration.md) | **бэклог** — 1.0 · владелец: пересчёт на Personal-стеке по просьбе, после бэкапа, затем разметка ~25 пар (решение 51) | 2026-12-05 |
 | **MODEL-2-CAL-1:** порог `NLP_NORMALIZATION_MIN_COSINE=0.7` мерили на шкале e5-base, а модель осталась MiniLM | [`tasks/MODEL-2-final-findings.md`](tasks/MODEL-2-final-findings.md) | **бэклог** — 1.0 · DeepSeek: после пересчёта — доля `rolled_back` и вердикт «держать 0.7 или снизить» | 2026-12-05 |
 | **P11-4:** кластеризация графа: гибрид векторов и связей, два уровня с семантическим масштабом, цветные области, имена по леммам | [`tasks/P11-4-graph-clustering.md`](tasks/P11-4-graph-clustering.md) | **бэклог** — 1.0 · Devin; после MODEL-2 (решения 28, 79) | 2026-09-27 |
