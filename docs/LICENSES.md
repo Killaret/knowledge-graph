@@ -65,6 +65,7 @@
 | github.com/swaggo/files | go | 1.0.1 | MIT | LICENSE в репозитории |
 | github.com/swaggo/gin-swagger | go | 1.6.1 | MIT | LICENSE в репозитории |
 | github.com/testcontainers/testcontainers-go | go | 0.44.0 | MIT | LICENSE в репозитории |
+| github.com/testcontainers/testcontainers-go/modules/mongodb | go | 0.44.0 | MIT | LICENSE в репозитории |
 | github.com/testcontainers/testcontainers-go/modules/postgres | go | 0.44.0 | MIT | LICENSE в репозитории |
 | go.mongodb.org/mongo-driver | go | 1.17.9 | Apache-2.0 | LICENSE в репозитории |
 | golang.org/x/crypto | go | 0.55.0 | BSD-3-Clause | LICENSE в репозитории |
