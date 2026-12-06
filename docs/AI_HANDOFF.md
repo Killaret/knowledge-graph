@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-06 — 9507105
-Прочитано: Devin — 2026-12-06 — d7b86c5
+Прочитано: Devin — 2026-12-06 — 095db0a
 ```
 
 ---
@@ -28,6 +28,7 @@
 | **REVIEW-NUM-1:** общий счётчик номеров ревью — реестр и сторож против коллизий параллельных сессий | [`tasks/REVIEW-NUM-1-review-number-registry.md`](tasks/REVIEW-NUM-1-review-number-registry.md) | **на ревью** — DeepSeek: реестр+сторож; №45/№46 разведены; фикстура/мутация красные, focused PASS | 2026-12-06 |
 | **GO-TOOLCHAIN-1:** Go 1.25 → 1.26 в модулях, образах, CI и правилах; потом бампы `golang.org/x/*` (#146, #148, #149) коммитом в `ai-agents` | [`tasks/GO-TOOLCHAIN-1-go-1.26.md`](tasks/GO-TOOLCHAIN-1-go-1.26.md) | **в работе** — 1.0 · Devin, ПАУЗА — стенд у владельца: CI/нормы/бампы x/* сделаны, backend checks зелёные, линтер 1.26-compatible; осталось — зелёный полный CI, тест-стек регрессия, полный check-all; ревью — DeepSeek | 2026-12-06 |
 | **DOC-AUDIT-2:** документация против кода: утверждения сверить с кодом, «нет в коде» — владельцу | [`tasks/DOC-AUDIT-2-docs-vs-code.md`](tasks/DOC-AUDIT-2-docs-vs-code.md) | **в работе** — Devin: доработка ревью №15 запушена (`4fda5ea`); A-30/A-31 владельцу; ждёт место в очереди ревью | 2026-12-06 |
+| **GRAPH-LIGHT-1-TAIL:** спецэлементы графа в светлом стиле (решения 104, 113) | [`tasks/GRAPH-LIGHT-1-light-graph-and-list.md`](tasks/GRAPH-LIGHT-1-light-graph-and-list.md) | в работе — Devin: варианты А; ревью — DeepSeek | 2026-12-06 |
 
 ## На DeepSeek
 
@@ -50,7 +51,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
 | **CLOUD-CI-1:** live-stack CI на облачном сервере: isolated test stack, graph-service/NLP/worker, статус и артефакты в GitHub | [`tasks/CLOUD-CI-1-cloud-live-stack-ci.md`](tasks/CLOUD-CI-1-cloud-live-stack-ci.md) | **бэклог** — владелец: сервер, доступ, секреты и refs; затем Devin: агент, запуск и GitHub-интеграция (решение 126) | 2026-12-06 |
-| **GRAPH-LIGHT-1-TAIL:** спецэлементы графа в светлом стиле (решения 104, 113) | [`tasks/GRAPH-LIGHT-1-light-graph-and-list.md`](tasks/GRAPH-LIGHT-1-light-graph-and-list.md) | **бэклог** — Devin: после очереди «На Devin»; постановка готова (варианты А макета), ревью — DeepSeek | 2026-11-15 |
 | **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **бэклог** — 1.0 · Devin: этапы B–E по одному; этап A принят 15.11 (ревью №16) · [разбор](tasks/SPEC-AUDIT-1-review-findings.md) | 2026-11-15 |
 | **MODEL-2:** конвейер на текущей модели включён (решение 88), остались пересчёт и разметка | [`tasks/MODEL-2-e5-base-migration.md`](tasks/MODEL-2-e5-base-migration.md) | **бэклог** — 1.0 · владелец: пересчёт на Personal-стеке по просьбе, после бэкапа, затем разметка ~25 пар (решение 51) | 2026-12-05 |
 | **MODEL-2-CAL-1:** порог `NLP_NORMALIZATION_MIN_COSINE=0.7` мерили на шкале e5-base, а модель осталась MiniLM | [`tasks/MODEL-2-final-findings.md`](tasks/MODEL-2-final-findings.md) | **бэклог** — 1.0 · DeepSeek: после пересчёта — доля `rolled_back` и вердикт «держать 0.7 или снизить» | 2026-12-05 |
@@ -104,4 +104,3 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 ## Обмен репликами
 
 Реплики старше трёх дней убраны по правилу ретенции: 16 записей от 2026-11-30. След остался в [`AI_LOG.md`](AI_LOG.md), в разборах `tasks/*-review-findings.md` и в `git log -p docs/AI_HANDOFF.md`.
-
