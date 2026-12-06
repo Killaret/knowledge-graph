@@ -663,7 +663,7 @@ These parameters are now fully integrated and loaded from `knowledge-graph.confi
 | `backend.recommendation.bfs_normalize` | Normalize link weights | `true` |
 | `backend.asynq.concurrency` | Asynq concurrency level | `10` |
 | `backend.asynq.queue_default` | Default queue priority | `1` |
-| `backend.asynq.queue_max_len` | Max queue length | `10000` |
+| `backend.asynq.queue_max_len` | Declared queue length limit — currently read, validated, and logged only; it is **not enforced** (DOC-AUDIT-2) | `10000` |
 | `backend.outbox.relay_interval_ms` | Outbox relay poll interval (env `OUTBOX_RELAY_INTERVAL_MS`) | `500` |
 | `backend.outbox.batch_size` | Rows claimed per relay batch (env `OUTBOX_BATCH_SIZE`) | `100` |
 | `backend.outbox.sent_retention_days` | Sent outbox rows kept before purge (env `OUTBOX_SENT_RETENTION_DAYS`) | `30` |

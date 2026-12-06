@@ -66,7 +66,7 @@ else Кэш промах
 
     ' 4. Вычисление прямых весов direct(A,B)
     Handler -> Handler : combine candidates, compute direct weights
-    note right: α=0.5, β=0.5, γ=0.2 (config backend.recommendation)
+    note right: α/β/γ из config backend.recommendation; точная трёхкомпонентная формула не реализована — DOC-AUDIT-2
 
     ' 5. BFS распространение весов (глубина 3)
     Handler -> Graph : PropagateWeights(startNote, depth=3, decay=0.5, candidates)

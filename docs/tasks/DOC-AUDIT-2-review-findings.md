@@ -331,3 +331,64 @@ A.9 #2 стоял и в прошлой выборке (зерно 20260930), и 
 - «верно (файл есть)» без номера строки — честная формулировка, сторож принимает её отдельно.
 
 `check-all` не прогонялся: вердикт «отклонено».
+
+## Доработка 2026-12-06 (после отклонения в ревью №15)
+
+### 1. A.9 #2 — `ASYNQ_QUEUE_MAX_LEN` вынесен как «нет в коде»
+
+- В `RECOMMENDATION_TROUBLESHOOTING.md` проставлена пометка «Not implemented»: ключ валидируется и логируется,
+  но не ограничивает очередь и не отвергает задачи; увеличение значения ничего не меняет.
+- В список владельца добавлена строка A-30. История восстановлена: ключ появился в `260764b` вместе с попыткой
+  передать несуществующее поле `asynq.Config.QueueMaxLen`; ошибочная передача удалена в `03e7076`. Рабочего
+  лимита в репозитории не было.
+- Утверждение отделено от остального раздела: диагностика `RECOMMENDATION_TASK_DELAY_SECONDS`,
+  `ASYNQ_CONCURRENCY`, batch-delay и stale-заголовка осталась «верно» с доказательством по цепочке
+  `config.go` → worker/handler → `ProcessIn(delay)` / `asynq.Config.Concurrency`.
+- Известные пользовательские описания ключа в `CONFIGURATION_EN.md`, `CONFIGURATION_RU.md` и примере
+  `RECOMMENDATION_API.md` помечены как informational/not enforced. Generated `CONFIG_REGISTRY.md` не правился:
+  его статус означает только факт чтения ключа.
+
+### 2. Класс «ключ читается, но не действует» перепроверен точечно
+
+Перепроверены строки «верно», где доказательство опиралось на чтение конфигурации. Для поведенческих
+утверждений доказательства теперь показывают место исполнения, а не только загрузку значения:
+
+- graph-service cache TTL: `config.go` → `NewRedisCacheWithConfig` → `Set(..., ttl)` для note/full/delta/snapshot;
+- `graph_service.full_limit`: config → server constructor → `resolveLimit` clamp/canonical cache decision;
+- `RECOMMENDATION_TASK_DELAY_SECONDS`/`ASYNQ_CONCURRENCY`: config → worker/handler → `ProcessIn(delay)` /
+  `asynq.Config.Concurrency`;
+- `NLP_MODEL_NAME`: config → embedding repositories → SQL `model_name` filter;
+- `SKIP_AUTH`: config guard `APP_ENV=test` → conditional middleware;
+- fog config: runtime config → `engine`/`scene` → `applyFogPreset`;
+- cleanup flags: параметры → реальные ветки `-DryRun`, `-RemoveVolumes` с backup gate, `-Full`, `-WslOptimize`;
+- backup retention, anomaly config, OAuth/cache-control rows и ADR-014 evidence уточнены либо оставлены как
+  утверждения о существовании конфигурации, где поведение и не заявлялось.
+
+### 3. Перепроверка вскрыла ещё один промах — формула α/β/γ
+
+Строки про `final_weight = α×graph + β×semantic + γ×keyword` раньше были подтверждены по наличию
+`AggregateWeighted`, но это снова было доказательство существования механизма, а не исполняемого поведения.
+Фактически:
+
+- graph-service считает только `alpha*graphScore + beta*semanticScore`, без keyword gamma
+  (`services/graph-service/internal/engine/recommendations.go:34-40,72-88`);
+- backend worker fallback передаёт gamma, но `semanticScore := 0.0`
+  (`backend/internal/domain/graph/traversal_service.go:159-166`);
+- `LinkWeightService` записывает NLP similarity напрямую как вес связи
+  (`backend/internal/application/linkweight/service.go:75-88`).
+
+Поэтому трёхкомпонентная формула в таком виде вынесена в «нет в коде», строка владельца A-31. Пометки
+проставлены в `GRAPH_LINKS_VISUALIZATION.md`, `LINKS_CHEATSHEET.md` и `sequence-suggestions.puml`; повторное
+утверждение формулы в таблице direct/recommended убрано. История: формула появилась в документации `5870752`,
+а scaffold с `semanticScore := 0.0` существовал уже в `77f1703`; полной реализации формулы найти не удалось.
+
+### 4. Дрейфнувшие доказательства ревью исправлены
+
+- A.15 #14: канал `graph:events` — `services/graph-service/internal/config/config.go:96`, подписка —
+  `services/graph-service/internal/subscriber/pubsub.go:99-100`.
+- B.17 #15: fog densities — `knowledge-graph.config.json:171-180`, применение — `scene.ts:23-28`;
+  cleanup flags — реальные ветки в `cleanup-docker.ps1`, не только объявления параметров.
+- B.17 #17 и B.15 #1 получили точные `file:line` вместо общих ссылок.
+
+Сторож реестра после доработки: `DOC-AUDIT-2 register integrity OK: 2030 files indexed, all references resolve,
+all «верно» rows carry file:line evidence.`
