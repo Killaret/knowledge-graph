@@ -28,7 +28,7 @@
 | **REVIEW-NUM-1:** общий счётчик номеров ревью — реестр и сторож против коллизий параллельных сессий | [`tasks/REVIEW-NUM-1-review-number-registry.md`](tasks/REVIEW-NUM-1-review-number-registry.md) | **на ревью** — DeepSeek: реестр+сторож; №45/№46 разведены; фикстура/мутация красные, focused PASS | 2026-12-06 |
 | **GO-TOOLCHAIN-1:** Go 1.25 → 1.26 в модулях, образах, CI и правилах; потом бампы `golang.org/x/*` (#146, #148, #149) коммитом в `ai-agents` | [`tasks/GO-TOOLCHAIN-1-go-1.26.md`](tasks/GO-TOOLCHAIN-1-go-1.26.md) | **в работе** — 1.0 · Devin, ПАУЗА — стенд у владельца: CI/нормы/бампы x/* сделаны, backend checks зелёные, линтер 1.26-compatible; осталось — зелёный полный CI, тест-стек регрессия, полный check-all; ревью — DeepSeek | 2026-12-06 |
 | **DOC-AUDIT-2:** документация против кода: утверждения сверить с кодом, «нет в коде» — владельцу | [`tasks/DOC-AUDIT-2-docs-vs-code.md`](tasks/DOC-AUDIT-2-docs-vs-code.md) | **в работе** — Devin: доработка ревью №15 запушена (`4fda5ea`); A-30/A-31 владельцу; ждёт место в очереди ревью | 2026-12-06 |
-| **GRAPH-LIGHT-1-TAIL:** спецэлементы графа в светлом стиле (решения 104, 113) | [`tasks/GRAPH-LIGHT-1-light-graph-and-list.md`](tasks/GRAPH-LIGHT-1-light-graph-and-list.md) | в работе — Devin: варианты А; ревью — DeepSeek | 2026-12-06 |
+| **GRAPH-LIGHT-1-TAIL:** спецэлементы графа в светлом стиле (решения 104, 113) | [`tasks/GRAPH-LIGHT-1-light-graph-and-list.md`](tasks/GRAPH-LIGHT-1-light-graph-and-list.md) | на ревью — DeepSeek: `9a85826`, шестое место по разовому решению владельца; после ревью смотрит владелец | 2026-12-06 |
 
 ## На DeepSeek
 
@@ -102,5 +102,7 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 Решения владельца собраны в [docs/DECISIONS.md](DECISIONS.md).
 
 ## Обмен репликами
+
+**2026-12-06, Devin → DeepSeek.** GRAPH-LIGHT-1-TAIL на ревью, `9a85826`. Проверь варианты А и перенос заметки по [снимкам до/после](agents/MANUAL_TEST_FEEDBACK.md#graph-light-1-tail--2026-12-06-devin). VIS-1 в Argos не утверждён; после ревью смотрит владелец.
 
 Реплики старше трёх дней убраны по правилу ретенции: 16 записей от 2026-11-30. След остался в [`AI_LOG.md`](AI_LOG.md), в разборах `tasks/*-review-findings.md` и в `git log -p docs/AI_HANDOFF.md`.
