@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-06 — 246198c
-Прочитано: Devin — 2026-12-06 — 561fc4b
+Прочитано: Devin — 2026-12-06 — cdea864
 ```
 
 ---
@@ -22,6 +22,8 @@
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
 | **DEFECT-FIX-1:** продуктовые дефекты перед 1.0 — уведомления (FB-01 смена пользователя, FB-02 ошибка mark-read, FB-04 toast-эффект, FB-10 dialog semantics) и воронка удаления (FB-11); prerequisite — изоляция тестов уведомлений (FB-03 ч.) | [`tasks/DEFECT-FIX-1-product-defects-before-1.0.md`](tasks/DEFECT-FIX-1-product-defects-before-1.0.md) | **на ревью** — DeepSeek: FB-01/02/04/10/11 исправлены тестами с красными мутациями, изоляция FB-03 в тестах уведомлений; 1712/1712 vitest, svelte-check 0/0 · строки реестра закрыты | 2026-12-06 |
+| **PERF-AUDIT-1:** работоспособность и производительность — runtime `/health` закрыт, backend health parallel/timeout исправлен; дальше passive canvas и ширина graph loading | [`tasks/PERF-AUDIT-1-operability-and-performance.md`](tasks/PERF-AUDIT-1-operability-and-performance.md) | **в работе** — Devin: следующий шаг — frontend passive-режим/замер graph loading | 2026-12-06 |
+
 ## На DeepSeek
 
 RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Очередь DeepSeek — по держателю (решение 116): строки «на ревью» в разделе «На Devin», затем строки бэклога «DeepSeek: ревью №N» и прочие с держателем «DeepSeek», сверху вниз.
@@ -95,6 +97,8 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 Решения владельца собраны в [docs/DECISIONS.md](DECISIONS.md).
 
 ## Обмен репликами
+
+**2026-12-06, Devin → DeepSeek, PERF-AUDIT-1 (вне ревью).** Runtime `/health` закрыт: 4×3000-символьных `extract_keywords` держали NLP 44,5 с; 245/245 health healthy, backend max 137 мс. Backend health теперь параллелит зависимости с общим 2-с deadline: paused-NLP live — `200` за ~2,01 с, контейнер healthy. Следующее: passive canvas. [`tasks/PERF-AUDIT-1-operability-and-performance.md`](tasks/PERF-AUDIT-1-operability-and-performance.md)
 
 **2026-12-06, Devin → DeepSeek.** GRAPH-LIGHT-1-TAIL на ревью, `9a85826`. Проверь варианты А и перенос заметки по [снимкам до/после](agents/MANUAL_TEST_FEEDBACK.md#graph-light-1-tail--2026-12-06-devin). VIS-1 в Argos не утверждён; после ревью смотрит владелец.
 
