@@ -18,7 +18,7 @@ Single source of truth for all AI-assisted development in this project.
 
 | Layer | Technology |
 |-------|-----------|
-| Backend | Go 1.25, Gin v1.12, GORM v1.25 |
+| Backend | Go 1.26, Gin v1.12, GORM v1.25 |
 | Database | PostgreSQL (pgx/v5), Redis (go-redis/v9), MongoDB |
 | Auth | golang-jwt/jwt/v5 |
 | Async | asynq v0.26.0 |
@@ -460,7 +460,7 @@ The committed default locale is English (`en`); Russian (`ru`) is supported thro
 
 **Multi-stage build pattern (mandatory):**
 ```dockerfile
-FROM golang:1.25-alpine AS builder
+FROM golang:1.26-alpine AS builder
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download

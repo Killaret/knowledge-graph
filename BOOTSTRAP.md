@@ -31,7 +31,7 @@
 docker --version            # Docker Desktop с WSL2
 docker compose version
 git --version
-go version                  # Go 1.25+
+go version                  # Go 1.26+
 node --version              # Node LTS
 python --version            # обязателен на PATH: без него не работает
                             # PreToolUse-хук guard-personal-data.py

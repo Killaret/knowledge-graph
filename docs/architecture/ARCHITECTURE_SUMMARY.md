@@ -38,7 +38,7 @@ C4Container
     System_Boundary(saas, "Knowledge Graph SaaS") {
         Container(frontend, "Svelte SPA", "SvelteKit, TypeScript", "Note editor, graph visualization, search")
         
-        Container(backend, "Go API", "Go 1.25, Gin", "Business logic, CQRS handlers, auth")
+        Container(backend, "Go API", "Go 1.26, Gin", "Business logic, CQRS handlers, auth")
         
         ContainerDb(postgres, "PostgreSQL", "pgvector/pgvector:pg16", "Notes, links, users<br/>transactional")
         
@@ -126,7 +126,7 @@ sequenceDiagram
 | Layer | Technology | Purpose |
 |-------|------------|---------|
 | **Frontend** | SvelteKit + TypeScript | SPA with graph visualization |
-| **API** | Go 1.25 + Gin | REST API, CQRS handlers |
+| **API** | Go 1.26 + Gin | REST API, CQRS handlers |
 | **Domain** | Pure Go structs | Rich entities, value objects |
 | **Primary DB** | pgvector/pgvector:pg16 | Notes, links, users |
 | **NoSQL** | MongoDB 7 | Draft autosaves, NLP artifacts, quality logs |
