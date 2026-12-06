@@ -46,7 +46,7 @@ const TYPE_HEX: Readonly<Record<string, string>> = {
   asteroid: "#8fd3c7",
   dust: "#aab3c8",
   debris: "#7d8596",
-  technical: "#9aa3b5",
+  technical: "#c8d0e0",
   unknown: "#c9b8ff",
 };
 

@@ -612,6 +612,8 @@
     particleSystem = new ParticleSystem(nodes.length);
     blackHole = createBlackHole(width, height);
     blackHole.label = t("graph.blackHole.tooltip");
+    blackHole.dragLabel = t("graph.blackHole.drag");
+    blackHole.dropLabel = t("graph.blackHole.drop");
     updateBlackHolePosition(blackHole, width, height, legendLayout(legendCollapsed));
     ghostNode = createGhostNode(width, height, nodes);
     gravitySystem = createGravitySystem();
@@ -700,12 +702,23 @@
           maxNodes: graphAmbientMaxNodes,
         });
       const idleMotion = !light || ambient || hasFadingOpacity() || simState.dyingLinks.length > 0;
-      const shouldDraw = busy || needsRedraw || (idleMotion && elapsed >= idleFrameInterval);
-      if (!(shouldDraw && elapsed >= (busy ? 1000 / 60 : idleFrameInterval))) {
+      const targetVisibility = blackHole.armed ? 1 : 0;
+      const fadingZone = light && blackHole.visibility !== targetVisibility;
+      const shouldDraw =
+        busy || fadingZone || needsRedraw || (idleMotion && elapsed >= idleFrameInterval);
+      if (!(shouldDraw && elapsed >= (busy || fadingZone ? 1000 / 60 : idleFrameInterval))) {
         return;
       }
 
       lastDrawTimestamp = timestamp;
+      if (fadingZone) {
+        blackHole.visibility =
+          !ambient || canvasState.focusMode
+            ? targetVisibility
+            : blackHole.armed
+              ? Math.min(1, blackHole.visibility + elapsed / 70)
+              : Math.max(0, blackHole.visibility - elapsed / 200);
+      }
 
       // In stable render mode keep animation time fixed for deterministic screenshots
       if (stableRender) {
@@ -1043,7 +1056,7 @@
       fog: fog.enabled
         ? `${fog.mode}:${Math.round(fog.radius / 5)}:${Math.round(fog.centerX / 5)}:${Math.round(fog.centerY / 5)}`
         : "off",
-      bh: `${blackHole?.hovered ? 1 : 0}:${Math.round((blackHole?.pulsePhase ?? 0) * 10)}`,
+      bh: `${blackHole.armed}:${blackHole.visibility}:${blackHole.hovered}:${Math.round(blackHole.pulsePhase * 10)}`,
       gh: `${ghostNode?.hovered ? 1 : 0}:${Math.round((ghostNode?.pulsePhase ?? 0) * 10)}`,
       stable: stableRender,
       anim: Math.round(animationTime / 500),

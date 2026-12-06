@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CelestialBody } from "$entities";
 import { createMockCanvasContext } from "../test-canvas-mock";
 import { drawAllNodes, draw } from "../renderer";
+import { createBlackHole } from "../black-hole";
+import { createGhostNode } from "../ghost-node";
+import { drawFunnel, drawGhostStar } from "./service-tools";
 import { ensureCelestialBodyDrawers } from "../node-registration";
 import type { SimulationLink, SimulationNode } from "../types";
 import {
@@ -73,6 +76,75 @@ describe("light palette", () => {
 });
 
 describe("light glyphs", () => {
+  const render = (body: CelestialBody, nodeId: string) => {
+    ensureCelestialBodyDrawers();
+    const ctx = createMockCanvasContext();
+    body.drawFunction!(ctx, { x: 10, y: 20, r: 20, angle: 0, nodeId });
+    return ctx;
+  };
+
+  it("draws opposing beacon beams which stop rotating in still frames", () => {
+    const beams = (time: number, stable: boolean) => {
+      beginLightFrame(1, time, stable);
+      const ctx = render(CelestialBody.TECHNICAL, "core");
+      expect(ctx.arc).toHaveBeenCalledWith(10, 20, 5, 0, 2 * Math.PI);
+      return vi.mocked(ctx.createLinearGradient).mock.calls;
+    };
+    const still = beams(0, true);
+    expect(still).toHaveLength(2);
+    expect(still[0][2] + still[1][2]).toBeCloseTo(20);
+    expect(still[0][3] + still[1][3]).toBeCloseTo(40);
+    expect(beams(1700, true)).toEqual(still);
+    expect(beams(1700, false)).not.toEqual(still);
+    setLightAmbient(false);
+    expect(beams(1700, false)).toEqual(still);
+  });
+
+  it("matches the four classic unknown buckets to four distinct anomaly shapes", () => {
+    const signature = (body: CelestialBody, id: string) => {
+      const ctx = render(body, id);
+      return [vi.mocked(ctx.lineTo).mock.calls.length, vi.mocked(ctx.arc).mock.calls.length].join(
+        "/"
+      );
+    };
+    const shapes = [
+      CelestialBody.REALITY_RIFT,
+      CelestialBody.CHROMATIC_MAW,
+      CelestialBody.VOID_WHISPER,
+      CelestialBody.COSMIC_ABOMINATION,
+    ].map((body, i) => {
+      const id = String.fromCharCode(100 + i);
+      const shape = signature(body, id);
+      expect(signature(CelestialBody.UNKNOWN, id)).toBe(shape);
+      return shape;
+    });
+    expect(new Set(shapes).size).toBe(4);
+  });
+
+  it("shows only the armed funnel, switches the hint on hover and extends the star rays", () => {
+    const zone = createBlackHole(800, 600);
+    const ctx = createMockCanvasContext();
+    drawFunnel(ctx, zone);
+    expect(ctx.arc).not.toHaveBeenCalled();
+    Object.assign(zone, { armed: true, visibility: 1, dragLabel: "Delete", dropLabel: "Release" });
+    drawFunnel(ctx, zone);
+    expect(ctx.stroke).toHaveBeenCalledTimes(4);
+    expect(ctx.fillText).toHaveBeenCalledWith("Delete", zone.x, expect.any(Number));
+    zone.hovered = true;
+    drawFunnel(ctx, zone);
+    expect(ctx.fillText).toHaveBeenCalledWith("Release", zone.x, expect.any(Number));
+    expect(ctx.getStrokeStyles().some((s) => String(s).startsWith("rgba(255,143,128,"))).toBe(true);
+    expect(ctx.createRadialGradient).not.toHaveBeenCalled();
+    const star = createGhostNode(800, 600, []);
+    const ray = (hovered: boolean) => {
+      const g = createMockCanvasContext();
+      drawGhostStar(g, { ...star, hovered });
+      const rays = vi.mocked(g.createLinearGradient).mock.calls;
+      expect(rays).toHaveLength(4);
+      return rays[0][2] - rays[0][0];
+    };
+    expect(ray(true)).toBeGreaterThan(ray(false));
+  });
   it("re-registers drawers when the style changes", () => {
     setGraphStyle("classic");
     ensureCelestialBodyDrawers();

@@ -142,11 +142,26 @@ describe("event-bridge", () => {
   it("handles mouse down on a node and opens link form on drop", () => {
     bridge.onMouseDown(new MouseEvent("mousedown", { clientX: 1, clientY: 11 }));
     expect(context.dragDropState.draggedNodeId).toBe("n1");
+    expect(context.getBlackHole().armed).toBe(true);
 
     bridge.onMouseUp(new MouseEvent("mouseup", { clientX: 200, clientY: 10 }));
     expect(context.linkFormState.showLinkForm).toBe(true);
     expect(context.linkFormState.linkSourceNodeId).toBe("n1");
     expect(context.linkFormState.linkTargetNodeId).toBe("n2");
+    expect(context.getBlackHole().armed).toBe(false);
+  });
+
+  it("disarms a cancelled drag without deleting and never arms for the knowledge core", () => {
+    const press = () =>
+      bridge.onMouseDown(new MouseEvent("mousedown", { clientX: 1, clientY: 11 }));
+    press();
+    bridge.cancelLightDrag();
+    expect(context.getBlackHole().armed).toBe(false);
+    expect(context.dragDropState.draggedNodeId).toBeNull();
+    expect(context.onSingularityDrop).not.toHaveBeenCalled();
+    context.isTechnicalNode.mockReturnValue(true);
+    press();
+    expect(context.getBlackHole().armed).toBe(false);
   });
 
   it("handles ghost node click to open note form", () => {

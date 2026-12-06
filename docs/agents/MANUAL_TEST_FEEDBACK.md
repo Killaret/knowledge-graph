@@ -19,6 +19,22 @@
 
 ## Findings
 
+### GRAPH-LIGHT-1-TAIL — 2026-12-06, Devin
+
+- На одной базе `kg-test`, в Chromium при `stableRender=true` и reduced motion: исходный
+  фронтенд `:3002` и сборка рабочего каталога `:3012`. В покое диск сменился пустым местом;
+  при переносе заметки к цели появились кольца и подпись `Release to delete`. Сброс открыл
+  подтверждение в обеих сборках; подтверждение не нажималось.
+- **Screenshot / Logs:** [до, покой](screenshots/graph-light-tail/before-idle.png),
+  [до, перенос](screenshots/graph-light-tail/before-drag.png),
+  [после, покой](screenshots/graph-light-tail/after-idle.png),
+  [после, перенос](screenshots/graph-light-tail/after-drag.png).
+  Повтор из `frontend`: `node scripts/capture-light-tools.mjs http://127.0.0.1:3012 after`.
+- `npm run test:unit`: 1700/1700; мутации «все UNKNOWN одним видом» и «рисовать зону при
+  нулевой видимости» по отдельности уронили проверки рисунка. Четыре вида аномалий и углы
+  лучей маяка проверены на мок-холсте, не по этим четырём снимкам. Это прикладная проверка
+  с `SKIP_AUTH=true`, не утверждение эталонов VIS-1 в Argos.
+
 ### Urgent fixes
 
 <!-- Things that block release or make the app unusable. We fix these immediately. -->

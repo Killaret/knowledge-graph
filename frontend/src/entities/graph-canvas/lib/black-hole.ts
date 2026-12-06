@@ -12,6 +12,10 @@ export interface BlackHoleState {
   radius: number;
   pulsePhase: number;
   hovered: boolean;
+  armed: boolean;
+  visibility: number;
+  dragLabel?: string;
+  dropLabel?: string;
   label?: string;
 }
 
@@ -45,6 +49,8 @@ export function createBlackHole(width: number, height: number): BlackHoleState {
     radius,
     pulsePhase: 0,
     hovered: false,
+    armed: false,
+    visibility: 0,
     label: "",
   };
 }

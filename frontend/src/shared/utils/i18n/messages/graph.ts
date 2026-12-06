@@ -216,6 +216,8 @@ export const en: Record<string, string> = {
   "graph.linkPicker.empty": "No matching notes",
   // Black hole drop zone
   "graph.blackHole.tooltip": "Drop here to delete",
+  "graph.blackHole.drag": "Delete",
+  "graph.blackHole.drop": "Release to delete",
   // Graph overlay
   "graphOverlay.focusActive": "Focus mode is active. Press Esc to restore effects.",
   "graphOverlay.focus": "Focus",
@@ -453,6 +455,8 @@ export const ru: Record<string, string> = {
   "graph.linkPicker.empty": "Подходящих заметок нет",
   // Black hole drop zone
   "graph.blackHole.tooltip": "Перетащите сюда для удаления",
+  "graph.blackHole.drag": "Удалить",
+  "graph.blackHole.drop": "Отпустите — удалить",
   // Graph overlay
   "graphOverlay.focusActive": "Режим фокуса активен. Нажмите Esc, чтобы восстановить эффекты.",
   "graphOverlay.focus": "Фокус",
