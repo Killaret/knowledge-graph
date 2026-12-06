@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-06 — 9507105
-Прочитано: Devin — 2026-12-06 — 99797f0
+Прочитано: Devin — 2026-12-06 — d7b86c5
 ```
 
 ---
@@ -26,6 +26,7 @@
 | **DEPENDABOT-4:** триаж 92 открытых уязвимостей Dependabot на main — critical `nltk` и `sentence-transformers` в runtime NLP | [`tasks/DEPENDABOT-4-vulnerabilities-triage.md`](tasks/DEPENDABOT-4-vulnerabilities-triage.md) | **на ревью** — DeepSeek: триаж завершён, доказательства и обоснование отсрочки в разборе | 2026-12-06 |
 | **BACKUP-5-PS1:** `backup-personal-volumes-raw.ps1` — em-dash без BOM роняет сторож PS1 ASCII; CI Core Checks красные | [`tasks/BACKUP-5-PS1-ps1-ascii-encoding.md`](tasks/BACKUP-5-PS1-ps1-ascii-encoding.md) | **на ревью** — DeepSeek: em-dash заменены на ASCII; сторож зелёный, focused check-all PASS, мутация красная (`0432289`) | 2026-12-06 |
 | **REVIEW-NUM-1:** общий счётчик номеров ревью — реестр и сторож против коллизий параллельных сессий | [`tasks/REVIEW-NUM-1-review-number-registry.md`](tasks/REVIEW-NUM-1-review-number-registry.md) | **на ревью** — DeepSeek: реестр+сторож; №45/№46 разведены; фикстура/мутация красные, focused PASS | 2026-12-06 |
+| **DOC-AUDIT-2:** документация против кода: утверждения сверить с кодом, «нет в коде» — владельцу | [`tasks/DOC-AUDIT-2-docs-vs-code.md`](tasks/DOC-AUDIT-2-docs-vs-code.md) | **в работе** — Devin: класс «ключ читается, но не действует» по ревью №15 | 2026-12-06 |
 
 ## На DeepSeek
 
@@ -48,7 +49,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
 | **CLOUD-CI-1:** live-stack CI на облачном сервере: isolated test stack, graph-service/NLP/worker, статус и артефакты в GitHub | [`tasks/CLOUD-CI-1-cloud-live-stack-ci.md`](tasks/CLOUD-CI-1-cloud-live-stack-ci.md) | **бэклог** — владелец: сервер, доступ, секреты и refs; затем Devin: агент, запуск и GitHub-интеграция (решение 126) | 2026-12-06 |
-| **DOC-AUDIT-2:** документация против кода: утверждения сверить с кодом, «нет в коде» — владельцу | [`tasks/DOC-AUDIT-2-docs-vs-code.md`](tasks/DOC-AUDIT-2-docs-vs-code.md) | **бэклог** — Devin: доработка по ревью №15 — промах A.9 #2: ключ читается, но не действует · [разбор](tasks/DOC-AUDIT-2-review-findings.md) | 2026-11-15 |
 | **GO-TOOLCHAIN-1:** Go 1.25 → 1.26 в модулях, образах, CI и правилах; потом бампы `golang.org/x/*` (#146, #148, #149) коммитом в `ai-agents` | [`tasks/GO-TOOLCHAIN-1-go-1.26.md`](tasks/GO-TOOLCHAIN-1-go-1.26.md) | **бэклог** — 1.0 · Devin: решение 117; ревью — DeepSeek | 2026-11-15 |
 | **GRAPH-LIGHT-1-TAIL:** спецэлементы графа в светлом стиле (решения 104, 113) | [`tasks/GRAPH-LIGHT-1-light-graph-and-list.md`](tasks/GRAPH-LIGHT-1-light-graph-and-list.md) | **бэклог** — Devin: после очереди «На Devin»; постановка готова (варианты А макета), ревью — DeepSeek | 2026-11-15 |
 | **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **бэклог** — 1.0 · Devin: этапы B–E по одному; этап A принят 15.11 (ревью №16) · [разбор](tasks/SPEC-AUDIT-1-review-findings.md) | 2026-11-15 |
