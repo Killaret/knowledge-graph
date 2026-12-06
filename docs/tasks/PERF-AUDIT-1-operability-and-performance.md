@@ -1,9 +1,11 @@
 # PERF-AUDIT-1. Работоспособность и производительность приложения
 
 Статус: **в работе, Devin**. Начато 2026-12-06 по просьбе владельца разобраться,
-насколько приложение работоспособно и что можно оптимизировать. Это не закрытое
-ревью: runtime-проверка `/health` и исправление backend health выполнены; остаются
-frontend passive-режим и анализ ширины graph loading.
+насколько приложение работоспособно и что можно оптимизировать. Runtime-проверка
+`/health`, исправление backend health, passive-режим frontend canvas и первый
+runtime-замер ширины graph loading выполнены; ниже отдельно оставлены только
+неподтверждённые внешние риски и следующие кандидаты, для которых текущих данных
+недостаточно.
 
 ## Проверенная базовая работоспособность
 
@@ -123,6 +125,70 @@ Runtime-проверка на изолированном стеке: backend-о�
 17,9 мс с `nlp=healthy`. Это доказывает, что зависший NLP больше не съедает
 5-секундный Docker timeout, а восстановление не требует перезапуска backend.
 
+## Frontend GraphCanvas passive-режим
+
+До правки `startAnimationLoop` не смотрел на `document.hidden` и полагался на
+браузерный throttling `requestAnimationFrame`. Важно не переоценивать дефект:
+в журнале уже зафиксирован случай 2026-09-28, когда скрытая вкладка Chromium
+не вызывала rAF, то есть обычный браузер сам останавливает такие callbacks.
+Поэтому правка является hardening/passive-режимом для нестандартных флагов,
+окclusion-особенностей и будущих вызовов, а не доказанным исправлением постоянной
+нагрузки 60 fps в скрытой вкладке.
+
+Теперь цикл в `frontend/src/entities/graph-canvas/lib/animation.ts`:
+
+- не запускает первый frame, если документ уже hidden;
+- отменяет запланированный frame по `visibilitychange` в hidden;
+- пропускает callback, если вкладка стала hidden между scheduling и исполнением;
+- возобновляет scheduling по возвращении в visible, а существующий
+  `needsRedraw`/`idle` throttle в `GraphCanvas` решает, нужна ли фактическая
+  перерисовка;
+- дополнительно `GraphCanvas` останавливает живую d3-симуляцию на hidden и
+  возобновляет её на visible без `alpha(1)` reheat, затем вызывает
+  `scheduleRedraw()`; уже стабильная симуляция не разогревается заново.
+
+Regression-тесты в `frontend/src/entities/graph-canvas/lib/animation.test.ts`
+были красными до правки: цикл scheduling не останавливался в hidden и стартовал
+даже при изначально hidden document. После правки оба теста зелёные. Проверки:
+`npx vitest run src/entities/graph-canvas/lib/animation.test.ts` — 9/9;
+component regression `GraphCanvas.events.spec.ts` на hidden/visible был красным
+до wiring (`simulation.stop` не вызывался) и стал зелёным после него; полный
+`npm run test:unit` без параллельной нагрузки — 167 файлов, 1714 тестов зелёные;
+`npm run check` — 0 ошибок/предупреждений; eslint — 0 errors, 7 pre-existing
+warnings вне изменённых файлов.
+
+## Runtime-замер ширины graph loading
+
+Прогон 2026-12-06 на изолированном стеке после детерминированного SQL-seed:
+600 notes и 900 links у тестового пользователя, Redis cache очищен. Прямая
+вставка использована только для предусловия: она не запускает NLP worker и не
+смешивает замер transport/layout с фоновым inference. Сырой artifact:
+`scripts/testing/temp/perf-graph-loading-2026-12-06T155347011Z.json`
+(временный; числа ниже — durable evidence).
+
+| замер | результат |
+|---|---:|
+| full graph, первый canonical cold после flush Redis | 163,3 мс |
+| full graph warm direct, 3 пробы | 26,8 / 26,4 / 20,0 мс |
+| full graph direct `nocache=1`, 3 пробы | 27,9 / 38,9 / 30,6 мс |
+| full graph через frontend proxy warm, 3 пробы | 55,2 / 36,6 / 36,5 мс |
+| размер logical JSON full graph | 250 302 байт |
+| возвращено full graph | 500 nodes / 799 links |
+| notes page `offset=0`, 3 пробы | 36,8 / 19,0 / 17,5 мс, 102 910 байт |
+| notes page `offset=300`, 3 пробы | 20,8 / 24,0 / 25,4 мс, 103 128 байт |
+
+Ключевое наблюдение: API full graph уже ограничен серверным каноническим cap
+`GRAPH_FULL_LIMIT=500`; при 600 seeded notes endpoint вернул ровно 500 nodes и
+отфильтрованные 799 links. Поэтому отдельная пагинация graph endpoint сейчас не
+оправдана — ограничение уже есть, а warm/no-cache latency в десятках миллисекунд
+не показывает transport bottleneck. Ширина переносится в другое место:
+`getNotes()` читает все страницы заметок (backend clamp 300/page), то есть при
+600 notes frontend делает 2 последовательных запроса и получает около 206 КБ
+logical JSON в дополнение к ~250 КБ graph payload. При росте пользователя это
+останется риском latency/memory, но менять контракт без браузерного замера
+rendering/hydration и продуктового решения о полном списке заметок преждевременно.
+
+
 ## Подтверждённые риски и кандидаты на следующие правки
 
 1. **Тестовый стенд тяжёлый для Docker Desktop на Windows.**
@@ -131,16 +197,15 @@ Runtime-проверка на изолированном стеке: backend-о�
    daemon отвечает, но контейнеры тестового стека отсутствуют. Нельзя называть это
    дефектом приложения до повторения и замера памяти/CPU.
 
-2. **Canvas графа продолжает rAF-loop даже при скрытой вкладке.**
-   Тяжёлая отрисовка уже пропускается в стабильном состоянии, но сам цикл не имеет
-   passive-режима по `document.hidden`. Кандидат на экономию CPU/battery: останавливать
-   loop на hidden и перерисовывать при возвращении. Нужен unit-тест цикла и аккуратная
-   интеграция с `scheduleRedraw`.
+2. **Canvas passive-режим закрыт как hardening.**
+   Реализация и граница доказательства записаны выше: обычный Chromium сам не вызывает
+   rAF в hidden, но теперь отсутствие scheduling гарантировано и кодом.
 
-3. **Загрузка графа потенциально широкая.**
-   `graphLoader` в personal mode сначала загружает все notes, затем graph/full graph.
-   Для текущего масштаба это может быть допустимо, но при росте пользователя — риск
-   по памяти и latency. Требуется runtime-замер на seeded dataset, прежде чем менять API.
+3. **Ширина graph loading измерена на 600 notes/900 links.**
+   Graph endpoint уже ограничен cap 500 и в замере не является bottleneck. Остаточный
+   риск — `getNotes()` читает все страницы и полный graph payload одновременно; для
+   правки нужен браузерный замер rendering/hydration и продуктовое решение, нужен ли
+   полный список notes сразу.
 
 ## Что осталось сделать
 
@@ -151,8 +216,11 @@ Runtime-проверка на изолированном стеке: backend-о�
 3. ~~Пройти smoke runtime~~ — сделано; путь и ожидаемый nginx-нюанс записаны выше.
 4. ~~Исправить backend health timeout/concurrency с regression-test~~ — сделано;
    regression и live-проверка через `docker pause kg-test-nlp` записаны выше.
-5. Следующий кандидат — frontend passive-режим и возможная пагинация/ограничение
-   graph loading.
+5. ~~Проверить frontend passive-режим и возможную пагинацию/ограничение graph
+   loading~~ — сделано; passive-режим реализован как hardening включая pause/resume d3-симуляции, graph loading
+   измерен на 600 notes/900 links. Следующий возможный шаг — браузерный замер
+   rendering/hydration на cap 500 и решение по полному списку notes, но это уже
+   отдельная постановка.
 
 ## Не делать
 

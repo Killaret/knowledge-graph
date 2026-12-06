@@ -259,6 +259,7 @@
   let width = 800;
   let height = 600;
   let animationLoop: { stop: () => void } | null = null;
+  let resumeSimulationAfterHidden = false;
   let resizeCleanup: { clear: () => void } | null = null;
   let observerCleanup: { disconnect: () => void } | null = null;
   let detachEvents: (() => void) | null = null;
@@ -829,8 +830,28 @@
 
     detachEvents = attachEvents(canvas!, eventContext, window);
 
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        resumeSimulationAfterHidden = simState.isRunning && simState.simulation !== null;
+        simState.simulation?.stop();
+        if (resumeSimulationAfterHidden) {
+          simState.isRunning = false;
+        }
+        return;
+      }
+
+      if (resumeSimulationAfterHidden && simState.simulation && !simState.stable) {
+        simState.simulation.restart();
+        simState.isRunning = true;
+      }
+      resumeSimulationAfterHidden = false;
+      scheduleRedraw();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
     return () => {
       mounted = false; // $state
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       detachEvents?.();
       detachEvents = null;
       observerCleanup?.disconnect();

@@ -534,26 +534,15 @@ interfaces/api/  → Gin handlers, middleware, DTOs
 
 ### 15.1. Пассивный режим при переключении вкладки
 
-**Требование:** при уходе пользователя на другую вкладку граф должен переходить в пассивный режим и не потреблять ресурсы системы.
+**Статус 2026-12-06:** реализовано в PERF-AUDIT-1 как hardening. Обычный Chromium сам прекращает вызовы rAF на скрытой вкладке; теперь это дополнительно гарантировано кодом. `startAnimationLoop` не scheduling'ит frames при `document.hidden`, отменяет pending frame по `visibilitychange` и возобновляет цикл при возвращении. `GraphCanvas` при этом останавливает живую d3-симуляцию, а на visible перезапускает её без `alpha(1)` reheat и вызывает `scheduleRedraw()`; стабильная симуляция заново не разогревается.
 
-**Почему это важно:** сейчас анимационный цикл `GraphCanvas.svelte` продолжает вызывать `requestAnimationFrame` и d3-симуляцию даже когда вкладка неактивна. Браузер обычно троттлит rAF до ~1 fps на фоновой вкладке, но вычисления в `onUpdate` и силам симуляции всё равно выполняются, что расходует CPU и батарею.
-
-**Рекомендуемый подход:**
-- В `GraphCanvas.svelte` добавить `document.addEventListener('visibilitychange', ...)`.  
-  При `document.hidden === true`:
-  - `cancelAnimationFrame(animationFrameId)`;
-  - `simulation?.stop()` (или `simulation?.alphaTarget(0)` с `simulation?.tick(0)`);
-  - прекратить обновление FPS/тумана.
-  При `document.hidden === false`:
-  - `simulation?.restart()`;
-  - запустить `startAnimationLoop` заново;
-  - пометить `needsRedraw = true`, чтобы восстановить картинку.
-- Учесть, что `graph-service` и WebSocket/SSE-подключения (если есть) тоже можно заморозить, но это опционально.
-- Добавить unit-тест / Playwright-тест, проверяющий, что на скрытой вкладке rAF не вызывается.
+Регрессионные тесты: `frontend/src/entities/graph-canvas/lib/animation.test.ts` (не scheduling в hidden, resume в visible) и `frontend/src/widgets/graph-canvas/GraphCanvas.events.spec.ts` (pause/resume simulation). SSE/WebSocket/freezing network sync сюда не входит — отдельный вопрос, если такой канал появится или будет доказана лишняя фоновая нагрузка.
 
 **Файлы:**
+- `frontend/src/entities/graph-canvas/lib/animation.ts`
 - `frontend/src/widgets/graph-canvas/GraphCanvas.svelte`
-- `frontend/src/widgets/graph-canvas/GraphCanvas.rendering.spec.ts` (регресс-тест)
+- `frontend/src/entities/graph-canvas/lib/animation.test.ts`
+- `frontend/src/widgets/graph-canvas/GraphCanvas.events.spec.ts`
 
 ### 15.2. Fog-warning / recovery — итоги ручного теста
 

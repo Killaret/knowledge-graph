@@ -490,7 +490,7 @@ CUCUMBER_TAGS="@smoke" npm run test:cucumber
 ## Performance Optimizations
 
 1. **Lazy Loading**: 3D module is dynamically imported only when needed
-2. **Canvas Rendering**: 2D graph uses Canvas API for smooth 60fps animation
+2. **Canvas Rendering**: 2D graph uses Canvas API for smooth 60fps animation; the animation loop does not schedule frames while the document is hidden; GraphCanvas also pauses the live force simulation and resumes it with a redraw when the tab becomes visible
 3. **Batched progressive reveal**: large graphs (2D and 3D) render in batches instead of one blocking pass
 4. ~~Device Detection~~ — *not implemented*: `SmartGraph` does not adjust the 2D/3D choice (DOC-AUDIT-2)
 

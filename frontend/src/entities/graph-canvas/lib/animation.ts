@@ -78,32 +78,64 @@ export function updateNodeAngles(
 /**
  * Start the animation loop.
  *
- * The loop calls `onUpdate` once per `requestAnimationFrame` tick. It is the
- * caller's responsibility to throttle expensive work (e.g. skipping frames
- * while the graph is idle and stable).
+ * The loop calls `onUpdate` once per visible `requestAnimationFrame` tick and
+ * stops scheduling frames while the document is hidden. It is the caller's
+ * responsibility to throttle expensive work (e.g. skipping frames while the
+ * graph is idle and stable).
  */
 export function startAnimationLoop(onUpdate: (timestamp: number) => void): { stop: () => void } {
-  let animationId: number;
-
+  let animationId: number | undefined;
+  let frameScheduled = false;
   let running = true;
 
-  function animate(timestamp: number) {
-    if (!running) return;
-    onUpdate(timestamp);
-    if (typeof requestAnimationFrame === "function") {
-      animationId = requestAnimationFrame(animate);
+  const isHidden = () => typeof document !== "undefined" && document.hidden;
+
+  function schedule() {
+    if (!running || frameScheduled || isHidden() || typeof requestAnimationFrame !== "function") {
+      return;
+    }
+    frameScheduled = true;
+    animationId = requestAnimationFrame(animate);
+  }
+
+  function cancelScheduled() {
+    if (!frameScheduled) return;
+    frameScheduled = false;
+    if (typeof cancelAnimationFrame === "function" && animationId !== undefined) {
+      cancelAnimationFrame(animationId);
     }
   }
 
-  if (typeof requestAnimationFrame === "function") {
+  function animate(timestamp: number) {
+    frameScheduled = false;
+    if (!running || isHidden()) return;
+    onUpdate(timestamp);
+    schedule();
+  }
+
+  function onVisibilityChange() {
+    if (!running) return;
+    if (isHidden()) {
+      cancelScheduled();
+    } else {
+      schedule();
+    }
+  }
+
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", onVisibilityChange);
+  }
+
+  if (!isHidden() && typeof requestAnimationFrame === "function") {
     animate(performance.now());
   }
 
   return {
     stop: () => {
       running = false;
-      if (typeof cancelAnimationFrame === "function") {
-        cancelAnimationFrame(animationId);
+      cancelScheduled();
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisibilityChange);
       }
     },
   };
