@@ -145,3 +145,115 @@ func TestHealthHandler_NLPUnhealthyButOptional(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), "unhealthy")
 }
+
+type blockingRedisPinger struct {
+	release <-chan struct{}
+}
+
+func (b *blockingRedisPinger) Ping(ctx context.Context) error {
+	select {
+	case <-b.release:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+type signalingNLPHealthChecker struct {
+	started chan<- struct{}
+	release <-chan struct{}
+}
+
+func (s *signalingNLPHealthChecker) HealthCheck(ctx context.Context) error {
+	select {
+	case s.started <- struct{}{}:
+	default:
+	}
+	select {
+	case <-s.release:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func TestHealthHandler_ChecksDependenciesConcurrently(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	_, sqlDB, mock, cleanup := setupMockDB(t)
+	defer cleanup()
+
+	mock.ExpectPing()
+
+	redisRelease := make(chan struct{})
+	nlpStarted := make(chan struct{}, 1)
+	nlpRelease := make(chan struct{})
+	redisPinger := &blockingRedisPinger{release: redisRelease}
+	nlpChecker := &signalingNLPHealthChecker{started: nlpStarted, release: nlpRelease}
+
+	handler := newHealthHandler(sqlDB, redisPinger, nlpChecker)
+	r := gin.New()
+	r.GET("/health", handler)
+
+	req := httptest.NewRequest(http.MethodGet, "/health", nil)
+	w := httptest.NewRecorder()
+	responseDone := make(chan struct{})
+	go func() {
+		r.ServeHTTP(w, req)
+		close(responseDone)
+	}()
+
+	select {
+	case <-nlpStarted:
+	case <-time.After(300 * time.Millisecond):
+		close(redisRelease)
+		close(nlpRelease)
+		t.Fatal("NLP health check did not start while Redis check was still blocked; checks are sequential")
+	}
+
+	close(redisRelease)
+	close(nlpRelease)
+
+	select {
+	case <-responseDone:
+	case <-time.After(time.Second):
+		t.Fatal("health response did not finish after releasing dependency checks")
+	}
+	assert.Equal(t, http.StatusOK, w.Code)
+}
+
+type contextAwareHangingNLPHealthChecker struct{}
+
+func (c *contextAwareHangingNLPHealthChecker) HealthCheck(ctx context.Context) error {
+	timer := time.NewTimer(4 * time.Second)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return errors.New("nlp hung")
+	}
+}
+
+func TestHealthHandler_HangingNLPStaysWithinHealthcheckBudget(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	_, sqlDB, mock, cleanup := setupMockDB(t)
+	defer cleanup()
+
+	mock.ExpectPing()
+
+	handler := newHealthHandler(sqlDB, nil, &contextAwareHangingNLPHealthChecker{})
+	r := gin.New()
+	r.GET("/health", handler)
+
+	req := httptest.NewRequest(http.MethodGet, "/health", nil)
+	w := httptest.NewRecorder()
+	started := time.Now()
+	r.ServeHTTP(w, req)
+	elapsed := time.Since(started)
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), "unhealthy")
+	if elapsed >= 2500*time.Millisecond {
+		t.Fatalf("optional hanging NLP made /health take %v; Docker healthcheck timeout is 5s", elapsed)
+	}
+}

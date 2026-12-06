@@ -188,7 +188,7 @@ interfaces/api/  → Gin handlers, middleware, DTOs
 
 ### HEALTHCHECK endpoints
 
-- backend `/health`.
+- backend `/health` — Postgres/Redis/NLP проверяются параллельно с общим бюджетом 2 с; NLP optional.
 - frontend `/health` (SvelteKit endpoint).
 - nlp `/health`.
 - graph-service `/health` (gRPC 9090, HTTP 9091).

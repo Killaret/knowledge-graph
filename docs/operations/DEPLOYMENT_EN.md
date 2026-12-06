@@ -123,10 +123,11 @@ Migrations apply automatically at `server` startup (`postgres.RunMigrations`, `.
 ### 5. Health Verification
 
 ```bash
-# Backend /health checks dependencies (Postgres, Redis, Mongo, NLP)
+# Backend /health checks dependencies (Postgres, Redis, NLP) concurrently with a shared 2-second budget.
 curl http://localhost:9000/health   # direct backend port
 curl http://localhost:18080/health  # nginx gateway health (static "OK")
 # There is no /db-check endpoint — backend /health already reports each dependency.
+# NLP is optional: a hanging NLP is reported unhealthy without consuming the 5-second Docker healthcheck timeout.
 
 # NLP service
 curl http://localhost:5000/health

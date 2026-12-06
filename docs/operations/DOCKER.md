@@ -142,6 +142,9 @@ If the volume was initialized with the example values, use `change_me_in_product
 ```bash
 # Backend
 curl http://localhost:9000/health
+# Backend /health checks Postgres, Redis, and NLP concurrently with a shared
+# 2-second budget. NLP is optional: a hanging NLP is reported unhealthy without
+# consuming the 5-second Docker healthcheck timeout.
 
 # Graph Service
 curl http://localhost:9091/health

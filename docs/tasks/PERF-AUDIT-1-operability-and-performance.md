@@ -2,7 +2,8 @@
 
 Статус: **в работе, Devin**. Начато 2026-12-06 по просьбе владельца разобраться,
 насколько приложение работоспособно и что можно оптимизировать. Это не закрытое
-ревью: runtime-проверка изолированного стека ещё не завершена.
+ревью: runtime-проверка `/health` и исправление backend health выполнены; остаются
+frontend passive-режим и анализ ширины graph loading.
 
 ## Проверенная базовая работоспособность
 
@@ -81,9 +82,9 @@ Healthy-инвариант: у backend одновременно `status=healthy`
 Вывод: ожидание подтвердилось — под реальной длительной NLP-нагрузкой backend
 `/health` не занимает стабильно ~5 с; максимум наблюдения 137,2 мс, у NLP —
 95,1 мс. Это закрывает проверку исправления event-loop starvation на живом стеке.
-Однако это не закрывает отдельный риск зависшего/недоступного NLP: backend всё ещё
-последовательно ждёт optional-зависимость с timeout 5 с, и для этого сценария нужен
-отдельный regression-test/правка.
+На тот момент это ещё не закрывало отдельный риск зависшего/недоступного NLP:
+backend последовательно ждал optional-зависимость с timeout 5 с. Этот сценарий
+разобран и исправлен в следующем разделе.
 
 Smoke runtime того же стека: frontend `GET http://127.0.0.1:3002/` — `200` HTML;
 backend `GET :18083/health` — `200 healthy`; NLP `GET :15002/health` —
@@ -93,27 +94,50 @@ nginx `GET :18086/health` — `200 OK`. Корень nginx `/` даёт `404` о
 `8081` в test-compose наружу не опубликован; корень graph-service тоже не является
 endpoint'ом, проверяется `/health`.
 
+## Backend `/health`: concurrency и timeout зависшего NLP
+
+Исправление 2026-12-06 после runtime-подтверждения выше. До правки backend
+проверял Postgres → Redis → NLP последовательно, а `NLPClient.HealthCheck` имел
+собственный timeout 5 с — ровно у границы Docker healthcheck. Теперь проверки
+зависимостей запускаются параллельно и разделяют общий deadline 2 с; NLP остаётся
+optional: его ошибка помечает только поле `nlp`, но не переводит весь backend в
+`503`.
+
+Regression-тесты в `backend/cmd/server/health_test.go`:
+
+- `TestHealthHandler_ChecksDependenciesConcurrently` — на коде до правки красный:
+  NLP-проверка не стартовала, пока Redis был заблокирован;
+- `TestHealthHandler_HangingNLPStaysWithinHealthcheckBudget` — на коде до правки
+  красный: зависший NLP удерживал `/health` на `4,0008 с` при бюджете теста 2,5 с;
+- после правки оба зелёные: второй завершается за ~2,0 с; полный `go test ./...`
+  в backend зелёный.
+
+Runtime-проверка на изолированном стеке: backend-образ
+`sha256:93fd5b34fb614527d95ea68c312fffc7d47cb24e6ef8bbcbea29695272f9a1b8`.
+До паузы backend `/health` — `200` за 25,4 мс, все зависимости healthy. После
+`docker pause kg-test-nlp` три подряд запроса backend `/health` дали
+`200` за 2,0115/2,0130/2,0116 с; body каждый раз: `database=healthy`,
+`redis=healthy`, `nlp=unhealthy` с `context deadline exceeded`, общий
+`status=healthy`. Docker health state backend остался `healthy`. После
+`docker unpause` NLP `/health` — `200` за 12,1 мс, backend `/health` — `200` за
+17,9 мс с `nlp=healthy`. Это доказывает, что зависший NLP больше не съедает
+5-секундный Docker timeout, а восстановление не требует перезапуска backend.
+
 ## Подтверждённые риски и кандидаты на следующие правки
 
-1. **Backend `/health` всё ещё последовательно ждёт зависимости.**
-   `NLPClient.HealthCheck` имеет timeout 5 с, а Docker healthcheck backend — тоже
-   5 с. При недоступном/зависшем NLP backend может считаться unhealthy, хотя NLP
-   помечен optional. Кандидат: параллельные проверки с общим коротким deadline или
-   отдельный короткий timeout для optional-зависимости. Нужен regression-test до правки.
-
-2. **Тестовый стенд тяжёлый для Docker Desktop на Windows.**
+1. **Тестовый стенд тяжёлый для Docker Desktop на Windows.**
    Во время первого runtime-прогона Docker Desktop перестал отвечать на IPC `/ping`;
    named pipe Linux engine исчезал. Причина не доказана. После перезапуска Docker
    daemon отвечает, но контейнеры тестового стека отсутствуют. Нельзя называть это
    дефектом приложения до повторения и замера памяти/CPU.
 
-3. **Canvas графа продолжает rAF-loop даже при скрытой вкладке.**
+2. **Canvas графа продолжает rAF-loop даже при скрытой вкладке.**
    Тяжёлая отрисовка уже пропускается в стабильном состоянии, но сам цикл не имеет
    passive-режима по `document.hidden`. Кандидат на экономию CPU/battery: останавливать
    loop на hidden и перерисовывать при возвращении. Нужен unit-тест цикла и аккуратная
    интеграция с `scheduleRedraw`.
 
-4. **Загрузка графа потенциально широкая.**
+3. **Загрузка графа потенциально широкая.**
    `graphLoader` в personal mode сначала загружает все notes, затем graph/full graph.
    Для текущего масштаба это может быть допустимо, но при росте пользователя — риск
    по памяти и latency. Требуется runtime-замер на seeded dataset, прежде чем менять API.
@@ -125,9 +149,9 @@ endpoint'ом, проверяется `/health`.
 2. ~~Замерить `/health` backend и NLP после пересборки образа с исправлением~~ —
    сделано; результат выше: стабильных ~5 с под NLP-нагрузкой нет.
 3. ~~Пройти smoke runtime~~ — сделано; путь и ожидаемый nginx-нюанс записаны выше.
-4. Исправить backend health timeout/concurrency с regression-test для сценария
-   зависшего/недоступного NLP.
-5. Только после этого брать frontend passive-режим и возможную пагинацию/ограничение
+4. ~~Исправить backend health timeout/concurrency с regression-test~~ — сделано;
+   regression и live-проверка через `docker pause kg-test-nlp` записаны выше.
+5. Следующий кандидат — frontend passive-режим и возможная пагинация/ограничение
    graph loading.
 
 ## Не делать
