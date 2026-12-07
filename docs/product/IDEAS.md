@@ -184,6 +184,12 @@ _Add future ideas above the next section break._
 
 ## Visualization and Interface
 - [ ] **Graph clustering / fog of war** — grouping stars by regions when zoomed out, revealing when zoomed in (like Prezi).
+- [ ] **Fog as a transition mask** — use the existing fog deliberately to cover data-driven reorganizations instead of letting the user watch the graph swarm (owner, 2026-12-07).
+  - Rationale: node positions are client-owned and stable during in-place delta application (SYNC-1), but structure can still change wholesale — full relayout after `resync`, cluster recompute (P11-4), large deltas pulling the graph apart. Those transitions read as visual noise.
+  - Mechanism: fog closes over the scene (or the affected region) while the reorganization plays out underneath, then lifts and reveals the settled graph — same tool as the atmospheric/adaptive fog and the progressive reveal (UI-LOAD-1), reused for updates rather than first load only.
+  - Prior art in our own history: `d6b0658` (April 2026) implemented exactly this in the 3D graph — two-phase loading (depth 1: center + neighbors immediately, then depth 3), dense initial fog hiding distant nodes, fog animating open as data arrived, incremental addition to the live simulation, no spinner. Lost in the May cleanup (`86e66d9`, decision 66); the current 3D engine explicitly disabled initial fog (`44bdb87`). Worth mining for the fog-density choreography when this idea is taken into work.
+  - Open interaction question (owner, 2026-12-07): if the user pans during the fogged loading, tracking positioning is expensive — but blocking input is forbidden (decision 65). The current 2D answer is a precedent: auto-fit follows the spreading layout only until the user's first camera touch (`refitIfUntouched` in GraphCanvas), so interaction never breaks — the user simply opts out of the guided reveal.
+  - Natural pairing: cluster recompute in P11-4 and the post-1.0 3D fog work (decision 82); a resync with changed data is the first real trigger that exists today.
 - [x] **Node and link appearance animation** — smooth appearance of "stars" when loading the graph. **Implemented in simulation.ts (fade-in animation).**
 - [x] **Color coding links by weight** (thickness and color). **Implemented in renderer.ts (gamma-link color coding, dashed lines).**
 - [ ] **Keyboard shortcuts** — quick navigation, note creation, saving.

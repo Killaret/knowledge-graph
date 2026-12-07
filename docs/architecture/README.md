@@ -8,6 +8,7 @@
 
 ## 📚 Оглавление
 
+0. [Интерактивный обзор системы (draw.io)](knowledge-graph-overview.drawio) — три страницы: обзор системы, жизнь заметки, кэш и синхронизация графа. Без технических деталей, зоны сворачиваются
 1. [Введение](#1-введение)
 2. [Глоссарий](glossary.md)
 3. [C4 Model](#c4-model)
@@ -162,6 +163,12 @@ Cache Check → BFS Links (α=0.5) + Semantic Search (β=0.5) → Combine → Ra
 2. Откройте любой `.puml` файл → нажмите `Alt + D` для предпросмотра
 3. Для экспорта в PNG: правой кнопкой → `PlantUML: Export Current Diagram`
 4. Все изменения в документации коммитьте в Git вместе с кодом
+
+**draw.io обзор** ([`knowledge-graph-overview.drawio`](knowledge-graph-overview.drawio)):
+открывается в draw.io Desktop или на diagrams.net (File → Open). Файл содержит три страницы
+(вкладки внизу): «Обзор системы», «Жизнь заметки», «Граф — кэш и синхронизация». Зоны-свимлейны
+сворачиваются кнопкой в углу. Экспорт в PNG из командной строки:
+`draw.io.exe -x -f png -p <номер-страницы> -o out.png knowledge-graph-overview.drawio`
 
 ---
 
