@@ -388,18 +388,25 @@ func TestOutbox_DeleteAndSuppressRecordsEvent(t *testing.T) {
 	require.NoError(t, f.noteRepo.Save(f.ctx, dst))
 	gamma := link.NewGammaLink(src.ID(), dst.ID(), mustLinkType(t), mustWeight(t, 0.6), mustLinkMetadata(t))
 	require.NoError(t, f.linkRepo.Save(f.ctx, gamma))
+	reverse := link.NewGammaLink(dst.ID(), src.ID(), mustLinkType(t), mustWeight(t, 0.7), mustLinkMetadata(t))
+	require.NoError(t, f.linkRepo.Save(f.ctx, reverse))
 	require.NoError(t, f.db.Exec("TRUNCATE TABLE graph_outbox").Error)
 
 	s := link.NewSuppression(src.ID(), dst.ID(), nil, &user)
 	require.NoError(t, f.linkRepo.DeleteAndSuppress(f.ctx, gamma, s))
 
 	rows := f.unsent(t)
-	require.Len(t, rows, 1)
-	assert.Equal(t, EventLinkDeleted, rows[0].EventType)
-	assert.Equal(t, gamma.ID(), rows[0].EntityID)
+	require.Len(t, rows, 2, "every gamma row removed for the unordered pair publishes its own deletion event")
+	ids := map[uuid.UUID]bool{}
+	for _, row := range rows {
+		assert.Equal(t, EventLinkDeleted, row.EventType)
+		ids[row.EntityID] = true
+	}
+	assert.True(t, ids[gamma.ID()])
+	assert.True(t, ids[reverse.ID()])
 	lSrc, lTgt, uid := linkPayloadOf(t, rows[0])
-	assert.Equal(t, src.ID().String(), lSrc)
-	assert.Equal(t, dst.ID().String(), lTgt)
+	assert.NotEmpty(t, lSrc)
+	assert.NotEmpty(t, lTgt)
 	assert.Equal(t, user.String(), uid)
 
 	var supCount int64

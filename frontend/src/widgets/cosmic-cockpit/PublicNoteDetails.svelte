@@ -127,9 +127,9 @@
                   <span class="type-icon--sm">{getNoteTypeIcon(item.type)}</span>
                   {item.title}
                 </span>
-                <span class="weight"
-                  >{t("note.linkWeight", { weight: item.weight.toFixed(1) })}</span
-                >
+                <span class="weight">
+                  {t("note.linkWeight", { weight: item.weight.toFixed(1) })}
+                </span>
               </li>
             {/each}
           </ul>

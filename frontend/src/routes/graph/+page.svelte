@@ -459,8 +459,10 @@
             type="button"
             class="refresh-chip-close"
             aria-label={t("close")}
-            onclick={() => (error = "")}>×</button
+            onclick={() => (error = "")}
           >
+            ×
+          </button>
         </div>
       {/if}
     {:else if loading}

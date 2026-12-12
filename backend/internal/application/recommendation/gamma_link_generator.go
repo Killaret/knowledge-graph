@@ -15,6 +15,7 @@ type BatchLinkRepository interface {
 	link.Repository
 	link.SuppressionRepository
 	FindBySourceIDs(ctx context.Context, sourceIDs []uuid.UUID) (map[uuid.UUID][]*link.Link, error)
+	FindByTargetIDs(ctx context.Context, targetIDs []uuid.UUID) (map[uuid.UUID][]*link.Link, error)
 }
 
 // GammaLinkGenerator creates gamma (automatic, embedding-based) links for notes.
@@ -60,17 +61,22 @@ func (g *GammaLinkGenerator) GenerateForNote(ctx context.Context, noteID uuid.UU
 		return nil, fmt.Errorf("finding similar notes for %s: %w", noteID, err)
 	}
 
-	existing, err := g.linkRepo.FindBySource(ctx, noteID)
+	outgoing, err := g.linkRepo.FindBySource(ctx, noteID)
 	if err != nil {
-		return nil, fmt.Errorf("finding existing links for %s: %w", noteID, err)
+		return nil, fmt.Errorf("finding existing outgoing links for %s: %w", noteID, err)
 	}
+	incoming, err := g.linkRepo.FindByTarget(ctx, noteID)
+	if err != nil {
+		return nil, fmt.Errorf("finding existing incoming links for %s: %w", noteID, err)
+	}
+	existing := append(outgoing, incoming...)
 
 	suppressed, err := g.suppressedPairs(ctx, []uuid.UUID{noteID})
 	if err != nil {
 		return nil, fmt.Errorf("finding suppressions for %s: %w", noteID, err)
 	}
 
-	return g.saveMissingGammaLinks(ctx, noteID, similar, existing, suppressed, nil)
+	return g.saveMissingGammaLinks(ctx, noteID, similar, existing, suppressed, nil, make(map[pairKey]bool))
 }
 
 // GenerateForNotes creates gamma links for multiple notes in a single batch
@@ -85,7 +91,7 @@ func (g *GammaLinkGenerator) GenerateForNotes(ctx context.Context, noteIDs []uui
 		return nil, fmt.Errorf("finding similar notes in batch: %w", err)
 	}
 
-	existingMap, err := g.linkRepo.FindBySourceIDs(ctx, noteIDs)
+	existingMap, err := g.incidentLinksByNote(ctx, noteIDs)
 	if err != nil {
 		return nil, fmt.Errorf("finding existing links in batch: %w", err)
 	}
@@ -96,8 +102,9 @@ func (g *GammaLinkGenerator) GenerateForNotes(ctx context.Context, noteIDs []uui
 	}
 
 	created := make(map[uuid.UUID][]*link.Link, len(noteIDs))
+	reserved := make(map[pairKey]bool)
 	for _, noteID := range noteIDs {
-		links, err := g.saveMissingGammaLinks(ctx, noteID, similarMap[noteID], existingMap[noteID], suppressed, nil)
+		links, err := g.saveMissingGammaLinks(ctx, noteID, similarMap[noteID], existingMap[noteID], suppressed, nil, reserved)
 		if err != nil {
 			return created, err
 		}
@@ -121,7 +128,7 @@ func (g *GammaLinkGenerator) PlanForNotes(ctx context.Context, noteIDs []uuid.UU
 		return nil, 0, fmt.Errorf("finding similar notes in batch: %w", err)
 	}
 
-	existingMap, err := g.linkRepo.FindBySourceIDs(ctx, noteIDs)
+	existingMap, err := g.incidentLinksByNote(ctx, noteIDs)
 	if err != nil {
 		return nil, 0, fmt.Errorf("finding existing links in batch: %w", err)
 	}
@@ -132,11 +139,32 @@ func (g *GammaLinkGenerator) PlanForNotes(ctx context.Context, noteIDs []uuid.UU
 	}
 
 	planned := make(map[uuid.UUID][]*link.Link, len(noteIDs))
+	reserved := make(map[pairKey]bool)
 	suppressedCount := 0
 	for _, noteID := range noteIDs {
-		planned[noteID] = g.selectGammaLinks(noteID, similarMap[noteID], existingMap[noteID], suppressed, true, &suppressedCount)
+		planned[noteID] = g.selectGammaLinks(noteID, similarMap[noteID], existingMap[noteID], suppressed, true, &suppressedCount, reserved)
 	}
 	return planned, suppressedCount, nil
+}
+
+// incidentLinksByNote loads outgoing and incoming rows in two indexed batch
+// queries and presents them per endpoint. A reverse-direction row is the same
+// unordered pair for gamma/related and must block a duplicate proposal.
+func (g *GammaLinkGenerator) incidentLinksByNote(ctx context.Context, noteIDs []uuid.UUID) (map[uuid.UUID][]*link.Link, error) {
+	outgoing, err := g.linkRepo.FindBySourceIDs(ctx, noteIDs)
+	if err != nil {
+		return nil, err
+	}
+	incoming, err := g.linkRepo.FindByTargetIDs(ctx, noteIDs)
+	if err != nil {
+		return nil, err
+	}
+	result := make(map[uuid.UUID][]*link.Link, len(noteIDs))
+	for _, noteID := range noteIDs {
+		result[noteID] = append(result[noteID], outgoing[noteID]...)
+		result[noteID] = append(result[noteID], incoming[noteID]...)
+	}
+	return result, nil
 }
 
 // pairKey is a normalized (direction-free) pair of note IDs.
@@ -160,8 +188,8 @@ func (g *GammaLinkGenerator) suppressedPairs(ctx context.Context, noteIDs []uuid
 	return set, nil
 }
 
-func (g *GammaLinkGenerator) saveMissingGammaLinks(ctx context.Context, sourceID uuid.UUID, similar []SimilarNote, existing []*link.Link, suppressed map[pairKey]bool, suppressedCount *int) ([]*link.Link, error) {
-	planned := g.selectGammaLinks(sourceID, similar, existing, suppressed, false, suppressedCount)
+func (g *GammaLinkGenerator) saveMissingGammaLinks(ctx context.Context, sourceID uuid.UUID, similar []SimilarNote, existing []*link.Link, suppressed map[pairKey]bool, suppressedCount *int, reserved map[pairKey]bool) ([]*link.Link, error) {
+	planned := g.selectGammaLinks(sourceID, similar, existing, suppressed, false, suppressedCount, reserved)
 
 	for _, l := range planned {
 		if err := g.linkRepo.Save(ctx, l); err != nil {
@@ -172,26 +200,30 @@ func (g *GammaLinkGenerator) saveMissingGammaLinks(ctx context.Context, sourceID
 			if errors.Is(err, link.ErrDuplicateLink) {
 				continue
 			}
-			return nil, fmt.Errorf("saving gamma link %s -> %s: %w", sourceID, l.TargetNoteID(), err)
+			return nil, fmt.Errorf("saving gamma link %s -> %s: %w", l.SourceNoteID(), l.TargetNoteID(), err)
 		}
 	}
 	return planned, nil
 }
 
 // selectGammaLinks picks up to maxOutDegree candidates from similar, skipping
-// the source itself, scores below minScore, targets that already have a
-// "related" link from this source and pairs rejected by a human (in either
-// direction, with this type or NULL). When ignoreGammaExisting is true,
-// existing gamma links do not block a candidate (they are about to be
-// regenerated). suppressedCount, when non-nil, is incremented for every
-// candidate discarded by a rejection.
-func (g *GammaLinkGenerator) selectGammaLinks(sourceID uuid.UUID, similar []SimilarNote, existing []*link.Link, suppressed map[pairKey]bool, ignoreGammaExisting bool, suppressedCount *int) []*link.Link {
+// the source itself, scores below minScore, pairs that already have a live
+// "related" link in either direction and pairs rejected by a human (with this
+// type or NULL). When ignoreGammaExisting is true, existing gamma links do
+// not block a candidate (they are about to be regenerated). reserved carries
+// pairs already selected earlier in the same batch run. suppressedCount, when
+// non-nil, is incremented for every candidate discarded by a rejection.
+//
+// For `related` the direction is presentation, not meaning. New gamma rows
+// therefore use one deterministic canonical direction — smaller UUID as
+// source, larger UUID as target — independent of database or batch ordering.
+func (g *GammaLinkGenerator) selectGammaLinks(sourceID uuid.UUID, similar []SimilarNote, existing []*link.Link, suppressed map[pairKey]bool, ignoreGammaExisting bool, suppressedCount *int, reserved map[pairKey]bool) []*link.Link {
 	relatedType, err := link.NewLinkType("related")
 	if err != nil {
 		return nil
 	}
 
-	existingTargets := make(map[uuid.UUID]bool)
+	existingPairs := make(map[pairKey]bool)
 	for _, l := range existing {
 		if l == nil || l.LinkType().String() != relatedType.String() {
 			continue
@@ -199,7 +231,8 @@ func (g *GammaLinkGenerator) selectGammaLinks(sourceID uuid.UUID, similar []Simi
 		if ignoreGammaExisting && l.SourceType().IsGamma() {
 			continue
 		}
-		existingTargets[l.TargetNoteID()] = true
+		pa, pb := link.NormalizePair(l.SourceNoteID(), l.TargetNoteID())
+		existingPairs[pairKey{pa, pb}] = true
 	}
 
 	metadata, err := link.NewMetadata(map[string]interface{}{"source": "gamma"})
@@ -215,11 +248,12 @@ func (g *GammaLinkGenerator) selectGammaLinks(sourceID uuid.UUID, similar []Simi
 		if s.NoteID == sourceID {
 			continue
 		}
-		if existingTargets[s.NoteID] {
+		pa, pb := link.NormalizePair(sourceID, s.NoteID)
+		pair := pairKey{pa, pb}
+		if existingPairs[pair] || reserved[pair] {
 			continue
 		}
-		pa, pb := link.NormalizePair(sourceID, s.NoteID)
-		if suppressed[pairKey{pa, pb}] {
+		if suppressed[pair] {
 			if suppressedCount != nil {
 				*suppressedCount++
 			}
@@ -234,8 +268,8 @@ func (g *GammaLinkGenerator) selectGammaLinks(sourceID uuid.UUID, similar []Simi
 			continue
 		}
 
-		l := link.NewGammaLink(sourceID, s.NoteID, relatedType, weight, metadata)
-		existingTargets[s.NoteID] = true
+		l := link.NewGammaLink(pa, pb, relatedType, weight, metadata)
+		reserved[pair] = true
 		selected = append(selected, l)
 	}
 

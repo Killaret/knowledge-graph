@@ -120,23 +120,23 @@
     <div class="tooltip-actions">
       {#if sourceType === "gamma"}
         {#if onConfirm}
-          <button class="action-btn confirm-btn" onmousedown={onConfirm}
-            >{t("linkTooltip.confirm")}</button
-          >
+          <button class="action-btn confirm-btn" onmousedown={onConfirm}>
+            {t("linkTooltip.confirm")}
+          </button>
         {/if}
         {#if onDelete}
-          <button class="action-btn delete-btn" onmousedown={onDelete}
-            >{t("linkTooltip.notLinked")}</button
-          >
+          <button class="action-btn delete-btn" onmousedown={onDelete}>
+            {t("linkTooltip.notLinked")}
+          </button>
         {/if}
       {:else}
         {#if onEdit}
           <button class="action-btn edit-btn" onmousedown={onEdit}>{t("linkTooltip.edit")}</button>
         {/if}
         {#if onDelete}
-          <button class="action-btn delete-btn" onmousedown={onDelete}
-            >{t("linkTooltip.delete")}</button
-          >
+          <button class="action-btn delete-btn" onmousedown={onDelete}>
+            {t("linkTooltip.delete")}
+          </button>
         {/if}
       {/if}
     </div>

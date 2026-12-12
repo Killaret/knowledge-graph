@@ -229,8 +229,10 @@
           <span
             class="note-card__public"
             title={t("noteCard.public")}
-            aria-label={t("noteCard.publicAria")}>🌐</span
+            aria-label={t("noteCard.publicAria")}
           >
+            🌐
+          </span>
         {/if}
         {#if isNew()}
           <span

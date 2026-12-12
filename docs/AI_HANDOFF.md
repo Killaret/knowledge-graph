@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-12 — 7a9321c
-Прочитано: Devin — 2026-12-12 — 7a9321c
+Прочитано: Devin — 2026-12-12 — 79b88e8
 ```
 
 ---
@@ -21,6 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
+| **LINK-PAIR-1:** одно gamma-ребро на unordered-пару: генерация, отказ/удаление, очистка дублей, регенерация на Personal | [`tasks/LINK-PAIR-1-bidirectional-gamma-links.md`](tasks/LINK-PAIR-1-bidirectional-gamma-links.md) | **в работе** — Devin: код и миграция в `a1a5772`, backend unit/integration зелёные; дальше backup и регенерация Personal после явного подтверждения владельца, затем пересборка листа MODEL-2 | 2026-12-12 |
 
 ## На DeepSeek
 
@@ -33,7 +34,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **MODEL-2:** конвейер на текущей модели включён (решение 88), пересчёт выполнен, осталась разметка | [`tasks/MODEL-2-e5-base-migration.md`](tasks/MODEL-2-e5-base-migration.md) | **решает владелец** — 1.0 · владелец: разметить 25 пар в `D:\kg-model2-personal\delta-sheet.md` · [числа](tasks/MODEL-2-final-findings.md) | 2026-12-12 |
 
 ---
 
@@ -43,6 +43,7 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
+| **MODEL-2:** конвейер на текущей модели включён (решение 88), пересчёт выполнен, осталась разметка 25 пар | [`tasks/MODEL-2-e5-base-migration.md`](tasks/MODEL-2-e5-base-migration.md) | **бэклог** — 1.0 · владелец: разметка после LINK-PAIR-1 и регенерации gamma · лист `D:\kg-model2-personal\review.html` · [числа](tasks/MODEL-2-final-findings.md) | 2026-12-12 |
 | **CLOUD-CI-1:** live-stack CI на облачном сервере: isolated test stack, graph-service/NLP/worker, статус и артефакты в GitHub | [`tasks/CLOUD-CI-1-cloud-live-stack-ci.md`](tasks/CLOUD-CI-1-cloud-live-stack-ci.md) | **бэклог** — владелец: сервер, доступ, секреты и refs; затем Devin: агент, запуск и GitHub-интеграция (решение 126) | 2026-12-06 |
 | **YC-DEPLOY-1:** пробный боевой деплой в Yandex Cloud на бесплатном/trial периоде: VM, Docker, TLS, секреты, бюджет и rollback | — | **бэклог** — после 1.0 · владелец: trial-аккаунт, доступ и бюджет; затем постановка облачного деплоя | 2026-12-12 |
 | **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **бэклог** — 1.0 · Devin: этапы C–E по одному; этап B принят 2026-12-12 (ревью №57) · [разбор](tasks/SPEC-AUDIT-1-review-findings.md) | 2026-12-12 |
@@ -85,7 +86,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **MODEL-3:** выбор модели эмбеддингов на большем массиве данных, возможно не только на заметках владельца | [`tasks/MODEL-3-model-choice-on-larger-corpus.md`](tasks/MODEL-3-model-choice-on-larger-corpus.md) | **бэклог** — после 1.0: решение 88 | 2026-09-29 |
 | **DEPLOY-CREDS:** Production Deployment на main падает на `docker login` — просроченные `DOCKER_USERNAME`/`DOCKER_PASSWORD` | — | **бэклог** — владелец: обновить секреты репозитория; публикация образов, выпуск не блокирует · [разбор](tasks/MAIN-CI-1-red-full-suite.md) | 2026-11-30 |
 | **DEPLOY-2:** публиковать проверенные образы из CI | [`tasks/DEPLOY-2-review-findings.md`](tasks/DEPLOY-2-review-findings.md) | **бэклог** — заблокировано: токен Docker Hub, владелец сделает, когда будет время (решение 45) | 2026-09-21 |
-| **LINK-PAIR-1:** автосвязь пишется в обе стороны (K1→K2 и K2→K1), отказ из панели убирает одну — пара остаётся на графе и в панели; решение 53 — одно ребро на пару | [`tasks/LINKS-2-review-findings.md`](tasks/LINKS-2-review-findings.md) | **бэклог** — владелец: приоритет; найдено на ревью №4 PANEL-LINKS-1 | 2026-11-15 |
 | **DEPENDABOT-3:** 33 открытых PR Dependabot на `main` (решение 114) и снова `golang.org/x/*` под Go 1.26 (#146, #148, #149) | [`tasks/DEPENDABOT-2-review-findings.md`](tasks/DEPENDABOT-2-review-findings.md) | **бэклог** — владелец: PR на `main` — ждать или закрыть; Go 1.26 — решение 117, GO-TOOLCHAIN-1 | 2026-11-15 |
 | **SKILLS-GUARD-1:** сторож расхождений скиллов: указатель без канона, разные описания, нет `user` в `triggers` | [`tasks/SKILLS-AUDIT-1-skills-and-commands.md`](tasks/SKILLS-AUDIT-1-skills-and-commands.md) | **бэклог** — владелец: согласие на сторож; затем Devin | 2026-11-15 |
 | **JAVA-ARCH-REVIEW-1:** ревью Java-сервиса и его архитектуры | — | **бэклог** — владелец | 2026-12-12 |

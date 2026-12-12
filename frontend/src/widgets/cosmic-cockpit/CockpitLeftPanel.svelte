@@ -154,9 +154,9 @@
     {#if authenticated}
       <div class="user-badge" data-testid="user-badge">
         <span class="user-avatar">{user?.email?.[0]?.toUpperCase() ?? "?"}</span>
-        <span class="user-email" title={user?.email ?? ""}
-          >{user?.email ?? t("cockpit.left.user")}</span
-        >
+        <span class="user-email" title={user?.email ?? ""}>
+          {user?.email ?? t("cockpit.left.user")}
+        </span>
       </div>
     {/if}
   </section>

@@ -108,11 +108,11 @@ func (o *LinkRepository) Delete(ctx context.Context, id uuid.UUID) error {
 
 func (o *LinkRepository) DeleteAndSuppress(ctx context.Context, l *link.Link, s *link.Suppression) error {
 	return o.withTx(ctx, func(txCtx context.Context, tx *gorm.DB) error {
-		if err := o.inner.DeleteAndSuppress(txCtx, l, s); err != nil {
+		rows, err := o.inner.DeleteAndSuppressReturning(txCtx, l, s)
+		if err != nil {
 			return err
 		}
-		return insertEvents(tx, []Model{linkEvent(EventLinkDeleted, l.ID(), l.SourceNoteID(), l.TargetNoteID(),
-			linkOwner(tx, l.CreatorID(), l.SourceNoteID()))})
+		return insertEvents(tx, linkDeletedEvents(tx, rows))
 	})
 }
 

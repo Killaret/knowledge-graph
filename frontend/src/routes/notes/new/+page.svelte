@@ -51,9 +51,9 @@
     placeholder={t("note.contentPlaceholderWiki")}
     bind:value={content}
     rows="15"></textarea>
-  <button type="submit" disabled={saving}
-    >{saving ? t("noteEditor.saving") : t("noteEditor.create")}</button
-  >
+  <button type="submit" disabled={saving}>
+    {saving ? t("noteEditor.saving") : t("noteEditor.create")}
+  </button>
 </form>
 
 <style>

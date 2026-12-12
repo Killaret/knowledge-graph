@@ -121,9 +121,9 @@
           {/if}
         </div>
         <div class="modal-footer">
-          <button class="cancel-btn" onclick={toggle} disabled={isSubmitting}
-            >{t("quickCapture.cancel")}</button
-          >
+          <button class="cancel-btn" onclick={toggle} disabled={isSubmitting}>
+            {t("quickCapture.cancel")}
+          </button>
           <button
             class="submit-btn"
             onclick={submitCapture}

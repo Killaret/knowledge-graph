@@ -438,12 +438,12 @@
       </div>
 
       <div class="meta">
-        <span class="date"
-          >{t("cockpit.noteDetails.created", { date: formatDate(note.created_at) })}</span
-        >
-        <span class="date"
-          >{t("cockpit.noteDetails.updated", { date: formatDate(note.updated_at) })}</span
-        >
+        <span class="date">
+          {t("cockpit.noteDetails.created", { date: formatDate(note.created_at) })}
+        </span>
+        <span class="date">
+          {t("cockpit.noteDetails.updated", { date: formatDate(note.updated_at) })}
+        </span>
       </div>
 
       {#if cometSettled}
@@ -471,23 +471,29 @@
             class="quality-status"
             class:warn={quality.verdict !== "create"}
             title={qualityTooltip(quality)}
-            data-testid="quality-status">{t(qualityStatusKey(quality))}</span
+            data-testid="quality-status"
           >
+            {t(qualityStatusKey(quality))}
+          </span>
           <button
             type="button"
             class="quality-action"
             disabled={qualityBusy}
             onclick={handleImprove}
-            data-testid="quality-improve">{t("cockpit.noteDetails.quality.improve")}</button
+            data-testid="quality-improve"
           >
+            {t("cockpit.noteDetails.quality.improve")}
+          </button>
           {#if quality.can_refetch}
             <button
               type="button"
               class="quality-action"
               disabled={refetchBusy}
               onclick={handleRefetchPreview}
-              data-testid="quality-refetch">{t("cockpit.noteDetails.quality.refetch")}</button
+              data-testid="quality-refetch"
             >
+              {t("cockpit.noteDetails.quality.refetch")}
+            </button>
           {/if}
           {#if hasPreviousContent}
             <button
@@ -495,8 +501,10 @@
               class="quality-action"
               disabled={refetchBusy}
               onclick={handleRefetchRestore}
-              data-testid="quality-restore">{t("cockpit.noteDetails.quality.restore")}</button
+              data-testid="quality-restore"
             >
+              {t("cockpit.noteDetails.quality.restore")}
+            </button>
           {/if}
           {#if qualityError}
             <span class="quality-error" role="alert">{qualityError}</span>
@@ -527,15 +535,18 @@
                 class="quality-action primary"
                 disabled={refetchBusy}
                 onclick={handleRefetchApply}
-                data-testid="refetch-apply">{t("cockpit.noteDetails.quality.refetchApply")}</button
+                data-testid="refetch-apply"
               >
+                {t("cockpit.noteDetails.quality.refetchApply")}
+              </button>
               <button
                 type="button"
                 class="quality-action"
                 onclick={() => (preview = null)}
                 data-testid="refetch-cancel"
-                >{t("cockpit.noteDetails.quality.refetchCancel")}</button
               >
+                {t("cockpit.noteDetails.quality.refetchCancel")}
+              </button>
             </div>
           </div>
         {/if}
@@ -577,9 +588,13 @@
           <div class="dep-line" data-testid="dep-requires">
             <span class="dep-label">{t("cockpit.noteDetails.requires")}:</span>
             {#each depRequires as l}
-              <button type="button" class="dep-ref" onclick={() => onNodeSelect?.(l.source_note_id)}
-                >{noteTitle(l.source_note_id)}</button
+              <button
+                type="button"
+                class="dep-ref"
+                onclick={() => onNodeSelect?.(l.source_note_id)}
               >
+                {noteTitle(l.source_note_id)}
+              </button>
             {/each}
           </div>
         {/if}
@@ -587,9 +602,13 @@
           <div class="dep-line" data-testid="dep-needed-for">
             <span class="dep-label">{t("cockpit.noteDetails.neededFor")}:</span>
             {#each depNeededFor as l}
-              <button type="button" class="dep-ref" onclick={() => onNodeSelect?.(l.target_note_id)}
-                >{noteTitle(l.target_note_id)}</button
+              <button
+                type="button"
+                class="dep-ref"
+                onclick={() => onNodeSelect?.(l.target_note_id)}
               >
+                {noteTitle(l.target_note_id)}
+              </button>
             {/each}
           </div>
         {/if}

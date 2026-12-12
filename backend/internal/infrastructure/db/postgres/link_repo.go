@@ -298,14 +298,44 @@ func (r *LinkRepository) SaveUserLink(ctx context.Context, l *link.Link) (*link.
 
 // DeleteAndSuppress removes the link and records the pair rejection atomically.
 func (r *LinkRepository) DeleteAndSuppress(ctx context.Context, l *link.Link, s *link.Suppression) error {
-	return dbFromContext(ctx, r.db).Transaction(func(tx *gorm.DB) error {
+	_, err := r.DeleteAndSuppressReturning(ctx, l, s)
+	return err
+}
+
+// DeleteAndSuppressReturning is DeleteAndSuppress plus the rows actually
+// removed, for outbox event recording. For a gamma/provenance `related` row
+// the rejection concerns the whole unordered pair: every live gamma row of
+// that pair and type is removed, not only the direction in the request.
+// Manual rows are not touched by this side cleanup; the requested row itself
+// is removed even after promotion to source_type='user'.
+func (r *LinkRepository) DeleteAndSuppressReturning(ctx context.Context, l *link.Link, s *link.Suppression) ([]LinkAffectedRow, error) {
+	var affected []LinkAffectedRow
+	err := dbFromContext(ctx, r.db).Transaction(func(tx *gorm.DB) error {
 		if s != nil {
 			if err := upsertSuppression(tx, s); err != nil {
 				return err
 			}
 		}
-		return tx.Delete(&LinkModel{}, "id = ?", l.ID()).Error
+
+		var models []LinkModel
+		query := tx.Clauses(clause.Returning{Columns: []clause.Column{{Name: "id"}, {Name: "source_note_id"}, {Name: "target_note_id"}, {Name: "creator_id"}}})
+		if l.LinkType().String() == "related" && (l.SourceType().IsGamma() || l.HasGammaProvenance()) {
+			query = query.
+				Where("link_type = ?", "related").
+				Where("((source_note_id = ? AND target_note_id = ?) OR (source_note_id = ? AND target_note_id = ?))",
+					l.SourceNoteID(), l.TargetNoteID(), l.TargetNoteID(), l.SourceNoteID()).
+				Where("deleted_at IS NULL").
+				Where("(source_type = ? OR id = ?)", "gamma", l.ID())
+		} else {
+			query = query.Where("id = ?", l.ID())
+		}
+		if err := query.Delete(&models).Error; err != nil {
+			return err
+		}
+		affected = linkAffectedRows(models)
+		return nil
 	})
+	return affected, err
 }
 
 // SaveSuppression upserts a pair rejection.

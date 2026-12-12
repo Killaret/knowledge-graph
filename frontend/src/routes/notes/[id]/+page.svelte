@@ -217,9 +217,9 @@
                 </Button>
               {/if}
 
-              <Button variant="ghost" onClick={() => (createChildModalOpen = true)}
-                >{t("note.createChildButton")}</Button
-              >
+              <Button variant="ghost" onClick={() => (createChildModalOpen = true)}>
+                {t("note.createChildButton")}
+              </Button>
 
               <Button
                 variant="secondary"
@@ -320,9 +320,9 @@
           <section class="links-section links-empty">
             <p>{t("note.noLinks")}</p>
 
-            <Button variant="ghost" onClick={() => (createChildModalOpen = true)}
-              >{t("note.createFirstLink")}</Button
-            >
+            <Button variant="ghost" onClick={() => (createChildModalOpen = true)}>
+              {t("note.createFirstLink")}
+            </Button>
           </section>
         {/if}
 
