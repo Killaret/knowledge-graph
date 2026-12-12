@@ -73,6 +73,26 @@
 6. На Personal после исправления и регенерации SQL-проверка даёт `0` двусторонних живых gamma/`related` пар; количество живых `user` связей равно значению до операции (на момент MODEL-2 — 16), очередь фоновых задач пустая.
 7. Локальный `review.html`/`review-pairs.json` для владельца пересобран после исправления и не содержит повторов одной unordered-пары.
 
+## Исполнение Devin, 2026-12-12
+
+Реализовано в коде:
+
+- `GammaLinkGenerator` читает входящие и исходящие `related`-связи заметки, нормализует их в unordered-пары и не предлагает вторую gamma-строку при живой строке в любом направлении. Batch-прогон дополнительно резервирует пары, выбранные ранее в том же прогоне, поэтому взаимные номинации двух заметок дают одну строку.
+- Направление новых gamma/`related` строк каноническое и детерминированное: меньший UUID заметки — `source`, больший — `target`. Это presentation direction, смысла связи оно не несёт; правило записано также в `docs/architecture/ARCHITECTURE_SUMMARY.md`.
+- `DeleteAndSuppress` для gamma или подтверждённой gamma-происхождения `related`-связи удаляет все живые gamma-строки той же unordered-пары и типа плюс саму запрошенную строку. Чужие ручные `user` строки побочно не удаляются. Outbox публикует `LinkDeleted` для каждой фактически удалённой строки, а не только для `id` запроса.
+- Миграция `040_gamma_pair_dedupe` soft-deletes legacy-дубли живых gamma/`related` строк. Survivor deterministic: сначала больший `weight`, при равенстве — меньший UUID строки. Удалённые дубли помечаются `metadata.gamma_pair_dedupe`; `user` связи, другие типы и `link_suppressions` не изменяются.
+
+Проверка кода:
+
+- До исправления `TestGammaLinkGenerator_ReverseGammaBlocksCandidate` был красным: генератор пытался сохранить `A → B` при живой `B → A`; `TestGammaLinkGenerator_BatchCreatesOneEdgePerUnorderedPair` был красным: batch сохранял обе строки.
+- До исправления `TestDeleteAndSuppress_RemovesReverseGammaRows` был красным: встречная gamma-строка оставалась живой после отказа.
+- Мутация генератора, вернувшая сравнение существующих строк только по направленному `(source,target)`, красная в `TestGammaLinkGenerator_ReverseGammaBlocksCandidate` (exit 1).
+- Мутация удаления, вернувшая удаление только `id` запроса, красная в `TestLinkRepositoryIntegrationSuite/TestDeleteAndSuppress_RemovesReverseGammaRows` (exit 1).
+- `cd backend && go test ./... -count=1` — зелёный полный unit-прогон backend.
+- Targeted integration зелёные: `TestLinkRepositoryIntegrationSuite/TestDeleteAndSuppress`, `TestMigration040IntegrationSuite`, `TestOutbox_DeleteAndSuppressRecordsEvent`; `TestWorker_ComputeEmbeddingCreatesGammaLinks` — end-to-end worker/outbox путь зелёный.
+
+Personal-стенд пока не тронут: регенерация данных и пересборка `review.html`/`review-pairs.json` ожидают явного подтверждения владельца и обязательной процедуры сохранности Personal-данных. Числа удалённых legacy-дублей и итоговые SQL-проверки будут записаны здесь после этой операции.
+
 ## Вне объёма
 
 - Пересчёт embeddings, keywords, `nlp_artifacts` и калибровка `NLP_NORMALIZATION_MIN_COSINE`.

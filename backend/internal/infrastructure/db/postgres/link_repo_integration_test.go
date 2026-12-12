@@ -583,6 +583,56 @@ func (s *LinkRepositoryIntegrationTestSuite) TestDeleteAndSuppress_Persists() {
 		"a typed rejection must not block other types")
 }
 
+// TestDeleteAndSuppress_RemovesReverseGammaRows — отказ от одной стороны
+// двусторонней gamma-пары убирает обе живые gamma-строки: пользователь только
+// что пометил всю unordered-пару как несвязанную.
+func (s *LinkRepositoryIntegrationTestSuite) TestDeleteAndSuppress_RemovesReverseGammaRows() {
+	linkType, _ := link.NewLinkType("related")
+	weight, _ := link.NewWeight(0.6)
+	mdForward, _ := link.NewMetadata(map[string]interface{}{"source": "gamma"})
+	forward := link.NewGammaLink(s.sourceNote.ID(), s.targetNote.ID(), linkType, weight, mdForward)
+	s.Require().NoError(s.repo.Save(s.ctx, forward))
+	mdReverse, _ := link.NewMetadata(map[string]interface{}{"source": "gamma"})
+	reverse := link.NewGammaLink(s.targetNote.ID(), s.sourceNote.ID(), linkType, weight, mdReverse)
+	s.Require().NoError(s.repo.Save(s.ctx, reverse))
+
+	supType := "related"
+	sup := link.NewSuppression(s.sourceNote.ID(), s.targetNote.ID(), &supType, nil)
+	s.Require().NoError(s.repo.DeleteAndSuppress(s.ctx, forward, sup))
+
+	for _, id := range []uuid.UUID{forward.ID(), reverse.ID()} {
+		gone, err := s.repo.FindByID(s.ctx, id)
+		s.Require().NoError(err)
+		s.Nil(gone, "both live gamma directions of the pair must be removed")
+	}
+	sups, err := s.repo.FindSuppressionsForNotes(s.ctx, []uuid.UUID{s.sourceNote.ID()})
+	s.Require().NoError(err)
+	s.Len(sups, 1, "exactly one normalized pair rejection must be written")
+}
+
+// TestDeleteAndSuppress_KeepsManualReverseLink — побочная очистка gamma не
+// удаляет ручную связь той же пары даже когда она живёт во встречном
+// направлении.
+func (s *LinkRepositoryIntegrationTestSuite) TestDeleteAndSuppress_KeepsManualReverseLink() {
+	linkType, _ := link.NewLinkType("related")
+	weight, _ := link.NewWeight(0.6)
+	mdGamma, _ := link.NewMetadata(map[string]interface{}{"source": "gamma"})
+	gamma := link.NewGammaLink(s.sourceNote.ID(), s.targetNote.ID(), linkType, weight, mdGamma)
+	s.Require().NoError(s.repo.Save(s.ctx, gamma))
+	mdManual, _ := link.NewMetadata(nil)
+	manual := link.NewLink(s.targetNote.ID(), s.sourceNote.ID(), linkType, weight, mdManual)
+	s.Require().NoError(s.repo.Save(s.ctx, manual))
+
+	supType := "related"
+	sup := link.NewSuppression(s.sourceNote.ID(), s.targetNote.ID(), &supType, nil)
+	s.Require().NoError(s.repo.DeleteAndSuppress(s.ctx, gamma, sup))
+
+	remaining, err := s.repo.FindByID(s.ctx, manual.ID())
+	s.Require().NoError(err)
+	s.Require().NotNil(remaining, "manual reverse-direction link must survive gamma cleanup")
+	s.Equal("user", remaining.SourceType().String())
+}
+
 // TestSaveUserLink_LiftsSuppression — ручное создание на отвергнутой паре
 // снимает отказ в той же транзакции.
 func (s *LinkRepositoryIntegrationTestSuite) TestSaveUserLink_LiftsSuppression() {

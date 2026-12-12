@@ -98,6 +98,14 @@ func (m *mockBatchLinkRepoForGamma) FindBySourceIDs(ctx context.Context, sourceI
 	return args.Get(0).(map[uuid.UUID][]*link.Link), args.Error(1)
 }
 
+func (m *mockBatchLinkRepoForGamma) FindByTargetIDs(ctx context.Context, targetIDs []uuid.UUID) (map[uuid.UUID][]*link.Link, error) {
+	args := m.Called(ctx, targetIDs)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(map[uuid.UUID][]*link.Link), args.Error(1)
+}
+
 func (m *mockBatchLinkRepoForGamma) FindByPair(ctx context.Context, sourceID, targetID uuid.UUID) ([]*link.Link, error) {
 	args := m.Called(ctx, sourceID, targetID)
 	if args.Get(0) == nil {
@@ -140,6 +148,16 @@ func newNote(t *testing.T, title string) *note.Note {
 	return note.NewNote(titleV, content, note.MustType("star"), metadata)
 }
 
+// gammaPeer returns the opposite endpoint of a canonical gamma row. The
+// persisted row direction is smaller UUID -> larger UUID; the candidate for
+// whose embedding row the pair was selected can sit on either side.
+func gammaPeer(l *link.Link, noteID uuid.UUID) uuid.UUID {
+	if l.SourceNoteID() == noteID {
+		return l.TargetNoteID()
+	}
+	return l.SourceNoteID()
+}
+
 func TestGammaLinkGenerator_RespectsMaxOutDegree(t *testing.T) {
 	embRepo := new(mockEmbeddingRepoForGamma)
 	linkRepo := new(mockBatchLinkRepoForGamma)
@@ -156,6 +174,7 @@ func TestGammaLinkGenerator_RespectsMaxOutDegree(t *testing.T) {
 		{NoteID: target3, Score: 0.7},
 	}, nil)
 	linkRepo.On("FindBySource", context.Background(), sourceID).Return([]*link.Link{}, nil)
+	linkRepo.On("FindByTarget", context.Background(), sourceID).Return([]*link.Link{}, nil)
 	linkRepo.On("FindSuppressionsForNotes", context.Background(), []uuid.UUID{sourceID}).Return(nil, nil)
 
 	var saved []*link.Link
@@ -168,8 +187,8 @@ func TestGammaLinkGenerator_RespectsMaxOutDegree(t *testing.T) {
 	assert.NoError(t, err)
 
 	assert.Len(t, saved, 2)
-	assert.Equal(t, target1, saved[0].TargetNoteID())
-	assert.Equal(t, target2, saved[1].TargetNoteID())
+	assert.Equal(t, target1, gammaPeer(saved[0], sourceID))
+	assert.Equal(t, target2, gammaPeer(saved[1], sourceID))
 	assert.Equal(t, "related", saved[0].LinkType().String())
 	assert.Equal(t, "gamma", saved[0].SourceType().String())
 	assert.InDelta(t, 0.9, saved[0].Weight().Value(), 0.0001)
@@ -201,6 +220,7 @@ func TestGammaLinkGenerator_SkipsSelfLoopsAndExistingLinks(t *testing.T) {
 		{NoteID: target3, Score: 0.7},
 	}, nil)
 	linkRepo.On("FindBySource", context.Background(), sourceID).Return([]*link.Link{existing}, nil)
+	linkRepo.On("FindByTarget", context.Background(), sourceID).Return([]*link.Link{}, nil)
 	linkRepo.On("FindSuppressionsForNotes", context.Background(), []uuid.UUID{sourceID}).Return(nil, nil)
 
 	var saved []*link.Link
@@ -214,7 +234,7 @@ func TestGammaLinkGenerator_SkipsSelfLoopsAndExistingLinks(t *testing.T) {
 
 	// target1 already exists, target2 is a self-loop, only target3 should be created.
 	assert.Len(t, saved, 1)
-	assert.Equal(t, target3, saved[0].TargetNoteID())
+	assert.Equal(t, target3, gammaPeer(saved[0], sourceID))
 }
 
 func TestGammaLinkGenerator_EnforcesMinScore(t *testing.T) {
@@ -235,6 +255,7 @@ func TestGammaLinkGenerator_EnforcesMinScore(t *testing.T) {
 		{NoteID: targetLow, Score: 0.4},
 	}, nil)
 	linkRepo.On("FindBySource", context.Background(), sourceID).Return([]*link.Link{}, nil)
+	linkRepo.On("FindByTarget", context.Background(), sourceID).Return([]*link.Link{}, nil)
 	linkRepo.On("FindSuppressionsForNotes", context.Background(), []uuid.UUID{sourceID}).Return(nil, nil)
 
 	var saved []*link.Link
@@ -247,8 +268,8 @@ func TestGammaLinkGenerator_EnforcesMinScore(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Len(t, created, 2)
 	assert.Len(t, saved, 2)
-	assert.Equal(t, targetLow != saved[0].TargetNoteID(), true)
-	assert.Equal(t, targetLow != saved[1].TargetNoteID(), true)
+	assert.NotEqual(t, targetLow, gammaPeer(saved[0], sourceID))
+	assert.NotEqual(t, targetLow, gammaPeer(saved[1], sourceID))
 }
 
 func TestGammaLinkGenerator_IdempotentSecondRun(t *testing.T) {
@@ -265,6 +286,7 @@ func TestGammaLinkGenerator_IdempotentSecondRun(t *testing.T) {
 
 	// First run: no existing links, one created.
 	linkRepo.On("FindBySource", context.Background(), sourceID).Return([]*link.Link{}, nil).Once()
+	linkRepo.On("FindByTarget", context.Background(), sourceID).Return([]*link.Link{}, nil)
 	linkRepo.On("FindSuppressionsForNotes", context.Background(), []uuid.UUID{sourceID}).Return(nil, nil)
 	linkRepo.On("Save", context.Background(), mock.AnythingOfType("*link.Link")).Return(nil).Once()
 
@@ -274,6 +296,7 @@ func TestGammaLinkGenerator_IdempotentSecondRun(t *testing.T) {
 
 	// Second run: the link from the first run is found and nothing is saved.
 	linkRepo.On("FindBySource", context.Background(), sourceID).Return([]*link.Link{created[0]}, nil).Once()
+	linkRepo.On("FindByTarget", context.Background(), sourceID).Return([]*link.Link{}, nil)
 
 	created, err = gen.GenerateForNote(context.Background(), sourceID)
 	assert.NoError(t, err)
@@ -297,6 +320,7 @@ func TestGammaLinkGenerator_BatchCreatesAtMostMaxOutDegreePerNote(t *testing.T) 
 		noteB: {{NoteID: targetB, Score: 0.85}},
 	}, nil)
 	linkRepo.On("FindBySourceIDs", context.Background(), []uuid.UUID{noteA, noteB}).Return(map[uuid.UUID][]*link.Link{}, nil)
+	linkRepo.On("FindByTargetIDs", context.Background(), []uuid.UUID{noteA, noteB}).Return(map[uuid.UUID][]*link.Link{}, nil)
 	linkRepo.On("FindSuppressionsForNotes", context.Background(), []uuid.UUID{noteA, noteB}).Return(nil, nil)
 
 	var saved []*link.Link
@@ -309,8 +333,8 @@ func TestGammaLinkGenerator_BatchCreatesAtMostMaxOutDegreePerNote(t *testing.T) 
 	assert.NoError(t, err)
 
 	assert.Len(t, saved, 2)
-	assert.Equal(t, targetA, saved[0].TargetNoteID())
-	assert.Equal(t, targetB, saved[1].TargetNoteID())
+	assert.Equal(t, targetA, gammaPeer(saved[0], noteA))
+	assert.Equal(t, targetB, gammaPeer(saved[1], noteB))
 }
 
 // A manual (user-created) link to a target blocks a gamma link to the same
@@ -334,6 +358,7 @@ func TestGammaLinkGenerator_ManualLinkBlocksTarget(t *testing.T) {
 		{NoteID: freeTarget, Score: 0.9},
 	}, nil)
 	linkRepo.On("FindBySource", context.Background(), sourceID).Return([]*link.Link{manual}, nil)
+	linkRepo.On("FindByTarget", context.Background(), sourceID).Return([]*link.Link{}, nil)
 	linkRepo.On("FindSuppressionsForNotes", context.Background(), []uuid.UUID{sourceID}).Return(nil, nil)
 
 	var saved []*link.Link
@@ -344,7 +369,7 @@ func TestGammaLinkGenerator_ManualLinkBlocksTarget(t *testing.T) {
 	created, err := gen.GenerateForNote(context.Background(), sourceID)
 	assert.NoError(t, err)
 	require.Len(t, created, 1)
-	assert.Equal(t, freeTarget, created[0].TargetNoteID())
+	assert.Equal(t, freeTarget, gammaPeer(created[0], sourceID))
 	assert.Equal(t, "gamma", created[0].SourceType().String())
 }
 
@@ -362,6 +387,7 @@ func TestGammaLinkGenerator_DuplicateEmbeddingCreatesLink(t *testing.T) {
 		{NoteID: dup, Score: 1.0},
 	}, nil)
 	linkRepo.On("FindBySource", context.Background(), sourceID).Return([]*link.Link{}, nil)
+	linkRepo.On("FindByTarget", context.Background(), sourceID).Return([]*link.Link{}, nil)
 	linkRepo.On("FindSuppressionsForNotes", context.Background(), []uuid.UUID{sourceID}).Return(nil, nil)
 
 	var saved []*link.Link
@@ -372,7 +398,7 @@ func TestGammaLinkGenerator_DuplicateEmbeddingCreatesLink(t *testing.T) {
 	created, err := gen.GenerateForNote(context.Background(), sourceID)
 	assert.NoError(t, err)
 	require.Len(t, created, 1)
-	assert.Equal(t, dup, created[0].TargetNoteID())
+	assert.Equal(t, dup, gammaPeer(created[0], sourceID))
 	assert.InDelta(t, 1.0, created[0].Weight().Value(), 0.0001)
 }
 
@@ -385,6 +411,7 @@ func TestGammaLinkGenerator_NoCandidatesNoError(t *testing.T) {
 	sourceID := uuid.New()
 	embRepo.On("FindSimilarNotes", context.Background(), sourceID, 2).Return([]SimilarNote{}, nil)
 	linkRepo.On("FindBySource", context.Background(), sourceID).Return([]*link.Link{}, nil)
+	linkRepo.On("FindByTarget", context.Background(), sourceID).Return([]*link.Link{}, nil)
 	linkRepo.On("FindSuppressionsForNotes", context.Background(), []uuid.UUID{sourceID}).Return(nil, nil)
 
 	created, err := gen.GenerateForNote(context.Background(), sourceID)
@@ -421,12 +448,13 @@ func TestGammaLinkGenerator_PlanForNotesIgnoresGammaOnly(t *testing.T) {
 	linkRepo.On("FindBySourceIDs", context.Background(), []uuid.UUID{sourceID}).Return(map[uuid.UUID][]*link.Link{
 		sourceID: {oldGamma, manual},
 	}, nil)
+	linkRepo.On("FindByTargetIDs", context.Background(), []uuid.UUID{sourceID}).Return(map[uuid.UUID][]*link.Link{}, nil)
 	linkRepo.On("FindSuppressionsForNotes", context.Background(), []uuid.UUID{sourceID}).Return(nil, nil)
 
 	planned, _, err := gen.PlanForNotes(context.Background(), []uuid.UUID{sourceID})
 	assert.NoError(t, err)
 	require.Len(t, planned[sourceID], 2)
-	targets := map[uuid.UUID]bool{planned[sourceID][0].TargetNoteID(): true, planned[sourceID][1].TargetNoteID(): true}
+	targets := map[uuid.UUID]bool{gammaPeer(planned[sourceID][0], sourceID): true, gammaPeer(planned[sourceID][1], sourceID): true}
 	assert.True(t, targets[gammaTarget], "gamma-blocked target must be replanned")
 	assert.True(t, targets[freeTarget])
 	assert.False(t, targets[manualTarget], "manual link must still block")
@@ -450,6 +478,7 @@ func TestGammaLinkGenerator_SuppressionBlocksCandidate(t *testing.T) {
 		{NoteID: freeTarget, Score: 0.9},
 	}, nil)
 	linkRepo.On("FindBySource", context.Background(), sourceID).Return([]*link.Link{}, nil)
+	linkRepo.On("FindByTarget", context.Background(), sourceID).Return([]*link.Link{}, nil)
 	linkRepo.On("FindSuppressionsForNotes", context.Background(), []uuid.UUID{sourceID}).Return([]*link.Suppression{suppression}, nil)
 
 	var saved []*link.Link
@@ -460,7 +489,7 @@ func TestGammaLinkGenerator_SuppressionBlocksCandidate(t *testing.T) {
 	created, err := gen.GenerateForNote(context.Background(), sourceID)
 	assert.NoError(t, err)
 	require.Len(t, created, 1)
-	assert.Equal(t, freeTarget, created[0].TargetNoteID(), "rejected pair must not be proposed again")
+	assert.Equal(t, freeTarget, gammaPeer(created[0], sourceID), "rejected pair must not be proposed again")
 }
 
 // Rejections are symmetric: a rejection recorded for A→B also blocks the
@@ -488,6 +517,7 @@ func TestGammaLinkGenerator_SuppressionIsSymmetric(t *testing.T) {
 		{NoteID: noteB, Score: 0.95},
 	}, nil)
 	linkRepo.On("FindBySource", context.Background(), noteA).Return([]*link.Link{}, nil)
+	linkRepo.On("FindByTarget", context.Background(), noteA).Return([]*link.Link{}, nil)
 	linkRepo.On("FindSuppressionsForNotes", context.Background(), []uuid.UUID{noteA}).Return([]*link.Suppression{suppression}, nil)
 
 	created, err := gen.GenerateForNote(context.Background(), noteA)
@@ -518,6 +548,7 @@ func TestGammaLinkGenerator_NullVsTypedSuppression(t *testing.T) {
 		{NoteID: freeTarget, Score: 0.85},
 	}, nil)
 	linkRepo.On("FindBySource", context.Background(), sourceID).Return([]*link.Link{}, nil)
+	linkRepo.On("FindByTarget", context.Background(), sourceID).Return([]*link.Link{}, nil)
 	linkRepo.On("FindSuppressionsForNotes", context.Background(), []uuid.UUID{sourceID}).Return(
 		[]*link.Suppression{suppressNull, suppressCustom}, nil)
 
@@ -529,9 +560,9 @@ func TestGammaLinkGenerator_NullVsTypedSuppression(t *testing.T) {
 	created, err := gen.GenerateForNote(context.Background(), sourceID)
 	assert.NoError(t, err)
 	require.Len(t, created, 2)
-	assert.Equal(t, otherTypeRejected, created[0].TargetNoteID(),
+	assert.Equal(t, otherTypeRejected, gammaPeer(created[0], sourceID),
 		"a 'custom' rejection must not block a 'related' proposal")
-	assert.Equal(t, freeTarget, created[1].TargetNoteID())
+	assert.Equal(t, freeTarget, gammaPeer(created[1], sourceID))
 }
 
 // PlanForNotes reports how many candidates were discarded by rejections —
@@ -555,13 +586,80 @@ func TestGammaLinkGenerator_PlanForNotesCountsSuppressed(t *testing.T) {
 		},
 	}, nil)
 	linkRepo.On("FindBySourceIDs", context.Background(), []uuid.UUID{sourceID}).Return(map[uuid.UUID][]*link.Link{}, nil)
+	linkRepo.On("FindByTargetIDs", context.Background(), []uuid.UUID{sourceID}).Return(map[uuid.UUID][]*link.Link{}, nil)
 	linkRepo.On("FindSuppressionsForNotes", context.Background(), []uuid.UUID{sourceID}).Return([]*link.Suppression{suppression}, nil)
 
 	planned, suppressedCount, err := gen.PlanForNotes(context.Background(), []uuid.UUID{sourceID})
 	assert.NoError(t, err)
 	assert.Equal(t, 1, suppressedCount, "dry-run must name the number of rejected candidates")
 	require.Len(t, planned[sourceID], 1)
-	assert.Equal(t, freeTarget, planned[sourceID][0].TargetNoteID())
+	assert.Equal(t, freeTarget, gammaPeer(planned[sourceID][0], sourceID))
+}
+
+// A live gamma row in the reverse direction is the same unordered pair:
+// generating for the opposite endpoint must not create a second edge.
+func TestGammaLinkGenerator_ReverseGammaBlocksCandidate(t *testing.T) {
+	embRepo := new(mockEmbeddingRepoForGamma)
+	linkRepo := new(mockBatchLinkRepoForGamma)
+	gen := NewGammaLinkGenerator(embRepo, linkRepo, 2, 0.6)
+
+	sourceID := uuid.MustParse("00000000-0000-0000-0000-000000000101")
+	reverseSource := uuid.MustParse("00000000-0000-0000-0000-000000000102")
+
+	lt, _ := link.NewLinkType("related")
+	w, _ := link.NewWeight(0.8)
+	md, _ := link.NewMetadata(map[string]interface{}{"source": "gamma"})
+	reverse := link.NewGammaLink(reverseSource, sourceID, lt, w, md)
+
+	embRepo.On("FindSimilarNotes", context.Background(), sourceID, 2).Return([]SimilarNote{
+		{NoteID: reverseSource, Score: 0.95},
+	}, nil)
+	linkRepo.On("FindBySource", context.Background(), sourceID).Return([]*link.Link{}, nil)
+	linkRepo.On("FindByTarget", context.Background(), sourceID).Return([]*link.Link{reverse}, nil)
+	linkRepo.On("FindSuppressionsForNotes", context.Background(), []uuid.UUID{sourceID}).Return(nil, nil)
+
+	created, err := gen.GenerateForNote(context.Background(), sourceID)
+	assert.NoError(t, err)
+	assert.Empty(t, created, "reverse-direction gamma row already is the pair's edge")
+	linkRepo.AssertNotCalled(t, "Save", mock.Anything, mock.Anything)
+}
+
+// In one batch run both endpoints can nominate each other. The run still
+// writes one edge, in the deterministic canonical direction (smaller UUID
+// source, larger UUID target).
+func TestGammaLinkGenerator_BatchCreatesOneEdgePerUnorderedPair(t *testing.T) {
+	embRepo := new(mockEmbeddingRepoForGamma)
+	linkRepo := new(mockBatchLinkRepoForGamma)
+	gen := NewGammaLinkGenerator(embRepo, linkRepo, 1, 0.6)
+
+	smaller := uuid.MustParse("00000000-0000-0000-0000-000000000201")
+	larger := uuid.MustParse("00000000-0000-0000-0000-000000000202")
+	noteIDs := []uuid.UUID{larger, smaller}
+
+	embRepo.On("FindSimilarNotesBatch", context.Background(), noteIDs, 1).Return(map[uuid.UUID][]SimilarNote{
+		larger:  {{NoteID: smaller, Score: 0.95}},
+		smaller: {{NoteID: larger, Score: 0.95}},
+	}, nil)
+	linkRepo.On("FindBySourceIDs", context.Background(), noteIDs).Return(map[uuid.UUID][]*link.Link{}, nil)
+	linkRepo.On("FindByTargetIDs", context.Background(), noteIDs).Return(map[uuid.UUID][]*link.Link{}, nil)
+	linkRepo.On("FindSuppressionsForNotes", context.Background(), noteIDs).Return(nil, nil)
+
+	var saved []*link.Link
+	linkRepo.On("Save", context.Background(), mock.AnythingOfType("*link.Link")).Run(func(args mock.Arguments) {
+		saved = append(saved, args.Get(1).(*link.Link))
+	}).Return(nil)
+
+	created, err := gen.GenerateForNotes(context.Background(), noteIDs)
+	assert.NoError(t, err)
+	require.Len(t, saved, 1, "two nominations of one unordered pair must produce one row")
+	assert.Equal(t, smaller, saved[0].SourceNoteID(), "canonical direction is smaller UUID -> larger UUID")
+	assert.Equal(t, larger, saved[0].TargetNoteID())
+
+	total := 0
+	for _, links := range created {
+		total += len(links)
+	}
+	assert.Equal(t, 1, total)
 }
 
 // A manual link that won the race during regeneration produces a
@@ -578,6 +676,7 @@ func TestGammaLinkGenerator_ConcurrentManualLinkSkipsDuplicate(t *testing.T) {
 		{NoteID: target, Score: 0.9},
 	}, nil)
 	linkRepo.On("FindBySource", context.Background(), sourceID).Return([]*link.Link{}, nil)
+	linkRepo.On("FindByTarget", context.Background(), sourceID).Return([]*link.Link{}, nil)
 	linkRepo.On("FindSuppressionsForNotes", context.Background(), []uuid.UUID{sourceID}).Return(nil, nil)
 	linkRepo.On("Save", context.Background(), mock.AnythingOfType("*link.Link")).Return(link.ErrDuplicateLink)
 

@@ -33,7 +33,7 @@
 | pymorphy3-dicts-ru | python | 2.4.417150.4580142 | MIT | PyPI metadata; словарные данные — OpenCorpora (см. ниже) |
 | dawg2-python | python | 0.9.0 | MIT | PyPI metadata |
 | nltk | python | 3.10.4 | Apache-2.0 | PyPI metadata |
-| huggingface-hub | python | 0.23.0 | Apache-2.0 | PyPI metadata |
+| huggingface-hub | python | 2.5.0 | Apache-2.0 | PyPI metadata |
 | httpx | python | 0.28.1 | BSD-3-Clause | PyPI metadata |
 
 ### Данные (не код)
@@ -51,7 +51,7 @@
 | github.com/DATA-DOG/go-sqlmock | go | 1.5.2 | BSD-3-Clause | LICENSE в репозитории |
 | github.com/alicebob/miniredis/v2 | go | 2.39.0 | MIT | LICENSE в репозитории |
 | github.com/cenkalti/backoff/v4 | go | 4.3.0 | MIT | LICENSE в репозитории |
-| github.com/gin-contrib/gzip | go | 1.1.0 | MIT | LICENSE в репозитории |
+| github.com/gin-contrib/gzip | go | 1.2.10 | MIT | LICENSE в репозитории |
 | github.com/gin-gonic/gin | go | 1.12.0 | MIT | LICENSE в репозитории |
 | github.com/golang-jwt/jwt/v5 | go | 5.3.1 | MIT | LICENSE в репозитории |
 | github.com/google/uuid | go | 1.6.0 | BSD-3-Clause | LICENSE в репозитории |
@@ -60,7 +60,7 @@
 | github.com/joho/godotenv | go | 1.5.1 | MIT | LICENSE в репозитории |
 | github.com/lib/pq | go | 1.12.3 | MIT | LICENSE в репозитории |
 | github.com/pgvector/pgvector-go | go | 0.4.1 | MIT | LICENSE в репозитории |
-| github.com/redis/go-redis/v9 | go | 9.22.0 | BSD-2-Clause | LICENSE в репозитории |
+| github.com/redis/go-redis/v9 | go | 9.24.1 | BSD-2-Clause | LICENSE в репозитории |
 | github.com/stretchr/testify | go | 1.12.1 | MIT | LICENSE в репозитории |
 | github.com/swaggo/files | go | 1.0.1 | MIT | LICENSE в репозитории |
 | github.com/swaggo/gin-swagger | go | 1.6.1 | MIT | LICENSE в репозитории |
@@ -68,9 +68,9 @@
 | github.com/testcontainers/testcontainers-go/modules/mongodb | go | 0.44.0 | MIT | LICENSE в репозитории |
 | github.com/testcontainers/testcontainers-go/modules/postgres | go | 0.44.0 | MIT | LICENSE в репозитории |
 | go.mongodb.org/mongo-driver | go | 1.17.9 | Apache-2.0 | LICENSE в репозитории |
-| golang.org/x/crypto | go | 0.55.0 | BSD-3-Clause | LICENSE в репозитории |
-| golang.org/x/net | go | 0.58.0 | BSD-3-Clause | LICENSE в репозитории |
-| golang.org/x/text | go | 0.41.0 | BSD-3-Clause | LICENSE в репозитории |
+| golang.org/x/crypto | go | 0.61.0 | BSD-3-Clause | LICENSE в репозитории |
+| golang.org/x/net | go | 0.65.0 | BSD-3-Clause | LICENSE в репозитории |
+| golang.org/x/text | go | 0.45.0 | BSD-3-Clause | LICENSE в репозитории |
 | gopkg.in/yaml.v3 | go | 3.0.1 | MIT/Apache-2.0 | LICENSE в репозитории |
 | gorm.io/datatypes | go | 1.2.7 | MIT | LICENSE в репозитории |
 | gorm.io/driver/postgres | go | 1.6.3 | MIT | LICENSE в репозитории |
@@ -80,12 +80,13 @@
 
 | Пакет | Экосистема | Версия | Лицензия | Источник |
 |---|---|---|---|---|
-| google.golang.org/grpc | go | 1.83.2 | Apache-2.0 | LICENSE в репозитории |
+| google.golang.org/grpc | go | 1.85.0 | Apache-2.0 | LICENSE в репозитории |
 | google.golang.org/protobuf | go | 1.36.12 | BSD-3-Clause | LICENSE в репозитории |
 
-(остальные прямые зависимости graph-service — те же пакеты, что у backend:
-miniredis, golang-jwt, uuid, pgx, go-redis, testify, testcontainers — см.
-таблицу backend выше.)
+Остальные прямые зависимости graph-service — те же пакеты, что у backend
+(miniredis, golang-jwt, uuid, pgx, go-redis, testify, testcontainers), но их
+актуальные версии могут отличаться; точный источник — `services/graph-service/go.mod`.
+На момент dependency triage 2026-12-12 там miniredis 2.41.0 и testcontainers 0.45.0.
 
 ## frontend (npm, `frontend/package.json`)
 

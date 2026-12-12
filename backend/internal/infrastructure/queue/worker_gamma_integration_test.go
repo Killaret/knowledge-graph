@@ -111,13 +111,15 @@ func TestWorker_ComputeEmbeddingCreatesGammaLinks(t *testing.T) {
 		t.Fatalf("outbox flush failed: %v", err)
 	}
 
-	// At most two gamma links, all from the source, all source_type='gamma'.
+	// At most two gamma links, all on pairs with the source, all
+	// source_type='gamma'. Persisted direction is canonical (smaller UUID ->
+	// larger UUID), so the embedding source can sit on either endpoint.
 	links, err := linkRepo.FindBySourceType(ctx, "gamma")
 	require.NoError(t, err)
 	require.LessOrEqual(t, len(links), 2)
 	require.NotEmpty(t, links)
 	for _, l := range links {
-		assert.Equal(t, source.ID(), l.SourceNoteID())
+		assert.True(t, l.SourceNoteID() == source.ID() || l.TargetNoteID() == source.ID())
 		assert.Equal(t, "gamma", l.SourceType().String())
 	}
 
@@ -139,7 +141,7 @@ func TestWorker_ComputeEmbeddingCreatesGammaLinks(t *testing.T) {
 
 		var lp infevents.LinkEventPayload
 		require.NoError(t, json.Unmarshal(ev.Payload, &lp))
-		assert.Equal(t, source.ID().String(), lp.SourceNoteID)
+		assert.True(t, lp.SourceNoteID == source.ID().String() || lp.TargetNoteID == source.ID().String())
 	}
 	require.Equal(t, len(links), gotLinks)
 }
