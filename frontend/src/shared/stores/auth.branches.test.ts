@@ -37,12 +37,6 @@ async function importAuth() {
   return mod;
 }
 
-async function importAuthSession() {
-  vi.resetModules();
-  const mod = await import("./auth-session.svelte");
-  return mod;
-}
-
 describe("auth.svelte branch coverage", () => {
   beforeEach(() => {
     mockEnv.browser = true;

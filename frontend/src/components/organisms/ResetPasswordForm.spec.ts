@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/svelte";
 import ResetPasswordForm from "./ResetPasswordForm.svelte";
 import { resetPassword } from "$shared/api/auth";
-import { goto } from "$app/navigation";
 
 vi.mock("$shared/api/auth", () => ({
   resetPassword: vi.fn(),
