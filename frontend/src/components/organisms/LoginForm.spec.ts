@@ -161,7 +161,7 @@ describe("LoginForm", () => {
 
   it("calls onRegister when register link is clicked", async () => {
     const onRegister = vi.fn();
-    const { container } = render(LoginForm, { props: { onRegister } });
+    render(LoginForm, { props: { onRegister } });
 
     const registerLink = screen.getByRole("link", { name: /register/i });
     await fireEvent.click(registerLink);

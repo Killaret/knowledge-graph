@@ -233,9 +233,6 @@ describe("renderer-orchestrator performance regressions", () => {
 
   it("drawAllNodes highlights hovered node and direct neighbors at full/bright opacity", () => {
     const nodes = makeNodes(3).map((n, i) => ({ ...n, x: i * 50, y: i * 50 }));
-    const links: SimulationLink[] = [
-      { source: nodes[0].id, target: nodes[1].id, weight: 0.5, link_type: "related" },
-    ];
     const ctx = createMockCanvasContext();
     const angles = new Map<string, number>();
     const hoveredNeighborIds = new Set([nodes[1].id]);

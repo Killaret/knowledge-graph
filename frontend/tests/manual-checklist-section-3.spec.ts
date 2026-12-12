@@ -239,8 +239,6 @@ test.describe("Section 3 - Canvas Features", { tag: ["@manual", "@canvas", "@aut
       );
     expect(safeNodes.length).toBeGreaterThan(1);
 
-    const source = safeNodes[0].node;
-    const target = safeNodes[1].node;
     const sourcePos = safeNodes[0].pos;
     const targetPos = safeNodes[1].pos;
 
