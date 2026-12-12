@@ -26,6 +26,12 @@ test.describe("Mass bookmark import", { tag: ["@e2e", "@import", "@skip-auth"] }
 
     await expect(page.locator(".preview-table tbody tr")).toHaveCount(2, { timeout: 10000 });
 
+    const titleOnlyToggles = page.locator(".title-only-toggle input");
+    await expect(titleOnlyToggles).toHaveCount(2);
+    for (const toggle of await titleOnlyToggles.all()) {
+      await toggle.check();
+    }
+
     await page.getByRole("button", { name: /Import/i }).click();
 
     await expect(page.locator(".progress")).toBeVisible({ timeout: 10000 });

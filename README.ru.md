@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/Killaret/knowledge-graph/actions/workflows/main.yml/badge.svg?branch=main)](https://github.com/Killaret/knowledge-graph/actions/workflows/main.yml)
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-blue.svg)](LICENSE)
-![Go](https://img.shields.io/badge/Go-1.25-00ADD8?logo=go&logoColor=white)
+![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)
 ![Svelte](https://img.shields.io/badge/Svelte-5-FF3E00?logo=svelte&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
@@ -71,7 +71,7 @@ AI-агенты появились позже и работают по запи�
 
 ### Требования
 
-Docker и Docker Compose. Остальное работает в контейнерах; Go 1.25+, Node.js 20+
+Docker и Docker Compose. Остальное работает в контейнерах; Go 1.26+, Node.js 20+
 и Python 3.11+ нужны только для прямого запуска сервисов.
 
 ### Запуск
@@ -186,9 +186,9 @@ Design, правила импортов проверяет ESLint.
 
 | Слой | Что используется |
 |---|---|
-| **Бэкенд** | Go 1.25, Gin, GORM, pgx/v5, asynq |
+| **Бэкенд** | Go 1.26, Gin, GORM, pgx/v5, asynq |
 | **Фронтенд** | SvelteKit, Svelte 5 runes, TypeScript, Three.js |
-| **Graph Service** | Go 1.25, gRPC + HTTP |
+| **Graph Service** | Go 1.26, gRPC + HTTP |
 | **NLP** | Python 3.11, FastAPI, sentence-transformers, KeyBERT + pymorphy3/NLTK |
 | **Данные** | PostgreSQL 16 + pgvector, Redis 7, MongoDB |
 | **Инфраструктура** | Docker Compose, nginx |

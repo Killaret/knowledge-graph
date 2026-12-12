@@ -19,6 +19,22 @@
 
 ## Findings
 
+### GRAPH-LIGHT-1-TAIL — 2026-12-06, Devin
+
+- На одной базе `kg-test`, в Chromium при `stableRender=true` и reduced motion: исходный
+  фронтенд `:3002` и сборка рабочего каталога `:3012`. В покое диск сменился пустым местом;
+  при переносе заметки к цели появились кольца и подпись `Release to delete`. Сброс открыл
+  подтверждение в обеих сборках; подтверждение не нажималось.
+- **Screenshot / Logs:** [до, покой](screenshots/graph-light-tail/before-idle.png),
+  [до, перенос](screenshots/graph-light-tail/before-drag.png),
+  [после, покой](screenshots/graph-light-tail/after-idle.png),
+  [после, перенос](screenshots/graph-light-tail/after-drag.png).
+  Повтор из `frontend`: `node scripts/capture-light-tools.mjs http://127.0.0.1:3012 after`.
+- `npm run test:unit`: 1700/1700; мутации «все UNKNOWN одним видом» и «рисовать зону при
+  нулевой видимости» по отдельности уронили проверки рисунка. Четыре вида аномалий и углы
+  лучей маяка проверены на мок-холсте, не по этим четырём снимкам. Это прикладная проверка
+  с `SKIP_AUTH=true`, не утверждение эталонов VIS-1 в Argos.
+
 ### Urgent fixes
 
 <!-- Things that block release or make the app unusable. We fix these immediately. -->
@@ -735,21 +751,24 @@ Create a new bullet under the right section with:
     `GET /graph/3d` → URL стал `/graph`, рендерится 2D `graph-canvas`.
 - **Screenshot / Logs:** `docs/agents/screenshots/freeze-3d-1/top-bar.png` — в переключателе только ◯ и ☰.
 
-### COMET-1 — живой прогон на тест-стеке (этап F)
+### COMET-1 — живой прогон на тест-стеке (этап F, после ревью №11)
 
-- **Scope:** критерии 6–7 — напоминание приходит, `.ics` валиден, метафора и архив-предложение на живом графе.
-- **Date:** 2026-10-01
+- **Scope:** критерии 3, 6–7 — напоминание видно в приложении, список непрочитанных и отметка прочитанного, `.ics`, метафора кометы на живом графе, архив-предложение.
+- **Date:** 2026-12-06
 - **Agent:** Devin
+- **Environment:** изолированный тест-стек `docker-compose.test.yml`, `SKIP_AUTH=true`, production-сборки `backend-test`/`frontend-test`; браузер Chromium headless, `http://127.0.0.1:3002`.
 - **Tests executed:**
-  - `start-test.ps1` → все контейнеры healthy (включая `kg-test-worker`); `seed-test-data.ps1` → 10 заметок.
-  - Комета `COMET-F reminder` создана с `due_at = +3 мин`, `remind_before_seconds = 60` → `remind_at` через ~2 мин.
-  - Worker: `09:20:49 [comet:remind] notification delivered for note 1db12db5…` — 4 с после назначенного времени (период опроса asynq).
-  - `GET /api/v1/notifications` → `comet_reminder` «Comet: COMET-F reminder», `unread_count: 1`; `POST /notifications/:id/read` — 200.
-  - `GET /notes/{id}/calendar.ics` → `text/calendar`, `Content-Disposition: attachment`, `BEGIN:VEVENT`, `DTSTART:20261001T092145Z` (UTC), `VALARM TRIGGER:-PT60S`; все строки ≤ 75 октетов.
-  - Graph-service `GET /v1/graph/full` → узлы комет несут `due_at`/`done_at` (проверка проводки этапа E end-to-end).
-  - `npx playwright test tests/comet-1.spec.ts --project=chromium-skip-auth` → 2 passed: спек сам создаёт пять комет (reminder/+6ч/+30д/−1д/без даты), ждёт `comet_reminder` по API, проверяет `.ics`, группы «Ближайшие дела», архив-предложение и клик «Move to debris» → тип `debris`, заметка уходит из списка комет.
-- **Найденный дефект (исправлен на месте):** `GET /notes/{id}` не возвращал `due_at`/`done_at`/`remind_before_seconds` — панель деталей не видела дату, архив-предложение не появлялось. Добавлены в `note_handler.Get`, регрессионный тест `TestGetNote_CometFields` (мутация «убрать due_at» — красная).
-- **Screenshot / Logs:** `docs/agents/screenshots/comet-1/upcoming-panel.png` (группы overdue/upcoming/undated + 📅), `graph-comets.png` (кометы на графе, light-стиль), `archive-suggestion.png` («The date has passed. Move it to the debris archive?»); `docker logs kg-test-worker` — `notification delivered`.
+  - `npx playwright test tests/comet-1.spec.ts --project=chromium-skip-auth --reporter=line` → **2 passed (1.5m)**.
+  - Комета `COMET-F live reminder mxawu…` создана с напоминанием примерно через 50 секунд; worker записал `21:15:24 [comet:remind] notification delivered for note 838f53bd…`.
+  - Приложение было открыто до срабатывания: toast с текстом `Comet: COMET-F live reminder …` появился в интерфейсе. Колокольчик показал непрочитанное, список «Reminders» содержал уведомление, кнопка «Read» очистила unread-count.
+  - `GET /notes/{id}/calendar.ics` → `text/calendar`, `BEGIN:VEVENT`, `TRIGGER:-PT70S`.
+  - Одна и та же метафорическая комета была переведена `+30д → +6ч → −1д`; перед каждым снимком тест ждал, пока graph-service начнёт отдавать новую дату (инвалидация идёт через outbox асинхронно). Снимки крупным планом: короткий хвост у далёкой кометы, длинный светящийся хвост у близкой, тусклая точка без хвоста у прошедшей.
+  - Просроченная комета открыла архив-предложение; клик «Move to debris» скрыл предложение, и id ушёл из всех групп `GET /notes/comets`.
+- **Найденные дефекты (исправлены и покрыты):**
+  - `POST /notifications/:id/read` через прокси SvelteKit получал 403 CSRF, потому что JSON POST без `Content-Type` выглядел как cross-site form POST. Исправлено отправкой `Content-Type: application/json` (`e3817d5`); после исправления отметка прочитанного работает из UI.
+  - `graphLoader` выбрасывал `due_at`/`done_at` из graph-service payload и fallback-графа — все светлые кометы рисовались с urgency по умолчанию, а прошедшая оставалась яркой с хвостом. Исправлено в `94da986`; до исправления новые тесты были красными.
+  - `GET /notes` не возвращал поля кометы, хотя fallback-граф строится из этого списка. Исправлено в `94da986`, регрессия `TestListNotes_CometFields` до исправления была красной.
+- **Screenshot / Logs:** `docs/agents/screenshots/comet-1/reminder-toast.png` (toast в открытом приложении), `notifications-list.png` (список непрочитанных), `graph-comet-far.png`, `graph-comet-soon.png`, `graph-comet-past.png` (три состояния одной кометы крупно), `upcoming-panel.png` («Ближайшие дела»), `archive-suggestion.png` (архив-предложение), `graph-comets.png` (общий кадр графа); worker log `notification delivered` выше.
 
 ### SMART-CREATE-1 — ревью, живая проверка (тест-стек, заглушка Java)
 

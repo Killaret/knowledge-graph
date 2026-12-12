@@ -18,7 +18,6 @@ const storeMock = vi.hoisted(() => ({
       read_at: string | null;
     }>,
     unreadCount: 0,
-    newItems: [],
     loaded: true,
   },
   markInAppNotificationRead: vi.fn(),
@@ -39,6 +38,7 @@ const unreadItem = {
 describe("NotificationsCenter — COMET-1 in-app reminders", () => {
   beforeEach(() => {
     storeMock.markInAppNotificationRead.mockReset();
+    storeMock.markInAppNotificationRead.mockResolvedValue(true);
     storeMock.inAppNotifications.items = [];
     storeMock.inAppNotifications.unreadCount = 0;
   });
@@ -86,5 +86,51 @@ describe("NotificationsCenter — COMET-1 in-app reminders", () => {
     await fireEvent.click(screen.getByTestId("notifications-bell"));
 
     expect(screen.getByTestId("notifications-empty")).toBeTruthy();
+  });
+
+  it("FB-02: a failed mark-read surfaces an error instead of failing silently", async () => {
+    storeMock.inAppNotifications.items = [unreadItem];
+    storeMock.inAppNotifications.unreadCount = 1;
+    storeMock.markInAppNotificationRead.mockResolvedValue(false);
+
+    render(NotificationsCenter);
+    await fireEvent.click(screen.getByTestId("notifications-bell"));
+    await fireEvent.click(screen.getByTestId("notification-mark-read"));
+
+    expect(screen.getByTestId("notifications-mark-read-error")).toBeTruthy();
+  });
+
+  it("FB-02: a successful mark-read shows no error", async () => {
+    storeMock.inAppNotifications.items = [unreadItem];
+    storeMock.inAppNotifications.unreadCount = 1;
+
+    render(NotificationsCenter);
+    await fireEvent.click(screen.getByTestId("notifications-bell"));
+    await fireEvent.click(screen.getByTestId("notification-mark-read"));
+
+    expect(screen.queryByTestId("notifications-mark-read-error")).toBeNull();
+  });
+
+  it("FB-10: the panel is a labelled dialog", async () => {
+    render(NotificationsCenter);
+    await fireEvent.click(screen.getByTestId("notifications-bell"));
+
+    const panel = screen.getByTestId("notifications-panel");
+    expect(panel.getAttribute("role")).toBe("dialog");
+    expect(panel.getAttribute("aria-labelledby")).toBe("notifications-panel-title");
+  });
+
+  it("FB-10: Escape closes the panel and returns focus to the bell", async () => {
+    render(NotificationsCenter);
+    const bell = screen.getByTestId("notifications-bell");
+    await fireEvent.click(bell);
+
+    const panel = screen.getByTestId("notifications-panel");
+    expect(document.activeElement).toBe(panel);
+
+    await fireEvent.keyDown(window, { key: "Escape" });
+
+    expect(screen.queryByTestId("notifications-panel")).toBeNull();
+    expect(document.activeElement).toBe(bell);
   });
 });

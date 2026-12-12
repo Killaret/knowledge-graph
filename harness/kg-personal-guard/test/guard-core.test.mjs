@@ -32,11 +32,18 @@ function writeGoodBackups(dir, stale = false) {
   }
 }
 
-test('shellCommandOf intercepts only bash/pwsh command strings', () => {
+test('shellCommandOf intercepts bash/pwsh commands and terminal_send text', () => {
   assert.equal(shellCommandOf(execOf('echo ok')), 'echo ok')
   assert.equal(shellCommandOf(execOf('echo ok', repoRoot, 'pwsh')), 'echo ok')
   assert.equal(shellCommandOf(execOf('echo ok', repoRoot, 'read')), undefined)
   assert.equal(shellCommandOf({ name: 'bash', arguments: {} }), undefined)
+  // terminal_send carries the input in `text`, not `command` (review Б1).
+  assert.equal(
+    shellCommandOf({ name: 'terminal_send', arguments: { sessionId: 't1', text: 'echo ok' } }),
+    'echo ok',
+  )
+  assert.equal(shellCommandOf({ name: 'terminal_send', arguments: { sessionId: 't1' } }), undefined)
+  assert.equal(shellCommandOf({ name: 'terminal_open', arguments: {} }), undefined)
 })
 
 test('parseGuardOutput maps Python deny and appends kg-backup hint', () => {
@@ -124,6 +131,7 @@ test('index apply registers a prepended tools/pre-execute listener and records d
   assert.equal(registrations.length, 1)
   assert.equal(registrations[0].name, 'tools/pre-execute')
   assert.deepEqual(registrations[0].options, { prepend: true })
+  assert.equal(index.runtimeState.registeredListener, registrations[0].listener)
   let delegated = false
   const decision = await registrations[0].listener(
     { name: 'read', arguments: {} },
@@ -134,4 +142,116 @@ test('index apply registers a prepended tools/pre-execute listener and records d
   )
   assert.equal(delegated, true)
   assert.deepEqual(decision, { kind: 'allow' })
+})
+
+test('apply listener denies a destructive pwsh command without calling next', async () => {
+  // Mutation guard for review В1: removing `if (ours.kind === 'deny') return ours`
+  // from index.js must turn this test red — the fall-through would call next()
+  // and the destructive command would execute.
+  const index = await import('../index.js')
+  const registrations = []
+  const ctx = {
+    on(name, listener, options) {
+      registrations.push({ name, listener, options })
+      return () => {}
+    },
+  }
+  const empty = backupDir()
+  index.apply(ctx, { backupDir: empty })
+  let nextCalled = false
+  const decision = await registrations[0].listener(
+    { name: 'pwsh', arguments: { command: 'docker volume rm pgdata_personal', workdir: repoRoot } },
+    async () => {
+      nextCalled = true
+      return { kind: 'allow' }
+    },
+  )
+  assert.equal(decision.kind, 'deny')
+  assert.equal(nextCalled, false)
+  assert.match(decision.reason, /kg-backup/)
+})
+
+test('GUARD-POLICY-1 bypass commands are denied through the real Python guard', async () => {
+  const empty = backupDir()
+  for (const command of [
+    'find backups -type f -delete',
+    'find backups -type f -exec rm {} \\;',
+    'mv backups /tmp/backups-old',
+    'Move-Item backups D:/tmp/backups-old',
+    'git clean -xfd',
+    'git clean -xfd backups',
+  ]) {
+    const decision = await evaluateExecution(execOf(command), { backupDir: empty }, {})
+    assert.equal(decision.kind, 'deny', command)
+    assert.match(decision.reason, /kg-backup/)
+  }
+  for (const command of [
+    'find backups -type f -print',
+    'mv frontend/node_modules /tmp/node_modules',
+    'git clean -n',
+  ]) {
+    const decision = await evaluateExecution(execOf(command), { backupDir: empty }, {})
+    assert.deepEqual(decision, { kind: 'allow' }, command)
+  }
+  const terminalDecision = await evaluateExecution(
+    { name: 'terminal_send', arguments: { sessionId: 't1', text: 'find backups -type f -delete' } },
+    { backupDir: empty },
+    {},
+  )
+  assert.equal(terminalDecision.kind, 'deny')
+})
+
+test('terminal_send destructive text is denied, harmless text passes', async () => {
+  const empty = backupDir()
+  const denied = await evaluateExecution(
+    { name: 'terminal_send', arguments: { sessionId: 't1', text: 'docker volume rm pgdata_personal' } },
+    { backupDir: empty },
+    {},
+  )
+  assert.equal(denied.kind, 'deny')
+  assert.match(denied.reason, /kg-backup/)
+  const allowed = await evaluateExecution(
+    { name: 'terminal_send', arguments: { sessionId: 't1', text: 'echo ok' } },
+    { backupDir: empty },
+    {},
+  )
+  assert.deepEqual(allowed, { kind: 'allow' })
+  const backupsDeletion = await evaluateExecution(
+    { name: 'terminal_send', arguments: { sessionId: 't1', text: 'rm -rf backups' } },
+    { backupDir: empty },
+    {},
+  )
+  assert.equal(backupsDeletion.kind, 'deny')
+})
+
+test('listener appends one jsonl entry per pre-execute call', async () => {
+  const index = await import('../index.js')
+  const registrations = []
+  const ctx = {
+    on(name, listener, options) {
+      registrations.push({ name, listener, options })
+      return () => {}
+    },
+  }
+  const empty = backupDir()
+  const logFile = path.join(empty, 'log', 'guard-log.jsonl')
+  index.apply(ctx, { backupDir: empty, logFile })
+  const listener = registrations[0].listener
+  await listener(
+    { name: 'bash', arguments: { command: 'echo ok', workdir: repoRoot } },
+    async () => ({ kind: 'allow' }),
+  )
+  await listener(
+    { name: 'read', arguments: {} },
+    async () => ({ kind: 'allow' }),
+  )
+  const { readFileSync } = await import('node:fs')
+  const lines = readFileSync(logFile, 'utf8').trim().split('\n').map(JSON.parse)
+  assert.equal(lines.length, 2)
+  assert.equal(lines[0].tool, 'bash')
+  assert.equal(lines[0].intercepted, true)
+  assert.equal(lines[0].decision, 'allow')
+  assert.equal(lines[1].tool, 'read')
+  assert.equal(lines[1].intercepted, false)
+  assert.ok(lines[0].ts)
 })

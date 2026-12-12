@@ -29,6 +29,7 @@
     type DragState,
     type BlackHoleState,
     createBlackHole,
+    createZoneFadeStepper,
     updateBlackHolePosition,
     updateBlackHolePulse,
     updateBlackHoleZoom,
@@ -258,6 +259,7 @@
   let width = 800;
   let height = 600;
   let animationLoop: { stop: () => void } | null = null;
+  let resumeSimulationAfterHidden = false;
   let resizeCleanup: { clear: () => void } | null = null;
   let observerCleanup: { disconnect: () => void } | null = null;
   let detachEvents: (() => void) | null = null;
@@ -372,6 +374,9 @@
   let focusMix = 0;
   let focusNodeId: string | null = null;
   let lastLoopTimestamp = 0;
+  // DEFECT-FIX-1 FB-11: fade progression is wall-clock from the armed/disarmed
+  // transition, not the interval since the previous drawn frame.
+  const stepBlackHoleVisibility = createZoneFadeStepper();
   function prefersReducedMotion(): boolean {
     return (
       typeof window !== "undefined" &&
@@ -612,6 +617,8 @@
     particleSystem = new ParticleSystem(nodes.length);
     blackHole = createBlackHole(width, height);
     blackHole.label = t("graph.blackHole.tooltip");
+    blackHole.dragLabel = t("graph.blackHole.drag");
+    blackHole.dropLabel = t("graph.blackHole.drop");
     updateBlackHolePosition(blackHole, width, height, legendLayout(legendCollapsed));
     ghostNode = createGhostNode(width, height, nodes);
     gravitySystem = createGravitySystem();
@@ -700,12 +707,18 @@
           maxNodes: graphAmbientMaxNodes,
         });
       const idleMotion = !light || ambient || hasFadingOpacity() || simState.dyingLinks.length > 0;
-      const shouldDraw = busy || needsRedraw || (idleMotion && elapsed >= idleFrameInterval);
-      if (!(shouldDraw && elapsed >= (busy ? 1000 / 60 : idleFrameInterval))) {
+      const targetVisibility = blackHole.armed ? 1 : 0;
+      const fadingZone = light && blackHole.visibility !== targetVisibility;
+      const shouldDraw =
+        busy || fadingZone || needsRedraw || (idleMotion && elapsed >= idleFrameInterval);
+      if (!(shouldDraw && elapsed >= (busy || fadingZone ? 1000 / 60 : idleFrameInterval))) {
         return;
       }
 
       lastDrawTimestamp = timestamp;
+      if (fadingZone) {
+        stepBlackHoleVisibility(blackHole, timestamp, !ambient || canvasState.focusMode);
+      }
 
       // In stable render mode keep animation time fixed for deterministic screenshots
       if (stableRender) {
@@ -817,8 +830,28 @@
 
     detachEvents = attachEvents(canvas!, eventContext, window);
 
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        resumeSimulationAfterHidden = simState.isRunning && simState.simulation !== null;
+        simState.simulation?.stop();
+        if (resumeSimulationAfterHidden) {
+          simState.isRunning = false;
+        }
+        return;
+      }
+
+      if (resumeSimulationAfterHidden && simState.simulation && !simState.stable) {
+        simState.simulation.restart();
+        simState.isRunning = true;
+      }
+      resumeSimulationAfterHidden = false;
+      scheduleRedraw();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
     return () => {
       mounted = false; // $state
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       detachEvents?.();
       detachEvents = null;
       observerCleanup?.disconnect();
@@ -1043,7 +1076,7 @@
       fog: fog.enabled
         ? `${fog.mode}:${Math.round(fog.radius / 5)}:${Math.round(fog.centerX / 5)}:${Math.round(fog.centerY / 5)}`
         : "off",
-      bh: `${blackHole?.hovered ? 1 : 0}:${Math.round((blackHole?.pulsePhase ?? 0) * 10)}`,
+      bh: `${blackHole.armed}:${blackHole.visibility}:${blackHole.hovered}:${Math.round(blackHole.pulsePhase * 10)}`,
       gh: `${ghostNode?.hovered ? 1 : 0}:${Math.round((ghostNode?.pulsePhase ?? 0) * 10)}`,
       stable: stableRender,
       anim: Math.round(animationTime / 500),

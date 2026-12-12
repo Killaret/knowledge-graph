@@ -9,6 +9,7 @@ permissions:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  GOTOOLCHAIN: local
   JWT_SECRET: ${{ secrets.JWT_SECRET || 'ci-jwt-secret-32-characters-long' }}
 
 jobs:
@@ -26,7 +27,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version: '1.25'
+          go-version: '1.26'
           cache-dependency-path: backend/go.sum
 
       - name: Cache Go build
@@ -116,7 +117,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version: '1.25'
+          go-version: '1.26'
           cache-dependency-path: backend/go.sum
 
       - name: Cache Go build
@@ -148,7 +149,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version: '1.25'
+          go-version: '1.26'
           cache-dependency-path: services/graph-service/go.sum
 
       - name: Cache Go build
@@ -235,6 +236,14 @@ jobs:
       - name: Check decision index
         working-directory: .
         run: node scripts/testing/check-decisions.mjs .
+
+      - name: Check review number registry
+        working-directory: .
+        run: node scripts/testing/check-review-numbers.mjs .
+
+      - name: Run review number registry guard tests
+        working-directory: .
+        run: node scripts/testing/check-review-numbers.test.mjs
 
       - name: Check task index
         working-directory: .
@@ -327,6 +336,10 @@ jobs:
       - name: Check worker backup mount
         working-directory: .
         run: python scripts/devops/check-worker-backup-mount.py
+
+      - name: Run agent memory transcript store tests
+        working-directory: .
+        run: python scripts/agmem/test_agent_memory.py
 
       - name: Run unit tests
         run: npm run test:unit

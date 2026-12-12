@@ -26,6 +26,8 @@
 | A-27 | Вертикаль ADR 003/006/007/008/009/010 как «принятое решение» | `decisions/003…010` | Решения приняты для SaaS-эволюции, но текст читается как действующая архитектура; RLS/tenancy/audit/CB в коде отсутствуют | Проставлены строки «Implementation status» |
 | A-28 | Каналы `cache:invalidate:*` и payload с `tenant_id` | ADR 014 | Скетч показывает per-entity каналы; реально — один канал `graph:events` с типизированными событиями; снимки `snapshot:*` событиями не инвалидируются (SYNC-1) | Дописка о реальной схеме проставлена |
 | A-29 | Sidebar/CCC «stub, width:0, hidden» | FRONTEND_ARCHITECTURE_EN.md | Компонента нет в `frontend/src` вообще | Помечено «not implemented» |
+| A-30 | `ASYNQ_QUEUE_MAX_LEN` как действующий лимит длины очереди | RECOMMENDATION_TROUBLESHOOTING.md, «Queue Overflow»; также ключ описан в CONFIGURATION/CONFIG_REGISTRY; описания EN/RU и пример API помечены этим коммитом, generated registry фиксирует только факт чтения | Рабочего лимита не было никогда: ключ введён в `260764b` вместе с попыткой передать несуществующее поле `asynq.Config.QueueMaxLen`; ошибочная передача удалена в `03e7076`. Сейчас ключ читается (`backend/internal/config/config.go:536`), валидируется (`backend/cmd/checkconfig/main.go:207`) и логируется (`backend/cmd/worker/main.go:313`), но не передаётся в asynq и нигде не используется для отказа/ограничения. Пометка «Not implemented» проставлена | Владельцу: реализовать лимит или вычеркнуть ключ |
+| A-31 | Трёхкомпонентная формула `final_weight = α×graph + β×semantic + γ×keyword` как текущее поведение | GRAPH_LINKS_VISUALIZATION.md, LINKS_CHEATSHEET.md, sequence-suggestions.puml | Формула введена документацией `5870752` (2026-07-04); рабочего исполнения целиком не было: backend-агрегатор получил scaffold с `semanticScore := 0.0` в `77f1703`, keyword-gamma добавлена отдельно в `6461d13`, graph-service в `be50b3a` считает только graph+semantic без gamma. Сейчас graph-service использует `alpha*graphScore + beta*semanticScore` (`services/graph-service/internal/engine/recommendations.go:34-40,72-88`), backend worker fallback имеет gamma, но `semanticScore := 0.0` (`backend/internal/domain/graph/traversal_service.go:159-166`), а `LinkWeightService` записывает NLP similarity напрямую (`backend/internal/application/linkweight/service.go:75-88`). Пометки проставлены | Уже решено: доделывать в RECO-1 после 1.0 (решения 92 и 128); дубль не нужен, постановка RECO-1 актуализирована |
 
 ## Расхождения — исправлены в документах (сводка прошлых коммитов)
 
@@ -106,7 +108,7 @@
 | 43 | gRPC API: proto-контракт, :9090, «primary» помечен замыслом | :883-897 | верно как контракт; «нет в коде» по клиентам — A-2 | `services/graph-service/internal/api/http_server.go` — контракт gRPC есть, клиент помечен | пометка; решение владельца |
 | 44 | HTTP API — фактический потребитель: маршруты /api/v1/graph/* | :898-909 | верно | `services/graph-service/internal/api/http_server.go:605-612` (mux.HandleFunc на маршруты /api/v1/graph/*) | нет |
 | 45 | Pub/Sub `graph:events`, ack/ретрай | :910-920 | верно | `services/graph-service/internal/subscriber/pubsub.go:46` (graph:events) | нет |
-| 46 | Cache keys `graph-service:*`, TTL 300/60/900 | :921-929 | верно | `services/graph-service/internal/config/config.go:101` (TTL 300/300/60/900 — строки 101-104) | нет |
+| 46 | Cache keys `graph-service:*`, TTL 300/60/900 | :921-929 | верно | `services/graph-service/internal/config/config.go:101-104` (TTL), `services/graph-service/internal/cache/redis_cache.go:32-35` (передача в cache), `:68-72`, `:100-104`, `:126-130`, `:170-176` (TTL используются в SET) | доказательство усилено — этот коммит |
 | 47 | Delta contract: snapshot-версии, resync/NotFound, changed→added_links | :930-937 | верно | `services/graph-service/internal/api/http_server.go:340` (GetDeltaHandler), `:367` (resync при неизвестном снимке), `services/graph-service/internal/engine/layout.go:48` (`added_links`) | нет |
 | 48 | Транзакционный outbox: декораторы, `FOR UPDATE SKIP LOCKED`, purge 30 дн., сторож | :931-936 | верно | `backend/internal/infrastructure/outbox/link_repo.go:26` (транзакция), relayer FOR UPDATE SKIP LOCKED | нет |
 | 49 | Direct PostgreSQL reading + обоснование outbox | :938-943 | верно | `docs/architecture/decisions/014-event-driven-cache-invalidation.md:76` (outbox в той же транзакции, отдельный процесс публикует) | нет |
@@ -126,7 +128,7 @@
 | 9 | Draft sync: Mongo autosave, TTL-индекс 7 дней | :211-226 | верно | `backend/internal/infrastructure/mongo/draft_repo.go:34` (TTL 604800) | нет |
 | 10 | Performance characteristics (целевые значения + механизмы) | :227-236 | верно (реализация; латентность не замерялась) | `backend/internal/infrastructure/mongo/draft_repo.go:23`, `backend/internal/auth/jwt.go:109`, `backend/internal/infrastructure/queue/worker.go:30` | нет |
 | 11 | Gamma links: maxOutDegree=2, GAMMA_LINK_MIN_SCORE=0.6, three states LINKS-2, suppressions, closure 033 | :237-255 | верно | `backend/internal/application/recommendation/gamma_link_generator.go:37` (`maxOutDegree`), `backend/migrations/033_*.up.sql`, `link_suppressions` | нет |
-| 12 | CHUNK-1 pipeline: chunking.py, EMBED_CHUNKING=off default | :256-275 | верно | `nlp-service/app/core/chunking.py`, `docker-compose.yml:65` (`EMBED_CHUNKING` default 0) | нет |
+| 12 | CHUNK-1 pipeline: chunking.py, `EMBED_CHUNKING` — compose-дефолт `1` с MODEL-2, фолбэк голого сервиса `0` | :248-273 | расхождение → верно | `nlp-service/app/core/chunking.py`, `docker-compose.yml:67` (`${EMBED_CHUNKING:-1}`, то же в test/personal/deploy), `.env.example:222`, off-фолбэк `nlp-service/app/nlp_utils.py:73`; смена дефолта — MODEL-2 `cb8a0a6` | документ исправлен — этот коммит |
 | 13 | NOTE-QUALITY-1/NLP-4 секции | :276-330 | верно | `backend/cmd/quality-recompute/main.go:101`, keyword pipeline `nlp-service/app/main.py:66` | нет |
 | 14 | Разделы событий/воркеров/бекапов | :330-379 | верно | `backend/internal/infrastructure/queue/tasks.go:5` (типы задач Asynq), `scripts/devops/backup-personal.ps1:3-4,54` (retention 7/90 дней) | уточнено — `47797c9` |
 
@@ -175,7 +177,7 @@
 | 2 | Domain alignment, shared graph state | :47-56 | верно | `frontend/src/entities/shared/model/celestial-body.ts:69`, `frontend/src/shared/stores/graph.svelte.ts:17` | нет |
 | 3 | Graph API unification (3D использует те же эндпоинты) | :57-67 | верно | `frontend/src/features/graph-3d/model/layout-provider.ts:13` | нет |
 | 4 | Layout providers + backend fallback | :68-86 | верно | `frontend/src/features/graph-3d/model/layout-provider.ts:32` (`D3ForceLayoutProvider`) | нет |
-| 5 | Fog presets: birth/nebula/deep-space, `applyFogPreset`, конфиг `frontend.graph.3d` | :87-115 | верно | `frontend/src/features/graph-3d/lib/fog.ts:54`, `knowledge-graph.config.json` `frontend.graph.3d` | нет |
+| 5 | Fog presets: birth/nebula/deep-space, `applyFogPreset`, конфиг `frontend.graph.3d` | :87-115 | верно | `frontend/src/features/graph-3d/lib/fog.ts:54-68` (`applyFogPreset`), `frontend/src/features/graph-3d/lib/scene.ts:23-28` (preset из runtime config применяется к scene), `frontend/src/features/graph-3d/lib/engine.ts:71-76` (config попадает в engine) | доказательство усилено — этот коммит |
 | 6 | Performance: ~30fps cap (frameInterval=33ms), остановка d3-force-3d таймера | :111-119 | верно | `frontend/src/features/graph-3d/lib/engine.ts:56` (`frameInterval = 33`), `frontend/src/features/graph-3d/lib/engine.ts:49` (`isReady`) | нет |
 | 7 | Configuration keys | :121-137 | верно | `frontend/src/features/graph-3d/config.ts:11` — ключи конфигурации | нет |
 | 8 | Testing: fog.test.ts, mock d3-force-3d, vitest-setup mocks | :139-164 | верно | `frontend/src/features/graph-3d/lib/fog.test.ts:1`, `frontend/src/__mocks__/d3-force-3d.ts` | нет |
@@ -210,8 +212,9 @@
 | # | Утверждение | Место | Вердикт | Доказательство | Действие |
 |---|---|---|---|---|---|
 | 1 | Checks/solutions: worker container `kg-worker`, asynq CLI | :3-43 | расхождение → верно | `docker-compose.yml:166` (service `worker`, container `kg-worker`) | исправлено — `47797c9` |
-| 2 | Queue overflow, stale recommendations, diagnostics | :44-100 | верно | redis/asynq консольные команды — описание операций; `backend/internal/infrastructure/queue/asynq_client.go:29` | нет |
+| 2 | Queue overflow/stale recommendations diagnostics, кроме лимита `ASYNQ_QUEUE_MAX_LEN` | :44-100 | верно | `backend/internal/config/config.go:524,534` (`RECOMMENDATION_TASK_DELAY_SECONDS`/`ASYNQ_CONCURRENCY` читаются), `backend/cmd/worker/main.go:155,189,263-264` (delay/concurrency переданы), `backend/internal/infrastructure/queue/worker.go:268-274` (delay уходит в enqueue), `backend/internal/infrastructure/queue/tasks/recommendation.go:41-43` (`ProcessIn(delay)`), `backend/internal/infrastructure/queue/server.go:23-30` (concurrency передан в asynq server) | строка сужена — этот коммит |
 | 3 | CLI-флаги recompute-команд | прочее | расхождение → верно | `backend/cmd/quality-recompute/main.go:101` flagset; `--batch-size` отсутствует | исправлено — `47797c9` |
+| 4 | `ASYNQ_QUEUE_MAX_LEN` отвергает задачи/ограничивает очередь, его увеличение помогает | «Queue Overflow» | нет в коде → помечено | чтение `backend/internal/config/config.go:536`, валидация `backend/cmd/checkconfig/main.go:207`, лог `backend/cmd/worker/main.go:313`; других использований нет (`rg QueueMaxLen backend`) | пометка в документе и строка A-30 — этот коммит |
 
 ## A.10 `SaaS_DATABASE_SCHEMA.md` (546 строк)
 
@@ -268,7 +271,7 @@
 | 11 | ADR 011 drafts autosave MongoDB | 011 | верно | `backend/internal/infrastructure/mongo/draft_repo.go:34` (TTL-индекс 604800) | статус «реализовано» — `47797c9` |
 | 12 | ADR 012 key patterns | 012 | верно | `backend/migrations/001_create_notes_table.up.sql:1-2` (`CREATE TABLE notes`, `id UUID PRIMARY KEY`) | нет |
 | 13 | ADR 013 graph-service isolation | 013 | верно (статус уточнён) | `services/graph-service/internal/api/auth.go:59` — graph-service изолирован | пометка — `47797c9` |
-| 14 | ADR 014 event-driven cache invalidation | 014 | верно с допиской | `services/graph-service/internal/subscriber/pubsub.go:46` (`graph:events`); outbox — дописка SYNC-1 | дописка — `49c2de3` |
+| 14 | ADR 014 event-driven cache invalidation | 014 | верно с допиской | `services/graph-service/internal/config/config.go:96` (канал `graph:events`), `services/graph-service/internal/subscriber/pubsub.go:99-100` (Subscribe на канал); outbox — дописка SYNC-1 | доказательство исправлено — этот коммит |
 | 15 | ADR 015 galactic lexicon/achievements | 015 | верно | `backend/internal/application/achievement/service.go:20`, `frontend/src/entities/achievement/` | нет |
 | 16 | ADR 016 keyword similarity strategies | 016 | верно | `backend/internal/application/recommendation/keyword_similarity.go:23` | нет |
 | 17 | ADR 017 color palette redesign | 017 | верно | `frontend/src/shared/styles/global.css:101-105` — `--carbon-*` токены | нет |
@@ -283,10 +286,11 @@
 | 3 | component.puml: нет Command/Query Bus; Event Bus = `graph:events` publisher | c4/component.puml:13-23 | верно (пометка в файле) | `docs/architecture/c4/component.puml:13` — пометка в файле | пометка — `47797c9` |
 | 4 | er-diagram.puml: таблицы | uml/er-diagram.puml | верно | `docs/architecture/uml/er-diagram.puml:6-8` (список таблиц миграций 001–068), `:14` (`entity "notes"`), `:25` (`entity "links"`) | `47797c9` |
 | 5 | sequence-create-note: outbox-путь, имена задач, `POST /api/v1/notes` | uml/sequence-create-note.puml | расхождение → верно | `docs/architecture/uml/sequence-create-note.puml:19` (`POST /api/v1/notes`), `:29-30` (декоратор outbox, `INSERT graph_outbox`) | исправлено этим коммитом |
-| 6 | sequence-suggestions: 5-уровневая цепочка, ключ `recommendations:*`, α/β/γ | uml/sequence-suggestions.puml | расхождение → верно | `note_handler.go:1497-1640` (цепочка фолбэков), ключ `recommendations:<id>` `note_handler.go:1611`, `config/backend.json:48-50` (α/β/γ) | исправлено этим коммитом |
+| 6 | sequence-suggestions: 5-уровневая цепочка, ключ `recommendations:*` | uml/sequence-suggestions.puml | расхождение → верно | `note_handler.go:1497-1640` (цепочка фолбэков), ключ `recommendations:<id>` `note_handler.go:1611` | строка сужена — этот коммит |
 | 7 | deployment-local: worker=kg-worker, mongo, graph-service, backend 9000→8080 | uml/deployment-local.puml | расхождение → верно | `docs/architecture/uml/deployment-local.puml:18` (kg-worker), `:22` (kg-graph-service), `:34` (kg-mongo), `:46` (9000→8080) | исправлено — `47797c9` |
 | 8 | deployment-k8s | uml/deployment-k8s.puml | нет в коде → помечено | k8s-манифестов нет в репо | пометка target — `d93f4d7` |
 | 9 | class-domain: LinkType +parent/+child, сигнатуры NewNote, без `FindBySpecification` | uml/class-domain.puml | расхождение → верно | `docs/architecture/uml/class-domain.puml`, `backend/internal/domain/link/entity.go:23` | исправлено этим коммитом |
+| 10 | sequence-suggestions: α/β/γ как действующая трёхкомпонентная формула | uml/sequence-suggestions.puml | нет в коде → помечено | `services/graph-service/internal/engine/recommendations.go:34-40,72-88` (только graph+semantic), `backend/internal/domain/graph/traversal_service.go:159-166` (semantic=0 в worker fallback), `backend/internal/application/linkweight/service.go:75-88` (link weight = NLP similarity) | пометка в UML и строка A-31 — этот коммит |
 
 ---
 
@@ -296,7 +300,7 @@
 
 | # | Утверждение | Место | Вердикт | Доказательство | Действие |
 |---|---|---|---|---|---|
-| 1 | «graph_service.full_limit» | секция tech debt | расхождение → верно | `knowledge-graph.config.json:257` (`graph_service.full_limit=500`) | исправлено этим коммитом |
+| 1 | «graph_service.full_limit» | секция tech debt | расхождение → верно | `knowledge-graph.config.json:235` (`graph_service.full_limit=500`), `services/graph-service/cmd/server/main.go:76` (limit передан в service), `services/graph-service/internal/api/http_server.go:189-204` (limit применяется) | доказательство усилено — этот коммит |
 | 2 | «dev-стек без memory limits» | tech debt | расхождение → верно | `docker-compose.yml:23` (`deploy:`/`mem_limit` на месте) | исправлено этим коммитом |
 | 3 | Архитектура graph-событий | BACKLOG | расхождение → верно | `backend/internal/infrastructure/outbox/link_repo.go:26` + relayer (коммит `49c2de3`) | исправлено этим коммитом |
 | 4 | Файлы `autopilot.ts`/`diveIntoCluster` | BACKLOG | расхождение → верно | файлов нет в `frontend/src/features/graph-3d/` — ссылки убраны; `frontend/src/features/graph-3d/lib/engine.ts:34` | исправлено этим коммитом |
@@ -335,7 +339,7 @@
 | # | Утверждение | Место | Вердикт | Доказательство | Действие |
 |---|---|---|---|---|---|
 | 1 | Типы/цвета/стили связей | таблица | верно | `frontend/src/entities/link/model/link-type.ts:19` | нет |
-| 2 | Веса α=0.5/β=0.5/γ=0.2, `final_weight` формула | «Расчёт веса» | верно | `knowledge-graph.config.json:48-50` | нет |
+| 2 | Веса α=0.5/β=0.5/γ=0.2, `final_weight` формула | «Расчёт веса» | нет в коде → помечено | `services/graph-service/internal/engine/recommendations.go:34-40,72-88` (только graph+semantic), `backend/internal/domain/graph/traversal_service.go:159-166` (semantic=0 в worker fallback), `backend/internal/application/linkweight/service.go:75-88` (link weight = NLP similarity) | пометка в документе и строка A-31 — этот коммит |
 | 3 | Прокси allowlist/blocklist | «Безопасность прокси» | расхождение → верно | `frontend/src/hooks.server.ts:25` (allowlist: `authorization`, `cookie`) — blocklist — hop-by-hop без `host` | исправлено этим коммитом |
 | 4 | Файлы и тесты | «Файлы», «Тесты» | верно (файлы есть) | `frontend/src/entities/graph-canvas/lib/renderer.ts`, `backend/internal/application/recommendation/refresh_service.go`, `backend/internal/domain/graph/bfs.go` | нет |
 
@@ -344,12 +348,13 @@
 | # | Утверждение | Место | Вердикт | Доказательство | Действие |
 |---|---|---|---|---|---|
 | 1 | Таблица типов + `link-type.ts` интерфейс (icon/label/color/lineDash/getColor/creatable) | :3-22 | верно | `frontend/src/entities/link/model/link-type.ts:19` (`defaultWeight`, `lineDash`) | нет |
-| 2 | Weight calc: default 0.5, α/β/γ=0.5/0.5/0.2, `last_weight_update` | :24-50 | верно | `config/backend.json:48-50` (alpha 0.5, beta 0.5, gamma 0.2), `backend/migrations/028_add_links_last_weight_update.up.sql:1` | нет |
-| 3 | Visual encoding: width/opacity формулы, direct vs recommended | :51-95 | расхождение → верно | `frontend/src/entities/graph-canvas/lib/light/recommendations.ts:12` (pale dashed on hover, GRAPH-LIGHT-1); формулы width/opacity верны | исправлено этим коммитом |
-| 4 | Rendering: `drawLink`, `linkOpacity`, `dyingLinks`, `BIDIRECTIONAL_LINK_OFFSET=24` | :82-117 | верно | `frontend/src/entities/graph-canvas/lib/link-renderers.ts:13` (`BIDIRECTIONAL_LINK_OFFSET = 24`), `frontend/src/entities/graph-canvas/lib/incremental.ts` | строки уточнены — этот коммит |
-| 5 | `source_type` badge: `user`/`auto`/`worker` | :126 | расхождение → верно | `backend/migrations/024_add_links_source_type.up.sql:2` (CHECK `('user','gamma')`), `frontend/src/features/graph-ui/LinkTooltip.svelte:85` (`sourceType === "gamma"`) | исправлено этим коммитом |
-| 6 | Legend/filtering: `hiddenLinkTypes`, `minLinkWeight`, `visibleLinks` | :130-136 | верно | `frontend/src/shared/stores/graph.svelte.ts:17` (`hiddenLinkTypes`, `minLinkWeight` — строки 17-30) | нет |
-| 7 | Graph data JSON-контракт с `id` | :137-151 | верно | `backend/internal/interfaces/api/graphhandler/graph_handler.go:45` (GraphLink DTO) | нет |
+| 2 | Weight calc: default 0.5, `last_weight_update` | :24-38,:57 | верно | `backend/internal/application/linkweight/service.go:75-88` (пересчёт существует), `backend/migrations/028_add_links_last_weight_update.up.sql:1` | строка сужена — этот коммит |
+| 3 | Visual encoding: width/opacity формулы, direct vs recommended | :59-104 | расхождение → верно | `frontend/src/entities/graph-canvas/lib/light/recommendations.ts:12` (pale dashed on hover, GRAPH-LIGHT-1); формулы width/opacity верны | исправлено этим коммитом |
+| 4 | Rendering: `drawLink`, `linkOpacity`, `dyingLinks`, `BIDIRECTIONAL_LINK_OFFSET=24` | :95-130 | верно | `frontend/src/entities/graph-canvas/lib/link-renderers.ts:13` (`BIDIRECTIONAL_LINK_OFFSET = 24`), `frontend/src/entities/graph-canvas/lib/incremental.ts` | строки уточнены — этот коммит |
+| 5 | `source_type` badge: `user`/`auto`/`worker` | :139 | расхождение → верно | `backend/migrations/024_add_links_source_type.up.sql:2` (CHECK `('user','gamma')`), `frontend/src/features/graph-ui/LinkTooltip.svelte:85` (`sourceType === "gamma"`) | исправлено этим коммитом |
+| 6 | Legend/filtering: `hiddenLinkTypes`, `minLinkWeight`, `visibleLinks` | :143-149 | верно | `frontend/src/shared/stores/graph.svelte.ts:17` (`hiddenLinkTypes`, `minLinkWeight` — строки 17-30) | нет |
+| 7 | Graph data JSON-контракт с `id` | :150-164 | верно | `backend/internal/interfaces/api/graphhandler/graph_handler.go:45` (GraphLink DTO) | нет |
+| 8 | Weight calc: α/β/γ=0.5/0.5/0.2 и `final_weight` формула | :35-57,:90-92 | нет в коде → помечено | `services/graph-service/internal/engine/recommendations.go:34-40,72-88` (только graph+semantic), `backend/internal/domain/graph/traversal_service.go:159-166` (semantic=0 в worker fallback), `backend/internal/application/linkweight/service.go:75-88` (link weight = NLP similarity) | пометка в документе и строка A-31 — этот коммит |
 
 ## B.7 `docs/product/ANOMALY_TYPES.md`
 
@@ -424,7 +429,7 @@
 
 | # | Утверждение | Место | Вердикт | Доказательство | Действие |
 |---|---|---|---|---|---|
-| 1 | Now: статусы аудит-блокеров | :13-17 | расхождение → верно | header stripping — `nginx.conf` ✓; SKIP_AUTH restriction ✓; `Cache-Control: private`+Vary — `router.go:32-41` ✓ (добавлено в статус); 019 test user — миграция везде, не gated APP_ENV — открыто | исправлено этим коммитом |
+| 1 | Now: статусы аудит-блокеров | :13-17 | расхождение → верно | header stripping — `nginx.conf:60-63`; SKIP_AUTH restriction — `backend/internal/config/config.go:618-620`; `Cache-Control: private`+Vary — `backend/cmd/server/router.go:35-43`; 019 test user — `backend/migrations/019_add_test_user.up.sql:8-15`, не gated APP_ENV — открыто | доказательство уточнено — этот коммит |
 | 2 | Now: honest regression codes, 3D readiness, coverage gate, BDD runner | :18-20 | верно | `scripts/testing/test-a3-exit-codes.ps1`, `frontend/src/features/graph-3d/lib/engine.ts:49` (`isReady`), `.github/workflows/_core-checks.yml` | нет |
 | 3 | Next: multilingual embeddings (модель уже multilingual, open work = e5), keyword normalization, clustering, link types UI, delta flicker | :21-30 | верно | модель multilingual — `nlp-service/app/main.py:82`; open work помечен | нет |
 | 4 | Later/Exploring списки | :31-42 | верно как план | — | нет |
@@ -440,23 +445,23 @@
 
 | # | Утверждение | Место | Вердикт | Доказательство | Действие |
 |---|---|---|---|---|---|
-| 1 | Multilingual embedding foundation: `model_name` колонка, model-filtered reads, `embed-recompute` CLI, `NLP_MODEL_NAME` | :11-14 | верно | `backend/migrations/030_add_embedding_model_name.up.sql:2` (`model_name`), `backend/internal/config/config.go:488` (`NLP_MODEL_NAME`), `backend/cmd/embed-recompute/main.go` | нет |
+| 1 | Multilingual embedding foundation: `model_name` колонка, model-filtered reads, `embed-recompute` CLI, `NLP_MODEL_NAME` | :11-14 | верно | `backend/migrations/030_add_embedding_model_name.up.sql:2` (`model_name`), `backend/cmd/embed-recompute/main.go:31,46` (model передан в repository), `backend/internal/infrastructure/db/postgres/embedding_repo.go:59-62` (model-filtered reads) | доказательство усилено — этот коммит |
 | 2 | Agent protocol/handoff board/log | :15-16 | верно (файлы есть) | `docs/AI_AGENT_PROTOCOL.md`, `docs/AI_HANDOFF.md`, `docs/AI_LOG.md` | нет |
 | 3 | LICENSE MIT | :17-18 | расхождение → верно | файл — PolyForm Noncommercial, `LICENSE:3`; `README.md:320` уже пишет PolyForm | `CHANGELOG.md` исправлен MIT→PolyForm — этот коммит |
 | 4 | Personal-stack destructive guard | :19-20 | верно | `scripts/devops/guard-personal-data.py:24` (`PERSONAL_VOLUMES`), `:49` (`_max_age_hours`), `scripts/devops/backup-policy.env` | нет |
 | 5 | CI drift guard | :21 | верно | `.github/workflows/_core-checks.yml:225` («Verify generated config is in sync»), `scripts/testing/check-all.ps1:12-14` (workflow-sync по `core-checks.tsv`) | нет |
-| 6 | Seeded test user + APP_ENV test profile | :22 | верно | `backend/migrations/019_add_test_user.up.sql:8` (`INSERT INTO users`), `backend/internal/config/config.go:621` (SKIP_AUTH только при APP_ENV=test) | нет |
+| 6 | Seeded test user + APP_ENV test profile | :22 | верно | `backend/migrations/019_add_test_user.up.sql:8` (`INSERT INTO users`), `backend/internal/config/config.go:618-620` (запрет вне APP_ENV=test), `backend/cmd/server/router.go:84-87` (middleware включается по SkipAuth) | доказательство усилено — этот коммит |
 | 7 | URL-HEADING-1 stage A: title candidates, outline, `IMPORT_CONTENT_MAX_RUNES` 20000, `noise_dropped`, `related_links` ≤20, golden suite 19 | :23-30 | верно | `backend/internal/application/import/service.go:35` (IMPORT_CONTENT_MAX_RUNES budget) | нет |
 | 8 | LINKS-2: three states, confirm→`source_type='user'`+`metadata.gamma`, reject→`link_suppressions`, regenerate --dry-run | :31-37 | верно | `backend/internal/interfaces/api/linkhandler/link_handler.go:198` (gamma→user promotion), `:416-418` (reject→`link_suppressions`), `backend/migrations/034_create_link_suppressions.up.sql:4` | нет |
 | 9 | SYNC-1 stage A: delta от снапшота, resync/NotFound, added_links, write-path guard | :41-46 | верно | `scripts/testing/check-graph-write-paths.mjs:1`, `services/graph-service/internal/api/http_server.go:340,367` (delta-handler, resync) | нет |
-| 10 | BREAKING rename public endpoint → `/api/v1/graph/public` | :50 | верно | `backend/cmd/server/router.go:213` (`v1.GET("/graph/public", …)`) | нет |
+| 10 | BREAKING rename public endpoint → `/api/v1/graph/public` | :50 | верно | `backend/cmd/server/router.go:230` (`v1.GET("/graph/public", …)`) | дрейф строки 213→230 после COMET-1 — этот коммит |
 | 11 | Honest regression exit codes | :51-53 | верно | `scripts/testing/test-a3-exit-codes.ps1:14-24` (Register-Phase с ExitCode), `scripts/testing/run-full-test-cycle.ps1:38` (фазы несут код выхода) | нет |
 | 12 | Auto-commit removed from regression | :54 | верно (файл есть; утверждение об отсутствии) | `scripts/testing/run-full-test-cycle.ps1` — `git`-вызовов в файле нет | нет |
 | 13 | 3D readiness после первого кадра | :55-56 | верно | `frontend/src/features/graph-3d/lib/engine.ts:49` (`isReady`), `data-test-stable` | нет |
 | 14 | Import/bookmarklet cap 50000 runes vs `IMPORT_CONTENT_MAX_RUNES` | :57-59 | верно | `backend/internal/application/import/service.go:38` (`maxContentLen = 50000`) | нет |
-| 15 | Fixed: Yandex OAuth, fog densities, docker cleanup exit codes/-DryRun/backup gate/-Full/-WslOptimize | :61-77 | верно | `backend/internal/interfaces/api/handlers/auth/handler.go:630,683-689` (Yandex OAuth redirect), `knowledge-graph.config.json:169,186` (fog), `scripts/cleanup/cleanup-docker.ps1:14-18` (`-Full`/`-WslOptimize`/`-DryRun`) | путь скрипта исправлен — этот коммит (был `stop-docker.ps1`) |
+| 15 | Fixed: Yandex OAuth, fog densities, docker cleanup exit codes/-DryRun/backup gate/-Full/-WslOptimize | :61-77 | верно | `backend/internal/interfaces/api/handlers/auth/handler.go:630,683-689` (Yandex OAuth redirect), `knowledge-graph.config.json:171-180` (fog densities), `frontend/src/features/graph-3d/lib/scene.ts:23-28` (preset применяется), `scripts/cleanup/cleanup-docker.ps1:54-59` (`-DryRun` меняет выполнение), `:129-174` (`-RemoveVolumes` + backup gate), `:193-205` (`-Full`), `:221` (`-WslOptimize`) | доказательство исправлено — этот коммит |
 | 16 | Security: `RequireNoteAccess` на всех `/notes/:id` (404 IDOR) | :79-84 | верно | `backend/cmd/server/router.go:145-149` (`RequireNoteAccess` на read/write/trash), `backend/internal/interfaces/api/middleware/note_access.go`, `backend/internal/interfaces/api/middleware/note_access_test.go` | строки уточнены — этот коммит |
-| 17 | Security: OAuth token transport, `SKIP_AUTH` test-profile, `Cache-Control: private` | :85-92 | верно | oauth handlers, graph-service config, `router.go:32-41` | нет |
+| 17 | Security: OAuth token transport, `SKIP_AUTH` test-profile, `Cache-Control: private` | :85-92 | верно | `backend/internal/interfaces/api/middleware/jwt.go:151-174` (только Bearer/cookie, query отвергается), `backend/internal/interfaces/api/handlers/auth/handler.go:657-675` (state/PKCE), `backend/internal/config/config.go:618-620` (`SKIP_AUTH` только APP_ENV=test), `backend/cmd/server/router.go:35-43` (`Cache-Control: private` + Vary) | доказательство исправлено — этот коммит |
 
 ---
 

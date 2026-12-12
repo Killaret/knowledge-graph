@@ -47,6 +47,16 @@ describe("API Client", () => {
     vi.unstubAllGlobals();
   });
 
+  it("marks bodyless mutations as JSON for the SvelteKit CSRF gate", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+
+    await api.delete("test");
+
+    const request = fetchMock.mock.calls[0][0] as Request;
+    expect(request.method).toBe("DELETE");
+    expect(request.headers.get("content-type")).toBe("application/json");
+  });
+
   it("adds X-API-Key header when api key is set", async () => {
     vi.mocked(getApiKey).mockReturnValue("test-api-key");
     fetchMock.mockResolvedValue(createJsonResponse({ ok: true }));

@@ -30,6 +30,21 @@ const cases = [
         expectExit: 1,
         stderrIncludes: ["P-09", "no test reference"],
     },
+    {
+        name: "promise tests parked by skip or fixme",
+        fixture: "skipped-root",
+        expectExit: 1,
+        stderrIncludes: [
+            "P-01",
+            "P-02",
+            "P-03",
+            "P-04",
+            "P-05",
+            "skipped or fixed",
+            "test.describe.skip",
+            "test.describe.fixme",
+        ],
+    },
 ];
 
 let failed = 0;

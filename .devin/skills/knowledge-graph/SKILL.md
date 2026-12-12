@@ -15,7 +15,7 @@ Knowledge Graph is a note-management system with graph relationships and NLP-pow
 
 | Layer | Current implementation |
 |-------|------------------------|
-| Backend | Go 1.25, Gin v1.12.0, GORM v1.25, pgx/v5 |
+| Backend | Go 1.26, Gin v1.12.0, GORM v1.25, pgx/v5 |
 | Data | PostgreSQL 16 + pgvector, Redis 7 with go-redis/v9.14.1, MongoDB 7 |
 | Async | Asynq v0.26.0 |
 | Frontend | SvelteKit, Svelte 5 runes, strict TypeScript, ky, D3-force, Three.js |

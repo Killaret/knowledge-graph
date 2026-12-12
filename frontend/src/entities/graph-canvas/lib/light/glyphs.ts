@@ -6,10 +6,10 @@
  * tail, a nebula is a soft cloud, a black hole is a dark core in a ring, a
  * satellite has an orbit, dust is a scatter of specks, debris is a dim shard.
  * Colour comes from the type family (palette.ts), never from random
- * per-note variation. Unknown types and anomalies share one strange light.
+ * per-note variation. Anomalies share a colour, not a silhouette.
  */
 import { CelestialBody, type CelestialBodyDrawContext } from "$entities";
-import { seededRand } from "../renderer-utils";
+import { seededRand, stringHash } from "../renderer-utils";
 import { lightFrame } from "./style";
 import { lightCoreRadius, lightTypeColor, mixRgb, rgba, WHITE, type Rgb } from "./palette";
 import { haloSprite, paintHalo, sphereSprite } from "./sprites";
@@ -263,32 +263,124 @@ const debris: LightGlyph = (ctx, c, color, core) => {
   ctx.fill();
 };
 
+function seconds(c: CelestialBodyDrawContext): number {
+  return lightFrame.ambient && !lightFrame.stable && !c.disableVariation && !c.focusMode
+    ? lightFrame.time / 1000
+    : 0;
+}
+
 const technical: LightGlyph = (ctx, c, color, core) => {
-  disc(ctx, c.x, c.y, core * 0.8, color, 0.7);
-  ctx.strokeStyle = rgba(color, 0.45);
+  const angle = seededRand(c.nodeId, 1) * TAU + seconds(c) * 0.45;
+  withLighter(ctx, () => {
+    for (const sign of [-1, 1]) {
+      const dx = Math.cos(angle) * core * sign,
+        dy = Math.sin(angle) * core * sign;
+      const x = c.x + dx * 8,
+        y = c.y + dy * 8;
+      const g = ctx.createLinearGradient(c.x, c.y, x, y);
+      g.addColorStop(0, rgba(color, 0.42));
+      g.addColorStop(1, rgba(color, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(c.x - dy * 0.175, c.y + dx * 0.175);
+      ctx.lineTo(x - dy * 0.7, y + dx * 0.7);
+      ctx.lineTo(x + dy * 0.7, y - dx * 0.7);
+      ctx.lineTo(c.x + dy * 0.175, c.y - dx * 0.175);
+      ctx.closePath();
+      ctx.fill();
+    }
+    halo(ctx, c.x, c.y, core * 3, color, 0.22);
+    disc(ctx, c.x, c.y, core * 0.55, mixRgb(color, WHITE, 0.8), 0.95);
+  });
+  ctx.strokeStyle = rgba(color, 0.5);
   ctx.lineWidth = hairline(0.8);
   ctx.beginPath();
-  ctx.arc(c.x, c.y, core * 1.6, 0, TAU);
+  ctx.arc(c.x, c.y, core * 1.25, 0, TAU);
   ctx.stroke();
 };
 
-/** Unknown types and anomalies: a strange violet light in a broken ring. */
-const anomaly: LightGlyph = (ctx, c, color, core) => {
-  const b = breath(c);
-  withLighter(ctx, () => {
-    halo(ctx, c.x, c.y, core * 4.5, color, 0.24 * b);
-    disc(ctx, c.x, c.y, core * 0.55, mixRgb(color, WHITE, 0.7), 0.95);
-  });
-  ctx.strokeStyle = rgba(color, 0.55);
-  ctx.lineWidth = hairline(0.9);
-  const turn = seededRand(c.nodeId, 1) * TAU;
-  for (let i = 0; i < 3; i++) {
-    const start = turn + (i * TAU) / 3;
+function flicker(c: CelestialBodyDrawContext): number {
+  const t = seconds(c),
+    phase = seededRand(c.nodeId, 7) * TAU;
+  return 0.82 + 0.1 * Math.sin(t * 5.3 + phase) + 0.08 * Math.sin(t * 13.1 + phase);
+}
+
+const rift: LightGlyph = (ctx, c, color, r) => {
+  const ang = seededRand(c.nodeId, 1) * TAU,
+    f = flicker(c);
+  for (const [width, alpha] of [
+    [4, 0.28],
+    [1.2, 0.95],
+  ]) {
+    ctx.strokeStyle = rgba(width === 4 ? color : mixRgb(color, WHITE, 0.7), alpha * f);
+    ctx.lineWidth = hairline(width);
     ctx.beginPath();
-    ctx.arc(c.x, c.y, core * 1.7, start, start + TAU / 5);
+    for (let i = 0; i < 7; i++) {
+      const u = (i / 6 - 0.5) * 5.2,
+        v = seededRand(c.nodeId, i + 10) - 0.5;
+      const x = c.x + r * (u * Math.cos(ang) - v * Math.sin(ang));
+      const y = c.y + r * (u * Math.sin(ang) + v * Math.cos(ang));
+      if (i) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    }
     ctx.stroke();
   }
+  disc(ctx, c.x, c.y, r * 0.42, mixRgb(color, WHITE, 0.85), 0.95);
 };
+
+const maw: LightGlyph = (ctx, c, color, r) => {
+  const turn = seededRand(c.nodeId, 1) * TAU - seconds(c) * 0.7;
+  for (let arm = 0; arm < 3; arm++) {
+    let x = c.x,
+      y = c.y;
+    for (let i = 0; i <= 14; i++) {
+      const u = i / 14,
+        angle = turn + (arm * TAU) / 3 + u * 2.6;
+      const reach = r * (3.4 - 2.95 * u);
+      const nx = c.x + reach * Math.cos(angle),
+        ny = c.y + reach * Math.sin(angle);
+      if (i) {
+        ctx.strokeStyle = rgba(mixRgb(color, WHITE, 0.3 + 0.5 * u), 0.08 + 0.7 * u);
+        ctx.lineWidth = hairline(0.6 + 1.1 * u);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(nx, ny);
+        ctx.stroke();
+      }
+      x = nx;
+      y = ny;
+    }
+  }
+  disc(ctx, c.x, c.y, r * 0.5, mixRgb(color, WHITE, 0.9), 1);
+};
+
+const whisper: LightGlyph = (ctx, c, color, r) => {
+  const cold = mixRgb(color, [170, 210, 255], 0.55);
+  const points = Array.from({ length: 7 }, (_, i) => {
+    const speed = (i % 2 ? -1 : 1) * (0.12 + seededRand(c.nodeId, 40 + i) * 0.18);
+    const angle = seededRand(c.nodeId, 20 + i) * TAU + seconds(c) * speed;
+    const reach = r * (1.5 + i / 3);
+    return [c.x + reach * Math.cos(angle), c.y + reach * Math.sin(angle)] as const;
+  });
+  ctx.strokeStyle = rgba(cold, 0.16);
+  ctx.lineWidth = hairline(0.6);
+  ctx.beginPath();
+  points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+  points.forEach(([x, y], i) =>
+    disc(ctx, x, y, r * (0.16 + (i % 3) * 0.06), mixRgb(cold, WHITE, 0.5), 0.8)
+  );
+  disc(ctx, c.x, c.y, r * 0.38, cold, 0.6);
+};
+
+const abomination: LightGlyph = (ctx, c, color, r) => {
+  halo(ctx, c.x, c.y, r * 5, color, 0.14 * flicker(c));
+  for (const glyph of [rift, maw, whisper]) glyph(ctx, c, color, r * 1.2);
+};
+
+const anomalies = [rift, maw, whisper, abomination];
+const unknown: LightGlyph = (ctx, c, color, r) =>
+  anomalies[stringHash(c.nodeId) % 4](ctx, c, color, r);
 
 const LIGHT_GLYPHS: ReadonlyArray<[CelestialBody, LightGlyph]> = [
   [CelestialBody.GALAXY, galaxy],
@@ -303,11 +395,11 @@ const LIGHT_GLYPHS: ReadonlyArray<[CelestialBody, LightGlyph]> = [
   [CelestialBody.DUST, dust],
   [CelestialBody.DEBRIS, debris],
   [CelestialBody.TECHNICAL, technical],
-  [CelestialBody.UNKNOWN, anomaly],
-  [CelestialBody.REALITY_RIFT, anomaly],
-  [CelestialBody.CHROMATIC_MAW, anomaly],
-  [CelestialBody.VOID_WHISPER, anomaly],
-  [CelestialBody.COSMIC_ABOMINATION, anomaly],
+  [CelestialBody.UNKNOWN, unknown],
+  [CelestialBody.REALITY_RIFT, rift],
+  [CelestialBody.CHROMATIC_MAW, maw],
+  [CelestialBody.VOID_WHISPER, whisper],
+  [CelestialBody.COSMIC_ABOMINATION, abomination],
 ];
 
 /** Point every body at its light glyph. */

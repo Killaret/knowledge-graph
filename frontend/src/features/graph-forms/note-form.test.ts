@@ -20,6 +20,7 @@ describe("note-form", () => {
       newDueAtLocal: "",
       newRemindChoice: "none",
       newCustomMinutes: 60,
+      noteFormMaxHeight: null,
     });
   });
 
@@ -28,8 +29,17 @@ describe("note-form", () => {
     openNoteForm(state, 100, 200);
     expect(state.showNoteForm).toBe(true);
     expect(state.noteFormPosition).toEqual({ x: 100, y: 200 });
+    expect(state.noteFormMaxHeight).toBeNull();
     expect(state.newNoteTitle).toBe("");
     expect(state.newNoteType).toBe("star");
+  });
+
+  it("stores and resets the measured form height limit", () => {
+    const state = createNoteFormState();
+    openNoteForm(state, 100, 200, 466);
+    expect(state.noteFormMaxHeight).toBe(466);
+    closeNoteForm(state);
+    expect(state.noteFormMaxHeight).toBeNull();
   });
 
   it("closes and resets the form", () => {

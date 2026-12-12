@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
+import { createNote, setupSkipAuth } from "./helpers/testUtils";
 
 const FRONTEND_URL = process.env.FRONTEND_URL || "http://127.0.0.1:3002";
 
@@ -26,12 +27,21 @@ async function waitForGraphCanvas(page: Page): Promise<Locator> {
  * docs/tasks/UX-3-review-findings.md.
  */
 test.describe("UX-3 black hole beside the expanded legend", () => {
-  test("hole glyph clears the expanded legend and accepts a note drop", async ({ page }) => {
+  test("hole glyph clears the expanded legend and accepts a note drop", async ({
+    page,
+    request,
+  }) => {
+    await setupSkipAuth(page);
+    const seed = await createNote(request, {
+      title: `UX-3 black hole seed ${Date.now()}`,
+      content: "self-seeded node for the black-hole drop test",
+    });
     await page.goto(`${FRONTEND_URL}/`, { timeout: 60000, waitUntil: "networkidle" });
     // The splash screen overlays the canvas during boot — wait for it to
     // leave so screenshots show the real graph.
     await expect(page.locator(".splash-screen")).toBeHidden({ timeout: 30000 });
     const canvas = await waitForGraphCanvas(page);
+    await page.evaluate(() => window.__graphCanvas?.stopSimulation?.());
     const canvasBox = await canvas.boundingBox();
     expect(canvasBox).not.toBeNull();
 
@@ -61,17 +71,17 @@ test.describe("UX-3 black hole beside the expanded legend", () => {
     await page.screenshot({ path: "test-results/ux3-blackhole-legend.png" });
 
     // Drag a real note onto the hole: it must accept the drop.
-    const api = await page.evaluate(() => {
+    const api = await page.evaluate((seedId) => {
       const gc = window.__graphCanvas!;
       const node = gc
         .getSimulationNodes()
-        .find((n: any) => n.x != null && n.y != null && n.type !== "technical") as any;
+        .find((n: any) => n.id === seedId && n.x != null && n.y != null) as any;
       return {
         transform: { ...gc.transform },
         node: { id: node.id, x: node.x, y: node.y },
         count: gc.getSimulationNodes().length,
       };
-    });
+    }, seed.data.id);
     const nodeScreenX = canvasBox!.x + api.node.x * api.transform.k + api.transform.x;
     const nodeScreenY = canvasBox!.y + api.node.y * api.transform.k + api.transform.y;
     const holeScreenX = canvasBox!.x + hole!.x;
@@ -89,8 +99,8 @@ test.describe("UX-3 black hole beside the expanded legend", () => {
     await confirm.click();
 
     await page.waitForFunction(
-      (n) => window.__graphCanvas!.getSimulationNodes().length < n,
-      api.count,
+      (id) => !window.__graphCanvas!.getSimulationNodes().some((n) => n.id === id),
+      api.node.id,
       { timeout: 15000 }
     );
   });

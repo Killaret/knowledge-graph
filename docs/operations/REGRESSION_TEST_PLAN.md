@@ -21,7 +21,7 @@ This document provides a comprehensive regression testing plan for Knowledge Gra
 ### Required Tools
 - Docker Desktop (running)
 - Docker Compose v2+
-- Go 1.25+
+- Go 1.26+
 - Node 20+
 - Python 3.11+
 - PowerShell (Windows) or Bash (Linux/Mac)
@@ -71,7 +71,7 @@ This document provides a comprehensive regression testing plan for Knowledge Gra
 
 ### 0.2 Check Service Versions
 **From Dockerfiles:**
-- [ ] Go version: golang:1.25-alpine (backend/Dockerfile)
+- [ ] Go version: golang:1.26-alpine (backend/Dockerfile)
 - [ ] Node version: node:20-alpine (frontend/Dockerfile)
 - [ ] Python version: python:3.11-slim (nlp-service/Dockerfile)
 
@@ -646,7 +646,7 @@ curl http://localhost:18083/graph-service/api/v1/graph/full?limit=100
 
 ### 11.2 Check Workflow Configurations
 **Checks:**
-- [ ] Go version: 1.25
+- [ ] Go version: 1.26
 - [ ] Node version: 20
 - [ ] Database env vars: kb_user/knowledge_base (not kg_user/knowledge_graph)
 - [ ] `backend-integration-tests` job exists in `.github/workflows/main.yml` and `.github/workflows/ci.yml` and runs `go test -tags=integration ./...`

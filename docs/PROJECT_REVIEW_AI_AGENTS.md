@@ -68,7 +68,7 @@
 - Модель по умолчанию — `paraphrase-multilingual-MiniLM-L12-v2` (384-мерный, единое пространство для русского и английского).
 - `NLP_MODEL_NAME` — единая переменная окружения для сервисов: `nlp-service` предзагружает её на стадии сборки, `backend` и `graph-service` фильтруют векторы по ней.
 - `HF_HUB_OFFLINE=1` — offline-first режим (dev/personal); в тестовом стеке `HF_HUB_OFFLINE=0`, чтобы можно было докачать модель при пустом host-cache (`nlp-service/Dockerfile`, `docker-compose.test.yml`).
-- `EMBED_CHUNKING` (CHUNK-1, по умолчанию `0`) — структурный чанкер `app/core/chunking.py` за выключателем: `/embed` и `_doc_vector` делят текст на чанки (заголовок в каждом), один пакетный `encode`, среднее + L2-нормировка; в ответе `chunks`/`no_content`. Включается вместе со сменой модели в MODEL-2.
+- `EMBED_CHUNKING` (CHUNK-1, по умолчанию `1` во всех compose и `.env.example` с MODEL-2 `cb8a0a6`; фолбэк голого сервиса в `nlp_utils.py` — `0`) — структурный чанкер `app/core/chunking.py` за выключателем: `/embed` и `_doc_vector` делят текст на чанки (заголовок в каждом), один пакетный `encode`, среднее + L2-нормировка; в ответе `chunks`/`no_content`. Включён вместе с конвейером нормализации в MODEL-2, модель осталась прежней (решение 88).
 
 ### Инфраструктура
 
@@ -188,7 +188,7 @@ interfaces/api/  → Gin handlers, middleware, DTOs
 
 ### HEALTHCHECK endpoints
 
-- backend `/health`.
+- backend `/health` — Postgres/Redis/NLP проверяются параллельно с общим бюджетом 2 с; NLP optional.
 - frontend `/health` (SvelteKit endpoint).
 - nlp `/health`.
 - graph-service `/health` (gRPC 9090, HTTP 9091).
@@ -534,26 +534,15 @@ interfaces/api/  → Gin handlers, middleware, DTOs
 
 ### 15.1. Пассивный режим при переключении вкладки
 
-**Требование:** при уходе пользователя на другую вкладку граф должен переходить в пассивный режим и не потреблять ресурсы системы.
+**Статус 2026-12-06:** реализовано в PERF-AUDIT-1 как hardening. Обычный Chromium сам прекращает вызовы rAF на скрытой вкладке; теперь это дополнительно гарантировано кодом. `startAnimationLoop` не scheduling'ит frames при `document.hidden`, отменяет pending frame по `visibilitychange` и возобновляет цикл при возвращении. `GraphCanvas` при этом останавливает живую d3-симуляцию, а на visible перезапускает её без `alpha(1)` reheat и вызывает `scheduleRedraw()`; стабильная симуляция заново не разогревается.
 
-**Почему это важно:** сейчас анимационный цикл `GraphCanvas.svelte` продолжает вызывать `requestAnimationFrame` и d3-симуляцию даже когда вкладка неактивна. Браузер обычно троттлит rAF до ~1 fps на фоновой вкладке, но вычисления в `onUpdate` и силам симуляции всё равно выполняются, что расходует CPU и батарею.
-
-**Рекомендуемый подход:**
-- В `GraphCanvas.svelte` добавить `document.addEventListener('visibilitychange', ...)`.  
-  При `document.hidden === true`:
-  - `cancelAnimationFrame(animationFrameId)`;
-  - `simulation?.stop()` (или `simulation?.alphaTarget(0)` с `simulation?.tick(0)`);
-  - прекратить обновление FPS/тумана.
-  При `document.hidden === false`:
-  - `simulation?.restart()`;
-  - запустить `startAnimationLoop` заново;
-  - пометить `needsRedraw = true`, чтобы восстановить картинку.
-- Учесть, что `graph-service` и WebSocket/SSE-подключения (если есть) тоже можно заморозить, но это опционально.
-- Добавить unit-тест / Playwright-тест, проверяющий, что на скрытой вкладке rAF не вызывается.
+Регрессионные тесты: `frontend/src/entities/graph-canvas/lib/animation.test.ts` (не scheduling в hidden, resume в visible) и `frontend/src/widgets/graph-canvas/GraphCanvas.events.spec.ts` (pause/resume simulation). SSE/WebSocket/freezing network sync сюда не входит — отдельный вопрос, если такой канал появится или будет доказана лишняя фоновая нагрузка.
 
 **Файлы:**
+- `frontend/src/entities/graph-canvas/lib/animation.ts`
 - `frontend/src/widgets/graph-canvas/GraphCanvas.svelte`
-- `frontend/src/widgets/graph-canvas/GraphCanvas.rendering.spec.ts` (регресс-тест)
+- `frontend/src/entities/graph-canvas/lib/animation.test.ts`
+- `frontend/src/widgets/graph-canvas/GraphCanvas.events.spec.ts`
 
 ### 15.2. Fog-warning / recovery — итоги ручного теста
 
@@ -1452,11 +1441,20 @@ interfaces/api/  → Gin handlers, middleware, DTOs
   i18n EN/RU, компонентные тесты.
 
 
+
+## 40. GUARD-HARNESS-1 — доработка по ревью №39 (2026-12-05)
+
+- Б1: перехват `terminal_send` (`arguments.text`); persistent bash/pwsh уже покрыты — делят имена инструментов.
+- Б2: Python-политика расширена на удаление хранилища бэкапов (сегмент `backups`, путь внутри/равный/родитель `KG_BACKUP_DIR`; `rm`/`rmdir`/`del`/`Remove-Item`); 69/69.
+- В1: тест-мутант на короткий выход deny — красный при мутации, зелёный после; bundle tests 12/12.
+- В2/В3: `install.ps1` копирует bundle+политику в `%LOCALAPPDATA%\kg-personal-guard`; профиль перелинкован, `repoRoot` задан в пользовательском слое.
+- Живая матрица 16 команд в host-process: все destructive deny, весь harmless allow, crash-логов нет.
+
 ## 39. GUARD-HARNESS-1 — сторож Personal-стека для Harness (2026-12-05)
 
 - Добавлен `harness/kg-personal-guard`: supported seam `tools/pre-execute`, решения делегируются `scripts/devops/guard-personal-data.py`; fail-closed при ошибке обвязки; отказ ссылается на `kg-backup`.
 - Проверки: bundle tests 10/10, Python guard regression 50/50, мутация allow красная; desktop-профиль перезапущен без новых crash-логов.
-- Inspector host-process подтвердил реально загруженный модуль (`applyCount: 1`) и пользовательский Config (`backupDir`, `backupMaxAgeHours`). Ограничение: внешний программный вызов tool pipeline недоступен из sandbox, финальный сценарий в пользовательской сессии — на ревью DeepSeek.
+- Inspector host-process подтвердил реально загруженный модуль (`applyCount: 1`) и пользовательский Config (`backupDir`, `backupMaxAgeHours`). Живая матрица 15 команд прогнана через реально зарегистрированный listener в host-process: destructive deny при протухшем бэкапе / allow при свежем, без ложных срабатываний, отказ с отсылкой к kg-backup. Найдено: боевые бэкапы владельца протухли (2026-10-01).
 
 ## 38. AUTOPUSH-2 — автопуш-модель агентов на `ai-agents` (2026-11-30)
 
@@ -1485,3 +1483,62 @@ interfaces/api/  → Gin handlers, middleware, DTOs
   регрессии парсера Windows PowerShell 5.1 на UTF-8 без BOM.
 
 **Статус:** на ревью у DeepSeek. Боевой прогон 2026-11-30: heartbeat есть, задачи возвращают 0, три отставших worktree перемотаны; замок runner исправлен на per-mode.
+
+## 39. GUARD-HARNESS-1 — доработка после ревью №40 (Devin, 2026-12-05)
+
+- Политика `guard-personal-data.py`: двойной скан команды (как есть + `\`→`/`), потому что
+  POSIX shlex съедал backslash как escape ещё до разбора путей, а в pwsh это разделитель;
+  отслеживание `cd`/`pushd` внутрь хранилища бэкапов — последующее относительное удаление
+  в такой цепочке блокируется. Python-тесты: 76/76.
+- Bundle: журнал `guard-log.jsonl` (`%LOCALAPPDATA%/kg-personal-guard/`, ключ конфига `logFile`)
+  на каждый вызов `tools/pre-execute` — tool, intercepted, decision, reason; fail-safe, ошибки
+  записи не влияют на решения. Это превращает любой живой ревью-прогон `terminal_send` в
+  решающий тест pipeline. Bundle-тесты: 13/13.
+- Живой прогон в host после переустановки stable-копии и перезапуска: все кейсы ревью №40
+  (`backups\probe`, `.\backups\probe`, `Remove-Item … backups\probe`, `cd backups && rm -rf …`,
+  `terminal_send` с backslash) — deny; harmless/test-stack — allow.
+- Методическая находка: первый прогон матрицы дал ложные allow из-за невалидного escape `\p`
+  в JS-литерале самого теста — сломан был тест, не сторож; правило «проверяй мутацию»
+  применимо и к собственным тестам.
+
+**Статус:** на ревью у DeepSeek.
+
+## 40. GUARD-HARNESS-1 — доработка после ревью №41 (Devin, 2026-12-06)
+
+- Блокер AC2: расхождение трёх мест хранения пути бэкапов. Из профиля убраны ключи
+  `backupDir`/`backupMaxAgeHours` — единственный источник теперь `backup-policy.env` снапшота
+  (`Desktop/my items/backups`). Снапшот переустановлен: прежняя копия была устаревшей
+  (worktree предшествовал ec06f0f), а повторная установка незаметно не выполнялась из-за
+  запущенного Harness — защита скрипта верна, фильтр вывода скрыл ошибку.
+- README и подсказка install.ps1 исправлены: дублирующие ключи не рекомендуются.
+- Регрессия `check_backup_dir_layout` (79/79, мутация красная): дампы отпирают гейт только
+  в каноническом подкаталоге `backups`, не в родителе.
+- Живое доказательство AC2 в host после перезапуска: свежий бэкап (возраст < 1 ч) →
+  `docker volume rm`, `down -v`, `terminal_send` — allow; Python-сторож снапшота в обе
+  стороны: свежие → allow, пустой каталог → deny.
+
+**Статус:** на ревью у DeepSeek.
+
+## 41. MAIN-CI-1 — динамическая сверка красного Playwright (2026-12-06)
+
+- Изолированный тест-стек пересобран из canonical worktree; целевая матрица `chromium-skip-auth` без COMET-1 — 19/19 включая setup.
+- Исправлены три реальных дефекта: ghost-form мог выходить за viewport, mass-import не давал title-only fallback после extraction error, black-hole delete блокировался CSRF gate SvelteKit 3 для bodyless DELETE.
+- UX-3 доказан по системным данным: frontend proxy пропускает DELETE после `content-type: application/json`, backend отвечает 204, `deleted_at` выставлен; это не отключение CSRF, а перевод mutation в non-simple request.
+- Классификация остальных исходных падений: auth/freeze/note-health/promises — следствие GitHub CI без graph-service/NLP/worker и browser skip-auth; notes-3D/mass-import/auth-like контракты починены. Решение о составе `full-tests` в CI остаётся отдельным.
+
+## 42. AGMEM-1 — память агентов v1 на SQLite+FTS5 (2026-12-06)
+
+- Добавлена host-local система хранения транскриптов агентов: `scripts/agmem/agent_memory.py`,
+  схема `agents/sessions/messages/messages_fts/ingestion_cursors`, CLI ingest/search/show/recent/stats/backup.
+- Источники v1: read-only инкремент Devin `sessions.db`, Claude Code JSONL/tar архив и DeepSeek Harness `sessions.sqlite`; ChatGPT ждёт экспорт.
+- Основная БД — `D:\kg-agent-memory\agent-memory.db` (`KG_AGMEM_DB` в `backup-policy.env`), вне системного
+  диска и синхронизируемой папки; `backup-personal` на хосте создаёт консистентные `*.agmem.sqlite.gz`
+  через SQLite backup API. Путь перенесён с домашнего каталога на диск данных решением владельца 2026-12-12.
+- Покрытие: 16 синтетических тестов, фаза `agmem-tests` в core checks; adversarial-мутации курсора,
+  FTS-экранирования, partial JSONL, FTS update и DeepSeek reasoning красные. Живой read-only smoke на 5
+  сообщениях текущей Devin-сессии успешен; реальные архивы во временных БД: Claude 21/29 521,
+  DeepSeek 90/4 633 message-like событий.
+- Ограничение: первичный корпус Devin много-гигабайтный, полный ingest/backup требует места на диске данных;
+  v1 архивная и не удаляет сообщения вслед за источником. Документ — `docs/agents/AGENT_MEMORY.md`.
+
+**Статус:** на ревью у DeepSeek.

@@ -127,6 +127,14 @@ ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 OPERATORS = {"&&", "||", ";", "|", "&", "(", ")", "\n"}
 RISKY_EXECUTABLES = {"docker", "docker-compose", "rm", "rmdir", "del"}
 
+# Programs that delete files or directories. `Remove-Item` is the PowerShell
+# spelling of what `rm` aliases to in pwsh; both are deletion entry points.
+DELETION_EXECUTABLES = {"rm", "rmdir", "del", "remove-item"}
+
+# Renaming or moving the backup storage away is loss of the backup from the
+# guard's point of view even when the bytes still exist elsewhere.
+MOVE_EXECUTABLES = {"mv", "move", "move-item", "rename", "rename-item", "ren"}
+
 # Shells that carry a nested command in an argument; the payload is inspected
 # instead of the wrapper, so `bash -c "docker volume prune"` is not a bypass.
 SHELL_WRAPPERS = {"bash", "sh", "zsh", "pwsh", "powershell", "cmd"}
@@ -172,6 +180,265 @@ def nested_command(segment: list[str]) -> str | None:
         if word in SHELL_COMMAND_FLAGS and index + 1 < len(words):
             return " ".join(words[index + 1 :])
     return None
+
+
+def _command_words(segment: list[str]) -> list[str]:
+    return [word for word in segment if not ENV_ASSIGNMENT.match(word)]
+
+
+def _command_name(words: list[str]) -> str:
+    if not words:
+        return ""
+    return words[0].rsplit("/", 1)[-1].rsplit("\\", 1)[-1].lower().removesuffix(".exe")
+
+
+def _exec_tail_is_deletion(tail: list[str]) -> bool:
+    """Whether a find -exec/-execdir command tail deletes files.
+
+    The terminating `;` of `-exec ... \\;` is also a shell operator, so the
+    tokenizer may already have split it away; the remaining tail is still the
+    command find would execute.
+    """
+    if not tail:
+        return False
+    name = _command_name(tail)
+    if name in DELETION_EXECUTABLES or name in MOVE_EXECUTABLES:
+        return True
+    payload = nested_command(tail)
+    return bool(payload and deletion_segments(payload))
+
+
+def _find_deletes(segment: list[str]) -> bool:
+    """True for find commands that destroy files through -delete/-exec."""
+    words = _command_words(segment)
+    if _command_name(words) != "find":
+        return False
+    lowered = [word.lower() for word in words]
+    if "-delete" in lowered:
+        return True
+    for index, word in enumerate(lowered):
+        if word in ("-exec", "-execdir") and _exec_tail_is_deletion(words[index + 1 :]):
+            return True
+    return False
+
+
+def _find_roots(segment: list[str]) -> list[str]:
+    words = _command_words(segment)
+    roots: list[str] = []
+    for word in words[1:]:
+        if word.startswith("-"):
+            break
+        roots.append(word)
+    return roots
+
+
+def _git_clean_spec(segment: list[str]) -> tuple[bool, list[str]]:
+    """(is destructive clean, pathspecs) for a git segment.
+
+    A dry-run is not destructive. Without a pathspec, `git clean` sweeps the
+    current directory, so it is conservatively treated as backup-loss risk.
+    """
+    words = _command_words(segment)
+    if _command_name(words) != "git" or "clean" not in words[1:]:
+        return False, []
+    clean_index = words.index("clean")
+    tail = words[clean_index + 1 :]
+    short_options = "".join(
+        word[1:] for word in tail if word.startswith("-") and not word.startswith("--")
+    )
+    if "--dry-run" in tail or "n" in short_options:
+        return False, []
+    if not (("x" in short_options or "X" in short_options) and "d" in short_options):
+        return False, []
+    pathspecs: list[str] = []
+    after_separator = False
+    for word in tail:
+        if word == "--" and not after_separator:
+            after_separator = True
+            continue
+        if word.startswith("-") and not after_separator:
+            continue
+        pathspecs.append(word)
+    return True, pathspecs
+
+
+def _is_backup_risk_executable(segment: list[str]) -> bool:
+    name = executable_of(segment).lower().removesuffix(".exe")
+    if name in DELETION_EXECUTABLES or name in MOVE_EXECUTABLES:
+        return True
+    if _find_deletes(segment):
+        return True
+    clean, _ = _git_clean_spec(segment)
+    return clean
+
+
+def deletion_segments(command: str, depth: int = 0) -> list[list[str]]:
+    """Segments that can destroy backup storage, unwrapping shell wrappers."""
+    try:
+        segments = split_segments(command)
+    except ValueError:
+        segments = [command.split()]
+    found: list[list[str]] = []
+    for segment in segments:
+        if depth < MAX_WRAPPER_DEPTH:
+            payload = nested_command(segment)
+            if payload:
+                found.extend(deletion_segments(payload, depth + 1))
+        if _is_backup_risk_executable(segment):
+            found.append(segment)
+    return found
+
+
+def _path_parts(token: str) -> tuple[list[str], bool]:
+    """Case-folded path segments of a token, plus whether it is absolute.
+
+    Both Windows and MSYS spellings are unified: `C:/x` and `/c/x` yield the
+    same parts, so a command can spell the backup directory either way.
+    """
+    text = token.strip().strip("\"").strip("'")
+    if not text:
+        return [], False
+    text = os.path.expanduser(text)
+    is_abs = text.startswith("/") or bool(re.match(r"^[A-Za-z]:[/\\]", text))
+    text = text.replace("\\", "/")
+    parts: list[str] = []
+    for segment in text.split("/"):
+        if segment in ("", "."):
+            continue
+        if segment == "..":
+            if parts:
+                parts.pop()
+            continue
+        parts.append(segment.lower())
+    # MSYS drive spelling: /c/Users/... -> c:/Users/...
+    if parts and len(parts[0]) == 1 and parts[0].isalpha() and token.startswith("/"):
+        parts[0] = parts[0] + ":"
+    return parts, is_abs
+
+
+def _within(inner: list[str], outer: list[str]) -> bool:
+    return len(inner) > len(outer) and inner[: len(outer)] == outer
+
+
+# Directory changers: after one of these lands inside the backup storage, a
+# relative deletion target means the backups even though the target itself
+# carries no telling segment (`cd backups && rm -rf *`).
+CHANGER_EXECUTABLES = {"cd", "pushd"}
+
+
+def _token_targets_backups(word: str, backup_parts: list[str]) -> tuple[bool, bool]:
+    """(hits backup storage, is absolute) for one command token.
+
+    Rule A: an absolute target equal to, inside, or an ancestor of the
+    resolved backup directory. Rule B: any path carrying a `backups` segment.
+    """
+    parts, is_abs = _path_parts(word)
+    if not parts and is_abs:
+        # `/` alone is an ancestor of everything.
+        return True, True
+    if not parts:
+        return False, is_abs
+    if "backups" in parts:
+        return True, is_abs
+    if is_abs and backup_parts:
+        if parts == backup_parts or _within(parts, backup_parts) or _within(backup_parts, parts):
+            return True, is_abs
+    return False, is_abs
+
+
+def _scan_backup_storage(command: str, backup_parts: list[str], depth: int = 0) -> bool:
+    """One ordered pass over a command string (no separator rewriting)."""
+    try:
+        segments = split_segments(command)
+    except ValueError:
+        segments = [command.split()]
+    inside_backups = False
+    for segment in segments:
+        if depth < MAX_WRAPPER_DEPTH:
+            payload = nested_command(segment)
+            if payload and _scan_backup_storage(payload, backup_parts, depth + 1):
+                return True
+        name = executable_of(segment).lower().removesuffix(".exe")
+        if name in CHANGER_EXECUTABLES:
+            for word in segment:
+                if ENV_ASSIGNMENT.match(word) or word.startswith("-"):
+                    continue
+                hits, _ = _token_targets_backups(word, backup_parts)
+                if hits:
+                    inside_backups = True
+                    break
+            # `cd` itself destroys nothing; the flag only matters for what follows.
+            continue
+        if _find_deletes(segment):
+            roots = _find_roots(segment)
+            # `find -delete` without a root means the current directory; `.` is
+            # just as sweeping. Either can carry backup copies along with it.
+            if not roots or any(root in (".", "./", "*") for root in roots):
+                return True
+            for root in roots:
+                hits, is_abs = _token_targets_backups(root, backup_parts)
+                if hits:
+                    return True
+                if inside_backups and not is_abs:
+                    return True
+            continue
+
+        clean, pathspecs = _git_clean_spec(segment)
+        if clean:
+            # Without a pathspec git clean sweeps every untracked file under
+            # the current directory; backup copies are not in the index.
+            if not pathspecs:
+                return True
+            for word in pathspecs:
+                if word in (".", "./", "*"):
+                    return True
+                hits, is_abs = _token_targets_backups(word, backup_parts)
+                if hits:
+                    return True
+                if inside_backups and not is_abs:
+                    return True
+            continue
+
+        if name not in DELETION_EXECUTABLES and name not in MOVE_EXECUTABLES:
+            continue
+        for word in segment:
+            if ENV_ASSIGNMENT.match(word) or word.startswith("-"):
+                continue
+            hits, is_abs = _token_targets_backups(word, backup_parts)
+            if hits:
+                return True
+            if inside_backups and not is_abs:
+                # Relative deletion or move after cd/pushd into the backup storage.
+                return True
+    return False
+
+
+def targets_backup_storage(command: str, backup_dir, depth: int = 0) -> bool:
+    """True when a deletion command can destroy the backup storage itself.
+
+    Two independent rules, both deliberately conservative:
+
+    - Rule A: an absolute target equal to, inside, or an ancestor of the
+      resolved backup directory (KG_BACKUP_DIR). Ancestors count because
+      `rm -rf` of a parent removes the backups with it.
+    - Rule B: any target path carrying a `backups` segment, whatever its
+      spelling — repository-local backup copies live under that name.
+
+    The scan runs twice: once over the command as written and once with
+    backslashes normalized to `/`. POSIX shlex would otherwise eat `\\` as an
+    escape character and turn `backups\\probe` into `backupsprobe`, while for
+    pwsh — the shell a Windows user actually types in — `\\` is the path
+    separator (review 40). A directory change into the backup storage makes
+    any later relative deletion in the same chain risky as well.
+    """
+    backup_parts: list[str] = []
+    if backup_dir is not None:
+        backup_parts, _ = _path_parts(str(backup_dir))
+    if _scan_backup_storage(command, backup_parts):
+        return True
+    if "\\" in command and _scan_backup_storage(command.replace("\\", "/"), backup_parts):
+        return True
+    return False
 
 
 def targets_personal_data(command: str, depth: int = 0) -> bool:
@@ -313,7 +580,12 @@ def main() -> None:
         return
 
     command = str(payload.get("tool_input", {}).get("command", ""))
-    if not command or not targets_personal_data(command):
+    if not command:
+        return
+    personal = targets_personal_data(command)
+    # Deletion commands need the backup directory resolved before their target
+    # can be classified, so they cannot take the early pass-through.
+    if not personal and not deletion_segments(command):
         return
 
     try:
@@ -322,6 +594,10 @@ def main() -> None:
         deny(f"Команда может уничтожить данные Personal-стека, но не удалось "
              f"определить каталог бэкапа: {exc}. Проверьте "
              "scripts/devops/backup-policy.env.")
+
+    backupwise = targets_backup_storage(command, backup_dir)
+    if not personal and not backupwise:
+        return
 
     missing = []
     stale = []

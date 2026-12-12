@@ -13,6 +13,10 @@ npm run dev        # Vite dev server on :5173; proxies /api/v1 → :9000, /graph
 
 In Docker the frontend is served by the `kg-frontend` container and reached through nginx (`:18081` on the dev stack); there is no published host port.
 
+In the light 2D graph, a two-beam beacon marks the knowledge core and a four-ray star creates a note.
+Drag a note to reveal the deletion funnel; releasing over it opens a confirmation rather than deleting
+immediately. Unknown note types retain the same anomaly family when switching to the classic graph.
+
 ## Testing
 
 ```sh

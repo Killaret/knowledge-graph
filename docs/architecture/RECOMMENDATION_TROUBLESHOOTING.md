@@ -44,16 +44,18 @@ systemctl start knowledge-graph-worker
 ## Problem: Queue Overflow
 
 ### Symptoms
-- Queue length > `ASYNQ_QUEUE_MAX_LEN`
-- Tasks being rejected
+- Pending queue length keeps growing
 - Increasing latency
+
+> **Not implemented — DOC-AUDIT-2, 2026-12-06.** `ASYNQ_QUEUE_MAX_LEN` is currently
+> only validated as a positive integer and logged at worker startup. It does not reject
+> tasks and does not enforce a queue-length limit; raising it changes nothing. The owner
+> decides separately whether to implement the limit or remove the key.
 
 ### Solutions
 
-1. **Increase queue limit:**
-   ```bash
-   export ASYNQ_QUEUE_MAX_LEN=50000
-   ```
+1. **There is no enforced queue limit to increase.** Do not use `ASYNQ_QUEUE_MAX_LEN`
+   as a mitigation until the owner decides its fate; use the operational mitigations below.
 
 2. **Add rate limiting in CLI:**
    ```bash

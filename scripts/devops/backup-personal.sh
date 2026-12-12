@@ -11,6 +11,7 @@
 
 set -e
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MODE="${1:-${BACKUP_MODE:-daily}}"
 
 resolve_backup_dir() {
@@ -110,6 +111,23 @@ fi
 
 echo "MongoDB backup completed: ${MONGO_FILE}"
 
+# Agent-memory SQLite transcripts (AGMEM-1). The primary file is host-local by
+# design; containerized cron callers do not mount it and simply skip this step.
+AGMEM_SCRIPT="${SCRIPT_DIR}/../agmem/agent_memory.py"
+AGMEM_FILE="${BACKUP_DIR}/backup-personal-${MODE}-${TIMESTAMP}.agmem.sqlite.gz"
+PYTHON_BIN=""
+if command -v python >/dev/null 2>&1; then
+  PYTHON_BIN=python
+elif command -v python3 >/dev/null 2>&1; then
+  PYTHON_BIN=python3
+fi
+if [ -n "$PYTHON_BIN" ] && [ -f "$AGMEM_SCRIPT" ]; then
+  "$PYTHON_BIN" "$AGMEM_SCRIPT" backup --dest "$BACKUP_DIR" --output "$AGMEM_FILE" --missing-ok
+  if [ -f "$AGMEM_FILE" ]; then
+    echo "Agent-memory backup completed: ${AGMEM_FILE}"
+  fi
+fi
+
 # Optional: Upload to Yandex.Disk via REST API
 if [ "${BACKUP_CLOUD_ENABLED:-false}" = "true" ]; then
   echo "Uploading to Yandex.Disk..."
@@ -163,7 +181,7 @@ fi
 # Clean up old local backups (cloud backups are never deleted)
 if [ "${CLEANUP_OLD_BACKUPS:-true}" = "true" ] && [ "$RETENTION_DAYS" -gt 0 ]; then
   echo "Cleaning up old ${MODE} local backups (keeping last ${RETENTION_DAYS} days)..."
-  find "${BACKUP_DIR}" \( -name "backup-personal-${MODE}-*.sql.gz" -o -name "backup-personal-${MODE}-*.mongo.gz" \) -mtime +"${RETENTION_DAYS}" -delete
+  find "${BACKUP_DIR}" \( -name "backup-personal-${MODE}-*.sql.gz" -o -name "backup-personal-${MODE}-*.mongo.gz" -o -name "backup-personal-${MODE}-*.agmem.sqlite.gz" \) -mtime +"${RETENTION_DAYS}" -delete
 fi
 
 echo "Backup process completed."

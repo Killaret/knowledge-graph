@@ -78,6 +78,98 @@ describe("animation", () => {
     loop.stop();
   });
 
+  it("should pause the frame loop while the document is hidden and resume when visible", async () => {
+    const { startAnimationLoop } = await loadAnimation();
+    let hidden = false;
+    const originalHidden = Object.getOwnPropertyDescriptor(document, "hidden");
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      get: () => hidden,
+    });
+
+    const callbacks = new Map<number, FrameRequestCallback>();
+    let nextId = 0;
+    const raf = vi.fn((callback: FrameRequestCallback) => {
+      nextId += 1;
+      callbacks.set(nextId, callback);
+      return nextId;
+    });
+    const caf = vi.fn((id: number) => {
+      callbacks.delete(id);
+    });
+    vi.stubGlobal("requestAnimationFrame", raf);
+    vi.stubGlobal("cancelAnimationFrame", caf);
+
+    const runFrame = (timestamp: number) => {
+      const [, callback] = callbacks.entries().next().value as [number, FrameRequestCallback];
+      callbacks.clear();
+      callback(timestamp);
+    };
+
+    try {
+      const onUpdate = vi.fn();
+      const loop = startAnimationLoop(onUpdate);
+      expect(onUpdate).toHaveBeenCalledTimes(1);
+      expect(raf).toHaveBeenCalledTimes(1);
+
+      runFrame(16);
+      expect(onUpdate).toHaveBeenCalledTimes(2);
+      expect(raf).toHaveBeenCalledTimes(2);
+
+      hidden = true;
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(caf).toHaveBeenCalledTimes(1);
+      expect(callbacks.size).toBe(0);
+      expect(onUpdate).toHaveBeenCalledTimes(2);
+
+      hidden = false;
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(raf).toHaveBeenCalledTimes(3);
+      runFrame(32);
+      expect(onUpdate).toHaveBeenCalledTimes(3);
+
+      loop.stop();
+    } finally {
+      if (originalHidden) {
+        Object.defineProperty(document, "hidden", originalHidden);
+      } else {
+        delete (document as { hidden?: boolean }).hidden;
+      }
+    }
+  });
+
+  it("should not schedule frames when started hidden", async () => {
+    const { startAnimationLoop } = await loadAnimation();
+    let hidden = true;
+    const originalHidden = Object.getOwnPropertyDescriptor(document, "hidden");
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      get: () => hidden,
+    });
+
+    const raf = vi.fn((_callback: FrameRequestCallback) => 1);
+    vi.stubGlobal("requestAnimationFrame", raf);
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+
+    try {
+      const onUpdate = vi.fn();
+      const loop = startAnimationLoop(onUpdate);
+      expect(raf).not.toHaveBeenCalled();
+      expect(onUpdate).not.toHaveBeenCalled();
+
+      hidden = false;
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(raf).toHaveBeenCalledTimes(1);
+      loop.stop();
+    } finally {
+      if (originalHidden) {
+        Object.defineProperty(document, "hidden", originalHidden);
+      } else {
+        delete (document as { hidden?: boolean }).hidden;
+      }
+    }
+  });
+
   it("should not crash when requestAnimationFrame is not available", async () => {
     const { startAnimationLoop } = await loadAnimation();
     const originalRaf = globalThis.requestAnimationFrame;

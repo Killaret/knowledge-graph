@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -531,6 +532,35 @@ func TestProcessImportTask_ExtractionMetadata(t *testing.T) {
 	require.Equal(t, "Page Title", saved.Title().String())
 	require.Contains(t, saved.Content().String(), "## [Page Title](https://example.com/page)")
 	require.Contains(t, saved.Content().String(), "extracted body")
+}
+
+func TestPreview_ExtractionErrorKeepsDeduplicationState(t *testing.T) {
+	ctx := context.Background()
+	userID := uuid.New()
+	repo := newFakeNoteRepo()
+	extractor := &fakeExtractor{err: errors.New("HTTP 404")}
+	svc := NewService(repo, cachetest.NewFakeCacheClient(), nil, extractor)
+
+	title, _ := note.NewTitle("Existing")
+	content, _ := note.NewContent("content")
+	meta, _ := note.NewMetadata(map[string]interface{}{"source_url": "https://example.com/duplicate"})
+	existing := note.NewNoteWithCreator(title, content, note.MustType("asteroid"), meta, userID)
+	require.NoError(t, repo.Save(ctx, existing))
+
+	preview, err := svc.Preview(ctx, userID, []Item{
+		{Title: "New", URL: "https://example.com/new", Type: "asteroid", ExtractContent: true},
+		{Title: "Duplicate", URL: "https://example.com/duplicate", Type: "asteroid", ExtractContent: true},
+	})
+	require.NoError(t, err)
+	require.Len(t, preview, 2)
+
+	require.Equal(t, "HTTP 404", preview[0].Error)
+	require.True(t, preview[0].IsNew)
+	require.Empty(t, preview[0].ExistingNoteID)
+
+	require.Equal(t, "HTTP 404", preview[1].Error)
+	require.False(t, preview[1].IsNew)
+	require.Equal(t, existing.ID().String(), preview[1].ExistingNoteID)
 }
 
 func TestPreview_ExtractionFields(t *testing.T) {

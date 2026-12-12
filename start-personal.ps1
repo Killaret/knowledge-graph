@@ -16,6 +16,16 @@ if ($projectName -ne "knowledge-graph") {
 }
 
 Write-Host "Запуск личного экземпляра Knowledge Graph..." -ForegroundColor Cyan
+
+# BACKUP-5: cold raw snapshot of the volumes BEFORE the stack boots.
+# No running containers needed, consistent because nothing writes yet;
+# this is what keeps the guard fed even when the stack runs rarely and
+# event-driven backups never fire.
+& "$PSScriptRoot\scripts\devopsackup-personal-volumes-raw.ps1"
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "  Холодный снимок томов не удался — стек не поднимаю, разберитесь с бэкапом вручную" -ForegroundColor Yellow
+}
+
 docker compose -f docker-compose.personal.yml up -d --build
 
 if ($LASTEXITCODE -eq 0) {

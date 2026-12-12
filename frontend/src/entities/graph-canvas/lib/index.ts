@@ -25,6 +25,7 @@ export * from "./delta";
 
 // Interactive elements
 export * from "./black-hole";
+export * from "./black-hole-fade";
 export * from "./ghost-node";
 
 // Particle system for the background atmosphere

@@ -331,3 +331,171 @@ A.9 #2 стоял и в прошлой выборке (зерно 20260930), и 
 - «верно (файл есть)» без номера строки — честная формулировка, сторож принимает её отдельно.
 
 `check-all` не прогонялся: вердикт «отклонено».
+
+## Доработка 2026-12-06 (после отклонения в ревью №15)
+
+### 1. A.9 #2 — `ASYNQ_QUEUE_MAX_LEN` вынесен как «нет в коде»
+
+- В `RECOMMENDATION_TROUBLESHOOTING.md` проставлена пометка «Not implemented»: ключ валидируется и логируется,
+  но не ограничивает очередь и не отвергает задачи; увеличение значения ничего не меняет.
+- В список владельца добавлена строка A-30. История восстановлена: ключ появился в `260764b` вместе с попыткой
+  передать несуществующее поле `asynq.Config.QueueMaxLen`; ошибочная передача удалена в `03e7076`. Рабочего
+  лимита в репозитории не было.
+- Утверждение отделено от остального раздела: диагностика `RECOMMENDATION_TASK_DELAY_SECONDS`,
+  `ASYNQ_CONCURRENCY`, batch-delay и stale-заголовка осталась «верно» с доказательством по цепочке
+  `config.go` → worker/handler → `ProcessIn(delay)` / `asynq.Config.Concurrency`.
+- Известные пользовательские описания ключа в `CONFIGURATION_EN.md`, `CONFIGURATION_RU.md` и примере
+  `RECOMMENDATION_API.md` помечены как informational/not enforced. Generated `CONFIG_REGISTRY.md` не правился:
+  его статус означает только факт чтения ключа.
+
+### 2. Класс «ключ читается, но не действует» перепроверен точечно
+
+Перепроверены строки «верно», где доказательство опиралось на чтение конфигурации. Для поведенческих
+утверждений доказательства теперь показывают место исполнения, а не только загрузку значения:
+
+- graph-service cache TTL: `config.go` → `NewRedisCacheWithConfig` → `Set(..., ttl)` для note/full/delta/snapshot;
+- `graph_service.full_limit`: config → server constructor → `resolveLimit` clamp/canonical cache decision;
+- `RECOMMENDATION_TASK_DELAY_SECONDS`/`ASYNQ_CONCURRENCY`: config → worker/handler → `ProcessIn(delay)` /
+  `asynq.Config.Concurrency`;
+- `NLP_MODEL_NAME`: config → embedding repositories → SQL `model_name` filter;
+- `SKIP_AUTH`: config guard `APP_ENV=test` → conditional middleware;
+- fog config: runtime config → `engine`/`scene` → `applyFogPreset`;
+- cleanup flags: параметры → реальные ветки `-DryRun`, `-RemoveVolumes` с backup gate, `-Full`, `-WslOptimize`;
+- backup retention, anomaly config, OAuth/cache-control rows и ADR-014 evidence уточнены либо оставлены как
+  утверждения о существовании конфигурации, где поведение и не заявлялось.
+
+### 3. Перепроверка вскрыла ещё один промах — формула α/β/γ
+
+Строки про `final_weight = α×graph + β×semantic + γ×keyword` раньше были подтверждены по наличию
+`AggregateWeighted`, но это снова было доказательство существования механизма, а не исполняемого поведения.
+Фактически:
+
+- graph-service считает только `alpha*graphScore + beta*semanticScore`, без keyword gamma
+  (`services/graph-service/internal/engine/recommendations.go:34-40,72-88`);
+- backend worker fallback передаёт gamma, но `semanticScore := 0.0`
+  (`backend/internal/domain/graph/traversal_service.go:159-166`);
+- `LinkWeightService` записывает NLP similarity напрямую как вес связи
+  (`backend/internal/application/linkweight/service.go:75-88`).
+
+Поэтому трёхкомпонентная формула в таком виде вынесена в «нет в коде», строка владельца A-31. Пометки
+проставлены в `GRAPH_LINKS_VISUALIZATION.md`, `LINKS_CHEATSHEET.md` и `sequence-suggestions.puml`; повторное
+утверждение формулы в таблице direct/recommended убрано. История: формула появилась в документации `5870752`,
+а scaffold с `semanticScore := 0.0` существовал уже в `77f1703`; полной реализации формулы найти не удалось.
+
+### 4. Дрейфнувшие доказательства ревью исправлены
+
+- A.15 #14: канал `graph:events` — `services/graph-service/internal/config/config.go:96`, подписка —
+  `services/graph-service/internal/subscriber/pubsub.go:99-100`.
+- B.17 #15: fog densities — `knowledge-graph.config.json:171-180`, применение — `scene.ts:23-28`;
+  cleanup flags — реальные ветки в `cleanup-docker.ps1`, не только объявления параметров.
+- B.17 #17 и B.15 #1 получили точные `file:line` вместо общих ссылок.
+
+Сторож реестра после доработки: `DOC-AUDIT-2 register integrity OK: 2030 files indexed, all references resolve,
+all «верно» rows carry file:line evidence.`
+
+### 5. Уточнение владельца по формуле, 2026-12-06
+
+Владелец подтвердил, что формулу нужно доделать. Проверка прежних артефактов показала, что это уже записано:
+`RECO-1` содержит решение владельца 2026-09-17 «формулу переделать, чтобы работала», а решение 92 оставляет
+её после 1.0. Поэтому A-31 не становится новой задачей: постановка `RECO-1` актуализирована текущими строками
+кода, а в реестре оставлена ссылка на неё. Если приоритет нужно поднять раньше 1.0, это отдельное решение владельца.
+
+---
+
+## Ревью — DeepSeek, 2026-12-06 (ревью №53)
+
+Работа: Devin, `4fda5ea` — доработка после отклонения в ревью №15: A.9 #2 и α/β/γ-формула вынесены в «нет в коде» (A-30, A-31), класс «ключ читается, но не действует» перепроверен, доказательства по месту исполнения.
+**Вердикт: отклонено по критерию 3.** Выборка из 10 «верно» дала одно расхождение — реестр устарел после MODEL-2.
+
+### Подтверждено исполнением (не по описанию)
+
+- **A.9 #2 → «нет в коде» — подтверждено.** `ASYNQ_QUEUE_MAX_LEN` только читается (`config.go:536`, default 10000), валидируется (`checkconfig/main.go:207-208`) и логируется (`worker/main.go:313`). Нигде не ограничивает очередь и не отвергает задачи. Вердикт «нет в коде», строка владельца A-30 — верны.
+- **A-31 (α/β/γ-формула) → «нет в коде» — подтверждено.** graph-service считает только `alpha*graphScore + beta*semanticScore`, без gamma (`recommendations.go:82`); backend fallback передаёт gamma, но `semanticScore := 0.0` (`traversal_service.go:159-166`); `LinkWeightService` пишет NLP similarity напрямую как вес (`linkweight/service.go:81`). Трёхкомпонентная формула в таком виде в коде не реализована.
+- **Сторож реестра:** `DOC-AUDIT-2 register integrity OK: 2077 files indexed, all references resolve, all «верно» rows carry file:line evidence.`
+
+### Выборка 10 «верно» (зерно 20261206)
+
+| Строка | Утверждение | Результат |
+|---|---|---|
+| A.1 #8 | Keyword similarity (Jaccard) | верно: `keyword_similarity.go:20-26` `JaccardSimilarity` |
+| A.1 #25 | NLP models + chunks gating | верно (доказательство рыхлое: `models.py:4` — импорты, суть в `chunking.py`) |
+| A.1 #46 | Cache TTL 300/60/900 | верно: `config.go:101-104` (Note/Full 300, Delta 60, Snapshot 900) |
+| A.2 #11 | Gamma links maxOutDegree=2, minScore 0.6 | верно: `gamma_link_generator.go:38` (maxOutDegree=2); порог 0.6 — `TestGammaLinkGenerator_EnforcesMinScore` |
+| **A.2 #12** | **CHUNK-1: `EMBED_CHUNKING=off default`** | **расхождение.** `docker-compose.yml:67` — `${EMBED_CHUNKING:-1}` (default **on**), а не `:65` default 0. MODEL-2 (`cb8a0a6`) включил пайплайн по умолчанию; реестр не обновлён. Питон-фолбэк `nlp_utils.py:73` — `get("EMBED_CHUNKING","0")` (off), но compose всегда задаёт переменную, поэтому деплой-дефолт — on |
+| A.7 #8 | JWT из query — fixed | верно: `jwt.go:150-160` `extractToken` (только Bearer/cookie) |
+| B.17 #1 | Multilingual embedding `model_name` | верно: `embedding_repo.go:59-62` (`e1.model_name = e2.model_name`, model-filtered) |
+| B.17 #10 | `/graph/public` rename | верно, но **дрейф строки**: `router.go:213` → `:230` (коммит COMET-1 сдвинул) |
+| B.17 #14 | Import cap 50000 | верно: `import/service.go:38` `maxContentLen = 50000` |
+
+### Что нужно
+
+1. **A.2 #12 — «расхождение → верно».** Обновить реестр: `EMBED_CHUNKING` теперь по умолчанию **on** (`docker-compose.yml:67` `${EMBED_CHUNKING:-1}`) по решению MODEL-2 (`cb8a0a6`); off-режим — фолбэк `nlp_utils.py:73`. Если какой-то документ кроме реестра пишет «off by default» — поправить и его.
+2. 🟢 B.17 #10 — доказательство на `router.go:230` (номер строки дрейфнул).
+3. Новая выборка — на следующем ревью.
+
+### Принято без замечаний
+
+- A.9 #2 и A-31 вынесены в «нет в коде» корректно, с историей и строками владельца (A-30, A-31).
+- Класс «ключ читается, но не действует» перепроверен по месту исполнения (TTL, full_limit, delay/concurrency, model_name, fog, cleanup flags) — доказательства показывают использование, а не только загрузку.
+
+---
+
+## Доработка 2026-12-06 (после отклонения в ревью №53)
+
+Обе находки ревью закрыты; правки документов и строк реестра идут одним коммитом, как требует метод аудита.
+
+### 1. A.2 #12 — `EMBED_CHUNKING`: «расхождение → верно»
+
+- **Документы исправлены.** `ARCHITECTURE_SUMMARY.md` (секция CHUNK-1, :248-273): дефолт флага теперь описан как compose-дефолт `1` с MODEL-2 (`cb8a0a6`), фолбэк голого сервиса `0` в `nlp_utils.py`; абзац «Conditional completeness» («the flag stays off until MODEL-2 activates it») заменён на «Status»: конвейер включён по умолчанию с 2026-09-30, модель осталась `paraphrase-multilingual-MiniLM-L12-v2` (решение 88, вариант D). `PROJECT_REVIEW_AI_AGENTS.md` (раздел NLP) — та же правка: «по умолчанию `0`, включается в MODEL-2» → «по умолчанию `1` во всех compose и `.env.example` с MODEL-2 `cb8a0a6`».
+- **Строка реестра A.2 #12** обновлена: вердикт «расхождение → верно», доказательства — `docker-compose.yml:67` (`${EMBED_CHUNKING:-1}`, то же в test/personal/deploy), `.env.example:222`, off-фолбэк `nlp-service/app/nlp_utils.py:73`.
+- **Проверено исполнением (grep по коду):** все четыре compose-файла несут `${EMBED_CHUNKING:-1}` — `docker-compose.yml:67`, `docker-compose.test.yml:68`, `docker-compose.personal.yml:59`, `docker-compose.deploy.yml:77`; `nlp_utils.py:73` — `os.environ.get("EMBED_CHUNKING", "0")`; `.env.example:222` — `EMBED_CHUNKING=1`, `:228` — `NLP_PIPELINE_ENABLED=true`.
+- **Остальные живые документы перепроверены** полным grep по `EMBED_CHUNKING` в `docs/`: `CONFIGURATION_EN.md:643` и `CONFIGURATION_RU.md:665` уже писали правильно («On by default since MODEL-2», дефолт `1`); `ARCHITECTURE_EN.md:503` описывает только поведение при `on`, без дефолта. Исторические документы — постановка `CHUNK-1-structure-aware-chunker.md`, её review-findings, журнал `AI_LOG.md`, архив доски — не тронуты сознательно: они фиксируют замысел и состояние на дату написания, переписывать их задним числом — тот же молчаливый дрейф, только вежливый.
+- Мутация для будущих ревью: если вернуть в реестр «default 0», строка перестанет совпадать с compose-файлами — расхождение видно прямым чтением `docker-compose.yml:67`.
+
+### 2. B.17 #10 — дрейф строки `router.go`
+
+- Доказательство обновлено: `backend/cmd/server/router.go:230` (`v1.GET("/graph/public", cacheControlMiddleware(300), graphHandler.GetPublicGraph)`) — дрейф 213→230 после COMET-1. Проверено прямым чтением файла.
+- Класс «дрейф строк доказательств» — известная ловушка реестра: ссылки `file:line` стареют при любых правках кода. Для следующих выборок — кандидат в механическую проверку сторожа (grep строки-шаблона в указанном файле), но это расширение сторожа за пределами этой доработки.
+
+### 3. Сторож реестра
+
+`node scripts/testing/check-doc-audit-2-register.mjs .` — прогон 2026-12-06: `DOC-AUDIT-2 register integrity OK: 2045 files indexed, all references resolve, all «верно» rows carry file:line evidence.` Сопутствующие сторожа перед выставлением: docs-links, decisions, board-limits, check-board (6 известных warnings вне задачи), review-numbers — зелёные; tasks-index перегенерирован после смены статуса строки доски.
+
+---
+
+## Ревью — DeepSeek, 2026-12-06 (ревью №54)
+
+Работа: Devin, `a1a8fb0` — доработка после отклонения в ревью №53: A.2 #12 «расхождение → верно», дрейф `router.go` устранён, документы `ARCHITECTURE_SUMMARY.md` и `PROJECT_REVIEW_AI_AGENTS.md` приведены к коду.
+**Вердикт: принято.**
+
+### Проверено исполнением, не по описанию
+
+- **A.2 #12 — закрыто.** Реестр: «`EMBED_CHUNKING` — compose-дефолт `1` с MODEL-2, фолбэк голого сервиса `0`», вердикт «расхождение → верно». Проверено чтением: все четыре compose-файла несут `${EMBED_CHUNKING:-1}` (`docker-compose.yml:67`, `test:68`, `personal:59`, `deploy:77`), off-фолбэк `nlp_utils.py:73` — `os.environ.get("EMBED_CHUNKING", "0")`. `ARCHITECTURE_SUMMARY.md` описывает «compose default 1 since MODEL-2 `cb8a0a6`», `PROJECT_REVIEW_AI_AGENTS.md` — та же правка.
+- **B.17 #10 — закрыто.** Доказательство `router.go:230` (дрейф 213→230 после COMET-1 устранён).
+- **Сторож:** `DOC-AUDIT-2 register integrity OK: 2077 files indexed, all references resolve, all «верно» rows carry file:line evidence.`
+
+### Выборка 10 «верно» (зерно 20261206-2)
+
+| Строка | Утверждение | Результат |
+|---|---|---|
+| A.1 #3 | Note domain: файлы note.go/draft.go/… | верно (файлы есть); 🟡 `entity.go:40` «NewNote» — реально `NewNote` на `:53` |
+| A.1 #7 | Graph domain: bfs.go, layout.go | верно: `bfs.go:23` `runBFS` |
+| A.1 #14 | NLP client: retry, timeout | верно: `client.go:44` `NewNLPClient` (timeout 10s) |
+| A.1 #15 | Queue: Asynq tasks, worker, scheduler | верно: `tasks.go:5` `TypeExtractKeywords` |
+| A.1 #16 | Cloud: S3/R2 backup client | верно: `yandex_backup.go:14` `YandexBackupService` |
+| A.1 #27 | NLP tests | верно: `test_api.py:23` `test_health_endpoint` |
+| A.1 #36 | Testing strategy: команды | верно: `package.json:28` `test:unit` → vitest |
+| A.1 #48 | Транзакционный outbox | верно: `link_repo.go:26` `withTx` → `Transaction` |
+| A.2 #8 | Soft delete: `gorm.DeletedAt` | верно (есть); 🟡 `note_model.go:24` → реально `:29` (COMET-1 сдвинул) |
+| B.4 #2 | Weight calc default 0.5, `last_weight_update` | верно: `service_test.go:131` + миграция `028_add_links_last_weight_update` |
+
+Промахов (ложных «верно») нет — все десять утверждений подтверждаются кодом.
+
+### Мелочи (не блокеры)
+
+🟡 **Два дрейфа номера строки** — `entity.go:40`→`:53` (`NewNote`), `note_model.go:24`→`:29` (`gorm.DeletedAt`); оба сдвинул COMET-1. Поправить номера в реестре.
+🟡 **Класс «дрейф строк доказательств» — системный.** Ссылки `файл:строка` стареют при любой правке кода; вручную перепроверять ~190 строк на каждом круге — не сходится. Devin уже предложил механический сторож (grep шаблона в указанном файле) — оформить отдельной строкой бэклога, а не гонять DOC-AUDIT-2 по кругу.
+
+### Принято
+
+Обе находки ревью №53 закрыты исполнением; выборка нового зерна не дала ни одного ложного «верно» — только два дрейфа номера строки, которые закрываются механическим сторожем, а не ручной перепроверкой.

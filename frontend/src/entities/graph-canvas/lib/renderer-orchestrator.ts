@@ -23,6 +23,7 @@ import { drawBackground } from "./background";
 import { ensureCelestialBodyDrawers } from "./node-registration";
 import { beginLightFrame, isLightStyle, lightFrame } from "./light/style";
 import { drawLightBackground } from "./light/background";
+import { drawFunnel, drawGhostStar } from "./light/service-tools";
 import { drawLightLink } from "./light/threads";
 import { captionPriority, drawLightCaptions, type LightCaption } from "./light/labels";
 import { lightCoreRadius, lightTypeColor, rgba } from "./light/palette";
@@ -681,15 +682,17 @@ export function draw(
 
   // Draw black hole in SCREEN coordinates so it stays fixed regardless of pan/zoom
   if (!focusMode && blackHole) {
-    drawBlackHole(ctx, blackHole, animationTime);
-    if (blackHole.hovered) {
-      drawBlackHoleTooltip(ctx, blackHole);
+    if (isLightStyle()) drawFunnel(ctx, blackHole);
+    else {
+      drawBlackHole(ctx, blackHole, animationTime);
+      if (blackHole.hovered) drawBlackHoleTooltip(ctx, blackHole);
     }
   }
 
   // Draw ghost node in SCREEN coordinates so it stays fixed regardless of pan/zoom
   if (!focusMode && ghostNode?.active) {
-    drawGhostNodeScreen(ctx, ghostNode, animationTime);
+    if (isLightStyle()) drawGhostStar(ctx, ghostNode);
+    else drawGhostNodeScreen(ctx, ghostNode, animationTime);
     if (ghostNode.hovered) {
       drawGhostNodeTooltipScreen(ctx, ghostNode);
     }

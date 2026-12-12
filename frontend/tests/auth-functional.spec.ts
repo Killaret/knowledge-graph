@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { getBackendUrl } from "./helpers/testData";
+import { setupSkipAuth } from "./helpers/testUtils";
 
 /**
  * Functional E2E Tests for Authentication
@@ -9,6 +10,10 @@ import { getBackendUrl } from "./helpers/testData";
  */
 
 test.describe("Auth Functional Tests (SKIP_AUTH Mode)", { tag: ["@auth", "@e2e"] }, () => {
+  test.beforeEach(async ({ page }) => {
+    await setupSkipAuth(page);
+  });
+
   test("should access application without authentication in SKIP_AUTH mode", async ({ page }) => {
     // Navigate to main page
     await page.goto("/", { timeout: 60000 });

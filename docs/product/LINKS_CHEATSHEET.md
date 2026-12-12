@@ -31,6 +31,13 @@ weight = задаётся вручную (по умолчанию 0.5)
 final_weight = α×graph + β×semantic + γ×keyword
 ```
 
+> **Не реализовано в таком виде — DOC-AUDIT-2, 2026-12-06.** Ни один исполнительный
+> путь сейчас не использует эту трёхкомпонентную формулу целиком. Graph-service
+> сочетает graph proximity и embedding similarity без keyword-gamma; fallback в
+> backend worker имеет keyword-gamma, но semantic component жёстко равен нулю;
+> `LinkWeightService` записывает саму NLP similarity как вес связи. Владельцу
+> решить: реализовать формулу или переписать раздел.
+
 | Параметр | Значение | Описание |
 |----------|----------|----------|
 | **α (alpha)** | 0.5 | BFS-обход графа (decay=0.5) |

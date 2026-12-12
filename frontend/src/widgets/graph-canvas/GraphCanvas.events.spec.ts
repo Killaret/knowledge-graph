@@ -19,6 +19,7 @@ const mockState = {
   simulationLinks: [] as any[],
   tickCallback: null as (() => void) | null,
   endCallback: null as (() => void) | null,
+  simulation: null as any,
 };
 
 // Unmock animation.ts so the real onUpdate callback runs; GraphCanvas is loaded
@@ -65,6 +66,7 @@ vi.mock("d3-force", () => {
         return sim;
       }),
     };
+    mockState.simulation = sim;
     return sim;
   };
 
@@ -301,6 +303,34 @@ describe("GraphCanvas events", () => {
     const { container } = renderResult;
     expect(container.querySelector("canvas")).toBeTruthy();
     expect(container.querySelector('[data-testid="graph-top-bar"]')).toBeFalsy();
+  });
+
+  it("pauses the simulation while hidden and resumes it when visible", async () => {
+    const simulation = mockState.simulation;
+    const initialRestartCalls = simulation.restart.mock.calls.length;
+    const initialStopCalls = simulation.stop.mock.calls.length;
+    let hidden = false;
+    const originalHidden = Object.getOwnPropertyDescriptor(document, "hidden");
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      get: () => hidden,
+    });
+
+    try {
+      hidden = true;
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(simulation.stop).toHaveBeenCalledTimes(initialStopCalls + 1);
+
+      hidden = false;
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(simulation.restart).toHaveBeenCalledTimes(initialRestartCalls + 1);
+    } finally {
+      if (originalHidden) {
+        Object.defineProperty(document, "hidden", originalHidden);
+      } else {
+        delete (document as { hidden?: boolean }).hidden;
+      }
+    }
   });
 
   it("fires onNodeClick and selects a node", async () => {

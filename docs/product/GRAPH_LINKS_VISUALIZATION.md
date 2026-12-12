@@ -34,11 +34,19 @@ Each type is defined in `frontend/src/entities/link/model/link-type.ts` and expo
 
 ### Automatic / NLP links
 
-Weight is recalculated by `RefreshService` and `LinkWeightService`:
+Weight calculation is described in older design notes as:
 
 ```text
 final_weight = α × graph_weight + β × semantic_weight + γ × keyword_weight
 ```
+
+> **Not implemented as written — DOC-AUDIT-2, 2026-12-06.** No execution path
+> currently uses this exact three-component formula. Graph-service
+> recommendations combine graph proximity and embedding similarity without a
+> keyword gamma component; the backend worker fallback has a keyword gamma
+> component but hard-codes the semantic component to zero; `LinkWeightService`
+> writes the NLP similarity itself as the link weight. The owner decides whether
+> to implement the documented formula or rewrite this section.
 
 | Component | Coefficient | Description |
 |-----------|-------------|-------------|
@@ -81,7 +89,7 @@ const baseOpacity = 0.4 + (weight ?? 0.5) * 0.4;
 | **Source** | `links` table | `note_recommendations` table |
 | **Creation** | Manual via UI/API | Worker / NLP service |
 | **Type** | Explicit (`reference`/`dependency`/`related`/`custom`/`parent`/`child`) | Usually `related` |
-| **Weight** | User-defined (0.0–1.0) | Computed (α×graph + β×semantic + γ×keyword) |
+| **Weight** | User-defined (0.0–1.0) | Computed by the current recommendation pipeline (see the DOC-AUDIT-2 note above) |
 | **Visual** | Type color and dash | Planned: pale, weight-based dash |
 
 ## 4. Rendering

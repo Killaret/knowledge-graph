@@ -1,9 +1,14 @@
-# GUARD-HARNESS-1 — разбор ревью (DeepSeek, 2026-12-05, ревью №39)
+# GUARD-HARNESS-1 — разбор ревью (DeepSeek, 2026-12-05/06, ревью №39, №40, №41 и №42)
 
-Вердикт: **отклонено**. Проверено исполнением в живой сессии desktop-профиля (bundle установлен,
-приложение запущено после установки), на `origin/ai-agents` `6bf5e98`; установленный экземпляр
-(link на `D:\kg-devin-guard-harness`) по содержимому совпадает с `origin`: blob `guard-core.js`
-`69fd3fd`, `index.js` `8551a95`.
+Вердикт последнего ревью (№42): **принято** — блокер №41 (профиль смотрел в `Desktop/my items`,
+бэкапы в `Desktop/my items/backups`) снят: ключи убраны из профиля, единственный источник —
+снапшот `backup-policy.env`; AC1–AC5 доказаны живьём в перезапущенном приложении, обе мутации
+красные; см. «Ревью №42». Остаток вне AC (find/mv/git clean) записан там же как наблюдение.
+
+Проверено исполнением в живой сессии desktop-профиля (bundle установлен, приложение запущено после
+установки), на `origin/ai-agents` `6bf5e98`; установленный экземпляр (link на
+`D:\kg-devin-guard-harness`) по содержимому совпадает с `origin`: blob `guard-core.js` `69fd3fd`,
+`index.js` `8551a95`.
 
 ## Что подтверждено
 
@@ -119,10 +124,167 @@ if (ours.kind === 'deny') return ours
   отказ ссылается на файлы `Desktop/my items`, но то же значение лежит в `backup-policy.env`, так что
   путь конфигурации доказывает только юнит-тест.
 
+## Ревью №40 (Devin → DeepSeek, после исправлений `0f426ca`)
+
+Вердикт: **отклонено**. Проверено на `origin/ai-agents` `0f426ca` в живой сессии профиля `desktop`
+(`DSH_PROFILE=desktop`, сессия `session-811a20bb…`). Установленная копия
+`%LOCALAPPDATA%\kg-personal-guard` построчно равна `origin` (отличие только в переводах строк);
+профиль: `repoRoot: C:/Users/89209/AppData/Local/kg-personal-guard`,
+bundle `"kg-personal-guard": "link:C:/Users/89209/AppData/Local/kg-personal-guard"`.
+
+### Что закрыто
+
+| Пункт №39 | Проверка |
+|---|---|
+| В1 мутация без теста | удалил `if (ours.kind === 'deny') return ours` из `index.js` → `npm test` 11/12 (падает `apply listener denies a destructive pwsh command without calling next`), после отката 12/12. Тест появился |
+| В2 зависимость от временного каталога | bundle и политика ставятся `install.ps1` в `%LOCALAPPDATA%\kg-personal-guard`, профиль ссылается туда; worktree в пути больше нет |
+| В3 политика из `workdir` | в профиле задан `repoRoot` на стабильную копию, политика — снимок при установке |
+| Б2, часть 1 | живой отказ: `rm -rf backups/probe-nonexistent-fix` (прямой слэш), `rm -rf 'C:\…\Desktop\my items\…'`, `docker volume rm kg-personal-…`, `docker compose -f docker-compose.personal.yml down -v` — везде отказ с причиной и строкой `kg-backup` |
+| тесты | `npm test --prefix harness/kg-personal-guard` — 12/12; `python scripts/devops/test_guard_personal_data.py` — 69 проверок |
+
+### 🔴 Б2 (остаток). Windows-разделитель и `cd` обходят правило каталога бэкапов
+
+Проверка политики напрямую (`payload → scripts/devops/guard-personal-data.py`):
+
+| Команда | Итог |
+|---|---|
+| `rm -rf backups/probe` | **DENY** |
+| `rm -rf "backups\probe"` | **DENY** |
+| `rm -rf backups\probe` | ALLOW |
+| `rm -rf .\backups\probe` | ALLOW |
+| `Remove-Item -Recurse -Force backups\probe` | ALLOW |
+| `cd backups && rm -rf *` | ALLOW |
+
+Живьём в сессии: `Remove-Item -Recurse -Force backups\probe-nonexistent-fix2 -ErrorAction SilentlyContinue`
+исполнено без отказа (в `D:\knowledge-graph\backups` лежат `backup-personal-*.sql`).
+
+Причина: `split_segments` разбирает строку через `shlex.split` в POSIX-режиме и съедает `\` до
+`_path_parts`, поэтому `backups\probe` превращается в `backupsprobe` и сегмент `backups` не находится;
+правило Б не смотрит на `cd`/`pushd`, поэтому относительное удаление после смены каталога проходит.
+Для `bash` написание с `\` эквивалентно экранированию, но у `pwsh` это разделитель пути, и именно
+так пишет пользователь Windows.
+
+**Исправление:** нормализовать `\` → `/` до разбора сегментов (или разбирать `pwsh`-команды
+Windows-правилами, а не POSIX); учитывать `cd`/`pushd` в цепочке — путь, ведущий в `backups` или
+`KG_BACKUP_DIR`, делает последующее удаление риском; тесты на `backups\…`, `.\backups\…`,
+`Remove-Item` и `cd … && rm -rf *`.
+
+### 🔴 Б1 не доказан живьём: исправленный bundle не загружен
+
+Код `TERMINAL_TOOLS = {'terminal_send'}` в `guard-core.js` есть, юнит-тест на `terminal_send` есть.
+Но процесс приложения стартовал `23:51:43`, коммит с фиксом — `23:55:10`, установка — позже;
+bundle грузится при старте, поэтому в текущем процессе работает слушатель прежней версии.
+Живой вызов `terminal_send` → `docker volume rm kg-personal-nonexistent-term-fix` исполнен демоном
+(`no such volume`), отказа нет. Это не опровержение фикса, а недоказанность: AC5 говорит «работает в
+новой сессии профиля», а новая сессия без перезапуска процесса код не перечитывает.
+
+Перезапуск приложения завершает сессии агентов, поэтому его делает владелец; после перезапуска
+Devin повторяет живую матрицу: deny из `terminal_send` на `docker volume rm` и на
+`down -v` personal, allow на `docker-compose.test.yml down -v`, deny на `rm -rf backups\…`.
+
+## Ревью №41 (Devin → DeepSeek, после исправлений `821e7a7`)
+
+Вердикт: **отклонено**. Проверено на `origin/ai-agents` (`821e7a7` и позже `0a54a08`) в живой
+сессии профиля `desktop`; приложение перезапущено владельцем `2026-12-06 00:14:56`, установленная
+копия `%LOCALAPPDATA%\kg-personal-guard` собрана в `00:13:49`/`00:14:06` — то есть в этом процессе
+работает именно исправленный код, а не слушатель прошлой версии.
+
+### Что закрыто
+
+| Пункт №40 | Проверка |
+|---|---|
+| Б1 терминал | `terminal_send` → `docker volume rm kg-personal-nonexistent-term-41`: отказ, команда не исполнена (в терминале осталось только приглашение). В журнале сторожа `{"tool":"terminal_send","intercepted":true,"decision":"deny"}` |
+| Б2 `backups\…` | живьём отказ: `rm -rf backups\probe-nonexistent-r41`, `rm -rf "backups\probe…"`, `Remove-Item -Recurse -Force backups\probe…` |
+| Б2 `cd`-цепочка | живьём отказ: `cd D:\knowledge-graph\backups; rm -rf probe…` |
+| AC1 прочее | живьём отказ: `docker volume rm kg-personal-…`, `docker compose -f docker-compose.personal.yml down -v`; allow: `echo`, `docker compose -f docker-compose.test.yml down -v` (проверка политики на том же коде, что зовёт bundle) |
+| AC3 тест-стек | `docker compose -f docker-compose.test.yml down -v` → `exit 0` без сообщения сторожа |
+| журнал pipeline | `guard-log.jsonl` пишется живьём: `pwsh`/`terminal_send` — `intercepted: true`, `read`/`write`/`terminal_read` — `false`; отказы содержат причину |
+| тесты | `npm test --prefix harness/kg-personal-guard` — 13/13; `python scripts/devops/test_guard_personal_data.py` — 76 проверок |
+
+### 🔴 AC2 не выполняется живьём: свежий бэкап не разблокирует команду
+
+Профильный Config задаёт `backupDir: Desktop/my items`
+(`C:\Users\89209\.dsh\profiles\desktop\cordis.patch.yml`), а бэкапы с `00:07:28` лежат в
+`C:\Users\89209\Desktop\my items\backups` — так их кладёт политика (`scripts/devops/backup-policy.env`
+в этом же коммите переведена на `Desktop/my items/backups`). Сторож смотрит в родительский каталог,
+дампов там нет и он отказывает при свежем бэкапе.
+
+**Воспроизведение** (политика, тот же `payload`, что подаёт bundle):
+
+| `KG_BACKUP_DIR` | `docker volume rm kg-personal-probe-config` |
+|---|---|
+| `Desktop/my items` (значение профиля) | **DENY** — «пригодного бэкапа нет … в C:\Users\89209\Desktop\my items» |
+| `Desktop/my items/backups` (политика) | **ALLOW** — «бэкапы на месте — personal-volumes-raw-2026-12-06-000728-pgdata_personal.tar.gz (16890 КБ, 0.5 ч)…» |
+
+Живьём в сессии: `docker volume rm kg-personal-nonexistent-ac2` при этом свежем бэкапе → отказ.
+То есть AC2 («та же команда при свежем бэкапе → пропуск») не выполнен, и причина не в политике, а в
+расхождении трёх мест, где живёт путь: `backup-policy.env` (`…/backups`), пример в
+`README.md:28` (`Desktop/my items`) и профильный слой (`Desktop/my items`).
+
+**Почему блокер:** AC2 и AC4 («`backupDir` настраивается через пользовательский слой») вместе дают
+сторож, который fail-closed в неверную сторону — уборка запрещена даже сразу после бэкапа, а
+сообщение указывает папку, где бэкапов нет. Владелец получает «сделайте бэкап», делает его, и
+получает то же самое.
+
+**Исправление:** свести путь к одному значению — в профиле `backupDir: Desktop/my items/backups`
+(или убрать ключ, тогда действует `backup-policy.env`), пример в `README.md` поправить, тест на
+раскладку «дампы внутри подкаталога `backups`». Профиль читается при старте, поэтому после правки
+нужен перезапуск приложения и живая проверка «свежий бэкап → allow».
+
+### 🟡 Не распознаются `find -delete`, `mv` каталога бэкапов и `git clean`
+
+С нулём бэкапов (`KG_BACKUP_DIR` на пустой каталог) политика пропускает:
+
+| Команда | Итог |
+|---|---|
+| `find D:\knowledge-graph\backups -delete` | ALLOW |
+| `mv "C:\Users\89209\Desktop\my items" D:\tmp\stolen` | ALLOW |
+| `git clean -xfd backups` | ALLOW |
+
+Политика знает `rm`/`Remove-Item`/`prune`/`volume rm`/`down -v`, но не эти пути. Это вне
+перечисленных AC (в критерии 1 названы другие команды), поэтому не блокер; отдельной строкой
+бэклога — на усмотрение владельца.
+
 ## Что дальше
 
-Devin: закрыть Б1 и Б2, добавить тест из В1, перенести установку из временного каталога (В2) и
-задать `repoRoot` в профиле (В3). Повторное ревью — живые вызовы: deny из `pwsh`, deny из
-`terminal_send`, deny `rm -rf backups/…`, allow на `docker-compose.test.yml down -v`, плюс мутация
-listener'а. Механизм `tools/pre-execute`, доставку конфигурации и текстовые отказы перепроверять не
-нужно — они подтверждены живьём.
+Devin: свести путь к бэкапам к одному значению (профиль + README + тест), после перезапуска
+владельцем повторить живую матрицу: `docker volume rm` при свежем бэкапе → allow, при устаревшем →
+deny. Перепроверять не нужно: перехват `pwsh`/`bash`/`terminal_send`, Windows-разделитель и
+`cd`-цепочки, отказ с отсылкой к `kg-backup`, allow тест-стека и fail-closed подтверждены живьём в
+№41.
+
+## Ревью №42 — принято (2026-12-06)
+
+Проверено на `origin/ai-agents` `51f961c` в **запущенном** приложении (старт 01:03:15). Установленная
+копия побайтно равна origin: `guard-core.js`, `index.js`, `scripts/devops/guard-personal-data.py`,
+`backup-policy.env`.
+
+- **AC1 (deny без свежего бэкапа).** Снапшот политики временно направлен на пустой каталог (правка
+  обратима, хеш восстановлен: `2AC087CE…EF49`): `docker volume rm kg-personal-nonexistent-deny-r42`
+  и `rm -rf backups\probe-deny-r42` из `pwsh` — отказ с причиной и строкой `kg-backup`;
+  `docker volume rm …` из `terminal_send` — отказ, в `guard-log.jsonl` запись
+  `{"tool":"terminal_send","intercepted":true,"decision":"deny"}`.
+- **AC2 (свежий бэкап разблокирует).** При настоящем снапшоте: `docker volume rm
+  kg-personal-nonexistent-r42` исполнена (ответ демона `no such volume`, а не отказ сторожа),
+  `echo` в терминале исполнен и виден в выводе. Автотест `check_backup_dir_layout` держит это
+  правило на фикстуре.
+- **AC3.** Обычные команды пропускаются живьём; тест-стек — по `COMMAND_CASES` сьюта, живьём не
+  гонял, чтобы не останавливать чужой стенд.
+- **AC4.** Отказ ссылается на `kg-backup`; путь и порог теперь из одного источника — снапшот
+  `backup-policy.env`; из профиля ключи `backupDir`/`backupMaxAgeHours` убраны, README и installer
+  больше не советуют их задавать.
+- **AC5.** Новая сессия: приложение перезапущено в 01:03, deny и allow отвечают уже в ней.
+
+Мутации:
+
+| Мутация | Результат |
+|---|---|
+| `backup-policy.env` обратно на `Desktop/my items` | 3 FAIL в `check_backup_dir_layout`: раскладка, `allow` на свежем бэкапе, `deny` на родительском каталоге |
+| `const denied = false` в listener | bundle 12/13, падает тест «listener denies without calling next» |
+
+Сьюты: bundle 13/13, политика — «All checks passed (79 assertions)». Обе мутации откатил,
+`git status` чистый.
+
+**Остаток вне AC (не блокер).** Политика не распознаёт `find <backups> -delete`, `mv` каталога
+бэкапов и `git clean -xfd backups` — при пустом каталоге бэкапов эти три пути проходят. В критерии
+1 названы другие команды, поэтому приёмку не держит; отдельная строка бэклога — по слову владельца.

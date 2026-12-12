@@ -1993,19 +1993,11 @@ func (h *Handler) List(c *gin.Context) {
 		return
 	}
 
-	// Преобразуем доменные модели в JSON-структуры
+	// Преобразуем доменные модели в JSON-структуры. Используем тот же payload,
+	// что у GET/Create/Update: поля кометы нужны fallback-графу фронтенда.
 	responseNotes := make([]gin.H, len(notes))
 	for i, n := range notes {
-		responseNotes[i] = gin.H{
-			"id":         n.ID(),
-			"title":      n.Title().String(),
-			"content":    n.Content().String(),
-			"type":       n.Type(),
-			"metadata":   n.Metadata().Value(),
-			"is_public":  n.IsPublic(),
-			"created_at": n.CreatedAt(),
-			"updated_at": n.UpdatedAt(),
-		}
+		responseNotes[i] = noteResponseData(n)
 	}
 
 	c.JSON(200, gin.H{

@@ -11,14 +11,12 @@ export const IN_APP_NOTIFICATIONS_POLL_INTERVAL_MS = 15_000;
 interface InAppNotificationsState {
   items: InAppNotification[];
   unreadCount: number;
-  newItems: InAppNotification[];
   loaded: boolean;
 }
 
 export const inAppNotifications = $state<InAppNotificationsState>({
   items: [],
   unreadCount: 0,
-  newItems: [],
   loaded: false,
 });
 
@@ -27,13 +25,31 @@ let initialized = false;
 const knownUnreadIds = new Set<string>();
 let consecutiveErrors = 0;
 
+// DEFECT-FIX-1 FB-04: arrivals are pushed to a registered handler at the moment
+// they are detected instead of being queued in reactive state that a layout
+// effect both reads and mutates.
+type ArrivalHandler = (arrivals: InAppNotification[]) => void;
+let arrivalHandler: ArrivalHandler | null = null;
+
+export function setInAppNotificationsArrivalHandler(handler: ArrivalHandler | null): void {
+  arrivalHandler = handler;
+}
+
 function reset() {
   inAppNotifications.items = [];
   inAppNotifications.unreadCount = 0;
-  inAppNotifications.newItems = [];
   inAppNotifications.loaded = false;
   initialized = false;
   knownUnreadIds.clear();
+}
+
+// DEFECT-FIX-1 FB-03: test isolation hook — drops every piece of module state
+// so spec files do not leak one test's baseline into the next.
+export function resetInAppNotificationsState(): void {
+  stopInAppNotificationsPolling();
+  arrivalHandler = null;
+  consecutiveErrors = 0;
+  reset();
 }
 
 export async function refreshInAppNotifications(): Promise<void> {
@@ -54,7 +70,7 @@ export async function refreshInAppNotifications(): Promise<void> {
       const arrivals = unread.filter((item) => !knownUnreadIds.has(item.id));
       if (arrivals.length > 0) {
         arrivals.forEach((item) => knownUnreadIds.add(item.id));
-        inAppNotifications.newItems = [...inAppNotifications.newItems, ...arrivals];
+        arrivalHandler?.(arrivals);
       }
     }
 
@@ -73,6 +89,10 @@ export async function refreshInAppNotifications(): Promise<void> {
 
 export function startInAppNotificationsPolling(): void {
   if (timer) return;
+  // DEFECT-FIX-1 FB-01: a fresh polling session means a fresh auth session —
+  // the previous user's baseline must not survive, otherwise the first refresh
+  // of the new user reports every already-unread reminder as a new arrival.
+  reset();
   consecutiveErrors = 0;
   void refreshInAppNotifications();
   timer = setInterval(() => {
@@ -85,17 +105,22 @@ export function stopInAppNotificationsPolling(): void {
   timer = null;
 }
 
-export function consumeNewInAppNotifications(): InAppNotification[] {
-  const items = inAppNotifications.newItems;
-  inAppNotifications.newItems = [];
-  return items;
-}
-
-export async function markInAppNotificationRead(id: string): Promise<void> {
-  await markNotificationRead(id);
+// DEFECT-FIX-1 FB-02: API failures are caught here so a failed mark-read never
+// surfaces as an unhandled rejection; the caller learns about it through the
+// boolean and the item stays unread.
+export async function markInAppNotificationRead(id: string): Promise<boolean> {
+  try {
+    await markNotificationRead(id);
+  } catch (error) {
+    if (import.meta.env.DEV) {
+      console.error("marking in-app notification read failed", error);
+    }
+    return false;
+  }
   const readAt = new Date().toISOString();
   inAppNotifications.items = inAppNotifications.items.map((item) =>
     item.id === id ? { ...item, read_at: readAt } : item
   );
   inAppNotifications.unreadCount = inAppNotifications.items.filter((item) => !item.read_at).length;
+  return true;
 }

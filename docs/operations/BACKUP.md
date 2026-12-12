@@ -3,7 +3,7 @@
 Backup system for the personal Knowledge Graph instance.
 
 > **How this actually runs (owner's decision, 2026-09-14).** The off-machine copy is made by a
-> **synced folder, not by the Yandex.Disk API**: backups are written to
+> **synced folder (`my items/backups` — dedicated subfolder since 2026-12-06, Google Drive mirror), not by the Yandex.Disk API**: backups are written to
 > `%USERPROFILE%\Desktop\my items`, and the owner's own client uploads that folder to the cloud.
 > No OAuth token is involved.
 >
@@ -16,7 +16,7 @@ Backup system for the personal Knowledge Graph instance.
 > an absolute path or a tail relative to the user's home directory (`Desktop/my items` by
 > default, which resolves to `%USERPROFILE%\Desktop\my items`). All consumers —
 > `backup-personal.{ps1,sh}`, `check-personal-backup.{ps1,sh}`, `guard-personal-data.py` and
-> `docker-compose.personal.yml` — use the same source. Set `KG_BACKUP_DIR` in `.env` to override
+> `docker-compose.personal.yml` — use the same source. The same file also defines `KG_AGMEM_DB`, the host-local agent-memory transcript database whose consistent copies join these backups (AGMEM-1). Set `KG_BACKUP_DIR` in `.env` to override
 > the default. Decisions 31-32 in [`DECISIONS.md`](../DECISIONS.md).
 
 ## 📋 System Overview
@@ -43,6 +43,8 @@ The backup system includes:
 ┌─────────────────────────────────────────────────────────────┐
 │              Backup Script (backup-personal.sh/ps1)          │
 │              - PostgreSQL pg_dump                             │
+│              - MongoDB mongodump                              │
+│              - Agent-memory SQLite copy (host runs, AGMEM-1)  │
 │              - Gzip compression                               │
 │              - Upload to Yandex.Disk (optional)               │
 └────────────────────────┬────────────────────────────────────┘
@@ -52,6 +54,8 @@ The backup system includes:
 │               Local Storage (the synced folder)               │
 │               %USERPROFILE%\Desktop\my items\              │
 │               backup-personal-<mode>-<timestamp>.sql.gz       │
+│               backup-personal-<mode>-<timestamp>.mongo.gz     │
+│               backup-personal-<mode>-<timestamp>.agmem.sqlite.gz │
 └────────────────────────┬────────────────────────────────────┘
                          │
                          ▼ (if cloud backup enabled)
@@ -66,7 +70,8 @@ The backup system includes:
 |---|---|---|---|---|
 | Worker on note change (`worker_personal`) | ~30 s after any note mutation, 5-min dedup | `/backups` = the synced host folder | `backup-personal-auto-<ts>.sql.gz` + `.mongo.gz` | **Primary path** — fires exactly when there is something to save |
 | `backup_scheduler` cron | 02:00 daily, 23:00 Sun weekly | `/backups` = synced folder | `backup-personal-{daily,weekly}-<ts>.sql.gz` + `.mongo.gz` | Only when the stack is up at that minute — on a laptop that sleeps at night it almost never fires |
-| `scripts/devops/backup-personal.ps1` by hand | When the owner remembers | synced folder | `backup-personal-<mode>-<ts>.sql.gz` + `.mongo.gz` | Not automation; also run as insurance by `start-personal.ps1` when the newest backup is stale |
+| `scripts/devops/backup-personal.ps1` by hand | When the owner remembers | synced folder | `backup-personal-<mode>-<ts>.sql.gz` + `.mongo.gz` (+ `.agmem.sqlite.gz` when the host memory DB exists) | Not automation; also run as insurance by `start-personal.ps1` when the newest backup is stale. Agent memory is host-local, so containerized cron skips that file by design |
+| `scripts/devops/backup-personal-volumes-raw.{ps1,sh}` — cold raw snapshot (BACKUP-5) | automatically by `start-personal.ps1` before the stack boots; by hand anytime | synced folder | `personal-volumes-raw-<ts>-<volume>.tar.gz` | Needs **no running containers** — the only producer that works while the stack is down for weeks; crash-consistent is enough (Postgres/MongoDB journaled), pre-boot it is fully cold. Verified 2026-12-06: restore-test of the pgdata archive booted in `postgres:16-alpine`, `SELECT count(*) FROM notes` = 113 |
 
 Since BACKUP-4 every producer also writes `backup-personal-<mode>-<ts>.mongo.gz` — a `mongodump --archive --gzip` of the personal MongoDB (`nlp_artifacts`, `quality_log`), same timestamp as the SQL file. The worker runs `mongodump` from `mongodb-tools` in its image; the cron container installs the same package; the host scripts fall back to `docker exec kg-mongo-personal` when `mongodump` is not on PATH.
 
@@ -74,7 +79,7 @@ Retention is per-producer: the worker deletes only `backup-personal-auto-*` olde
 
 **What counts as a backup (BACKUP-4).** `guard-personal-data.py` and `check-personal-backup.{ps1,sh}` accept a file only when it provably holds data: `.sql[.gz]` must contain a `COPY`/`INSERT` for the `notes` table (the 913-byte envelope dump that used to pass is rejected), `.dump` must list tables via `pg_restore --list` (no `pg_restore` → unverifiable → rejected), `.mongo.gz` must mention the `knowledge_personal.` namespace, `personal-volumes-raw-*` counts for its own datastore by name (`pgdata`/`mongodbdata`). A usable state needs a fresh file for **both** Postgres and MongoDB — a single fresh dump no longer covers the other store.
 
-**Harness guard (GUARD-HARNESS-1).** DeepSeek Harness receives the same policy through the workspace bundle `harness/kg-personal-guard`: its `tools/pre-execute` listener intercepts `bash`/`pwsh`, sends the command to `guard-personal-data.py`, and fails closed when the guard cannot run or answer. The bundle does not reimplement destructive-command or backup-content policy. User overrides live in the Harness profile `cordis.patch.yml` under `kg-personal-guard.config` (`repoRoot`, `backupDir`, `backupMaxAgeHours`, `pythonCommand`, `timeoutMs`); `backupDir`/`backupMaxAgeHours` are translated to the canonical `KG_BACKUP_DIR`/`KG_BACKUP_MAX_AGE_HOURS` only for the guard subprocess.
+**Harness guard (GUARD-HARNESS-1).** DeepSeek Harness receives the same policy through the workspace bundle `harness/kg-personal-guard`: its `tools/pre-execute` listener intercepts `bash`/`pwsh` and the persistent-terminal input (`terminal_send.text`), sends the command to `guard-personal-data.py`, and fails closed when the guard cannot run or answer. The bundle does not reimplement destructive-command or backup-content policy. The guard also gates loss of the backup storage itself behind the same freshness check: deletion by `rm`/`rmdir`/`del`/`Remove-Item`; `find` with `-delete` or a destructive `-exec`/`-execdir` when its root is the backup storage, an ancestor of it, a path carrying a `backups` segment, or a sweeping current-directory target; moves/renames of the backup storage or its ancestor by `mv`/`move`/`Move-Item`/`rename`/`Rename-Item`/`ren`; and destructive `git clean` with `-x` and `-d` (dry-run excluded). Absolute paths equal to, inside, or ancestors of `KG_BACKUP_DIR` count, as do repository-local paths carrying a `backups` segment. Since review 40 the scan runs twice (as written and with backslashes normalized to `/`), because POSIX shlex would otherwise eat `\` before path analysis while pwsh treats it as a path separator; a `cd`/`pushd` into the backup storage marks the rest of the chain, so later relative deletion or movement is gated too. The bundle is installed from a stable copy at `%LOCALAPPDATA%\kg-personal-guard` (see `harness/kg-personal-guard/install.ps1`); the copy snapshots the Python policy, and the profile `repoRoot` points at it, so neither the bundle nor the policy depends on a git worktree. User overrides live in the Harness profile `cordis.patch.yml` under `kg-personal-guard.config` (`repoRoot`, `backupDir`, `backupMaxAgeHours`, `pythonCommand`, `timeoutMs`); `backupDir`/`backupMaxAgeHours` are translated to the canonical `KG_BACKUP_DIR`/`KG_BACKUP_MAX_AGE_HOURS` only for the guard subprocess. Every `tools/pre-execute` invocation is appended as one JSON line to `guard-log.jsonl` (default `%LOCALAPPDATA%/kg-personal-guard/guard-log.jsonl`, config key `logFile`) with tool name, whether a command was intercepted, and the decision — logging is fail-safe and never affects decisions.
 
 **Where the stack may start (BACKUP-4).** `start-personal.{ps1,sh}` refuse to run unless the Compose project name resolves to `knowledge-graph` (`COMPOSE_PROJECT_NAME`, else the directory name). Compose prefixes named volumes with the project name, so a start from another worktree would boot on empty volumes and its backups would overwrite the real ones — the 2026-09-30 incident.
 

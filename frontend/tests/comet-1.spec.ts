@@ -1,4 +1,4 @@
-import { test, expect, type APIRequestContext } from "@playwright/test";
+import { test, expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
 const FRONTEND_URL = process.env.FRONTEND_URL || "http://127.0.0.1:3002";
 const BACKEND_URL = process.env.BACKEND_URL || "http://127.0.0.1:18083";
@@ -23,6 +23,67 @@ async function createComet(
   return body.data.id as string;
 }
 
+/**
+ * Center one graph node at maximum useful zoom and capture it. The overview
+ * frame proves the graph renders, but comet urgency is a glyph-level metaphor
+ * and is illegible at the auto-fit scale.
+ */
+async function captureCometCloseup(
+  page: Page,
+  canvas: Locator,
+  title: string,
+  path: string
+): Promise<void> {
+  const box = await canvas.boundingBox();
+  expect(box).toBeTruthy();
+
+  const found = await page.evaluate(
+    ({ title: wantedTitle, width, height }) => {
+      const graph = (window as any).__graphCanvas;
+      const node = graph
+        .getSimulationNodes()
+        .find((candidate: { title?: string }) => candidate.title === wantedTitle);
+      if (!node) return false;
+
+      // Keep the glyph in the left-center clear zone: the deletion black
+      // hole grows with zoom and would cover a perfectly centered node.
+      const k = 2.2;
+      graph.transform.k = k;
+      graph.transform.x = width * 0.35 - node.x * k;
+      graph.transform.y = height * 0.45 - node.y * k;
+      return true;
+    },
+    { title, width: box!.width, height: box!.height }
+  );
+  expect(found).toBeTruthy();
+
+  await page.waitForTimeout(150); // one rendered frame after the camera move
+
+  // Crop around the glyph. A full-canvas frame even at k=2.2 is too small to
+  // prove the metaphor; the crop keeps the tail, head and title readable.
+  const point = await page.evaluate((wantedTitle) => {
+    const graph = (window as any).__graphCanvas;
+    const node = graph
+      .getSimulationNodes()
+      .find((candidate: { title?: string }) => candidate.title === wantedTitle);
+    if (!node) return null;
+    return {
+      x: node.x * graph.transform.k + graph.transform.x,
+      y: node.y * graph.transform.k + graph.transform.y,
+    };
+  }, title);
+  expect(point).toBeTruthy();
+  await page.screenshot({
+    path,
+    clip: {
+      x: Math.max(0, box!.x + point!.x - 300),
+      y: Math.max(0, box!.y + point!.y - 150),
+      width: 520,
+      height: 300,
+    },
+  });
+}
+
 test.describe("COMET-1 stage F (live stack)", () => {
   test.setTimeout(180_000);
 
@@ -41,8 +102,13 @@ test.describe("COMET-1 stage F (live stack)", () => {
     });
     const pastTitle = `COMET-F live past ${run}`;
     const pastId = await createComet(request, pastTitle, { due_at: iso(-86_400_000) });
-    await createComet(request, `COMET-F live soon ${run}`, { due_at: iso(6 * 3600_000) });
-    await createComet(request, `COMET-F live far ${run}`, { due_at: iso(30 * 86_400_000) });
+    // One metaphor comet changes its due date in place. Same id means the
+    // renderer's deterministic size variation is constant, so far/soon/past
+    // screenshots compare the date-driven glyph rather than node-to-node noise.
+    const metaphorTitle = `COMET-F live metaphor ${run}`;
+    const metaphorId = await createComet(request, metaphorTitle, {
+      due_at: iso(30 * 86_400_000),
+    });
     await createComet(request, `COMET-F live undated ${run}`);
 
     // .ics export: VEVENT in UTC + VALARM.
@@ -95,6 +161,58 @@ test.describe("COMET-1 stage F (live stack)", () => {
     await expect(canvas).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(6_000); // let the force layout settle
     await canvas.screenshot({ path: "../docs/agents/screenshots/comet-1/graph-comets.png" });
+    await captureCometCloseup(
+      page,
+      canvas,
+      metaphorTitle,
+      "../docs/agents/screenshots/comet-1/graph-comet-far.png"
+    );
+
+    const updateDue = async (dueAt: string) => {
+      const updated = await request.put(`${BACKEND_URL}/api/v1/notes/${metaphorId}`, {
+        data: { due_at: dueAt },
+      });
+      expect(updated.ok()).toBeTruthy();
+
+      // Graph-service invalidation is asynchronous (transactional outbox →
+      // worker → Redis subscriber). Reloading immediately can win the race and
+      // reuse the pre-update cache, so wait until the service actually serves
+      // the new date before opening the page again.
+      await expect
+        .poll(
+          async () => {
+            const graphResponse = await request.get(
+              `${FRONTEND_URL}/graph-service/api/v1/graph/full`
+            );
+            if (!graphResponse.ok()) return null;
+            const body = await graphResponse.json();
+            const nodes = body.data?.nodes ?? body.nodes ?? [];
+            return nodes.find((node: { id: string }) => node.id === metaphorId)?.due_at ?? null;
+          },
+          { timeout: 15_000, intervals: [500, 1_000] }
+        )
+        .toBe(dueAt);
+
+      await page.reload({ timeout: 60_000, waitUntil: "networkidle" });
+      await expect(page.locator(".splash-screen")).toBeHidden({ timeout: 30_000 });
+      await expect(canvas).toBeVisible({ timeout: 30_000 });
+      await page.waitForTimeout(4_000); // let the reloaded layout settle
+    };
+
+    await updateDue(iso(6 * 3600_000));
+    await captureCometCloseup(
+      page,
+      canvas,
+      metaphorTitle,
+      "../docs/agents/screenshots/comet-1/graph-comet-soon.png"
+    );
+    await updateDue(iso(-86_400_000));
+    await captureCometCloseup(
+      page,
+      canvas,
+      metaphorTitle,
+      "../docs/agents/screenshots/comet-1/graph-comet-past.png"
+    );
 
     // Past-due comet offers archive; click converts to debris and closes the offer.
     // The overdue item may sit below the panel's internal scroll — dispatch the

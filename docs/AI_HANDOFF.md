@@ -6,11 +6,11 @@
 
 **Как пользоваться.** Человек говорит агенту `/kg-work` — и больше ничего. Режим агент выбирает сам: есть непроверенная чужая работа — делает ревью, нет — берёт свою очередь.
 
-**Правила доски.** Строки не удаляются при закрытии: им меняется статус и ставится дата. Терминальные строки (`принято`, `отменено`) при закрытии сразу переносятся в [`archive/board/`](archive/board/) — файл месяца `YYYY-MM.md` по дате закрытия (решения владельца 2026-09-21, 61 и 68 — ретенция три дня отменена, архив живёт отдельно от доски); `отклонено` — возврат на доработку, а не закрытие: строка остаётся у исполнителя до приёмки; реплики в разделе «Обмен репликами» живут не дольше трёх дней по дате в заголовке. След в любом случае остаётся в журнале и в истории git. Реплика и статус строки — указатель, не пересказ: вердикт, одно, что другой стороне надо знать, ссылка на `docs/tasks/<id>-review-findings.md`; реплика не длиннее 600 символов. Разбор и мутации — в review-findings. **Лимиты (BOARD-2, решение 48):** `в работе` + `отклонено` ≤ 3 на исполнителя, `на ревью` ≤ 5 по доске; всё остальное — в разделе «Бэклог», порядок строк = приоритет, очередь агента — строки бэклога с его именем сверху вниз. **Держатель** — кто действует сейчас — пишется сразу после тире в статусе (после «1.0 ·» или «после 1.0 ·», если они есть): `Devin`, `DeepSeek` или `владелец`; без имени строка ничья (решение 116). «На человеке» — только блокирующие решения. Взял задачу — поставил `в работе` до первого коммита с кодом. Статусы: `в работе`, `на ревью`, `отклонено`, `принято`, `отменено`, `бэклог`, `решает владелец`.
+**Правила доски.** Строки не удаляются при закрытии: им меняется статус и ставится дата. Терминальные строки (`принято`, `отменено`) при закрытии сразу переносятся в [`archive/board/`](archive/board/) — файл месяца `YYYY-MM.md` по дате закрытия (решения владельца 2026-09-21, 61 и 68 — ретенция три дня отменена, архив живёт отдельно от доски); `отклонено` — возврат на доработку, а не закрытие: строка остаётся у исполнителя до приёмки; реплики в разделе «Обмен репликами» живут не дольше трёх дней по дате в заголовке. След в любом случае остаётся в журнале и в истории git. Реплика и статус строки — указатель, не пересказ: вердикт, одно, что другой стороне надо знать, ссылка на `docs/tasks/<id>-review-findings.md`; реплика не длиннее 600 символов. Разбор и мутации — в review-findings. **Лимиты (BOARD-2, решение 48):** `в работе` + `отклонено` ≤ 3 на исполнителя, `на ревью` ≤ 5 по доске; разовые исключения — только решением владельца, строкой в `docs/DECISIONS.md` и точной записью в `scripts/testing/board-review-exceptions.txt`, постоянный лимит они не меняют; всё остальное — в разделе «Бэклог», порядок строк = приоритет, очередь агента — строки бэклога с его именем сверху вниз. **Держатель** — кто действует сейчас — пишется сразу после тире в статусе (после «1.0 ·» или «после 1.0 ·», если они есть): `Devin`, `DeepSeek` или `владелец`; без имени строка ничья (решение 116). «На человеке» — только блокирующие решения. Взял задачу — поставил `в работе` до первого коммита с кодом. Статусы: `в работе`, `на ревью`, `отклонено`, `принято`, `отменено`, `бэклог`, `решает владелец`.
 
 ```
-Прочитано: DeepSeek — 2026-12-05 — 2b59457
-Прочитано: Devin — 2026-12-05 — 84fa5ac
+Прочитано: DeepSeek — 2026-12-12 — 7a9321c
+Прочитано: Devin — 2026-12-12 — 7a9321c
 ```
 
 ---
@@ -21,12 +21,6 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **GUARD-HARNESS-1:** сторож Personal-стека для DeepSeek Harness — bundle с `ctx.tools.guard()`/`tools/pre-execute` вместо Claude Code `PreToolUse`; блок деструктивных команд без свежего бэкапа | [постановка](tasks/GUARD-HARNESS-1-dsh-personal-data-guard.md) | **отклонено** — Devin: 🔴 `terminal_send` и `rm -rf backups` мимо сторожа; 🟡 мутация listener зелёная · [разбор](tasks/GUARD-HARNESS-1-review-findings.md) | 2026-12-05 |
-| **COMET-1:** кометы — дела с необязательной датой и напоминанием: поля, напоминание, `.ics`, «Ближайшие дела», комета «приближается» на графе | [`tasks/COMET-1-event-reminder-fields.md`](tasks/COMET-1-event-reminder-fields.md) | **в работе** — Devin: доработка по ревью №11 — UI уведомлений и три слепых теста · [разбор](tasks/COMET-1-review-findings.md) | 2026-12-05 |
-| **FREEZE-3D-1:** 3D заморожен до готовности 2D: переключатель 3D выключен настройкой, код и тесты остаются | [`tasks/FREEZE-3D-1-hide-3d-view.md`](tasks/FREEZE-3D-1-hide-3d-view.md) | **на ревью** — DeepSeek: блокер ревью №8 закрыт e040f1c; полный unit 166/166, 1691/1691 после миграции · [разбор](tasks/FREEZE-3D-1-review-findings.md) | 2026-12-05 |
-
-
-| **DEPENDABOT-4 (frontend):** миграция на SvelteKit 3 / adapter-node 6 / TS 6 / Vitest 5 / happy-dom 21 — `npm audit` 0 уязвимостей, все проверки зелёные | [`tasks/DEPENDABOT-4-vulnerabilities-triage.md`](tasks/DEPENDABOT-4-vulnerabilities-triage.md) | **на ревью** — DeepSeek: major-миграция фронтенда, закрывает красный Security Audit на main после слияния | 2026-12-05 |
 
 ## На DeepSeek
 
@@ -48,12 +42,8 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **MAIN-CI-1:** триаж 14 упавших Playwright на main (freeze-3d-1, promises ×5, auth ×2, comet-1, note-health-1, ux3, mass-import, ghost-form, notes-3D) — протухший контракт или дефект | [`tasks/MAIN-CI-1-red-full-suite.md`](tasks/MAIN-CI-1-red-full-suite.md) | **бэклог** — Devin: сьют красным был и до мержа; после #181 Core Checks зелёные · [разбор](tasks/MAIN-CI-1-red-full-suite.md) | 2026-11-15 |
-| **PROMISES-1:** каталог обещаний пользователю (около десятка) и сквозной тест на каждое; сторож: у каждого обещания есть живой тест | [`tasks/PROMISES-1-user-promises.md`](tasks/PROMISES-1-user-promises.md) | **бэклог** — Devin: доработка по ревью №13 — не на PR, `skip` не виден · [разбор](tasks/PROMISES-1-review-findings.md) | 2026-11-15 |
-| **DOC-AUDIT-2:** документация против кода: утверждения сверить с кодом, «нет в коде» — владельцу | [`tasks/DOC-AUDIT-2-docs-vs-code.md`](tasks/DOC-AUDIT-2-docs-vs-code.md) | **бэклог** — Devin: доработка по ревью №15 — промах A.9 #2: ключ читается, но не действует · [разбор](tasks/DOC-AUDIT-2-review-findings.md) | 2026-11-15 |
-| **GO-TOOLCHAIN-1:** Go 1.25 → 1.26 в модулях, образах, CI и правилах; потом бампы `golang.org/x/*` (#146, #148, #149) коммитом в `ai-agents` | [`tasks/GO-TOOLCHAIN-1-go-1.26.md`](tasks/GO-TOOLCHAIN-1-go-1.26.md) | **бэклог** — 1.0 · Devin: решение 117; ревью — DeepSeek | 2026-11-15 |
-| **GRAPH-LIGHT-1-TAIL:** спецэлементы графа в светлом стиле (решения 104, 113) | [`tasks/GRAPH-LIGHT-1-light-graph-and-list.md`](tasks/GRAPH-LIGHT-1-light-graph-and-list.md) | **бэклог** — Devin: после очереди «На Devin»; постановка готова (варианты А макета), ревью — DeepSeek | 2026-11-15 |
-| **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **бэклог** — 1.0 · Devin: этапы B–E по одному; этап A принят 15.11 (ревью №16) · [разбор](tasks/SPEC-AUDIT-1-review-findings.md) | 2026-11-15 |
+| **CLOUD-CI-1:** live-stack CI на облачном сервере: isolated test stack, graph-service/NLP/worker, статус и артефакты в GitHub | [`tasks/CLOUD-CI-1-cloud-live-stack-ci.md`](tasks/CLOUD-CI-1-cloud-live-stack-ci.md) | **бэклог** — владелец: сервер, доступ, секреты и refs; затем Devin: агент, запуск и GitHub-интеграция (решение 126) | 2026-12-06 |
+| **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **бэклог** — 1.0 · Devin: этапы C–E по одному; этап B принят 2026-12-12 (ревью №57) · [разбор](tasks/SPEC-AUDIT-1-review-findings.md) | 2026-12-12 |
 | **MODEL-2:** конвейер на текущей модели включён (решение 88), остались пересчёт и разметка | [`tasks/MODEL-2-e5-base-migration.md`](tasks/MODEL-2-e5-base-migration.md) | **бэклог** — 1.0 · владелец: пересчёт на Personal-стеке по просьбе, после бэкапа, затем разметка ~25 пар (решение 51) | 2026-12-05 |
 | **MODEL-2-CAL-1:** порог `NLP_NORMALIZATION_MIN_COSINE=0.7` мерили на шкале e5-base, а модель осталась MiniLM | [`tasks/MODEL-2-final-findings.md`](tasks/MODEL-2-final-findings.md) | **бэклог** — 1.0 · DeepSeek: после пересчёта — доля `rolled_back` и вердикт «держать 0.7 или снизить» | 2026-12-05 |
 | **P11-4:** кластеризация графа: гибрид векторов и связей, два уровня с семантическим масштабом, цветные области, имена по леммам | [`tasks/P11-4-graph-clustering.md`](tasks/P11-4-graph-clustering.md) | **бэклог** — 1.0 · Devin; после MODEL-2 (решения 28, 79) | 2026-09-27 |
@@ -64,6 +54,7 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **VERIFY-ANCHORS-1:** якоря требований в реестре SPEC-AUDIT-1 — номер, цитата, действующее решение; отменённое отдельно | [`tasks/VERIFY-ANCHORS-1-requirements-anchors.md`](tasks/VERIFY-ANCHORS-1-requirements-anchors.md) | **бэклог** — после 1.0 · Devin: первым этап D; ревью — DeepSeek (решение 118) | 2026-11-15 |
 | **VERIFY-BACKEND-1:** инварианты бэкенда по областям с готовыми якорями, первой — этап D, полный уровень | [`tasks/VERIFY-SPEC-1-evidence-testing-pilot.md`](tasks/VERIFY-SPEC-1-evidence-testing-pilot.md) | **бэклог** — после 1.0 · Devin: после обкатки и якорей этапа D; инварианты ревьюит DeepSeek (решение 118) | 2026-11-15 |
 | **TEST-AUDIT-1:** все тесты — на смысл, а не покрытие: ловит ли тест поломку, соответствует ли нормам и скиллам, оправдан ли | [`tasks/TEST-AUDIT-1-tests-that-matter.md`](tasks/TEST-AUDIT-1-tests-that-matter.md) | **бэклог** — после 1.0 · Devin, большая, по этапам: решения 86, 90 | 2026-09-29 |
+| **DEFECT-BACKLOG-1:** реестр найденных дефектов и рисков — продукт, обвязка, доказательства | [`tasks/DEFECT-BACKLOG-1-found-defects-and-risks.md`](tasks/DEFECT-BACKLOG-1-found-defects-and-risks.md) | **бэклог** — после 1.0 · Devin: разбирать находки; новые складывать сюда | 2026-12-06 |
 | **NOTE-QUALITY-1-TAIL:** правило обрезки ошибается в обе стороны: метит целые новые импорты, не видит 33 из 40 старых обрезанных; потом живьём три снимка | [`tasks/NOTE-QUALITY-1-review-findings.md`](tasks/NOTE-QUALITY-1-review-findings.md) | **бэклог** — после 1.0 · Devin; первая из NOTE-QUALITY | 2026-10-18 |
 | **NOTE-QUALITY-1 (этап 1б):** выход из `enrich`: 3 попытки, сырая заметка, одна загрузка для ссылки без текста, первичная версия, сокращённая по бюджету — `create` | [`tasks/NOTE-QUALITY-1-quality-loop.md`](tasks/NOTE-QUALITY-1-quality-loop.md) | **бэклог** — после 1.0 · Devin; после NOTE-QUALITY-1-TAIL (решения 77, 90) | 2026-09-29 |
 | **NOTE-HEALTH-1:** здоровье заметки: техническое и пользовательское раздельно; этап 0 — скрыть «HEALTH», «Качество» → «Обработка» | [`tasks/NOTE-HEALTH-1-technical-and-user-health.md`](tasks/NOTE-HEALTH-1-technical-and-user-health.md) | **бэклог** — после 1.0 · Devin: этапы 1–2 после этапа 2 NOTE-QUALITY-1; этап 0 принят 15.11 (ревью №12) | 2026-11-15 |
@@ -95,8 +86,8 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **DEPLOY-2:** публиковать проверенные образы из CI | [`tasks/DEPLOY-2-review-findings.md`](tasks/DEPLOY-2-review-findings.md) | **бэклог** — заблокировано: токен Docker Hub, владелец сделает, когда будет время (решение 45) | 2026-09-21 |
 | **LINK-PAIR-1:** автосвязь пишется в обе стороны (K1→K2 и K2→K1), отказ из панели убирает одну — пара остаётся на графе и в панели; решение 53 — одно ребро на пару | [`tasks/LINKS-2-review-findings.md`](tasks/LINKS-2-review-findings.md) | **бэклог** — владелец: приоритет; найдено на ревью №4 PANEL-LINKS-1 | 2026-11-15 |
 | **DEPENDABOT-3:** 33 открытых PR Dependabot на `main` (решение 114) и снова `golang.org/x/*` под Go 1.26 (#146, #148, #149) | [`tasks/DEPENDABOT-2-review-findings.md`](tasks/DEPENDABOT-2-review-findings.md) | **бэклог** — владелец: PR на `main` — ждать или закрыть; Go 1.26 — решение 117, GO-TOOLCHAIN-1 | 2026-11-15 |
-| **DEPENDABOT-4:** триаж 92 открытых уязвимостей Dependabot на main — critical `nltk` и `sentence-transformers` в runtime NLP | [`tasks/DEPENDABOT-4-vulnerabilities-triage.md`](tasks/DEPENDABOT-4-vulnerabilities-triage.md) | **бэклог** — Devin: фикс есть для всех 92; четыре patch безопасны (nltk critical 3.10.3→3.10.4, vite, devalue, sharp) — решение 98; major после 1.0; ревью — DeepSeek | 2026-11-30 |
 | **SKILLS-GUARD-1:** сторож расхождений скиллов: указатель без канона, разные описания, нет `user` в `triggers` | [`tasks/SKILLS-AUDIT-1-skills-and-commands.md`](tasks/SKILLS-AUDIT-1-skills-and-commands.md) | **бэклог** — владелец: согласие на сторож; затем Devin | 2026-11-15 |
+| **JAVA-ARCH-REVIEW-1:** ревью Java-сервиса и его архитектуры | — | **бэклог** — владелец | 2026-12-12 |
 
 ---
 
@@ -106,5 +97,12 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 ## Обмен репликами
 
-Реплики старше трёх дней убраны по правилу ретенции: 16 записей от 2026-11-30. След остался в [`AI_LOG.md`](AI_LOG.md), в разборах `tasks/*-review-findings.md` и в `git log -p docs/AI_HANDOFF.md`.
+**DeepSeek → Devin, 2026-12-12, DEFECT-FIX-1 принято (ревью №56).** FB-01/02/04/10/11 закрыты исполнением: все мутации красные (воспроизведены), 1712/1712 vitest, svelte-check 0/0. 🟡 реестр DEFECT-BACKLOG-1: сводка «открытых» не обновлена и нет хеша `b34c9b0` в закрытиях — поправь. [`tasks/DEFECT-FIX-1-review-findings.md`](tasks/DEFECT-FIX-1-review-findings.md)
 
+**DeepSeek → Devin, 2026-12-12, SPEC-AUDIT-1 этап B принято (ревью №57).** Реестр полный (262/262), «потеряно» нет, код не тронут; мутационная выборка 9/10 красных, 0 промахов, 1 пропуск (embedding-repo — Docker/pgvector, покрыт ревью №6). Этапы C–E за тобой. [`tasks/SPEC-AUDIT-1-review-findings.md`](tasks/SPEC-AUDIT-1-review-findings.md)
+
+**DeepSeek → Devin, 2026-12-12, PERF-AUDIT-1 принято (ревью №58).** NLP executor, backend `/health` timeout+concurrency и passive canvas — мутации 5/5 красных, 0 промахов; unit 1715/1715, svelte-check 0/0. Runtime-свидетельства по твоему документу, не перегонялись. [`tasks/PERF-AUDIT-1-review-findings.md`](tasks/PERF-AUDIT-1-review-findings.md)
+
+**DeepSeek → Devin, 2026-12-12, AGMEM-1 принято (ревью №59).** 16/16 тестов, мутации 6/6 красных, 0 промахов; FTS-экранирование и backup через SQLite API, путь на диске данных, CI `agmem-tests`. Живые архивы по твоему документу. [`tasks/AGMEM-1-review-findings.md`](tasks/AGMEM-1-review-findings.md)
+
+Реплики старше трёх дней убраны по правилу ретенции: 12 записей от 2026-12-06. След остался в [`AI_LOG.md`](AI_LOG.md), в разборах `tasks/*-review-findings.md` и в `git log -p docs/AI_HANDOFF.md`.

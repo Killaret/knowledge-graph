@@ -13,6 +13,7 @@ import {
   isPointOverBlackHole,
 } from "$entities/graph-canvas/lib";
 import { createGhostNode } from "$entities/graph-canvas/lib/ghost-node";
+import { isLightStyle } from "$entities/graph-canvas/lib/light/style";
 import { graphConfig2D } from "$shared/config";
 import type { DragDropState } from "$features/graph-interaction/drag-and-drop";
 import {
@@ -113,6 +114,7 @@ export interface GraphEventBridge {
   onZoom: (e: WheelEvent) => void;
   onTouchStart: (e: TouchEvent) => void;
   onWindowMouseUp: (e: MouseEvent) => void;
+  cancelLightDrag: () => void;
   handleKeyDown: (e: KeyboardEvent) => void;
   cleanup: () => void;
 }
@@ -210,7 +212,13 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
       {
         onNodeDragStart: (nodeId) => {
           if (nodeId === "ghost") {
-            openNoteForm(context.noteFormState, e.clientX, e.clientY);
+            const rect = canvas.getBoundingClientRect();
+            openConstrainedNoteForm(
+              context.noteFormState,
+              rect,
+              e.clientX - rect.left,
+              e.clientY - rect.top
+            );
             context.redraw();
           }
         },
@@ -218,6 +226,8 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
       context.readonly
     );
 
+    context.getBlackHole().armed =
+      context.dragState.dragging && !!context.dragDropState.draggedNodeId;
     if (context.dragDropState.draggedNodeId) {
       const node = getSimulationNodes(context.simState).find(
         (n) => n.id === context.dragDropState.draggedNodeId
@@ -249,20 +259,22 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
     const canvasRect = canvas.getBoundingClientRect();
     const screenX = e.clientX - canvasRect.left;
     const screenY = e.clientY - canvasRect.top;
-    blackHole.hovered = isPointOverBlackHole(screenX, screenY, blackHole);
+    blackHole.hovered =
+      (!isLightStyle() || blackHole.armed) && isPointOverBlackHole(screenX, screenY, blackHole);
 
     const gdx = screenX - ghostNode.x;
     const gdy = screenY - ghostNode.y;
     ghostNode.hovered = Math.sqrt(gdx * gdx + gdy * gdy) < ghostNode.radius;
 
-    context.setSingularityHovered(isPointOverBlackHole(screenX, screenY, blackHole));
+    context.setSingularityHovered(blackHole.hovered);
 
     if (context.dragDropState.draggedNodeId && context.dragState.dragging) {
       const node = getSimulationNodes(context.simState).find(
         (n) => n.id === context.dragDropState.draggedNodeId
       );
       if (node && node.x != null && node.y != null) {
-        blackHole.hovered = isNodeOverBlackHole(node, blackHole, context.transform);
+        if (!isLightStyle())
+          blackHole.hovered = isNodeOverBlackHole(node, blackHole, context.transform);
 
         const targetNode = findNodeAtPosition(pos.x, pos.y, getSimulationNodes(context.simState));
         if (
@@ -427,6 +439,7 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
     }
 
     context.dragState.dragging = false;
+    context.getBlackHole().armed = false;
     canvas.style.cursor = "grab";
     context.getBlackHole().hovered = false;
     context.setSingularityHovered(false);
@@ -488,6 +501,27 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
     context.redraw();
   }
 
+  function cancelLightDrag() {
+    if (!isLightStyle() || !context.getBlackHole().armed) return;
+    const drag = context.dragDropState;
+    const node = getSimulationNodes(context.simState).find((n) => n.id === drag.draggedNodeId);
+    if (node) {
+      node.fx = undefined;
+      node.fy = undefined;
+    }
+    drag.draggedNodeId = null;
+    drag.isDraggingForLink = false;
+    drag.linkTargetNodeId = null;
+    drag.linkPreviewTarget = null;
+    context.dragState.dragging = false;
+    context.getBlackHole().armed = false;
+    context.getBlackHole().hovered = false;
+    context.setSingularityHovered(false);
+    const canvas = context.getCanvas();
+    if (canvas) canvas.style.cursor = "grab";
+    context.redraw();
+  }
+
   function onWindowMouseUp(e: MouseEvent) {
     if (!context.dragState.dragging) return;
     onMouseUp(e);
@@ -542,7 +576,36 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
     );
   }
 
+  function openConstrainedNoteForm(
+    state: NoteFormState,
+    rect: DOMRect,
+    desiredX: number,
+    desiredY: number
+  ) {
+    // Position the ghost form in a safe canvas area so it does not overlap
+    // the top floating controls, the left graph controls, or the edges.
+    const FORM_WIDTH = 360;
+    const FORM_HEIGHT = 480;
+    const MARGIN_LEFT = 88; // left graph-controls + padding
+    const MARGIN_TOP = 80; // top floating-controls + padding
+    const MARGIN_RIGHT = 24;
+    const MARGIN_BOTTOM = 24;
+    const BEVEL_BORDER_ALLOWANCE = 4;
+
+    const maxX = Math.max(MARGIN_LEFT, rect.width - FORM_WIDTH - MARGIN_RIGHT);
+    const maxY = Math.max(MARGIN_TOP, rect.height - FORM_HEIGHT - MARGIN_BOTTOM);
+    const x = Math.max(MARGIN_LEFT, Math.min(maxX, desiredX));
+    const y = Math.max(MARGIN_TOP, Math.min(maxY, desiredY));
+    const maxHeight = Math.max(0, rect.height - y - MARGIN_BOTTOM - BEVEL_BORDER_ALLOWANCE);
+
+    openNoteForm(state, x, y, maxHeight);
+  }
+
   function handleKeyDown(e: KeyboardEvent) {
+    if (e.key === "Escape" && isLightStyle() && context.getBlackHole().armed) {
+      cancelLightDrag();
+      return;
+    }
     if (context.readonly) return;
     handleKeyDownEvent(
       e,
@@ -573,24 +636,15 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
           if (!canvas) return;
           const rect = canvas.getBoundingClientRect();
 
-          // Position the ghost form in a safe screen area so it does not overlap
-          // the top floating controls, the left graph controls, or the edges.
-          const FORM_WIDTH = 360;
-          const FORM_HEIGHT = 480;
-          const MARGIN_LEFT = 88; // left graph-controls + padding
-          const MARGIN_TOP = 80; // top floating-controls + padding
-          const MARGIN_RIGHT = 24;
-          const MARGIN_BOTTOM = 24;
-
-          const maxX = Math.max(MARGIN_LEFT, rect.width - FORM_WIDTH - MARGIN_RIGHT);
-          const maxY = Math.max(MARGIN_TOP, rect.height - FORM_HEIGHT - MARGIN_BOTTOM);
-          const x = Math.max(MARGIN_LEFT, Math.min(maxX, (rect.width - FORM_WIDTH) / 2));
-          const y = Math.max(MARGIN_TOP, Math.min(maxY, (rect.height - FORM_HEIGHT) / 2));
-
           context.setGhostNode(
             createGhostNode(rect.width, rect.height, getSimulationNodes(context.simState))
           );
-          openNoteForm(context.noteFormState, x, y);
+          openConstrainedNoteForm(
+            context.noteFormState,
+            rect,
+            (rect.width - 360) / 2,
+            (rect.height - 480) / 2
+          );
           context.redraw();
         },
         onNodeDelete: (nodeId) => {
@@ -625,6 +679,7 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
     onDblClick,
     onContextMenu,
     onWindowMouseUp,
+    cancelLightDrag,
     onZoom,
     onTouchStart,
     handleKeyDown,
@@ -642,6 +697,8 @@ export function attachEvents(
   canvas.addEventListener("mousedown", bridge.onMouseDown);
   canvas.addEventListener("mousemove", bridge.onMouseMove);
   canvas.addEventListener("mouseup", bridge.onMouseUp);
+  canvas.addEventListener("mouseleave", bridge.cancelLightDrag);
+  windowImpl.addEventListener("blur", bridge.cancelLightDrag);
   canvas.addEventListener("click", bridge.onClick);
   canvas.addEventListener("dblclick", bridge.onDblClick);
   canvas.addEventListener("contextmenu", bridge.onContextMenu, { passive: false });
@@ -656,6 +713,8 @@ export function attachEvents(
     canvas.removeEventListener("mousedown", bridge.onMouseDown);
     canvas.removeEventListener("mousemove", bridge.onMouseMove);
     canvas.removeEventListener("mouseup", bridge.onMouseUp);
+    canvas.removeEventListener("mouseleave", bridge.cancelLightDrag);
+    windowImpl.removeEventListener("blur", bridge.cancelLightDrag);
     canvas.removeEventListener("click", bridge.onClick);
     canvas.removeEventListener("dblclick", bridge.onDblClick);
     canvas.removeEventListener("contextmenu", bridge.onContextMenu);

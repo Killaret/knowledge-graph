@@ -256,8 +256,7 @@ test.describe(
       expect(checkResponse.status()).toBe(404);
     });
 
-    test("should open 3D graph for a note with links", async ({ page, request }) => {
-      // Create two notes and a link via API using helper
+    test("FREEZE-3D-1: focused 3D graph redirects to the 2D graph", async ({ page, request }) => {
       const note1 = await createNote(request, {
         title: "Node A",
         content: "A",
@@ -271,20 +270,10 @@ test.describe(
       testNoteIds.push(id1, id2);
       await createLink(request, id1, id2, 1.0, "reference");
 
-      // Navigate to 3D graph page
       await page.goto(`/graph/3d/${id1}`);
-      await page.waitForURL(`**/graph/3d/${id1}`, { timeout: 15000 });
-      await page.waitForLoadState("networkidle");
-      await page.waitForTimeout(2000);
-
-      // Verify 3D graph viewer is visible
-      const graphViewer = page.locator('[data-testid="graph-3d-viewer"]').first();
-      await expect(graphViewer).toBeVisible({ timeout: 15000 });
-
-      // Verify no 404 error is shown
-      const error404 = page.locator("text=404, text=Not Found").first();
-      const has404 = await error404.isVisible().catch(() => false);
-      expect(has404).toBe(false);
+      await expect(page).toHaveURL(new RegExp(`/graph/${id1}$`), { timeout: 15000 });
+      await expect(page.locator('[data-testid="graph-canvas"]')).toBeVisible({ timeout: 20000 });
+      await expect(page.locator('[data-testid="graph-3d-viewer"]')).toHaveCount(0);
     });
 
     test("should show back button on note detail page", async ({ page, request }) => {

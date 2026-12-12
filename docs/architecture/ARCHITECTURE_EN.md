@@ -515,6 +515,13 @@ default and preserves the legacy single-encode behavior.
 
 **Model:** `paraphrase-multilingual-MiniLM-L12-v2` (384 dimensions) via `NLP_MODEL_NAME`
 
+**Execution model:** CPU-heavy endpoint work (`extract_keywords`, `embed`,
+`normalize`, `similarity`) is dispatched to a dedicated single-worker executor.
+This keeps FastAPI's event loop responsive — `/health` must answer while an
+embedding or normalization job is running — and intentionally serializes access
+to the NLP models. Horizontal throughput is scaled by service replicas, not by
+running several model inferences inside one process.
+
 #### 3.4 Tests (`tests/`)
 
 - `test_api.py` — FastAPI endpoint tests

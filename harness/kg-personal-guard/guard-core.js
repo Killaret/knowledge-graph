@@ -1,10 +1,15 @@
 import { spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
 export const SHELL_TOOLS = new Set(['bash', 'pwsh'])
+// Persistent terminals execute whatever text is sent to them; the command
+// text lives in `text`, not `command` (verified against dsh-tool-terminal
+// of 0.2.2-rc.5: terminal_send { sessionId, text, submit? }).
+export const TERMINAL_TOOLS = new Set(['terminal_send'])
 export const DEFAULT_GUARD_SCRIPT = 'scripts/devops/guard-personal-data.py'
 export const DEFAULT_TIMEOUT_MS = 15000
 
@@ -21,8 +26,9 @@ export function normalizeConfig(config = {}) {
     repoRoot: undefined,
     backupDir: undefined,
     backupMaxAgeHours: undefined,
+    logFile: undefined,
   }
-  for (const key of ['guardScript', 'pythonCommand', 'repoRoot', 'backupDir']) {
+  for (const key of ['guardScript', 'pythonCommand', 'repoRoot', 'backupDir', 'logFile']) {
     if (config[key] !== undefined) {
       if (typeof config[key] !== 'string' || config[key].trim() === '') {
         throw new Error(`kg-personal-guard: ${key} must be a non-empty string`)
@@ -83,10 +89,32 @@ export function resolveRepoRoot(config = {}, workdir, env = process.env) {
   throw new Error(`kg-personal-guard: cannot find ${normalized.guardScript}; tried: ${tried}`)
 }
 
+export function defaultLogPath(env = process.env) {
+  const base = env.LOCALAPPDATA && env.LOCALAPPDATA.trim() !== '' ? env.LOCALAPPDATA : os.tmpdir()
+  return path.join(base, 'kg-personal-guard', 'guard-log.jsonl')
+}
+
+export function appendGuardLog(logFile, entry) {
+  // Logging is diagnostic only: it must never break or delay a decision.
+  try {
+    mkdirSync(path.dirname(logFile), { recursive: true })
+    appendFileSync(logFile, JSON.stringify(entry) + '\n')
+  } catch {
+    // deliberately swallowed
+  }
+}
+
 export function shellCommandOf(exec) {
-  if (!exec || !SHELL_TOOLS.has(exec.name)) return undefined
-  const command = exec.arguments?.command
-  return typeof command === 'string' && command.trim() !== '' ? command : undefined
+  if (!exec) return undefined
+  if (SHELL_TOOLS.has(exec.name)) {
+    const command = exec.arguments?.command
+    return typeof command === 'string' && command.trim() !== '' ? command : undefined
+  }
+  if (TERMINAL_TOOLS.has(exec.name)) {
+    const text = exec.arguments?.text
+    return typeof text === 'string' && text.trim() !== '' ? text : undefined
+  }
+  return undefined
 }
 
 function withSkillHint(reason) {

@@ -52,6 +52,8 @@ go.work
 !.devin/skills/**
 !.devin/prompts/
 !.devin/prompts/**
+!.devin/agents/
+!.devin/agents/**
 !.devin/config.json
 !.devin/config.yml
 *.swp
@@ -179,6 +181,7 @@ token.json
 !docker-push.ps1
 !start-personal.ps1
 !scripts/**/*.ps1
+!harness/**/*.ps1
 test_data.sql
 check_user_data.sql
 TEST_STATUS.md

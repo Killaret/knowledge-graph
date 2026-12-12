@@ -381,13 +381,22 @@ func (s *Service) Preview(ctx context.Context, userID uuid.UUID, items []Item) (
 func (s *Service) previewItem(ctx context.Context, it Item, existing map[string]string) PreviewItem {
 	it, page, err := s.maybeExtract(ctx, it)
 	if err != nil {
-		return PreviewItem{
+		pi := PreviewItem{
 			Title: it.Title,
 			URL:   it.URL,
 			Text:  it.Text,
 			Type:  it.Type,
 			Error: err.Error(),
 		}
+		if normalized, normErr := NormalizeURL(it.URL); normErr == nil {
+			pi.URL = normalized
+			if noteID, ok := existing[normalized]; ok {
+				pi.ExistingNoteID = noteID
+			} else {
+				pi.IsNew = true
+			}
+		}
+		return pi
 	}
 
 	pi := PreviewItem{

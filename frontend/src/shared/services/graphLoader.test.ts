@@ -136,6 +136,25 @@ describe("graphLoader", () => {
       });
     });
 
+    it("preserves comet scheduling fields from the graph payload", () => {
+      const raw = {
+        nodes: [
+          {
+            id: "comet-1",
+            title: "Comet",
+            type: "comet",
+            due_at: "2026-12-06T12:00:00Z",
+            done_at: null,
+          },
+        ],
+        links: [],
+      };
+
+      const result = transformRawGraph(raw as unknown as Parameters<typeof transformRawGraph>[0]);
+
+      expect(result.nodes[0].due_at).toBe("2026-12-06T12:00:00Z");
+      expect(result.nodes[0].done_at).toBeNull();
+    });
     it("preserves the graph hash", () => {
       const raw = { nodes: [], links: [], hash: "abc123" };
       const result = transformRawGraph(raw as unknown as Parameters<typeof transformRawGraph>[0]);
@@ -172,6 +191,27 @@ describe("graphLoader", () => {
       expect(result.nodes[1]).toMatchObject({ id: "n2", title: "Note 2", type: "unknown" });
       expect(result.links).toHaveLength(0);
     });
+
+    it("preserves comet scheduling fields in the fallback graph", () => {
+      const notes: Note[] = [
+        {
+          id: "comet-1",
+          title: "Comet",
+          content: "",
+          metadata: {},
+          type: "comet",
+          due_at: "2026-12-06T12:00:00Z",
+          done_at: null,
+          created_at: "2024-01-01T00:00:00Z",
+          updated_at: "2024-01-01T00:00:00Z",
+        },
+      ];
+
+      const result = buildNotesGraph(notes);
+
+      expect(result.nodes[0].due_at).toBe("2026-12-06T12:00:00Z");
+      expect(result.nodes[0].done_at).toBeNull();
+    });
   });
 
   describe("ensureNotesInGraph", () => {
@@ -205,6 +245,28 @@ describe("graphLoader", () => {
 
       expect(result.nodes).toHaveLength(2);
       expect(result.nodes[1]).toMatchObject({ id: "n2", title: "Note 2", type: "planet" });
+    });
+
+    it("preserves comet scheduling fields on added note nodes", () => {
+      const graph = { nodes: [], links: [] };
+      const notes: Note[] = [
+        {
+          id: "comet-1",
+          title: "Comet",
+          content: "",
+          metadata: {},
+          type: "comet",
+          due_at: "2026-12-06T12:00:00Z",
+          done_at: null,
+          created_at: "2024-01-01T00:00:00Z",
+          updated_at: "2024-01-01T00:00:00Z",
+        },
+      ];
+
+      const result = ensureNotesInGraph(graph, notes);
+
+      expect(result.nodes[0].due_at).toBe("2026-12-06T12:00:00Z");
+      expect(result.nodes[0].done_at).toBeNull();
     });
 
     it("returns the same graph when all notes are already present", () => {
