@@ -114,6 +114,8 @@ Scope расширен: не только уроки-память, а **тран
   резервная копия создаётся SQLite backup API и gzip, а не побайтовым копированием живого файла;
 - основной путь `KG_AGMEM_DB` добавлен в `backup-policy.env`; host-запуски
   `backup-personal.{ps1,sh}` создают `*.agmem.sqlite.gz` и учитывают его в retention;
+  по решению владельца 2026-12-12 путь абсолютный на диске данных
+  `D:/kg-agent-memory/agent-memory.db`, а не в домашнем каталоге системного диска:
 - тесты `scripts/agmem/test_agent_memory.py`, фаза CI `agmem-tests` в `core-checks.tsv` и
   `_core-checks.yml`; пользовательская документация — `docs/agents/AGENT_MEMORY.md`.
 
