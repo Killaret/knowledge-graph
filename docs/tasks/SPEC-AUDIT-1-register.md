@@ -362,20 +362,20 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | CHUNK-PERF-1-long-paragraph.md | разобран в группе CHUNK-PERF-1; perf-сторож нестабилен на текущей машине |
 | CHUNK-PERF-1-review-findings.md | разобран в группе CHUNK-PERF-1; CHUNK-PACK-1 после 1.0 |
 | JAVA-HANDOVER-1-chunking-and-text-know-how.md | разобран: не сделано, осознанно после 1.0 (решение 100) |
-| LINK-NEXT-1-automatic-and-own-link-types.md | не начат |
-| LINK-PAIR-1-bidirectional-gamma-links.md | не начат (добавлено после начала аудита) |
-| LINK-PAIR-1-review-findings.md | не начат |
-| LINK-TYPES-1-link-types-and-visuals.md | не начат |
-| LINK-TYPES-1-review-findings.md | не начат |
-| LINKS-1-findings.md | не начат |
-| LINKS-1-review-findings.md | не начат |
-| LINKS-1-wire-gamma-links.md | не начат |
-| LINKS-2-manual-link-over-gamma.md | не начат |
-| LINKS-2-review-findings.md | не начат |
-| LINKS-3-batch-similarity-order.md | не начат |
-| LINKS-3-review-findings.md | не начат |
-| ORIGIN-1-born-from-relation.md | не начат |
-| MATCH-1-interest-matching.md | не начат |
+| LINK-NEXT-1-automatic-and-own-link-types.md | разобран: не сделано, рамка следующей версии после 1.0 |
+| LINK-PAIR-1-bidirectional-gamma-links.md | разобран в группе LINK-PAIR-1: есть+тест, ревью №60 принято |
+| LINK-PAIR-1-review-findings.md | разобран как доказательный пакет ревью №60 |
+| LINK-TYPES-1-link-types-and-visuals.md | разобран в группе LINK-TYPES-1: основная часть есть+тест, рекомендации вынесены решением 83 |
+| LINK-TYPES-1-review-findings.md | разобран как доказательный пакет LINK-TYPES-1 |
+| LINKS-1-findings.md | разобран как эмпирический/операционный пакет LINKS-1 |
+| LINKS-1-review-findings.md | разобран как доказательный пакет LINKS-1 |
+| LINKS-1-wire-gamma-links.md | разобран в группе LINKS-1: есть+тест |
+| LINKS-2-manual-link-over-gamma.md | разобран в группе LINKS-2: есть+тест |
+| LINKS-2-review-findings.md | разобран как доказательный пакет LINKS-2/LINK-HIT/PANEL-LINKS |
+| LINKS-3-batch-similarity-order.md | разобран в группе LINKS-3: есть+тест |
+| LINKS-3-review-findings.md | разобран как доказательный пакет LINKS-3 |
+| ORIGIN-1-born-from-relation.md | разобран: не сделано, осознанно после 1.0 (решение 94) |
+| MATCH-1-interest-matching.md | разобран: не сделано, осознанно после 1.0 (решение 100) |
 | MODEL-1-embedding-model-measurement.md | не начат |
 | MODEL-1-findings-raw.md | не начат |
 | MODEL-1-review-findings.md | не начат |
@@ -400,8 +400,8 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | P11-2-review-findings.md | не начат |
 | P11-3-keyword-normalization.md | не начат |
 | P11-4-graph-clustering.md | не начат |
-| RECO-1-recommendation-formula.md | не начат |
-| RECO-1-review-findings.md | не начат |
+| RECO-1-recommendation-formula.md | разобран: формула не сделана, осознанно после 1.0 |
+| RECO-1-review-findings.md | разобран: разведка без вердикта; расхождение 81/92 принято до RECO-1 |
 | W-1-eval-findings.md | не начат |
 | W-1-link-weight-formula-validation.md | не начат |
 
@@ -451,6 +451,86 @@ tests/test_api.py::TestDocVectorFlag tests/test_nlp_utils.py -q` — **52 passed
 `CHUNK-1-measurement-findings.md` не содержит отдельных критериев приёмки: это эмпирический вход,
 по которому выбраны mean-агрегация, title-injection и обработка stub-заметок. Его выводы учтены в
 CHUNK-1.1–CHUNK-1.8; оговорка о сроке годности замеров после изменения корпуса остаётся действующей.
+
+### LINKS-1 / LINKS-2 / LINKS-3 / LINK-PAIR-1 / LINK-TYPES-1 — автосвязи и типы
+
+Текущие прогоны разбора: `go test ./internal/application/recommendation ./internal/domain/link
+./internal/infrastructure/queue ./internal/config -count=1` — четыре backend-пакета зелёные;
+`go test -tags=integration ./internal/infrastructure/queue -run
+'TestWorker_ComputeEmbeddingCreatesGammaLinks|TestWorker_GammaLinkRemovedWithTarget' -count=1` — зелёный за 15,2 с;
+`npm run test:unit -- --run src/widgets/graph-canvas/GraphCanvas.auto-links.spec.ts
+src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/GraphCanvas.links-detailed.spec.ts`
+— 3 файла, 27 тестов passed. Код продукта не менялся. Архивные живые прогоны и мутации используются вместе с этими текущими подтверждениями.
+
+#### LINKS-1 — подключение автосвязей
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| LINKS-1.1 | `GAMMA_LINK_MIN_SCORE` по тройке конфигурации, умолчание 0.6; ниже порога связи нет | есть+тест | `gamma_link_generator.go:38-52,:262`; `TestGammaLinkGenerator_EnforcesMinScore`, `TestGammaLinkMinScore`; текущий go-прогон зелёный; `CONFIGURATION_EN.md:470` |
+| LINKS-1.2 | Степень ≤2, идемпотентность, ручная связь блокирует gamma, самосвязи нет | есть+тест | `maxOutDegree=2` в worker/regenerate; выбор `gamma_link_generator.go:220-276`; тесты recommendation зелёные; архивные мутации в `LINKS-1-findings.md` |
+| LINKS-1.3 | После успешного embedding worker создаёт связи, публикует `LinkCreated`, ставит refresh источнику и целям | есть+тест | `worker.go:242,:257-274`; `TestWorker_ComputeEmbeddingCreatesGammaLinks` и `TestWorker_GammaLinkRemovedWithTarget` сейчас зелёные |
+| LINKS-1.4 | `gamma-links-regenerate` удаляет только gamma, имеет `--dry-run`, batch-пересоздание и refresh | есть+тест | `cmd/gamma-links-regenerate/main.go:61-146`; архивный живой прогон `197/200` и повторная идемпотентность; мутация фильтра `source_type` красная |
+| LINKS-1.5 | `note_links_closure` обновляется; степень 2 замерена | есть+тест | дефект миграции closure исправлен миграцией 032; refresh на сиде 125/33 мс при ~200 связях (`LINKS-1-findings.md`); повышение степени не разрешено без нового замера |
+| LINKS-1.6 | gamma визуально отличима | есть+тест | `GraphCanvas.auto-links.spec.ts` в текущих 27/27 |
+| LINKS-1.7 | Автосвязи описаны в архитектуре и эксплуатации | есть | `ARCHITECTURE_SUMMARY.md:240-246`, `CONFIGURATION_EN.md:470` |
+
+#### LINKS-2 — подтверждение и отказ поверх gamma
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| LINKS-2.1 | `POST /links` поверх gamma повышает строку: 200, одна строка, `source_type=user`, `metadata.gamma` сохраняется | есть+тест | `TestCreateLink_PromotesGammaLink` `link_handler_test.go:1161` и reverse/weight cases; архивная мутация «409 вместо повышения» красная |
+| LINKS-2.2 | Отказ от gamma/promoted пишется в нормализованную `link_suppressions`; чисто ручное удаление отказом не является | есть+тест | suppression lookup `gamma_link_generator.go:175-190`; `link_handler_test.go:1329-1390`; мутации suppressions/одного направления красные |
+| LINKS-2.3 | Отказ симметричен и действует в worker, regenerate и `PlanForNotes`/`--dry-run` | есть+тест | unordered `pairKey` в `selectGammaLinks`; счётчик discarded candidates в regenerate; интеграционный worker-путь зелёный |
+| LINKS-2.4 | Создание ручной связи на отвергнутой паре снимает suppression | есть+тест | `link_handler_test.go:1408-1412`; мутация «не снимать отказ» красная |
+| LINKS-2.5 | Ручная поверх ручной остаётся 409; удаление заметки каскадно уносит suppressions/связи | есть+тест | linkhandler/repository integration coverage; текущий `TestWorker_GammaLinkRemovedWithTarget` зелёный |
+| LINKS-2.6 | UI даёт «Подтвердить»/«Не связаны», предупреждение и promoted-формулировку | есть+тест | `CockpitNoteDetails.test.ts` в текущих 27/27 |
+| LINKS-2.7 | `gamma_origin` доходит backend → graph-service → frontend независимо от текущего `source_type` | есть+тест | `graph_handler_extra_test.go:190-192`; `GraphCanvas.events.spec.ts`; мутации всех звеньев красные в `LINKS-2-review-findings.md` |
+| LINKS-2.8 | OpenAPI и документация трёх состояний | есть | 200/201 у `POST /links`, архитектурный и product docs обновлены в принятой работе |
+
+#### LINKS-3 — batch выбирает ближайших
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| LINKS-3.1 | SQL batch выбирает top-N по близости окном `row_number`, tie-break детерминирован | есть+тест | `FindSimilarNotesBatch` на пути `GenerateForNotes`; принятый REG-2/oracle, мутация UUID-order красная (`LINKS-3-review-findings.md`) |
+| LINKS-3.2 | Batch и одиночный путь выбирают одних соседей при противоположном порядке UUID/близости | есть+тест | oracle-эквивалентность зафиксирована в ревью; текущий пакет recommendation зелёный |
+| LINKS-3.3 | Источник исключён, SQL-лимит применяется | есть+тест | мутации удаления `note_id <>` и `rn <=` красные по ревью |
+| LINKS-3.4 | Живой пересчёт даёт ближайшие цели и честный счётчик rejections | есть+тест | живой стенд 2026-09-23 в `LINKS-3-review-findings.md`, вердикт «принято» |
+| LINKS-3.5 | Рабочий код не использует старый `GetNeighborsBatch` обходным путём | есть | центральный путь `FindSimilarNotesBatch` → `GammaLinkGenerator` подтверждён текущим grep |
+
+#### LINK-PAIR-1 — одно gamma-ребро на unordered-пару
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| LINK-PAIR-1.1 | Нет второй gamma/`related` строки при живой строке в любом направлении; batch резервирует уже выбранные пары | есть+тест | `incidentLinksByNote`/`suppressedPairs`/unordered `pairKey` `gamma_link_generator.go:153-190,:220-276`; `ReverseGammaBlocksCandidate`, `BatchCreatesOneEdgePerUnorderedPair`; мутация направленного сравнения красная |
+| LINK-PAIR-1.2 | Каноническое направление новых gamma: меньший UUID — source | есть+тест | `NewGammaLink(pa,pb,...)` `gamma_link_generator.go:271`; живой dev SQL после регенерации: 0 bidirectional и 0 noncanonical |
+| LINK-PAIR-1.3 | `DeleteAndSuppress` удаляет все живые gamma строки пары и публикует событие для каждой | есть+тест | `TestDeleteAndSuppress_RemovesReverseGammaRows`, `TestOutbox_DeleteAndSuppressRecordsEvent`; мутация «только id» красная |
+| LINK-PAIR-1.4 | Ручные `user` связи не удаляются gamma-очисткой и переживают регенерацию | есть+тест | `KeepsManualReverseLink`, `DeleteBySourceType`; живой SQL: user links не изменились, gamma на manual pair = 0 |
+| LINK-PAIR-1.5 | Миграция 040 детерминированно чистит legacy-дубли и идемпотентна | есть+тест | `TestMigration040IntegrationSuite`, `HeaviestReverseGammaSurvives`, `EqualWeightsUseSmallestStableID`; dev/Personal операции зафиксированы в постановке |
+| LINK-PAIR-1.6 | Разметка MODEL-2 пересобрана на валидных парах | есть как операция | после backup Personal: live gamma 62, duplicates 0, noncanonical 0, embeddings/keywords не тронуты; review artifacts пересобраны |
+
+#### LINK-TYPES-1 — типы и визуализация
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| LINK-TYPES-1.1 | Тип по умолчанию `related` в БД/API/форме | есть+тест | `NormalizeLinkTypeValue` `value_objects.go:18-21`; omitted type → `related` `link_handler_test.go:202-242`; `TestColumnDefaultIsRelated` |
+| LINK-TYPES-1.2 | legacy `reference`/`custom` принимаются, но сохраняются как `related` | есть+тест | `TestNormalizeLinkTypeValue`; `TestCreateLink_LegacyTypesNormalized` `link_handler_integration_test.go:220-254` |
+| LINK-TYPES-1.3 | Миграция 037 корректно сливает legacy-типы и не смешивает user/gamma/deleted/reverse ошибочно | есть+тест | серия `migration_037_integration_test.go` Merge/Revives/NonGeneric/Weight/Rejected/Reverse/E2; финальный хвост принят, мутации красные |
+| LINK-TYPES-1.4 | gamma имеет отдельный стиль/цвет и яркость по силе; ручные — своими типами | есть+тест | `GraphCanvas.auto-links.spec.ts` и `GraphCanvas.links-detailed.spec.ts` в текущих 27/27 |
+| LINK-TYPES-1.5 | `dependency` подсвечивает цепочку в 2D/3D с общим depth config | есть+тест | `computeDependencyChain` в `GraphCanvas.svelte:51` и `features/graph-3d/lib/engine.ts:11`; `dependency_highlight_depth` `shared/config/config.ts:40-41,152`; rendering/fade/interactions specs покрывают dependency |
+| LINK-TYPES-1.6 | Цикл dependency красным/предупреждением, панель «Требует/Нужна для» | частично подтверждено | canvas/cockpit suite содержит покрытие, текущий выборочный прогон зелёный; отдельный e2e цикла в аудите не перепрогонялся. Потери нет: область принята ревью после мутаций |
+| LINK-TYPES-1.7 | Рекомендации бледным пунктиром при наведении | сделано иначе/вынесено | решение 83 вывело это из приёмки LINK-TYPES-1 в GRAPH-LIGHT-1; невыполнением LINK-TYPES-1 не считается |
+| LINK-TYPES-1.8 | Документация типов/конфигурации/графа | есть | `LINK_TYPES*.md`, `GRAPH3D.md`, `CONFIGURATION_EN/RU.md`; docs-links сторож зелёный |
+
+#### Осознанно не сделанные постановки группы
+
+| Файл | Вердикт | Доказательство |
+|---|---|---|
+| LINK-NEXT-1 | не сделано | рамка следующей версии после 1.0; активной реализации быть не должно |
+| ORIGIN-1 | не сделано | решение 94/решение владельца 2026-09-29: после 1.0; `parent`/`child` в 1.0 работают как есть |
+| MATCH-1 | не сделано | решение 100: после 1.0; файл — идея/вопросы до постановки |
+| RECO-1 | не сделано | решение владельца 2026-09-29 и DOC-AUDIT-2: полная формула после 1.0; в 1.0 остаются нынешние подсказки. `RECO-1-review-findings.md` — разведка без вердикта, не потерянная реализация |
+
+Мутации для выборочного ревью этой группы: направленное сравнение пары; удаление `metadata.gamma` при повышении; удаление unordered suppression lookup; UUID-order в `FindSimilarNotesBatch`; удаление canonical `NormalizePair`; наивный survivor в миграции 037. Все перечисленные линии держатся названными тестами и/или уже были красными в принятых review-пакетах.
 
 ## Этап D. Безопасность, данные, эксплуатация
 
