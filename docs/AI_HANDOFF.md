@@ -89,6 +89,7 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **LINK-PAIR-1:** автосвязь пишется в обе стороны (K1→K2 и K2→K1), отказ из панели убирает одну — пара остаётся на графе и в панели; решение 53 — одно ребро на пару | [`tasks/LINKS-2-review-findings.md`](tasks/LINKS-2-review-findings.md) | **бэклог** — владелец: приоритет; найдено на ревью №4 PANEL-LINKS-1 | 2026-11-15 |
 | **DEPENDABOT-3:** 33 открытых PR Dependabot на `main` (решение 114) и снова `golang.org/x/*` под Go 1.26 (#146, #148, #149) | [`tasks/DEPENDABOT-2-review-findings.md`](tasks/DEPENDABOT-2-review-findings.md) | **бэклог** — владелец: PR на `main` — ждать или закрыть; Go 1.26 — решение 117, GO-TOOLCHAIN-1 | 2026-11-15 |
 | **SKILLS-GUARD-1:** сторож расхождений скиллов: указатель без канона, разные описания, нет `user` в `triggers` | [`tasks/SKILLS-AUDIT-1-skills-and-commands.md`](tasks/SKILLS-AUDIT-1-skills-and-commands.md) | **бэклог** — владелец: согласие на сторож; затем Devin | 2026-11-15 |
+| **JAVA-ARCH-REVIEW-1:** ревью Java-сервиса и его архитектуры | — | **бэклог** — владелец | 2026-12-12 |
 
 ---
 
