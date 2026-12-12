@@ -29,7 +29,7 @@
 
 ### Claude Code
 
-Источник по умолчанию: `~/Desktop/my items/backups/claude-code/raw.tar.gz` (или `KG_CLAUDE_TRANSCRIPTS`). Принимаются `.jsonl`, каталог с `.jsonl` и tar/tar.gz-архив. Импортируются записи `user`, `assistant`, `system`; `custom-title` и `summary` становятся заголовком/метаданными сессии. Блоки `text`, `tool_use` и `tool_result` нормализуются в searchable text; `thinking` сохраняется в JSON-метаданных сообщения.
+Источник по умолчанию: `D:/kg-agent-memory/sources/claude-code/raw.tar.gz` (или `KG_CLAUDE_TRANSCRIPTS`). Принимаются `.jsonl`, каталог с `.jsonl` и tar/tar.gz-архив. Импортируются записи `user`, `assistant`, `system`; `custom-title` и `summary` становятся заголовком/метаданными сессии. Блоки `text`, `tool_use` и `tool_result` нормализуются в searchable text; `thinking` сохраняется в JSON-метаданных сообщения.
 
 Для файлов JSONL курсор — байтовое смещение после последней строки, завершённой `\n`. Незавершённый хвост не считается прочитанным: если писатель допишет строку позже, она будет прочитана заново и обновлена upsert'ом. Для tar-архива инкремент внутри gzip невозможен; неизменный архив пропускается по fingerprint, изменённый перечитывается с upsert.
 

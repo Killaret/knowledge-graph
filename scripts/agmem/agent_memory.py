@@ -25,8 +25,8 @@ from typing import Any, BinaryIO, Iterable, Iterator, Optional
 
 SCHEMA_VERSION = "1"
 DEFAULT_DB_TAIL = ".knowledge-graph/agent-memory.db"
-DEFAULT_BACKUP_TAIL = "Desktop/my items/backups"
-CLAUDE_ARCHIVE_TAIL = "Desktop/my items/backups/claude-code/raw.tar.gz"
+DEFAULT_BACKUP_TAIL = "D:/kg-backups"
+CLAUDE_ARCHIVE_TAIL = "D:/kg-agent-memory/sources/claude-code/raw.tar.gz"
 FTS_TOKEN_RE = re.compile(r"\w+", re.UNICODE)
 
 
