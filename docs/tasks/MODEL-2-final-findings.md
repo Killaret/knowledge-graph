@@ -191,7 +191,8 @@ enqueued` — hard-delete очистил также soft-deleted losers. Кон�
 16/16, duplicate unordered gamma pairs 0, noncanonical rows 0, gamma на manual pair 0; очередь asynq,
 scheduled и pending outbox — 0. Заметки 113, embeddings 113, keyword rows 654 не изменились.
 
-Пересобран лист владельца: `D:\kg-model2-personaleview.html` и `review-pairs.json` имеют
+Пересобран лист владельца: `D:\kg-model2-personal
+eview.html` и `review-pairs.json` имеют
 `data_state=post-LINK-PAIR-1-gamma-regeneration`; 25/25 ключей уникальны, `directions_after ≤ 1`.
 Baseline/after JSON — `before-linkpair.json` и `after-linkpair.json`: unordered gamma pairs 70 → 62,
 удалено 8 пар, добавлено 0; изменения веса у сохранившихся пар отражены в листе. Ответы первого
@@ -200,6 +201,25 @@ Baseline/after JSON — `before-linkpair.json` и `after-linkpair.json`: unorder
 Операционная ловушка: `docker compose up --build` не пересобирает profile-only `cli_personal`; прежний
 образ показал ложный dry-run `create 103`. Для CLI-профиля обязателен отдельный
 `docker compose build cli_personal` перед прогоном.
+
+## Полный контрольный пересчёт Personal (Devin, 2026-12-12)
+
+По указанию владельца после gamma-регенерации прогнана полная операционная цепочка
+`nlp-artifacts → embeddings → keywords → gamma` с замером времени. Перед прогоном создана логическая
+пара `backup-personal-daily-2026-12-12-234638` (3 с), после — `backup-personal-daily-2026-12-12-235609`
+(9 с); backup check зелёный. CLI-образ уже содержал код LINK-PAIR-1; повторная сборка не требовалась,
+так как после неё были только docs-коммиты.
+
+Метрики стадий: artifacts 21 с (`0 enqueued, 113 skipped unchanged`), embeddings 6 с (`0 missing`),
+post-embedding 13 с, keywords 4 с (`0 missing` для `keybert-hybrid-0.9`), post-keyword 26 с,
+gamma 34 с (`62 deleted, 62 created`, 54 refreshes enqueued). Общее время цепочки — **106 с**.
+Post-steps дважды перестроили ivfflat и поставили refresh/link-weight задачи для 113 заметок;
+воркер их обработал, `note_recommendations=342`.
+
+Контроль после цепочки: notes 113, embeddings 113, keyword rows 654/113, Mongo artifacts
+`current=113, superseded=0, rolled_back=2, skipped=5`; live gamma 62, live user 16,
+duplicate unordered gamma pairs 0, noncanonical rows 0, pending outbox 0. Полный лог локально:
+`D:\kg-model2-personalull-recompute-20261212-235312.log`.
 
 ## Разметка владельца, проход 1 (выборка pre-LINK-PAIR-1, 2026-12-12)
 
