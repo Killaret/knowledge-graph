@@ -34,7 +34,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **MODEL-2:** конвейер на текущей модели включён (решение 88), пересчёт выполнен, осталась разметка | [`tasks/MODEL-2-e5-base-migration.md`](tasks/MODEL-2-e5-base-migration.md) | **решает владелец** — 1.0 · владелец: разметить 25 пар **заблокировано LINK-PAIR-1** — разметка после исправления и регенерации gamma · [числа](tasks/MODEL-2-final-findings.md) | 2026-12-12 |
 
 ---
 
@@ -44,6 +43,7 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
+| **MODEL-2:** конвейер на текущей модели включён (решение 88), пересчёт выполнен, осталась разметка 25 пар | [`tasks/MODEL-2-e5-base-migration.md`](tasks/MODEL-2-e5-base-migration.md) | **бэклог** — 1.0 · владелец: разметить 25 пар в `D:\kg-model2-personal\review.html` — ждём реализации блокера LINK-PAIR-1 (в работе у Devin) и регенерации gamma; держит цепочку MODEL-2-CAL-1 → P11-4 → RELEASE-TEST-2/1 · [числа](tasks/MODEL-2-final-findings.md) | 2026-12-12 |
 | **CLOUD-CI-1:** live-stack CI на облачном сервере: isolated test stack, graph-service/NLP/worker, статус и артефакты в GitHub | [`tasks/CLOUD-CI-1-cloud-live-stack-ci.md`](tasks/CLOUD-CI-1-cloud-live-stack-ci.md) | **бэклог** — владелец: сервер, доступ, секреты и refs; затем Devin: агент, запуск и GitHub-интеграция (решение 126) | 2026-12-06 |
 | **YC-DEPLOY-1:** пробный боевой деплой в Yandex Cloud на бесплатном/trial периоде: VM, Docker, TLS, секреты, бюджет и rollback | — | **бэклог** — после 1.0 · владелец: trial-аккаунт, доступ и бюджет; затем постановка облачного деплоя | 2026-12-12 |
 | **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **бэклог** — 1.0 · Devin: этапы C–E по одному; этап B принят 2026-12-12 (ревью №57) · [разбор](tasks/SPEC-AUDIT-1-review-findings.md) | 2026-12-12 |
