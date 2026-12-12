@@ -172,12 +172,14 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 |---|---|
 | API-1-openapi-contract-and-handover.md | разобран — принято |
 | API-1-review-findings.md | разобран — хвостов нет |
+| AUTHWALL-1-login-wall-stub-notes.md | не начат (постановка добавлена 2026-12-12) |
 | BATCH-1-api-design.md | разобран — реализация принята; дизайн Java-контракта после 1.0 |
 | BATCH-1-review-findings.md | разобран — два открытых хвоста |
 | BATCH-DDD-1-validation.md | разобран — принято |
 | BATCH-TEST-1-strategy.md | разобран — принято как процессная норма |
 | COMET-1-event-reminder-fields.md | разобран — принято ревью №43 |
 | COMET-1-review-findings.md | разобран — хвостов нет после №43 |
+| EXTRACT-1-site-template-noise-cleanup.md | не начат (постановка добавлена 2026-12-12) |
 | IMP-1-import-type-restrictions.md | разобран — UI принято; backend-гвард отложен решением 96 |
 | IMP-1-review-findings.md | разобран — открытый хвост backend-гварда |
 | IMP-3-import-ghost-type-ux.md | разобран — принято после `5adf09f` |
@@ -202,6 +204,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | NOTE-TYPE-TAXONOMY.md | разобран — принято |
 | PROMISES-1-user-promises.md | разобран — принято ревью №44 |
 | PROMISES-1-review-findings.md | разобран — хвостов нет после №44 |
+| REFETCH-1-legacy-imports-refetch.md | не начат (постановка добавлена 2026-12-12) |
 | SMART-CREATE-1-document-button-via-source-text-handler.md | разобран — отклонено, откачено и отложено до Java (решение 115) |
 | SMART-CREATE-1-review-findings.md | разобран — блокеры актуальны для будущей доработки |
 | URL-HEADING-1-heading-extraction.md | разобран — этап A принят; этап B не сделан |
@@ -560,6 +563,18 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | WORKTREES-2-review-findings.md | не начат |
 | VERIFY-SPEC-1-evidence-testing-pilot.md | не начат |
 | VERIFY-ANCHORS-1-requirements-anchors.md | не начат |
+| VERIFY-BACKEND-1-backend-invariant-areas.md | не начат (производная постановка этапа 0, 2026-12-13) |
+| VERIFY-ENV-1-test-environment-preflight.md | не начат (производная постановка этапа 0, 2026-12-13) |
+| VERIFY-FRONTEND-1-frontend-evidence-track.md | не начат (производная постановка этапа 0, 2026-12-13) |
+| VERIFY-HARNESS-1-evidence-harness-design.md | не начат (аналитическое приложение VERIFY-MASTER-1) |
+| VERIFY-HARNESS-1-run-harness.md | не начат (производная постановка этапа 0, 2026-12-13) |
+| VERIFY-INVENTORY-1-decision-inventory.md | не начат (производная постановка этапа 0, 2026-12-13) |
+| VERIFY-LOG-1-system-event-journal.md | не начат (производная постановка этапа 0, 2026-12-13) |
+| VERIFY-MASTER-1-evidence-testing-master.md | не начат (мастер-план направления, этап 0 закрыт) |
+| VERIFY-PLAN-1-testing-types-and-architecture.md | не начат (материал этапа 0 VERIFY-MASTER-1) |
+| VERIFY-PLAN-2-expansion-options-detail.md | не начат (материал этапа 0 VERIFY-MASTER-1) |
+| VERIFY-PLAN-3-invariant-areas.md | не начат (материал этапа 0 VERIFY-MASTER-1) |
+| VERIFY-PROFILE-1-profile-consolidation.md | не начат (производная постановка этапа 0, 2026-12-13) |
 | SPEC-AUDIT-1-review-findings.md | не начат (разбор этой задачи) |
 | SPECS-1-review-findings.md | не начат |
 | TASKS-INDEX-1-review-findings.md | не начат |
@@ -578,20 +593,20 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | Этап | файлов | есть+тест | без теста | иначе | потеряно | не сделано |
 |---|---|---|---|---|---|---|
 | A | 23 | 32 | 0 | 1 | 0 | 5 |
-| B | 37 | 65 (+12 конф.) | 1 | 1 | 0 | 17 |
+| B | 40 | 65 (+12 конф.) | 1 | 1 | 0 | 17 |
 | C | 48 | — | — | — | — | — |
 | D | 82 | — | — | — | — | — |
-| E | 77 | — | — | — | — | — |
-| **Σ** | **266 уникальных** | | | | | |
+| E | 89 | — | — | — | — | — |
+| **Σ** | **281 уникальный** | | | | | |
 
 Счётчики этапа A — по строкам таблиц выше; «не сделано» там — осознанные отсрочки решением
 владельца (SYNC-B/C, UX-1, UI-LOAD-1 3D) и один открытый дефект VIS-1 round2 (F-1).
 «Потерь» на этапе A не найдено — все принятые постановки стоят в коде на текущем HEAD.
 
 Не распределено: `README.md` (генерируемый индекс) и `SPEC-AUDIT-1-register.md` (сам реестр).
-Итого 266 уникальных файлов = все постановки и разборы каталога на 2026-12-12 после добавления
-LINK-PAIR-1; сумма строк этапов — 267, потому что `KG-WORK-121-review-findings.md` сознательно учитывается
-в двух классах. В колонке «есть+тест» этапа B в скобках отдельно показаны 12 вердиктов
+Итого 281 уникальный файл = все постановки и разборы каталога на 2026-12-13 после добавления
+AUTHWALL-1/EXTRACT-1/REFETCH-1 и производных VERIFY-* этапа 0; сумма строк этапов — 282, потому что
+`KG-WORK-121-review-findings.md` сознательно учитывается в двух классах. В колонке «есть+тест» этапа B в скобках отдельно показаны 12 вердиктов
 «есть, проверяется конфигурацией»: у сводки исторически нет своей колонки для них. Полнота проверяется
 повторяемо: `node scripts/testing/check-spec-audit-1-register.mjs .`
 
