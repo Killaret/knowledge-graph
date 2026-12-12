@@ -413,6 +413,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | ISOLATION-1-review-findings.md | разбор доработки — `creator_id`-scope в обоих запросах |
 | DEFECT-BACKLOG-1-found-defects-and-risks.md | не начат |
 | DEFECT-FIX-1-product-defects-before-1.0.md | не начат |
+| DEFECT-FIX-1-review-findings.md | не начат |
 | DEPENDABOT-2-open-prs-2026-09.md | не начат |
 | DEPENDABOT-2-review-findings.md | разбор исполнения — 9 безопасных PR проверены, список владельцу |
 | DEPENDABOT-4-vulnerabilities-triage.md | не начат |

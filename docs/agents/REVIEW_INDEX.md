@@ -55,8 +55,9 @@
 | 53 | DOC-AUDIT-2 | 2026-12-06 | DeepSeek | [`../tasks/DOC-AUDIT-2-review-findings.md`](../tasks/DOC-AUDIT-2-review-findings.md) |
 | 54 | DOC-AUDIT-2 | 2026-12-06 | DeepSeek | [`../tasks/DOC-AUDIT-2-review-findings.md`](../tasks/DOC-AUDIT-2-review-findings.md) |
 | 55 | GO-TOOLCHAIN-1 | 2026-12-06 | DeepSeek | [`../tasks/GO-TOOLCHAIN-1-review-findings.md`](../tasks/GO-TOOLCHAIN-1-review-findings.md) |
+| 56 | DEFECT-FIX-1 | 2026-12-06 | DeepSeek | [`../tasks/DEFECT-FIX-1-review-findings.md`](../tasks/DEFECT-FIX-1-review-findings.md) |
 
-Следующий свободный номер: **56**.
+Следующий свободный номер: **57**.
 
 ## Исторические исключения
 
