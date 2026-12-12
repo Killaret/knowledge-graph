@@ -2,10 +2,17 @@
 
 Backup system for the personal Knowledge Graph instance.
 
-> **How this actually runs (owner's decision, 2026-09-14).** The off-machine copy is made by a
-> **synced folder (`my items/backups` — dedicated subfolder since 2026-12-06, Google Drive mirror), not by the Yandex.Disk API**: backups are written to
-> `%USERPROFILE%\Desktop\my items`, and the owner's own client uploads that folder to the cloud.
-> No OAuth token is involved.
+> **How this actually runs (owner's decision, 2026-09-14; location updated 2026-12-12).** The off-machine copy is made by
+> **the Drive client's folder mirror of the local backup directory, not by the Yandex.Disk API**: backups are written to
+> `D:\kg-backups` on the data drive, and the owner syncs that folder to Google Drive in the Drive-for-desktop settings.
+> Nothing backup-related is stored on the system drive any more (owner decision 2026-12-12); the earlier
+> `%USERPROFILE%\Desktop\my items` layout is superseded. No OAuth token is involved.
+>
+> **Why not the Drive stream directory directly.** Writing straight into `G:\My Drive` works for host processes,
+> but Docker Desktop cannot bind-mount the Drive virtual filesystem: writes through such a mount silently vanish
+> in both directions (proven 2026-12-12 with a plain `alpine` container, control mount on `D:` works). The backup
+> scheduler and the event-driven worker write through the `/backups` bind mount, so the canonical directory must
+> be a real volume — the cloud upload is the mirror's job, not the writer's.
 >
 > `BACKUP_CLOUD_ENABLED` therefore defaults to `false` everywhere, `docker-compose.personal.yml`
 > included. The REST-API path below still works and is kept — set `BACKUP_CLOUD_ENABLED=true`
@@ -13,8 +20,8 @@ Backup system for the personal Knowledge Graph instance.
 >
 > The local backup directory, freshness threshold and glob patterns are configured in one place:
 > `scripts/devops/backup-policy.env`. `KG_BACKUP_DIR` is the canonical variable: it may be
-> an absolute path or a tail relative to the user's home directory (`Desktop/my items` by
-> default, which resolves to `%USERPROFILE%\Desktop\my items`). All consumers —
+> an absolute path or a tail relative to the user's home directory (`D:/kg-backups`
+> on the owner's machine). All consumers —
 > `backup-personal.{ps1,sh}`, `check-personal-backup.{ps1,sh}`, `guard-personal-data.py` and
 > `docker-compose.personal.yml` — use the same source. The same file also defines `KG_AGMEM_DB`, the host-local agent-memory transcript database whose consistent copies join these backups (AGMEM-1). Set `KG_BACKUP_DIR` in `.env` to override
 > the default. Decisions 31-32 in [`DECISIONS.md`](../DECISIONS.md).
@@ -51,8 +58,8 @@ The backup system includes:
                          │
                          ▼
 ┌─────────────────────────────────────────────────────────────┐
-│               Local Storage (the synced folder)               │
-│               %USERPROFILE%\Desktop\my items\              │
+│               Local Storage (mirrored to Google Drive)        │
+│               D:\kg-backups\                         │
 │               backup-personal-<mode>-<timestamp>.sql.gz       │
 │               backup-personal-<mode>-<timestamp>.mongo.gz     │
 │               backup-personal-<mode>-<timestamp>.agmem.sqlite.gz │
@@ -135,7 +142,7 @@ Retention is per-producer: the worker deletes only `backup-personal-auto-*` olde
 **Configuration Parameters:**
 
 - `enabled` — master switch for event-driven database backups (default `false`)
-- `local_path` — directory **as the worker process sees it**, not the host folder: in the personal stack compose sets `BACKUP_LOCAL_PATH=/backups` (the `${KG_BACKUP_DIR}` bind), so `./backups` is only the fallback for a bare `go run` outside Docker. The canonical host folder is `~/Desktop/my items` (`backup-policy.env`, `KG_BACKUP_DIR`)
+- `local_path` — directory **as the worker process sees it**, not the host folder: in the personal stack compose sets `BACKUP_LOCAL_PATH=/backups` (the `${KG_BACKUP_DIR}` bind), so `./backups` is only the fallback for a bare `go run` outside Docker. The canonical host folder is `D:/kg-backups` (`backup-policy.env`, `KG_BACKUP_DIR`)
 - `cloud.enabled` — enable cloud backup
 - `cloud.provider` — cloud storage provider (only `yandex`)
 - `cloud.yandex.oauth_token` — Yandex.Disk OAuth token
@@ -238,9 +245,9 @@ BACKUP_YANDEX_OAUTH_TOKEN=your_oauth_token_here
 # Folder on Yandex.Disk
 BACKUP_YANDEX_FOLDER=/KnowledgeGraphBackups
 
-# Local backup directory on the host (default: ~/Desktop/my items;
+# Local backup directory on the host (default: D:/kg-backups;
 # see scripts/devops/backup-policy.env)
-#KG_BACKUP_DIR=C:/Users/<username>/Desktop/my items
+#KG_BACKUP_DIR=D:/kg-backups
 
 # Local retention for daily/weekly backups (cloud backups are kept forever)
 BACKUP_DAILY_RETENTION_DAYS=7
@@ -334,7 +341,7 @@ backup_scheduler:
   image: postgres:16-alpine
   container_name: kg-backup-scheduler
   volumes:
-    - "${KG_BACKUP_DIR:-C:/Users/<your-username>/Desktop/my items}:/backups"
+    - "${KG_BACKUP_DIR:-D:/kg-backups}:/backups"
     - ./scripts/devops:/scripts:ro
     - ./knowledge-graph.config.json:/config/config.json:ro
   environment:
@@ -421,8 +428,8 @@ curl -X GET "$DOWNLOAD_URL" --output "$BACKUP_NAME"
 **From local storage:**
 
 ```bash
-# Backups are in the synced host folder (default ~/Desktop/my items)
-ls ~/Desktop/my\ items/
+# Backups are in the canonical host folder (default D:/kg-backups)
+ls /d/kg-backups/
 ```
 
 ### Step 2: Extract Backup
@@ -516,7 +523,7 @@ No script produces these archives; they are made by hand (see the end of this se
 3. **Major versions match.** The archives come from `pgvector/pgvector:pg16` (the archive's
    `PG_VERSION` says `16`), `mongo:7` and `redis:7-alpine`, as in `docker-compose.personal.yml`. A
    Postgres data directory does not open on another major version. In that case use the SQL dump.
-4. **The archives are in the backup folder,** `%USERPROFILE%\Desktop\my items` by default
+4. **The archives are in the backup folder,** `D:\kg-backups` by default
    (`KG_BACKUP_DIR`).
 
 **Restore.** Run this from the backup folder. Set `$ts` to the archive's timestamp. Each volume is
@@ -526,7 +533,7 @@ but was not created by Docker Compose".
 PowerShell:
 
 ```powershell
-cd "$HOME\Desktop\my items"
+cd "D:\kg-backups"
 $ts = '2026-10-01-085733'
 'pgdata_personal','mongodbdata_personal','redisdata_personal' | ForEach-Object {
   docker volume create --label com.docker.compose.project=knowledge-graph --label "com.docker.compose.volume=$_" "knowledge-graph_$_"
@@ -615,8 +622,8 @@ Backup scripts automatically delete local backups older than 7 days (configurabl
 **Manual deletion of local backups:**
 
 ```bash
-# Delete backups older than 30 days (canonical dir: ~/Desktop/my items)
-find ~/Desktop/my\ items -name "backup-personal-*.sql.gz" -mtime +30 -delete
+# Delete backups older than 30 days (canonical dir: D:/kg-backups)
+find /d/kg-backups -name "backup-personal-*.sql.gz" -mtime +30 -delete
 ```
 
 **Delete backups from Yandex.Disk:**
@@ -690,9 +697,9 @@ brew install postgresql
 **Solution:**
 
 ```bash
-# Create the backup directory with proper permissions (canonical: ~/Desktop/my items)
-mkdir -p ~/Desktop/my\ items
-chmod 755 ~/Desktop/my\ items
+# Create the backup directory with proper permissions (canonical: D:/kg-backups)
+mkdir -p /d/kg-backups
+chmod 755 /d/kg-backups
 ```
 
 ### Error 401 Unauthorized when uploading to Yandex.Disk

@@ -1534,6 +1534,12 @@ interfaces/api/  → Gin handlers, middleware, DTOs
 - Основная БД — `D:\kg-agent-memory\agent-memory.db` (`KG_AGMEM_DB` в `backup-policy.env`), вне системного
   диска и синхронизируемой папки; `backup-personal` на хосте создаёт консистентные `*.agmem.sqlite.gz`
   через SQLite backup API. Путь перенесён с домашнего каталога на диск данных решением владельца 2026-12-12.
+  Тем же решением каталог всех бэкапов перенесён с `Desktop/my items/backups` на диск данных
+  `D:\kg-backups` (`KG_BACKUP_DIR`), который владелец зеркалирует в Google Drive клиентом;
+  compose-fallback и `.env.example` приведены к тому же пути. Прямой путь в поток `G:\My Drive`
+  отвергнут экспериментом: Docker bind-mount виртуальной FS Drive теряет записи в обе стороны
+  (контроль на `D:` работает), поэтому контейнерные производители бэкапов обязаны писать
+  на настоящий том, а загрузка в облако — работа mirror-клиента.
 - Покрытие: 16 синтетических тестов, фаза `agmem-tests` в core checks; adversarial-мутации курсора,
   FTS-экранирования, partial JSONL, FTS update и DeepSeek reasoning красные. Живой read-only smoke на 5
   сообщениях текущей Devin-сессии успешен; реальные архивы во временных БД: Claude 21/29 521,

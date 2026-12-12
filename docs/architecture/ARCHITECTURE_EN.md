@@ -609,7 +609,7 @@ users          — Users
 1. **Local backup:**
    - pg_dump PostgreSQL database
    - gzip compression
-   - Storage in the synced host folder (`~/Desktop/my items`; inside containers it is `/backups`, see `KG_BACKUP_DIR`)
+   - Storage in the canonical host directory `D:\kg-backups` (inside containers it is `/backups`, see `KG_BACKUP_DIR`), mirrored to Google Drive by the Drive desktop client
    - Automatic cleanup of old backups (default 7 days)
 
 2. **Cloud backup (Yandex.Disk):**

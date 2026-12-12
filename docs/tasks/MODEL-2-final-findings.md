@@ -136,3 +136,42 @@
   `embed-recompute` (вектора по нормализованному тексту), затем
   `gamma-links-regenerate`. Прогон на Personal-стеке — операция владельца;
   разметка ~25 пар «было → стало» — тоже.
+
+---
+
+## Personal-пересчёт (Devin, 2026-12-12)
+
+Прогон на боевом Personal-стеке владельца после бэкапа. Названия заметок в git не входят;
+локальный лист разметки — `D:\kg-model2-personal\delta-sheet.md` (25 строк, вне репозитория).
+
+**Бэкапы.** До старта — холодный снимок всех томов `personal-volumes-raw-2026-12-12-163451-*`
+и первая логическая пара `backup-personal-daily-2026-12-12-164623`; после пересчёта —
+вторая логическая пара `backup-personal-daily-2026-12-12-165830` (`sql.gz` 698 КБ,
+`mongo.gz` 156 КБ, 113 документов `nlp_artifacts`). `check-personal-backup.ps1` зелёный.
+
+**До → после.** 113 живых заметок; эмбеддинги 112 → 113, все `paraphrase-multilingual-MiniLM-L12-v2`,
+размерность 384/384; `nlp_artifacts` 0 → 113 current (superseded 0), 792 чанка; ключевые слова
+646 строк/112 заметок → 654/113, extractor `keybert-hybrid-0.9`; gamma-связи 18 → 103,
+ручные `user` 16 без изменений; `note_recommendations` 342 после post-steps. Очередь asynq пустая.
+`HF_HUB_OFFLINE=1`, NLP `/health` healthy с preloaded model.
+
+**Контроль команд.** `nlp-artifacts-recompute` поставил 113/113; повторный `--dry-run` —
+`create/refresh 0, skipped 113`. `embed-recompute` — `0 missing`. `keyword-recompute` после полного
+производного пересчёта — `0 missing` для `keybert-hybrid-0.9`. `gamma-links-regenerate --dry-run`:
+`delete 109 / create 103`, порог `GAMMA_LINK_MIN_SCORE=0.60`; реальный прогон завершился
+`109 deleted, 103 created`, ручные связи сохранены. Post-steps выполнены после embedding и keyword
+пересчётов: ivfflat reindexed, recommendations invalidated/recomputed, link weights enqueued.
+
+**Нормализация на живом корпусе.** `rolled_back` 2/113, `skipped` 5/113; средний compression 0.885;
+`emb_cosine` avg 0.961, min 0.440, max 1.000. Это вход MODEL-2-CAL-1 для решения о пороге 0.7.
+
+**Дельта автосвязей для разметки владельца.** Baseline/after JSON лежат локально в
+`D:\kg-model2-personal\before.json` и `after.json`: добавлено 102 направленных gamma-ребра,
+удалено 17, у общих пар изменений веса ≥0.005 нет. Лист на 25 пар — локально, не в git.
+
+**Операционные находки прогона (не блокеры пересчёта).** `start-personal.ps1` в репозитории
+не парсится Windows PowerShell из-за уже закоммиченного control-byte вместо `\b` в пути backup-скрипта;
+стек поднят ручным эквивалентом. Host `pg_dump` отсутствует, логическая пара сделана инструментами
+внутри контейнеров. Compose-сервис `cli_personal` не получает `MONGO_URL`/`MONGO_DATABASE`, поэтому
+команды запускались с явными `-e`. Массовый keyword recompute при concurrency 10 давал retry по
+`/extract_keywords` из-за timeout, но очередь сошлась нулём и покрытие 113/113 подтверждено.

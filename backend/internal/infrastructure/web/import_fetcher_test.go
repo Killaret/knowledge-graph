@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -56,12 +57,12 @@ func TestImportFetcher_Extract(t *testing.T) {
 			srv := httptest.NewServer(tt.server)
 			defer srv.Close()
 
+			f, publicBaseURL := newTestImportFetcher(srv)
+
 			url := tt.url
 			if url == "/page" || url == "/missing" || url == "/error" {
-				url = srv.URL + url
+				url = publicBaseURL + url
 			}
-
-			f := NewImportFetcherWithClient(srv.Client())
 			page, err := f.Extract(context.Background(), url)
 
 			if tt.wantErr {
@@ -82,12 +83,12 @@ func TestImportFetcher_Extract_TitleFallback(t *testing.T) {
 	srv := httptest.NewServer(simpleHTMLServer(htmlBody))
 	defer srv.Close()
 
-	f := NewImportFetcherWithClient(srv.Client())
-	page, err := f.Extract(context.Background(), srv.URL)
+	f, publicBaseURL := newTestImportFetcher(srv)
+	page, err := f.Extract(context.Background(), publicBaseURL)
 	require.NoError(t, err)
 	// Empty <title> and no h1 → last URL path segment, then the URL itself
 	// (srv.URL has an empty path, so the URL fallback wins).
-	assert.Equal(t, srv.URL, page.Title, "empty title should fall back to URL")
+	assert.Equal(t, publicBaseURL, page.Title, "empty title should fall back to URL")
 	assert.Equal(t, "Only body text", page.Text)
 }
 
@@ -100,9 +101,98 @@ func TestImportFetcher_Extract_Cancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	f := NewImportFetcherWithClient(srv.Client())
-	_, err := f.Extract(ctx, srv.URL)
+	f, publicBaseURL := newTestImportFetcher(srv)
+	_, err := f.Extract(ctx, publicBaseURL)
 	require.Error(t, err)
+}
+
+type hostRewriteTransport struct {
+	targetHost string
+	base       http.RoundTripper
+}
+
+func (t hostRewriteTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	clone := req.Clone(req.Context())
+	clone.URL.Host = t.targetHost
+	return t.base.RoundTrip(clone)
+}
+
+// newTestImportFetcher keeps the production URL policy enabled while letting
+// tests serve content from httptest's loopback listener: the policy sees a
+// public-looking host, and the transport rewrites only the network dial target.
+func newTestImportFetcher(srv *httptest.Server) (*ImportFetcher, string) {
+	client := &http.Client{Transport: hostRewriteTransport{
+		targetHost: strings.TrimPrefix(srv.URL, "http://"),
+		base:       http.DefaultTransport,
+	}}
+	return NewImportFetcherWithClient(client), "http://public.test"
+}
+
+func TestImportFetcher_RejectsNonPublicURLsBeforeRequest(t *testing.T) {
+	tests := []struct {
+		name string
+		url  string
+	}{
+		{"loopback ipv4", "http://127.0.0.1/"},
+		{"loopback ipv6", "http://[::1]/"},
+		{"private rfc1918", "http://192.168.1.1/"},
+		{"link local metadata", "http://169.254.169.254/latest/meta-data"},
+		{"localhost", "http://localhost/"},
+		{"file scheme", "file:///etc/passwd"},
+		{"schemeless", "example.com/page"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := NewImportFetcher().Extract(context.Background(), tt.url)
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "URL is not allowed")
+		})
+	}
+}
+
+func TestImportFetcher_BlocksRedirectToPrivateAddress(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Location", "http://127.0.0.1:1/internal")
+		w.WriteHeader(http.StatusFound)
+	}))
+	defer srv.Close()
+
+	f, publicBaseURL := newTestImportFetcher(srv)
+	_, err := f.Extract(context.Background(), publicBaseURL+"/start")
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "URL is not allowed")
+}
+
+func TestIsPublicIP(t *testing.T) {
+	tests := []struct {
+		ip      string
+		allowed bool
+	}{
+		{"8.8.8.8", true},
+		{"1.1.1.1", true},
+		{"127.0.0.1", false},
+		{"10.0.0.1", false},
+		{"172.16.0.1", false},
+		{"192.168.0.1", false},
+		{"169.254.169.254", false},
+		{"100.64.0.1", false},
+		{"192.0.2.1", false},
+		{"198.18.0.1", false},
+		{"203.0.113.1", false},
+		{"240.0.0.1", false},
+		{"::1", false},
+		{"fc00::1", false},
+		{"fe80::1", false},
+		{"2001:db8::1", false},
+		{"2606:4700:4700::1111", true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.ip, func(t *testing.T) {
+			require.Equal(t, tt.allowed, isPublicIP(net.ParseIP(tt.ip)))
+		})
+	}
 }
 
 func simpleHTMLServer(body string) http.Handler {
@@ -130,8 +220,8 @@ func TestImportFetcher_Extract_CharsetConversion(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	f := NewImportFetcherWithClient(srv.Client())
-	page, err := f.Extract(context.Background(), srv.URL)
+	f, publicBaseURL := newTestImportFetcher(srv)
+	page, err := f.Extract(context.Background(), publicBaseURL)
 	require.NoError(t, err)
 
 	assert.Equal(t, "Полное руководство по IDOR", page.Title)
@@ -150,8 +240,8 @@ func TestImportFetcher_Extract_RuneSafeTextTruncation(t *testing.T) {
 	srv := httptest.NewServer(simpleHTMLServer(body))
 	defer srv.Close()
 
-	f := NewImportFetcherWithClient(srv.Client())
-	page, err := f.Extract(context.Background(), srv.URL)
+	f, publicBaseURL := newTestImportFetcher(srv)
+	page, err := f.Extract(context.Background(), publicBaseURL)
 	require.NoError(t, err)
 
 	assert.Equal(t, "Title", page.Title)
@@ -168,8 +258,8 @@ func TestImportFetcher_Extract_TruncatesLongTitle(t *testing.T) {
 	srv := httptest.NewServer(simpleHTMLServer(body))
 	defer srv.Close()
 
-	f := NewImportFetcherWithClient(srv.Client())
-	page, err := f.Extract(context.Background(), srv.URL)
+	f, publicBaseURL := newTestImportFetcher(srv)
+	page, err := f.Extract(context.Background(), publicBaseURL)
 	require.NoError(t, err)
 
 	assert.True(t, utf8.ValidString(page.Title))
@@ -188,8 +278,8 @@ func TestImportFetcher_Extract_UncertainCharsetKeepsUTF8(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	f := NewImportFetcherWithClient(srv.Client())
-	page, err := f.Extract(context.Background(), srv.URL)
+	f, publicBaseURL := newTestImportFetcher(srv)
+	page, err := f.Extract(context.Background(), publicBaseURL)
 	require.NoError(t, err)
 	assert.Equal(t, "Настройка Keycloak и интеграция LDAP", page.Title)
 	assert.Contains(t, page.Text, "Шаги")

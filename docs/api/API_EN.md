@@ -210,6 +210,13 @@ Batch creation runs the same post-processing as single creation — keywords, em
 link weights and recommendations. Mass **import** does not yet enqueue recommendations;
 that gap is tracked as IMP-4.
 
+URL fetching is restricted to public `http(s)` destinations. The application layer rejects
+localhost, loopback and private-address literals before queuing extraction; the HTTP client
+repeats that policy at the network boundary for the initial URL and every redirect target,
+and its dialer refuses hosts that resolve only to loopback, private, link-local, CGNAT or
+otherwise non-routable addresses. This still permits arbitrary public sites by design — it
+is egress filtering against internal-network SSRF, not a domain allowlist.
+
 ### 10.2 Document import via the source-text-handler (SMART-CREATE-1)
 
 The Java `source-text-handler` service (contract:

@@ -63,8 +63,8 @@ Scope расширен: не только уроки-память, а **тран
   `message_search` — FTS5-индекс полнотекстового поиска. То есть паттерн «SQLite + FTS5»
   уже эксплуатируется на этой машине под нагрузкой контура.
 - **Claude Code**: JSONL-транскрипты, формат разобран 06.12 — 21 сессия в архиве
-  `Desktop\my itemsackups\claude-code\` (raw.tar.gz + читаемый markdown-слой,
-  конвертер `convert-transcripts.py` сохранён).
+  `D:\kg-agent-memory\sources\claude-code\` (raw.tar.gz + читаемый markdown-слой,
+  конвертер `convert-transcripts.py` сохранён; перенесён с `Desktop\my items` 2026-12-12).
 - **DeepSeek**: браузерный чат, локальных данных на машине нет; путь экспорта — открытый
   вопрос к владельцу.
 - **ChatGPT**: облачные данные выгружены владельцем; расположение экспорта уточнить.
@@ -115,7 +115,14 @@ Scope расширен: не только уроки-память, а **тран
 - основной путь `KG_AGMEM_DB` добавлен в `backup-policy.env`; host-запуски
   `backup-personal.{ps1,sh}` создают `*.agmem.sqlite.gz` и учитывают его в retention;
   по решению владельца 2026-12-12 путь абсолютный на диске данных
-  `D:/kg-agent-memory/agent-memory.db`, а не в домашнем каталоге системного диска:
+  `D:/kg-agent-memory/agent-memory.db`, а не в домашнем каталоге системного диска;
+  тем же решением `KG_BACKUP_DIR` перенесён на диск данных `D:/kg-backups` —
+  владелец зеркалирует каталог в Google Drive клиентом; fallback в
+  `docker-compose.personal.yml` и `.env.example` приведены к тому же пути.
+  Прямая запись в поток `G:\My Drive` отвергнута экспериментом 2026-12-12:
+  Docker bind-mount виртуальной FS Drive теряет записи в обе стороны
+  (контрольный mount на `D:` работает), поэтому контейнеры пишут на настоящий
+  том, а облачную синхронизацию делает mirror-клиент:
 - тесты `scripts/agmem/test_agent_memory.py`, фаза CI `agmem-tests` в `core-checks.tsv` и
   `_core-checks.yml`; пользовательская документация — `docs/agents/AGENT_MEMORY.md`.
 
