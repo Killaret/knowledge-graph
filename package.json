@@ -18,12 +18,12 @@
     "lint:scripts": "python ./scripts/devops/lint-scripts.py"
   },
   "devDependencies": {
-    "@cucumber/cucumber": "^13.2.1",
-    "@playwright/test": "^1.63.0",
+    "@cucumber/cucumber": "^13.3.0",
+    "@playwright/test": "^1.65.2",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "husky": "^9.0.0",
-    "jsdom": "^30.1.1",
-    "lint-staged": "^17.5.1",
+    "jsdom": "^31.0.1",
+    "lint-staged": "^17.6.3",
     "tsx": "^4.23.15"
   },
   "lint-staged": {
@@ -36,6 +36,6 @@
     ]
   },
   "dependencies": {
-    "thesvg": "^3.3.8"
+    "thesvg": "^4.1.1"
   }
 }
