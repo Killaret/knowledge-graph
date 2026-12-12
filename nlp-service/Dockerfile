@@ -18,7 +18,7 @@ COPY nlp-service/requirements.txt .
 
 RUN pip install --no-cache-dir --upgrade pip
 RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
-RUN pip install --no-cache-dir --no-deps sentence-transformers==2.2.2
+RUN pip install --no-cache-dir --no-deps sentence-transformers==5.6.0
 RUN pip install --no-cache-dir -r requirements.txt
 RUN pip install --no-cache-dir transformers tqdm scikit-learn scipy sentencepiece
 

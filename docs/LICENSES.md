@@ -23,16 +23,16 @@
 
 | Пакет | Экосистема | Версия | Лицензия | Источник |
 |---|---|---|---|---|
-| fastapi | python | 0.115.5 | MIT | PyPI metadata |
-| uvicorn | python | 0.34.0 | BSD-3-Clause | PyPI metadata |
-| sentence-transformers | python | 2.7.0 | Apache-2.0 | PyPI metadata |
+| fastapi | python | 0.165.0 | MIT | PyPI metadata |
+| uvicorn | python | 0.54.0 | BSD-3-Clause | PyPI metadata |
+| sentence-transformers | python | 5.6.0 | Apache-2.0 | PyPI metadata |
 | pydantic | python | 2.13.5 | MIT | PyPI metadata |
-| python-dotenv | python | 1.2.3 | BSD-3-Clause | PyPI metadata |
+| python-dotenv | python | 1.2.4 | BSD-3-Clause | PyPI metadata |
 | keybert | python | 0.9.0 | MIT | PyPI metadata |
 | pymorphy3 | python | 2.0.6 | MIT | PyPI metadata |
 | pymorphy3-dicts-ru | python | 2.4.417150.4580142 | MIT | PyPI metadata; словарные данные — OpenCorpora (см. ниже) |
 | dawg2-python | python | 0.9.0 | MIT | PyPI metadata |
-| nltk | python | 3.10.3 | Apache-2.0 | PyPI metadata |
+| nltk | python | 3.10.4 | Apache-2.0 | PyPI metadata |
 | huggingface-hub | python | 0.23.0 | Apache-2.0 | PyPI metadata |
 | httpx | python | 0.28.1 | BSD-3-Clause | PyPI metadata |
 
