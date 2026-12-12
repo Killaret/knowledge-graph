@@ -59,8 +59,9 @@
 | 57 | SPEC-AUDIT-1 | 2026-12-12 | DeepSeek | [`../tasks/SPEC-AUDIT-1-review-findings.md`](../tasks/SPEC-AUDIT-1-review-findings.md) |
 | 58 | PERF-AUDIT-1 | 2026-12-12 | DeepSeek | [`../tasks/PERF-AUDIT-1-review-findings.md`](../tasks/PERF-AUDIT-1-review-findings.md) |
 | 59 | AGMEM-1 | 2026-12-12 | DeepSeek | [`../tasks/AGMEM-1-review-findings.md`](../tasks/AGMEM-1-review-findings.md) |
+| 60 | LINK-PAIR-1 | 2026-12-12 | DeepSeek | [`../tasks/LINK-PAIR-1-review-findings.md`](../tasks/LINK-PAIR-1-review-findings.md) |
 
-Следующий свободный номер: **60**.
+Следующий свободный номер: **61**.
 
 ## Исторические исключения
 
