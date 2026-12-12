@@ -617,6 +617,7 @@ func TestGammaLinkGenerator_ReverseGammaBlocksCandidate(t *testing.T) {
 	linkRepo.On("FindBySource", context.Background(), sourceID).Return([]*link.Link{}, nil)
 	linkRepo.On("FindByTarget", context.Background(), sourceID).Return([]*link.Link{reverse}, nil)
 	linkRepo.On("FindSuppressionsForNotes", context.Background(), []uuid.UUID{sourceID}).Return(nil, nil)
+	linkRepo.On("Save", mock.Anything, mock.Anything).Return(nil)
 
 	created, err := gen.GenerateForNote(context.Background(), sourceID)
 	assert.NoError(t, err)

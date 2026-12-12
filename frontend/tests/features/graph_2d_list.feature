@@ -8,7 +8,7 @@ Feature: 2D Graph and List View
     Given I am on the main page "/"
     And there are notes of various types in the database
 
-  @regression
+  @regression @live-stack
   Scenario: Toggle between graph and list views
     Then I should see the 2D force graph by default
     When I click the "List" toggle button in the floating controls
@@ -36,7 +36,7 @@ Feature: 2D Graph and List View
     When I clear the search input
     Then all notes should be displayed again
 
-  @regression
+  @regression @live-stack
   Scenario: Search filters nodes in 2D graph view
     Given I am in graph view
     When I type "star" in the search input
@@ -45,7 +45,7 @@ Feature: 2D Graph and List View
     When I clear the search input
     Then all nodes should be visible
 
-  @regression
+  @regression @live-stack
   Scenario: Create note from floating controls
     Given I am on the main page
     When I click the "+" button in floating controls

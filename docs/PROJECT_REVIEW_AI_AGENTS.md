@@ -35,7 +35,7 @@
 
 ### Backend (Go)
 
-- **Go 1.25** — основной язык (`backend/go.mod`).
+- **Go 1.26** — основной язык (`backend/go.mod`).
 - **Gin v1.12** — HTTP-роутер/фреймворк.
 - **GORM v1.31.2** — ORM для PostgreSQL.
 - **pgx/v5** — драйвер PostgreSQL.

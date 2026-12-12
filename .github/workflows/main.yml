@@ -121,9 +121,14 @@ jobs:
           chmod +x scripts/ci/check-stacks-identity.sh
           ./scripts/ci/check-stacks-identity.sh
 
-  # ============ FULL TEST SUITE ============
+  # ============ PARTIAL TEST SUITE ============
+  # Decision 134 (temporary, until CLOUD-CI-1 cloud live-stack CI exists):
+  # this job never starts graph-service/NLP-service, so it cannot be the honest
+  # Full Test Suite. Tests that require the live contour are tagged @live-stack
+  # and excluded here; they keep running on the local isolated test stack and
+  # return to CI with the cloud contour. Do not rename back without CLOUD-CI-1.
   full-tests:
-    name: Full Test Suite
+    name: Partial Test Suite (live-stack e2e deferred to CLOUD-CI-1)
     runs-on: ubuntu-latest
     needs: [core-checks, config-validation, stacks-identity-check]
     timeout-minutes: 60
@@ -267,7 +272,7 @@ jobs:
           echo "DB_CONTAINER=$DB_CONTAINER_NAME" >> "$GITHUB_ENV"
           echo "✅ DB container: $DB_CONTAINER_NAME"
 
-      - name: Run all Playwright tests
+      - name: Run Playwright tests (excluding @live-stack)
         env:
           PLAYWRIGHT_DEV_SERVER: "true"
           FRONTEND_URL: http://127.0.0.1:5173
@@ -275,15 +280,18 @@ jobs:
           BACKEND_URL: http://127.0.0.1:8080
           SKIP_AUTH: "true"
           DB_CONTAINER: ${{ env.DB_CONTAINER }}
-        run: npx playwright test --project=chromium-skip-auth
+          # @live-stack tests need graph-service/NLP of the isolated test
+          # stack, which this job does not start (see the job comment above).
+        run: npx playwright test --project=chromium-skip-auth --grep-invert "@live-stack"
 
-      - name: Run all Cucumber tests
+      - name: Run Cucumber tests (excluding @live-stack)
         env:
           VITE_API_TARGET: http://127.0.0.1:8080
           VITE_GRAPH_SERVICE_URL: ""
           BACKEND_URL: http://127.0.0.1:8080
           FRONTEND_URL: http://127.0.0.1:5173
           SKIP_AUTH: "true"
+          CUCUMBER_EXCLUDE_LIVE_STACK: "true"
         run: npm run test:cucumber
 
       - name: Upload test results

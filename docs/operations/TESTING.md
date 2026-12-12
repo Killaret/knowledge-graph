@@ -41,6 +41,19 @@ The test stack is fully isolated from dev and personal stacks:
 - **REDIS_FLUSH_ON_STARTUP: true** - Redis cleared on startup
 - **Database: knowledge_test** - Separate test database
 
+### The `@live-stack` tag
+
+Tests that cannot pass without the full isolated contour (graph-service, NLP worker
+pipeline) are tagged `@live-stack` in their title (Playwright) or as a cucumber tag.
+The tag excludes nothing locally or on the test stack — the full suite always runs
+them. The only consumer of the tag is the temporarily narrowed GitHub Actions
+`full-tests` job (decision 134): it does not start graph-service/NLP, so it runs
+Playwright with `--grep-invert "@live-stack"` and cucumber with
+`CUCUMBER_EXCLUDE_LIVE_STACK=true` (see `cucumber.mjs`). When writing a test that
+reads graph-service endpoints directly, depends on gamma auto-links, or exercises
+the NLP pipeline end-to-end, tag it `@live-stack` so the narrowed CI contract stays
+honest. The narrowing lifts when CLOUD-CI-1 cloud live-stack CI lands.
+
 ### Test Stack URLs
 
 - **Frontend:** `http://127.0.0.1:<FRONTEND_PORT>` (default 3002; browser API calls are proxied through `/api` and `/graph-service/api`)

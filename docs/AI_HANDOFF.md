@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-12 — 997d381
-Прочитано: Devin — 2026-12-12 — 79b88e8
+Прочитано: Devin — 2026-12-12 — 74eae41
 ```
 
 ---
@@ -21,6 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
+| **VERIFY-MASTER-1** и материалы VERIFY-PLAN-1, VERIFY-PLAN-2, VERIFY-PLAN-3: доказательное тестирование, мастер-план: этап 0 — от нормы, этап 1 — разрывы | [`tasks/VERIFY-MASTER-1-evidence-testing-master.md`](tasks/VERIFY-MASTER-1-evidence-testing-master.md); [виды](tasks/VERIFY-PLAN-1-testing-types-and-architecture.md), [расширения](tasks/VERIFY-PLAN-2-expansion-options-detail.md), [области](tasks/VERIFY-PLAN-3-invariant-areas.md) | **в работе** — 1.0 · Devin: этап 0, области выведены, ответы 12.12 записаны | 2026-12-12 |
 
 ## На DeepSeek
 
@@ -42,13 +43,16 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **MODEL-2:** конвейер на текущей модели включён (решение 88), пересчёт выполнен, осталась разметка 25 пар | [`tasks/MODEL-2-e5-base-migration.md`](tasks/MODEL-2-e5-base-migration.md) | **бэклог** — 1.0 · владелец: разметка после LINK-PAIR-1 и регенерации gamma · лист `D:\kg-model2-personal\review.html` · [числа](tasks/MODEL-2-final-findings.md) | 2026-12-12 |
-| **CLOUD-CI-1:** live-stack CI на облачном сервере: isolated test stack, graph-service/NLP/worker, статус и артефакты в GitHub | [`tasks/CLOUD-CI-1-cloud-live-stack-ci.md`](tasks/CLOUD-CI-1-cloud-live-stack-ci.md) | **бэклог** — владелец: сервер, доступ, секреты и refs; затем Devin: агент, запуск и GitHub-интеграция (решение 126) | 2026-12-06 |
+| **MODEL-2:** конвейер на текущей модели включён (решение 88), пересчёт выполнен, осталась разметка 25 пар | [`tasks/MODEL-2-e5-base-migration.md`](tasks/MODEL-2-e5-base-migration.md) | **бэклог** — 1.0 · владелец: второй проход разметки post-LINK-PAIR-1 · лист пересобран `D:\kg-model2-personal\review.html` · [числа](tasks/MODEL-2-final-findings.md) | 2026-12-12 |
+| **EXTRACT-1:** очистка извлечённого контента от шаблона сайта — шум завышает косинус: несвязанные страницы одного домена доходят до 0.97 | [`tasks/EXTRACT-1-site-template-noise-cleanup.md`](tasks/EXTRACT-1-site-template-noise-cleanup.md) | **бэклог** — 1.0 · держатель не назначен (решение 133) | 2026-12-12 |
+| **AUTHWALL-1:** страницы за авторизацией сохраняются пустыми стабами — косинус мусорен в обе стороны; нужен явный статус «контент недоступен» | [`tasks/AUTHWALL-1-login-wall-stub-notes.md`](tasks/AUTHWALL-1-login-wall-stub-notes.md) | **бэклог** — 1.0 · держатель не назначен (решение 133) | 2026-12-12 |
+| **CLOUD-CI-1:** live-stack CI на облачном сервере: isolated test stack, graph-service/NLP/worker, статус и артефакты в GitHub | [`tasks/CLOUD-CI-1-cloud-live-stack-ci.md`](tasks/CLOUD-CI-1-cloud-live-stack-ci.md) | **бэклог** — владелец: сервер, доступ, секреты и refs; затем Devin: агент, запуск и GitHub-интеграция (решение 126) · GitHub CI временно сужен (решение 134) | 2026-12-12 |
 | **YC-DEPLOY-1:** пробный боевой деплой в Yandex Cloud на бесплатном/trial периоде: VM, Docker, TLS, секреты, бюджет и rollback | — | **бэклог** — после 1.0 · владелец: trial-аккаунт, доступ и бюджет; затем постановка облачного деплоя | 2026-12-12 |
 | **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **бэклог** — 1.0 · Devin: этапы C–E по одному; этап B принят 2026-12-12 (ревью №57) · [разбор](tasks/SPEC-AUDIT-1-review-findings.md) | 2026-12-12 |
 | **MODEL-2-CAL-1:** порог `NLP_NORMALIZATION_MIN_COSINE=0.7` мерили на шкале e5-base, а модель осталась MiniLM | [`tasks/MODEL-2-final-findings.md`](tasks/MODEL-2-final-findings.md) | **бэклог** — 1.0 · DeepSeek: вход готов — `rolled_back` 2/113, `skipped` 5/113; вердикт «держать 0.7 или снизить» | 2026-12-12 |
 | **P11-4:** кластеризация графа: гибрид векторов и связей, два уровня с семантическим масштабом, цветные области, имена по леммам | [`tasks/P11-4-graph-clustering.md`](tasks/P11-4-graph-clustering.md) | **бэклог** — 1.0 · Devin; после MODEL-2 (решения 28, 79) | 2026-09-27 |
 | **RELEASE-TEST-2:** прогон 1.0 по инвариантам — RELEASE-TEST-1 под `verify-by-spec` | [`tasks/RELEASE-TEST-2-verify-by-spec-rework.md`](tasks/RELEASE-TEST-2-verify-by-spec-rework.md) | **бэклог** — 1.0 · Devin: постановка готова, полный уровень всего прогона (решение 125); ревью — DeepSeek | 2026-12-05 |
+| **VERIFY-HARNESS-1:** обвязка доказательного прогона: журнал, писатели, окна, сбор, проверяющий | [`tasks/VERIFY-HARNESS-1-evidence-harness-design.md`](tasks/VERIFY-HARNESS-1-evidence-harness-design.md) | **бэклог** — 1.0 · Devin: нужна к прогону RELEASE-TEST-2; решения 12.12 в постановке | 2026-12-12 |
 | **RELEASE-TEST-1:** прогон 1.0 — сложить, связать, найти, не потерять, 2D и 3D, кластеры, напоминания; два прохода | [`tasks/RELEASE-TEST-1-manual-run-1.0.md`](tasks/RELEASE-TEST-1-manual-run-1.0.md) | **бэклог** — 1.0 · DeepSeek: после RELEASE-TEST-2 (инварианты и обвязка); прогон на кандидате в выпуск | 2026-12-05 |
 | **FACE-1:** лицо проекта из интервью с владельцем | [`tasks/FACE-1-project-face-from-interview.md`](tasks/FACE-1-project-face-from-interview.md) | **бэклог** — 1.0 · DeepSeek: пишется последним, после состава (решения 15, 67) | 2026-09-26 |
 | **VERIFY-SPEC-1:** пилот доказательного тестирования на одной задаче Devin | [`tasks/VERIFY-SPEC-1-evidence-testing-pilot.md`](tasks/VERIFY-SPEC-1-evidence-testing-pilot.md) | **бэклог** — после 1.0 · Devin: скрипты, профиль KG, обкатка, норма приёмки; первую задачу выбирает владелец (решения 108, 118) | 2026-11-15 |

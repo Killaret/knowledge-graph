@@ -87,7 +87,7 @@ async function captureCometCloseup(
 test.describe("COMET-1 stage F (live stack)", () => {
   test.setTimeout(180_000);
 
-  test("reminder fires, .ics exports, archive suggestion converts to debris", async ({
+  test("reminder fires, .ics exports, archive suggestion converts to debris @live-stack", async ({
     page,
     request,
   }) => {

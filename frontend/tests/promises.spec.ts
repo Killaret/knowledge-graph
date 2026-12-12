@@ -69,7 +69,7 @@ async function noteTitles(request: APIRequestContext): Promise<string[]> {
 test.describe("USER_PROMISES @promise", () => {
   test.setTimeout(240_000);
 
-  test("P-01: a manually created note appears in the list and on the graph", async ({
+  test("P-01: a manually created note appears in the list and on the graph @live-stack", async ({
     request,
   }) => {
     const title = `P-01 promise ${Date.now().toString(36)}`;
@@ -83,7 +83,7 @@ test.describe("USER_PROMISES @promise", () => {
     expect(onGraph).toBeTruthy();
   });
 
-  test("P-03/P-08: auto-link appears without reload; manual link keeps gamma provenance", async ({
+  test("P-03/P-08: auto-link appears without reload; manual link keeps gamma provenance @live-stack", async ({
     request,
   }) => {
     const run = Date.now().toString(36);
@@ -123,7 +123,7 @@ test.describe("USER_PROMISES @promise", () => {
     expect(stillRecorded).toBeTruthy();
   });
 
-  test("P-04: a rename is visible on the graph without reload", async ({ request }) => {
+  test("P-04: a rename is visible on the graph without reload @live-stack", async ({ request }) => {
     const run = Date.now().toString(36);
     const id = await createNote(request, `P-04 old ${run}`);
     const newTitle = `P-04 renamed ${run}`;
@@ -139,7 +139,9 @@ test.describe("USER_PROMISES @promise", () => {
     expect(renamed).toBeTruthy();
   });
 
-  test("P-05/P-11: deleted note leaves the graph; restore brings it back", async ({ request }) => {
+  test("P-05/P-11: deleted note leaves the graph; restore brings it back @live-stack", async ({
+    request,
+  }) => {
     const title = `P-05 promise ${Date.now().toString(36)}`;
     const id = await createNote(request, title);
     await pollUntil(async () => (await graphFull(request)).nodes.some((n) => n.id === id), 20_000);
