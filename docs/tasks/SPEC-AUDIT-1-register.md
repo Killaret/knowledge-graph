@@ -466,6 +466,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | DISK-1-findings.md | не начат |
 | DISK-1-review-findings.md | не начат |
 | PERF-AUDIT-1-operability-and-performance.md | не начат |
+| PERF-AUDIT-1-review-findings.md | не начат |
 | ENV-1-review-findings.md | не начат |
 | GITHUB-SECURITY-1-triage.md | не начат |
 | GORM-COMBINED-1-gorm-combined-update.md | не начат |
