@@ -33,6 +33,7 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
+| **MODEL-2:** конвейер на текущей модели включён (решение 88), пересчёт выполнен, осталась разметка | [`tasks/MODEL-2-e5-base-migration.md`](tasks/MODEL-2-e5-base-migration.md) | **решает владелец** — 1.0 · владелец: разметить 25 пар в `D:\kg-model2-personal\delta-sheet.md` · [числа](tasks/MODEL-2-final-findings.md) | 2026-12-12 |
 
 ---
 
@@ -45,8 +46,7 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **CLOUD-CI-1:** live-stack CI на облачном сервере: isolated test stack, graph-service/NLP/worker, статус и артефакты в GitHub | [`tasks/CLOUD-CI-1-cloud-live-stack-ci.md`](tasks/CLOUD-CI-1-cloud-live-stack-ci.md) | **бэклог** — владелец: сервер, доступ, секреты и refs; затем Devin: агент, запуск и GitHub-интеграция (решение 126) | 2026-12-06 |
 | **YC-DEPLOY-1:** пробный боевой деплой в Yandex Cloud на бесплатном/trial периоде: VM, Docker, TLS, секреты, бюджет и rollback | — | **бэклог** — после 1.0 · владелец: trial-аккаунт, доступ и бюджет; затем постановка облачного деплоя | 2026-12-12 |
 | **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **бэклог** — 1.0 · Devin: этапы C–E по одному; этап B принят 2026-12-12 (ревью №57) · [разбор](tasks/SPEC-AUDIT-1-review-findings.md) | 2026-12-12 |
-| **MODEL-2:** конвейер на текущей модели включён (решение 88), остались пересчёт и разметка | [`tasks/MODEL-2-e5-base-migration.md`](tasks/MODEL-2-e5-base-migration.md) | **бэклог** — 1.0 · владелец: пересчёт на Personal-стеке по просьбе, после бэкапа, затем разметка ~25 пар (решение 51) | 2026-12-05 |
-| **MODEL-2-CAL-1:** порог `NLP_NORMALIZATION_MIN_COSINE=0.7` мерили на шкале e5-base, а модель осталась MiniLM | [`tasks/MODEL-2-final-findings.md`](tasks/MODEL-2-final-findings.md) | **бэклог** — 1.0 · DeepSeek: после пересчёта — доля `rolled_back` и вердикт «держать 0.7 или снизить» | 2026-12-05 |
+| **MODEL-2-CAL-1:** порог `NLP_NORMALIZATION_MIN_COSINE=0.7` мерили на шкале e5-base, а модель осталась MiniLM | [`tasks/MODEL-2-final-findings.md`](tasks/MODEL-2-final-findings.md) | **бэклог** — 1.0 · DeepSeek: вход готов — `rolled_back` 2/113, `skipped` 5/113; вердикт «держать 0.7 или снизить» | 2026-12-12 |
 | **P11-4:** кластеризация графа: гибрид векторов и связей, два уровня с семантическим масштабом, цветные области, имена по леммам | [`tasks/P11-4-graph-clustering.md`](tasks/P11-4-graph-clustering.md) | **бэклог** — 1.0 · Devin; после MODEL-2 (решения 28, 79) | 2026-09-27 |
 | **RELEASE-TEST-2:** прогон 1.0 по инвариантам — RELEASE-TEST-1 под `verify-by-spec` | [`tasks/RELEASE-TEST-2-verify-by-spec-rework.md`](tasks/RELEASE-TEST-2-verify-by-spec-rework.md) | **бэклог** — 1.0 · Devin: постановка готова, полный уровень всего прогона (решение 125); ревью — DeepSeek | 2026-12-05 |
 | **RELEASE-TEST-1:** прогон 1.0 — сложить, связать, найти, не потерять, 2D и 3D, кластеры, напоминания; два прохода | [`tasks/RELEASE-TEST-1-manual-run-1.0.md`](tasks/RELEASE-TEST-1-manual-run-1.0.md) | **бэклог** — 1.0 · DeepSeek: после RELEASE-TEST-2 (инварианты и обвязка); прогон на кандидате в выпуск | 2026-12-05 |
