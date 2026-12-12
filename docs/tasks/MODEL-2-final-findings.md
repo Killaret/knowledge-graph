@@ -176,6 +176,31 @@
 команды запускались с явными `-e`. Массовый keyword recompute при concurrency 10 давал retry по
 `/extract_keywords` из-за timeout, но очередь сошлась нулём и покрытие 113/113 подтверждено.
 
+## LINK-PAIR-1: регенерация gamma на Personal (Devin, 2026-12-12)
+
+После принятия LINK-PAIR-1 выполнена только gamma-регенерация — embeddings, keywords и `nlp_artifacts`
+не пересчитывались. Personal поднят из `knowledge-graph-ai-agents` на коммите ветки `ai-agents`;
+тома не удалялись. Бэкапы: холодный raw-снимок `personal-volumes-raw-2026-12-12-232214-*`,
+логические пары `backup-personal-daily-2026-12-12-233001` (после миграции, до регенерации) и
+`backup-personal-daily-2026-12-12-233651` (после прогона); проверка backup-полиси зелёная.
+
+Миграция 040: 33 legacy reverse-дубля soft-deleted/stamped, 103 направленных строки → 70 живых
+unordered-пар. Затем `gamma-links-regenerate` на пересобранном `cli_personal`: dry-run
+`delete 70 / create 62`, реальный прогон `103 deleted, 62 created across 113 notes, 54 refreshes
+enqueued` — hard-delete очистил также soft-deleted losers. Контроль после прогона: live user links
+16/16, duplicate unordered gamma pairs 0, noncanonical rows 0, gamma на manual pair 0; очередь asynq,
+scheduled и pending outbox — 0. Заметки 113, embeddings 113, keyword rows 654 не изменились.
+
+Пересобран лист владельца: `D:\kg-model2-personaleview.html` и `review-pairs.json` имеют
+`data_state=post-LINK-PAIR-1-gamma-regeneration`; 25/25 ключей уникальны, `directions_after ≤ 1`.
+Baseline/after JSON — `before-linkpair.json` и `after-linkpair.json`: unordered gamma pairs 70 → 62,
+удалено 8 пар, добавлено 0; изменения веса у сохранившихся пар отражены в листе. Ответы первого
+прохода (`18/6/1`) относятся к выборке pre-LINK-PAIR-1 и не считаются оценкой нового состояния.
+
+Операционная ловушка: `docker compose up --build` не пересобирает profile-only `cli_personal`; прежний
+образ показал ложный dry-run `create 103`. Для CLI-профиля обязателен отдельный
+`docker compose build cli_personal` перед прогоном.
+
 ## Разметка владельца, проход 1 (выборка pre-LINK-PAIR-1, 2026-12-12)
 
 25/25 пар оценены: связь нужна 18, не нужна 6, не уверен 1. Одна поправка владельца применена
