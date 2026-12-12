@@ -356,12 +356,12 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 
 | Файл | Статус разбора |
 |---|---|
-| CHUNK-1-measurement-findings.md | не начат |
-| CHUNK-1-review-findings.md | не начат |
-| CHUNK-1-structure-aware-chunker.md | не начат |
-| CHUNK-PERF-1-long-paragraph.md | не начат |
-| CHUNK-PERF-1-review-findings.md | не начат |
-| JAVA-HANDOVER-1-chunking-and-text-know-how.md | не начат |
+| CHUNK-1-measurement-findings.md | разобран в группе CHUNK-1: эмпирический вход v1, не самостоятельная постановка |
+| CHUNK-1-review-findings.md | разобран в группе CHUNK-1; хвост CHUNK-1-TAIL после 1.0 |
+| CHUNK-1-structure-aware-chunker.md | разобран в группе CHUNK-1: есть с оговорками; умолчание изменено MODEL-2 |
+| CHUNK-PERF-1-long-paragraph.md | разобран в группе CHUNK-PERF-1; perf-сторож нестабилен на текущей машине |
+| CHUNK-PERF-1-review-findings.md | разобран в группе CHUNK-PERF-1; CHUNK-PACK-1 после 1.0 |
+| JAVA-HANDOVER-1-chunking-and-text-know-how.md | разобран: не сделано, осознанно после 1.0 (решение 100) |
 | LINK-NEXT-1-automatic-and-own-link-types.md | не начат |
 | LINK-PAIR-1-bidirectional-gamma-links.md | не начат (добавлено после начала аудита) |
 | LINK-PAIR-1-review-findings.md | не начат |
@@ -404,6 +404,53 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | RECO-1-review-findings.md | не начат |
 | W-1-eval-findings.md | не начат |
 | W-1-link-weight-formula-validation.md | не начат |
+
+Разбор начат Devin 2026-12-13 на HEAD `973512c`; первая закрытая группа — CHUNK/JAVA-HANDOVER.
+Прогоны этого разбора: `pytest tests/test_api.py::TestEmbedChunkingFlag
+tests/test_api.py::TestDocVectorFlag tests/test_nlp_utils.py -q` — **52 passed** за 102,4 с;
+`pytest tests/test_chunking.py -q` — **31 passed / 4 failed**, все четыре красных являются
+временными лимитами `TestLongParagraphScaling`; отдельный запуск того же класса — **4 passed**
+за 4,65 с. Код продукта не менялся.
+
+### CHUNK-1 / CHUNK-PERF-1 — структурный чанкер и его масштабирование
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| CHUNK-1.1 | Чистый модуль `app/core/chunking.py`: `chunk(text, params) -> list[Chunk]`, без FastAPI/модели/I/O | есть+тест | `nlp-service/app/core/chunking.py:115-139`; 31 неперформанс-тест `test_chunking.py` зелёный в обоих полных прогонах файла |
+| CHUNK-1.2 | Инвариант окна, включая резерв служебных токенов | есть+тест | `_chunk_max_tokens` `nlp-service/app/nlp_utils.py:259-269`, использование `:286`, `main.py:145`; `test_window_invariant_for_long_runs_code_and_table` `test_chunking.py:57`, `test_chunk_inputs_fit_window_including_special_tokens` `test_nlp_utils.py:276`; второй прогон в группе 52/52 |
+| CHUNK-1.3 | Ложные границы `т.е.`, `др.`, числа, инициалы, URL не рвут предложение | есть+тест | правила/индекс `chunking.py:384-520`; параметризованный `test_false_sentence_boundaries_do_not_split` `test_chunking.py:87` и `test_token_rule_suppresses_the_boundary` `:97-119` зелёные |
+| CHUNK-1.4 | Непробельный текст не теряется и не дублируется, `char_span` точен | есть+тест | `test_random_texts_preserve_non_whitespace_and_spans` и `test_nonmonotonic_counter_keeps_window_and_text_invariants` `test_chunking.py:124,:303`; зелёные |
+| CHUNK-1.5 | `heading_path` на вложенных, соседних и выходящих наверх заголовках | есть+тест | разбор заголовков `chunking.py:247-310`; `test_nested_heading_path`/`test_sibling_and_level_up_heading_paths` `test_chunking.py:145-167` зелёные |
+| CHUNK-1.6 | Заглушка `## [title](url)` даёт ноль чанков и `no_content`; заголовок инъецируется только во вход модели | есть+тест | stub-выход `chunking.py:124-125`, инъекция `:142-148`; API `main.py:95-112`; `test_embed_on_stub_note_is_no_content` `test_api.py:434`, `test_embed_on_chunks_and_injects_title` `:412` — в прогоне 52/52 |
+| CHUNK-1.7 | Агрегация — среднее с L2-нормировкой, не первый чанк | есть+тест | `aggregate` `chunking.py:151-160`; `test_mean_with_l2_normalization` `test_chunking.py:325` зелёный |
+| CHUNK-1.8 | Выключатель `off` сохраняет legacy, `on` идёт через чанки и `_doc_vector` | есть+тест | `compute_chunked_embedding`/`_doc_vector` `nlp_utils.py:271-315`; `test_embed_off_combines_title_and_text` `test_api.py:392`, `test_doc_vector_off_uses_legacy_word_chunks` `:484`, `test_doc_vector_on_uses_structural_chunks` `:468` — в прогоне 52/52 |
+| CHUNK-1.9 | Умолчание `EMBED_CHUNKING=off` | сделано иначе | В v1 было `off`; текущие compose и `.env.example` ставят `1` (`.env.example:222`, `docker-compose.yml:67`, `docker-compose.test.yml:68`, `docker-compose.personal.yml:59`, `docker-compose.deploy.yml:77`). Это осознанная смена MODEL-2, задокументирована в `CONFIGURATION_EN.md:643` и `ARCHITECTURE_SUMMARY.md:256` |
+| CHUNK-1.10 | Документация чанкера и выключателя | есть, проверяется конфигурацией | `docs/architecture/ARCHITECTURE_SUMMARY.md:256-269`, `docs/operations/CONFIGURATION_EN.md:643` |
+| CHUNK-1.11 | Хвост ревью: мутации мест вызова `compute_chunked_embedding` и `/normalize` должны краснеть через рабочий путь | не сделано | Вынесено в `CHUNK-1-TAIL` после 1.0; текущий тест `_chunk_max_tokens` проверяет функцию бюджета, но не возвращает сырой window в местах вызова. Не потеряно — строка бэклога есть |
+| CHUNK-PERF-1.1 | Нет состояния между точками; факты абзаца читаются из индекса | есть+тест | `_ParagraphIndex` `chunking.py:393-452`, `_is_false_boundary_at` `:473-520`; тесты token-rule в `test_chunking.py:97-119` зелёные |
+| CHUNK-PERF-1.2 | Поиск символьной резки с удвоением окна и инвариантами при немонотонном счётчике | есть+тест | `_char_spans` `chunking.py:699-740`; `test_nonmonotonic_counter_keeps_window_and_text_invariants` `test_chunking.py:303` зелёный |
+| CHUNK-PERF-1.3 | Проза/www по 400 КБ < 1 с, `1.`/`a.` по 400 КБ < 1,5 с | есть, без теста | Реализация присутствует; изолированный `pytest ...TestLongParagraphScaling::test_long_paragraph_is_chunked_quickly` — 4/4 за 4,65 с. Но полный `test_chunking.py` дважды красный именно на лимитах: сначала 2/4, затем 4/4; значит текущий сторож на этой машине нестабилен и не держит требование воспроизводимо. Нужна отдельная правка теста/замера, не в SPEC-AUDIT |
+| CHUNK-PERF-1.4 | Правила таблицы закрыты в CI, не только ручной `equivalence.py` | есть+тест | Мелочь ревью закрыта текущими пинами `test_token_rule_suppresses_the_boundary` и `test_doubled_separator_is_a_real_boundary` `test_chunking.py:97-123`; зелёные |
+| CHUNK-PERF-1.5 | Находка `_force_split` может выдать чанк длиннее окна при счётчике пробелов | не сделано | Осознанно вынесена в `CHUNK-PACK-1` после 1.0; в реализации отдельной проверки слитого спана нет, строка бэклога есть |
+
+**Мутации для выборки ревью этапа C по этой группе:** снять резерв служебных токенов в
+`_chunk_max_tokens`; вернуть `heading_path[:level]`; выключить title-injection в
+`embedding_inputs`; заменить mean на первый вектор в `aggregate`; убрать удвоение окна в
+`_char_spans`; удалить одну строку `_TOKEN_RULES`. Первые четыре мутации уже были красными в
+разборе CHUNK-1, пятая/шестая соответствуют текущим тестам CHUNK-PERF-1.
+
+### JAVA-HANDOVER-1 — передача чанкинга Java-сервису
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| JAVA-HANDOVER-1.1 | Единый пакет правил для Java-разработчика со ссылками на источник | не сделано | Пакета нет; задача осознанно после 1.0 вместе с Java-сервисом (решение 100), строка бэклога есть |
+| JAVA-HANDOVER-1.2 | Примеры «вход → выход» из тестов | не сделано | То же решение; источники существуют (`test_chunking.py`), но пакет не собран |
+| JAVA-HANDOVER-1.3 | Строки-атаки и замеры медленных шаблонов | не сделано | Замеры есть в CHUNK-PERF-1 как вход, передача Java не собрана |
+| JAVA-HANDOVER-1.4 | Расхождения с ТЗ перечислены владельцу, ссылка добавлена в ТЗ | не сделано | Задача не начата по решению о сроках; это отсрочка, не потеря |
+
+`CHUNK-1-measurement-findings.md` не содержит отдельных критериев приёмки: это эмпирический вход,
+по которому выбраны mean-агрегация, title-injection и обработка stub-заметок. Его выводы учтены в
+CHUNK-1.1–CHUNK-1.8; оговорка о сроке годности замеров после изменения корпуса остаётся действующей.
 
 ## Этап D. Безопасность, данные, эксплуатация
 
