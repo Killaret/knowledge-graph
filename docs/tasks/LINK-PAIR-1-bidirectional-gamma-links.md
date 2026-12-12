@@ -91,7 +91,17 @@
 - `cd backend && go test ./... -count=1` — зелёный полный unit-прогон backend.
 - Targeted integration зелёные: `TestLinkRepositoryIntegrationSuite/TestDeleteAndSuppress`, `TestMigration040IntegrationSuite`, `TestOutbox_DeleteAndSuppressRecordsEvent`; `TestWorker_ComputeEmbeddingCreatesGammaLinks` — end-to-end worker/outbox путь зелёный.
 
-Personal-стенд пока не тронут: регенерация данных и пересборка `review.html`/`review-pairs.json` ожидают явного подтверждения владельца и обязательной процедуры сохранности Personal-данных. Числа удалённых legacy-дублей и итоговые SQL-проверки будут записаны здесь после этой операции.
+Проверка на dev-стеке после решения владельца «Personal потушить, проверять на develop» (2026-12-12):
+
+- Personal-стек остановлен через `docker compose -f docker-compose.personal.yml down` из `D:\knowledge-graph`; тома не удалялись и регенерация Personal не выполнялась.
+- Dev-стек поднят из `D:\knowledge-graph-ai-agents` командой `docker compose up -d --build --wait`; все контейнеры healthy. В логе backend есть `Applied migration: 040` на свежем dev-volume. Dev-стек оставлен запущенным для ревью.
+- Controlled fixture: пользователь создан через API; пять fixture-заметок одного владельца, embeddings расставлены детерминированно (три identical в clique, два identical в manual pair, группы ортогональны). Это fixture для проверки link-логики, не продуктовые данные.
+- Миграция на живом dev Postgres: из пары gamma `0.6` forward / `0.8` reverse survivor — reverse `0.8` (`ba6d25b3-d2d2-4a61-a037-179acf1a47fd`), проигравшая строка soft-deleted и имеет `metadata.gamma_pair_dedupe`; живой строк осталось ровно одна.
+- `gamma-links-regenerate --dry-run`: `Would delete 1`, `Would create 3 gamma links across 5 notes`, suppressions discard `0`. Реальный прогон: `Completed: 2 deleted, 3 created across 5 notes, 3 refreshes enqueued`; outbox flush delivered 5 events. Два deleted — live survivor и ранее soft-deleted loser: `DeleteBySourceType` hard-delete очищает все gamma-строки перед пересозданием.
+- SQL после регенерации: bidirectional unordered gamma/`related` pairs = `0`; noncanonical gamma rows (`source_note_id > target_note_id`) = `0`; live user links = `1`; gamma на manual pair = `0`. Ровно три live gamma rows образуют canonical clique: `9a333f60→a814088b`, `9a333f60→aab73b41`, `a814088b→aab73b41` (здесь и в направлении стрелок меньший UUID слева).
+- API rejection: после ручного seeding live reverse duplicate `064b8ed0-684f-41b6-b88d-b95d3402189f` вызов `DELETE /api/v1/links/b2b4aa44-7dc9-4642-bac2-0e755998d988` вернул `204`. SQL после вызова: live gamma rows этой unordered-пары `0`, ровно один suppression типа `related`, `LinkDeleted` events в `graph_outbox` для обоих id = `2`, live user links осталось `1`.
+
+Personal-регенерация и пересборка `review.html`/`review-pairs.json` сознательно не выполнялись по указанию владельца; после приёмки они остаются отдельной операцией на Personal с backup-процедурой.
 
 ## Вне объёма
 
