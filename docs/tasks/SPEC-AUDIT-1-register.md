@@ -492,6 +492,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | Файл | Статус разбора |
 |---|---|
 | AGMEM-1-agent-memory-in-db.md | не начат (добавлено после начала аудита) |
+| AGMEM-1-review-findings.md | не начат |
 | A-1-review-findings.md | не начат |
 | A-3-review-findings.md | не начат |
 | ARCHIVE-1-discussion-history.md | не начат |
