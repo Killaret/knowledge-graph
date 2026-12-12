@@ -618,6 +618,7 @@ CHUNK-1.1–CHUNK-1.8; оговорка о сроке годности заме�
 | VERIFY-INVENTORY-1-decision-inventory.md | не начат (производная постановка этапа 0, 2026-12-13) |
 | VERIFY-LOG-1-system-event-journal.md | не начат (производная постановка этапа 0, 2026-12-13) |
 | VERIFY-MASTER-1-evidence-testing-master.md | не начат (мастер-план направления, этап 0 закрыт) |
+| VERIFY-MASTER-1-review-findings.md | не начат (разбор ревью мастер-плана) |
 | VERIFY-PLAN-1-testing-types-and-architecture.md | не начат (материал этапа 0 VERIFY-MASTER-1) |
 | VERIFY-PLAN-2-expansion-options-detail.md | не начат (материал этапа 0 VERIFY-MASTER-1) |
 | VERIFY-PLAN-3-invariant-areas.md | не начат (материал этапа 0 VERIFY-MASTER-1) |
