@@ -21,7 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **VERIFY-MASTER-1** и материалы VERIFY-PLAN-1, VERIFY-PLAN-2, VERIFY-PLAN-3: доказательное тестирование, мастер-план: этап 0 — от нормы, этап 1 — разрывы | [`tasks/VERIFY-MASTER-1-evidence-testing-master.md`](tasks/VERIFY-MASTER-1-evidence-testing-master.md); [виды](tasks/VERIFY-PLAN-1-testing-types-and-architecture.md), [расширения](tasks/VERIFY-PLAN-2-expansion-options-detail.md), [области](tasks/VERIFY-PLAN-3-invariant-areas.md) | **в работе** — 1.0 · Devin: этап 0 закрыт; дальше этап 1 — разведка реализации и gap analysis | 2026-12-13 |
+| **VERIFY-MASTER-1** и материалы VERIFY-PLAN-1, VERIFY-PLAN-2, VERIFY-PLAN-3: доказательное тестирование, мастер-план: этап 0 — от нормы, этап 1 — разрывы | [`tasks/VERIFY-MASTER-1-evidence-testing-master.md`](tasks/VERIFY-MASTER-1-evidence-testing-master.md); [виды](tasks/VERIFY-PLAN-1-testing-types-and-architecture.md), [расширения](tasks/VERIFY-PLAN-2-expansion-options-detail.md), [области](tasks/VERIFY-PLAN-3-invariant-areas.md) | **на ревью** — 1.0 · DeepSeek: пакет этапа 0 — мастер, решения 135–137 и производные A–H; после приёмки Devin начинает этап 1 | 2026-12-13 |
 
 ## На DeepSeek
 
