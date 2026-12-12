@@ -21,7 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **LINK-PAIR-1:** одно gamma-ребро на unordered-пару: генерация, отказ/удаление, очистка дублей, регенерация на Personal | [`tasks/LINK-PAIR-1-bidirectional-gamma-links.md`](tasks/LINK-PAIR-1-bidirectional-gamma-links.md) | **в работе** — Devin: код и миграция в `a1a5772`, backend unit/integration зелёные; дальше backup и регенерация Personal после явного подтверждения владельца, затем пересборка листа MODEL-2 | 2026-12-12 |
+| **LINK-PAIR-1:** одно gamma-ребро на unordered-пару: генерация, отказ/удаление, очистка дублей, регенерация на Personal | [`tasks/LINK-PAIR-1-bidirectional-gamma-links.md`](tasks/LINK-PAIR-1-bidirectional-gamma-links.md) | **в работе** — Devin: код и миграция в `8eb13db`, backend unit/integration зелёные; дальше backup и регенерация Personal после явного подтверждения владельца, затем пересборка листа MODEL-2 | 2026-12-12 |
 
 ## На DeepSeek
 
