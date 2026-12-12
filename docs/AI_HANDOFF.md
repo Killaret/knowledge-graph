@@ -21,7 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **VERIFY-MASTER-1** и материалы VERIFY-PLAN-1, VERIFY-PLAN-2, VERIFY-PLAN-3: доказательное тестирование, мастер-план: этап 0 — от нормы, этап 1 — разрывы | [`tasks/VERIFY-MASTER-1-evidence-testing-master.md`](tasks/VERIFY-MASTER-1-evidence-testing-master.md); [виды](tasks/VERIFY-PLAN-1-testing-types-and-architecture.md), [расширения](tasks/VERIFY-PLAN-2-expansion-options-detail.md), [области](tasks/VERIFY-PLAN-3-invariant-areas.md) | **в работе** — 1.0 · Devin: этап 0, области выведены, ответы 12.12 записаны | 2026-12-12 |
+| **VERIFY-MASTER-1** и материалы VERIFY-PLAN-1, VERIFY-PLAN-2, VERIFY-PLAN-3: доказательное тестирование, мастер-план: этап 0 — от нормы, этап 1 — разрывы | [`tasks/VERIFY-MASTER-1-evidence-testing-master.md`](tasks/VERIFY-MASTER-1-evidence-testing-master.md); [виды](tasks/VERIFY-PLAN-1-testing-types-and-architecture.md), [расширения](tasks/VERIFY-PLAN-2-expansion-options-detail.md), [области](tasks/VERIFY-PLAN-3-invariant-areas.md) | **в работе** — 1.0 · Devin: этап 0, области O1–O12 выведены; дальше постановки блоков A–H и решения в DECISIONS.md | 2026-12-12 |
 
 ## На DeepSeek
 
