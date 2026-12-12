@@ -411,8 +411,10 @@
                           value={body.type}
                           title={body.example
                             ? `${body.description} — ${body.example}`
-                            : body.description}>{t(`filter.type.${body.type}`)}</option
+                            : body.description}
                         >
+                          {t(`filter.type.${body.type}`)}
+                        </option>
                       {/each}
                     </select>
                   </td>

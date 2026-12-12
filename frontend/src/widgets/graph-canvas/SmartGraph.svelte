@@ -20,10 +20,12 @@
     link_type?: string;
   }
 
-  const { nodes = [] as GraphNode[], links = [] as GraphLink[] } = $props<{
-    nodes: GraphNode[];
-    links: GraphLink[];
-  }>();
+  interface Props {
+    nodes?: GraphNode[];
+    links?: GraphLink[];
+  }
+
+  const { nodes = [] as GraphNode[], links = [] as GraphLink[] }: Props = $props();
 
   let isLoading = $state(true);
 

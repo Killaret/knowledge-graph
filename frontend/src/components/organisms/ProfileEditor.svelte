@@ -101,9 +101,9 @@
   {/if}
 
   <div class="form-group">
-    <label for="name"
-      >{formatMessage("title", selectedLocale)} ({formatMessage("readonly", selectedLocale)})</label
-    >
+    <label for="name">
+      {formatMessage("title", selectedLocale)} ({formatMessage("readonly", selectedLocale)})
+    </label>
     <input type="text" id="name" value={name} readonly disabled />
     <span class="hint">{formatMessage("login.readonly", selectedLocale)}</span>
   </div>

@@ -93,11 +93,11 @@
               <span class="detail-separator">—</span>
               <span class="detail-reason">{detail.message}</span>
               {#if detail.received !== undefined}
-                <span class="detail-received"
-                  >{t("error.received", {
+                <span class="detail-received">
+                  {t("error.received", {
                     value: JSON.stringify(detail.received),
-                  })}</span
-                >
+                  })}
+                </span>
               {/if}
             </li>
           {/each}

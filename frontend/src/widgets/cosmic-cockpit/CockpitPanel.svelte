@@ -305,8 +305,10 @@
             stroke-width="2.5"
             stroke-linecap="round"
             stroke-linejoin="round"
-            aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg
+            aria-hidden="true"
           >
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
         </span>
       </div>
     {/if}
@@ -378,8 +380,10 @@
             stroke-width="2.5"
             stroke-linecap="round"
             stroke-linejoin="round"
-            aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg
+            aria-hidden="true"
           >
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
         </span>
       </div>
     {/if}

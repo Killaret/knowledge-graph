@@ -163,9 +163,9 @@
     style="position: fixed; bottom: 20px; right: 20px; background: rgba(10, 26, 58, 0.95); border: 1px solid rgba(138, 43, 226, 0.5); border-radius: 12px; padding: 16px; min-width: 300px; max-width: 400px; box-shadow: 0 4px 20px rgba(0,0,0,0.5); z-index: 1000; display: flex; align-items: center; justify-content: space-between; gap: 12px; color: white; animation: slide-up 0.3s ease;"
   >
     {#if undoToastStage === "done"}
-      <span style="font-size: 14px; color: rgba(255,255,255,0.9);"
-        >{t("graphOverlay.noteDeleted")}</span
-      >
+      <span style="font-size: 14px; color: rgba(255,255,255,0.9);">
+        {t("graphOverlay.noteDeleted")}
+      </span>
     {:else}
       <span style="font-size: 14px;">{t("graphOverlay.noteDeleted")}</span>
       <div style="display: flex; gap: 8px; align-items: center;">
@@ -202,15 +202,16 @@
       style="background: transparent; border: none; color: white; outline: none; min-width: 200px; font-size: 14px;"
     />
     {#if hotkeysState.searchMatchIds.length > 0}
-      <span style="color: rgba(255,255,255,0.6); font-size: 12px;"
-        >{hotkeysState.searchCurrentIndex + 1}/{hotkeysState.searchMatchIds.length}</span
-      >
+      <span style="color: rgba(255,255,255,0.6); font-size: 12px;">
+        {hotkeysState.searchCurrentIndex + 1}/{hotkeysState.searchMatchIds.length}
+      </span>
     {/if}
     <button
       onclick={onCloseSearch}
       style="background: none; border: none; color: rgba(255,255,255,0.6); cursor: pointer; font-size: 16px;"
-      >×</button
     >
+      ×
+    </button>
   </div>
 {/if}
 

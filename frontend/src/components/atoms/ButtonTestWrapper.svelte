@@ -1,7 +1,7 @@
 <script lang="ts">
   import Button from "$components/atoms/Button.svelte";
 
-  const { variant, type, disabled, onClick, dataTestid, ariaLabel, label } = $props<{
+  interface Props {
     variant?: "primary" | "secondary" | "danger" | "ghost";
     type?: "button" | "submit" | "reset";
     disabled?: boolean;
@@ -9,7 +9,9 @@
     dataTestid?: string;
     ariaLabel?: string;
     label: string;
-  }>();
+  }
+
+  const { variant, type, disabled, onClick, dataTestid, ariaLabel, label }: Props = $props();
 </script>
 
 <Button {variant} {type} {disabled} {onClick} data-testid={dataTestid} aria-label={ariaLabel}>

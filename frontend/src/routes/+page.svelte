@@ -190,8 +190,10 @@
         onclick={() => {
           clearApiError();
           loadData();
-        }}>{t("page.retry")}</button
+        }}
       >
+        {t("page.retry")}
+      </button>
     {:else}
       {#if graphStore.currentView === "graph" || (graphStore.currentView === "list" && isLightStyle())}
         <!-- Debug info - remove in production -->
@@ -350,11 +352,11 @@
         <!-- Floating batch delete panel -->
         {#if homePage.selectionMode && homePage.selectedNoteIds.size > 0 && isAuthenticated() && graphView.mode === "personal"}
           <div class="batch-panel">
-            <span class="batch-count"
-              >{t("page.selectedCount", {
+            <span class="batch-count">
+              {t("page.selectedCount", {
                 count: homePage.selectedNoteIds.size.toString(),
-              })}</span
-            >
+              })}
+            </span>
             <button
               class="batch-btn batch-btn--actions"
               onclick={() => (homePage.showBulkActionsMenu = !homePage.showBulkActionsMenu)}

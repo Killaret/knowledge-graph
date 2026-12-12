@@ -71,9 +71,9 @@
       required
     />
     <textarea name="content" bind:value={content} rows="15"></textarea>
-    <button type="submit" disabled={saving}
-      >{saving ? t("noteEditor.saving") : t("noteEditor.update")}</button
-    >
+    <button type="submit" disabled={saving}>
+      {saving ? t("noteEditor.saving") : t("noteEditor.update")}
+    </button>
   </form>
 {/if}
 

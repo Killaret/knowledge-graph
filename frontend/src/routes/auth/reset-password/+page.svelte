@@ -28,8 +28,10 @@
   <AuthCard
     title={t("auth.resetPasswordTitle")}
     subtitle={t("auth.resetPasswordSubtitle")}
-    showIcon={true}><ResetPasswordForm {token} /></AuthCard
+    showIcon={true}
   >
+    <ResetPasswordForm {token} />
+  </AuthCard>
 {:else}
   <AuthCard title={t("error.fallback")} subtitle={t("auth.resetTokenMissing")} showIcon={false}>
     <div class="error-content">
