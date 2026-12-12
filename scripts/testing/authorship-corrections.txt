@@ -68,3 +68,6 @@ ba88528f12e9f42367888b113587007a1dcd22ed
 88e5b77948d480ee9c33cc23f8843f0e42c2105d
 76b3ef8f7ce28116ca2efdcf64d0c965b21c1a82
 ae413424cfda6105854cad5037ae4eeb77f2ee74
+
+# Devin подписан devin@cognition.ai вместо протокольной подписи (MODEL-2, всплыло при push 2026-12-13)
+1c5a004f3582a6550ac40b5af2d49f7131dc6fb7
