@@ -478,10 +478,18 @@ def run_guard_copy(guard_copy: Path, cwd: Path, command: str, home: Path) -> dic
 
 
 def check_backup_dir_layout() -> int:
-    """Review 41 regression: the committed backup-policy.env layout is
-    `<home>/Desktop/my items/backups`, and the guard must honour exactly that
-    subdirectory — neither the parent nor a missing one. A mismatch here is
-    what made a fresh backup fail to unlock destructive commands live.
+    """Review 41 regression: the guard must honour exactly the canonical
+    backup directory named by the committed backup-policy.env — neither the
+    parent nor a missing one. A mismatch here is what made a fresh backup
+    fail to unlock destructive commands live.
+
+    The committed value may be absolute on the owner's machine (since
+    2026-12-12 it is `G:/My Drive/knowledge-graph-backups`). A fixture home
+    cannot mirror an absolute path, so the fixture tail is derived from the
+    committed value: the value itself when relative, its last two segments
+    when absolute. The exact-directory-vs-parent regression does not depend
+    on the machine-specific prefix; end-to-end verification of the real
+    absolute path is the live `check-personal-backup` run, not a unit test.
     """
     failures = 0
     policy_text = GUARD.with_name("backup-policy.env").read_text(encoding="utf-8")
@@ -489,23 +497,33 @@ def check_backup_dir_layout() -> int:
     if len(dir_lines) != 1 or not dir_lines[0].replace("\\", "/").rstrip("/").endswith("backups"):
         failures += 1
         print(f"FAIL committed KG_BACKUP_DIR must end with the backups subdirectory: {dir_lines}")
+        return failures
+
+    committed = dir_lines[0].replace("\\", "/").rstrip("/")
+    is_absolute = committed.startswith("/") or (len(committed) > 2 and committed[1] == ":")
+    if is_absolute:
+        segs = [s for s in committed.split("/") if s and not s.endswith(":")]
+        tail = "/".join(segs[-2:]) if len(segs) >= 2 else segs[-1]
+    else:
+        tail = committed
+    fixture_policy = policy_text.replace(dir_lines[0], tail, 1)
 
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         subprocess.run(["git", "init", "-q"], cwd=root, capture_output=True)
         home = root / "home"
-        backups = home / "Desktop" / "my items" / "backups"
+        backups = home / Path(tail)
         backups.mkdir(parents=True)
 
         guard_dir = root / "devops"
         guard_dir.mkdir()
-        (guard_dir / "backup-policy.env").write_text(policy_text, encoding="utf-8")
+        (guard_dir / "backup-policy.env").write_text(fixture_policy, encoding="utf-8")
         guard_copy = guard_dir / "guard-personal-data.py"
         guard_copy.write_bytes(GUARD.read_bytes())
 
         destructive = "docker volume prune -f"
 
-        # Dumps inside the canonical `backups` subdirectory unlock the gate.
+        # Dumps inside the canonical backups subdirectory unlock the gate.
         write_sql_gz(backups / "backup-personal-fresh.sql.gz")
         write_mongo_gz(backups / "backup-personal-fresh.mongo.gz")
         got = decision_of(run_guard_copy(guard_copy, root, destructive, home))
@@ -515,7 +533,7 @@ def check_backup_dir_layout() -> int:
 
         # The review-41 mismatch: the same dumps in the parent directory must
         # NOT count — the policy names the subdirectory exactly.
-        parent = home / "Desktop" / "my items"
+        parent = backups.parent
         for f in parent.iterdir():
             if f.is_file():
                 f.unlink()
