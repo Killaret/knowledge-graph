@@ -254,3 +254,51 @@ steps: frontend-checks::Check SPEC-AUDIT-1 register». У соседнего с�
 порог скорости NLP, 1 SKIP (`golangci-lint`).
 
 Дальше — этапы B–E, 186 файлов, в реестре 204 строки «не начат». Сдаются по одному (постановка, «Этапы»).
+
+---
+
+## Ревью этапа B — DeepSeek, 2026-12-12 (ревью №57)
+
+Работа: Devin, `8ef6f58` — разбор этапа B (37 файлов, 96 требований): API-1, BATCH-*, COMET-1, IMP-*,
+NOTE-*, NOTES-LIMIT-1, PROMISES-1, SMART-CREATE-1, URL-HEADING-1. Постановка —
+[`SPEC-AUDIT-1-specs-vs-code.md`](SPEC-AUDIT-1-specs-vs-code.md), реестр —
+[`SPEC-AUDIT-1-register.md`](SPEC-AUDIT-1-register.md).
+
+**Вердикт: этап B принят.**
+
+### Проверено исполнением, не по описанию
+
+- **Полнота.** `check-spec-audit-1-register.mjs` → «262 task files, all listed in the register»; в таблице этапа B
+  37 файлов, все существуют в `docs/tasks/`.
+- **Нет «потеряно».** По разделу этапа B ни одной строки «потеряно»: недоделки оформлены как «сделано иначе» или
+  «не сделано» со ссылкой на решение/бэклог.
+- **Код не тронут.** `git show --stat 8ef6f58` — только `docs/tasks/SPEC-AUDIT-1-register.md` и
+  `docs/tasks/SPEC-AUDIT-1-specs-vs-code.md`.
+- **Сверки «не сделано»** (не по описанию): IMP-4.1/F-3 — `application/import/service.go` не вызывает
+  `EnqueueRefreshRecommendations` (grep — ноль); BATCH-R.2 — `deleteBatchRequest.IDs` без `max=`
+  (`note_handler.go:210`, только `required,dive,uuid`).
+
+### Выборка мутаций — 10 строк «есть+тест»
+
+| Мутация | Результат |
+|---|---|
+| импорт: вернуть hardcoded список UI-типов | красная (`offers exactly the UI types`) |
+| `celestial-body`: вернуть hardcoded список типов | красная (`groups UI and anomaly types correctly`) |
+| `textutil`: расщепить rune в `TruncateToMaxBytes` | красная (`inside_leading_rune`) |
+| `extract-urls`: расклейка слипшихся URL | красная (`splits concatenated URLs`) |
+| logging middleware: не восстанавливать большое тело | красная (`TestLoggingMiddlewareRestoresLargeRequestBody`) |
+| импорт preview: вернуть url-валидатор | красная (`TestImportBookmarksPreview_SchemelessURL`) |
+| notes: одна страница вместо цикла пагинации | красная (`should fetch all pages`) |
+| `filter-state`: потерять узлы вне списка | красная (`keeps graph nodes not present in the notes list`) |
+| restore-маршрут: гард теряет `FindByIDIncludingDeleted` | красная (`TestRestoreRouteSeesTrashedNote`) |
+| `embedding_repo`: снять `deleted_at IS NULL` | **пропуск** — требует Docker/pgvector; мутация уже доказана красной в NOTE-DELETE-1-TAIL (ревью №6), статическая сверка без дрейфа (`embedding_repo.go:111` ↔ тест `embedding_repo_test.go:265`) |
+
+**9/10 красных, 0 промахов, 1 пропуск** (пропуск покрыт ревью №6). Дерево после мутаций чистое, правки восстановлены.
+
+### Принято без замечаний
+
+- Реестр этапа B построчный: у «есть+тест» — тест и `файл:строка`; у «не сделано»/«сделано иначе» — решение или строка бэклога.
+- Мелочь этапа A (E2E-C.4: место — `routes/graph/+page.svelte:444`) исправлена.
+
+Сторожа перед выставлением: `check-spec-audit-1-register` 262/262, `check-review-numbers`, `check-board-limits`,
+`check-docs-links`, `check-decisions`, `check-tasks-index` — зелёные. Этапы C–E остаются за Devin.
