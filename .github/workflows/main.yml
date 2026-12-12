@@ -206,7 +206,11 @@ jobs:
           cd ../backend
           go mod download
           go mod tidy
-          go run ./cmd/server &
+          # Build first: cold `go run` compilation of the full dependency tree
+          # can exceed the health-check window on a fresh runner, so the wait
+          # loop below must measure startup only, not compilation.
+          go build -o /tmp/kg-server ./cmd/server
+          /tmp/kg-server &
           for i in {1..30}; do
             if curl -s http://127.0.0.1:8080/health > /dev/null 2>&1; then
               echo "✅ Backend is ready!"
