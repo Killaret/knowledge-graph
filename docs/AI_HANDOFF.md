@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-12 — 997d381
-Прочитано: Devin — 2026-12-12 — 40873a0
+Прочитано: Devin — 2026-12-12 — 74eae41
 ```
 
 ---
@@ -21,6 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
+| **VERIFY-MASTER-1** и материалы VERIFY-PLAN-1, VERIFY-PLAN-2, VERIFY-PLAN-3: доказательное тестирование, мастер-план: этап 0 — от нормы, этап 1 — разрывы | [`tasks/VERIFY-MASTER-1-evidence-testing-master.md`](tasks/VERIFY-MASTER-1-evidence-testing-master.md); [виды](tasks/VERIFY-PLAN-1-testing-types-and-architecture.md), [расширения](tasks/VERIFY-PLAN-2-expansion-options-detail.md), [области](tasks/VERIFY-PLAN-3-invariant-areas.md) | **в работе** — 1.0 · Devin: этап 0, области выведены, ответы 12.12 записаны | 2026-12-12 |
 
 ## На DeepSeek
 
@@ -51,6 +52,7 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **MODEL-2-CAL-1:** порог `NLP_NORMALIZATION_MIN_COSINE=0.7` мерили на шкале e5-base, а модель осталась MiniLM | [`tasks/MODEL-2-final-findings.md`](tasks/MODEL-2-final-findings.md) | **бэклог** — 1.0 · DeepSeek: вход готов — `rolled_back` 2/113, `skipped` 5/113; вердикт «держать 0.7 или снизить» | 2026-12-12 |
 | **P11-4:** кластеризация графа: гибрид векторов и связей, два уровня с семантическим масштабом, цветные области, имена по леммам | [`tasks/P11-4-graph-clustering.md`](tasks/P11-4-graph-clustering.md) | **бэклог** — 1.0 · Devin; после MODEL-2 (решения 28, 79) | 2026-09-27 |
 | **RELEASE-TEST-2:** прогон 1.0 по инвариантам — RELEASE-TEST-1 под `verify-by-spec` | [`tasks/RELEASE-TEST-2-verify-by-spec-rework.md`](tasks/RELEASE-TEST-2-verify-by-spec-rework.md) | **бэклог** — 1.0 · Devin: постановка готова, полный уровень всего прогона (решение 125); ревью — DeepSeek | 2026-12-05 |
+| **VERIFY-HARNESS-1:** обвязка доказательного прогона: журнал, писатели, окна, сбор, проверяющий | [`tasks/VERIFY-HARNESS-1-evidence-harness-design.md`](tasks/VERIFY-HARNESS-1-evidence-harness-design.md) | **бэклог** — 1.0 · Devin: нужна к прогону RELEASE-TEST-2; решения 12.12 в постановке | 2026-12-12 |
 | **RELEASE-TEST-1:** прогон 1.0 — сложить, связать, найти, не потерять, 2D и 3D, кластеры, напоминания; два прохода | [`tasks/RELEASE-TEST-1-manual-run-1.0.md`](tasks/RELEASE-TEST-1-manual-run-1.0.md) | **бэклог** — 1.0 · DeepSeek: после RELEASE-TEST-2 (инварианты и обвязка); прогон на кандидате в выпуск | 2026-12-05 |
 | **FACE-1:** лицо проекта из интервью с владельцем | [`tasks/FACE-1-project-face-from-interview.md`](tasks/FACE-1-project-face-from-interview.md) | **бэклог** — 1.0 · DeepSeek: пишется последним, после состава (решения 15, 67) | 2026-09-26 |
 | **VERIFY-SPEC-1:** пилот доказательного тестирования на одной задаче Devin | [`tasks/VERIFY-SPEC-1-evidence-testing-pilot.md`](tasks/VERIFY-SPEC-1-evidence-testing-pilot.md) | **бэклог** — после 1.0 · Devin: скрипты, профиль KG, обкатка, норма приёмки; первую задачу выбирает владелец (решения 108, 118) | 2026-11-15 |
