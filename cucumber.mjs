@@ -8,6 +8,16 @@ const featureRoot = join(__dirname, 'frontend', 'tests', 'features');
 // tagged with @auth-real must only execute when SKIP_AUTH=false.
 const isSkipAuth = process.env.SKIP_AUTH !== 'false';
 
+// Narrowed CI contour (decision 134, temporary until CLOUD-CI-1): when
+// CUCUMBER_EXCLUDE_LIVE_STACK=true, scenarios tagged @live-stack — they need
+// graph-service/NLP/worker of the isolated test stack — are excluded too.
+// Locally and on the future cloud live-stack contour this variable stays unset
+// and every scenario runs.
+const excludeLiveStack = process.env.CUCUMBER_EXCLUDE_LIVE_STACK === 'true';
+const tagFilters = [];
+if (isSkipAuth) tagFilters.push('not @auth-real');
+if (excludeLiveStack) tagFilters.push('not @live-stack');
+
 export default {
   paths: [join(featureRoot, '**', '*.feature')],
   require: [
@@ -18,5 +28,5 @@ export default {
   import: ['tsx'],
   format: ['progress'],
   publishQuiet: true,
-  tags: isSkipAuth ? 'not @auth-real' : ''
+  tags: tagFilters.join(' and ')
 };
