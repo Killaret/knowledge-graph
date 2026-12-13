@@ -424,7 +424,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | P11-2-live-verification.md | разобран в группе P11-2: живой замер модели зафиксирован |
 | P11-2-multilingual-embeddings.md | разобран в группе P11-2: принято после второго раунда, интеграционный прогон graph-service подключён |
 | P11-2-review-findings.md | разобран в группе P11-2: блокер первого раунда закрыт, хвостов нет |
-| P11-3-keyword-normalization.md | разобран в группе P11-3: реализация и мутации есть, отдельный ревью-вердикт ещё не записан |
+| P11-3-keyword-normalization.md | разобран в группе P11-3: принято ревью №10, одна недостижимая ветка — мелочь |
 | P11-4-graph-clustering.md | разобран: не сделано; активная задача 1.0, кластеров в коде нет |
 | RECO-1-recommendation-formula.md | разобран: формула не сделана, осознанно после 1.0 |
 | RECO-1-review-findings.md | разобран: разведка без вердикта; расхождение 81/92 принято до RECO-1 |
@@ -625,7 +625,7 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | P11-3.1 | Два пустых keyword-набора → 0.0 во всех метриках | есть+тест | `keyword_similarity.go`; `both empty` cases и matcher test; backend package recommendation зелёный |
 | P11-3.2 | Один пустой набор → 0.0 | есть+тест | table cases в `keyword_similarity_test.go` |
 | P11-3.3 | NLP-2 нормализация сверена | есть+тест | lemma/surface/dedup подтверждены текущими pytest 52/52 |
-| P11-3.4 | Мутация «вернуть 1.0» красная | есть | зафиксированы красные мутации Jaccard/Cosine; формальный внешний ревью-вердикт P11-3 отдельно не найден |
+| P11-3.4 | Мутация «вернуть 1.0» красная | есть+тест | ревью №10 принято: Jaccard/overlap/Tversky/cosine красные; weighted-Jaccard с непустыми весами недостижим на живых данных — мелочь |
 | P11-4.1–10 | Louvain, два уровня, стабильные id, API, UI-области, команда пересчёта и документация | не сделано | В graph-service, backend API и frontend нет `cluster_id/subcluster_id` и кластерных областей; активная задача 1.0, не потерянная реализация |
 
 #### W-1 — валидация формулы веса связи
@@ -668,7 +668,7 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | AUD-10-handoff-loop.md | разобран в группе CI/REG: контур kg-work принят; ослабления ограничений не найдены |
 | AUD-10-review-findings.md | разобран в группе CI/REG: методологические мелочи зафиксированы, блокеров нет |
 | AUTO-1-push-and-trigger.md | разобран в группе CI/REG: отменено владельцем 2026-09-08; замещено AUTOPUSH-2 |
-| KG-WORK-121-review-findings.md | разобран — хвостов нет |
+| KG-WORK-121-review-findings.md | разобран в этапе E: принято ревью №30 — канон и pointers без дублирования |
 | AUTOPUSH-2-ai-agents-runtime.md | разобран в группе CI/REG: автопуш runtime принят ревью №32 |
 | AUTOPUSH-3-review-findings.md | разобран — хвостов нет |
 | AUTOPUSH-3-runner-timeout.md | разобран — хвостов нет |
@@ -831,99 +831,129 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 
 | Файл | Статус разбора |
 |---|---|
-| AGMEM-1-agent-memory-in-db.md | разобран в этапе E: принято/закрыто по архиву доски |
-| AGMEM-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| A-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| A-3-review-findings.md | разобран в этапе E: входной/исторический документ процесса |
-| ARCHIVE-1-discussion-history.md | разобран в этапе E: принято/закрыто по архиву доски |
-| AUTHOR-1-commit-authorship-guard.md | разобран в этапе E: принято/закрыто по архиву доски |
-| AUTHOR-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| AUTHOR-2-hook-activation.md | разобран в этапе E: принято/закрыто по архиву доски |
-| AUTHOR-2-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| BOARD-1-handoff-retention.md | разобран в этапе E: принято/закрыто по архиву доски |
-| BOARD-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| BOARD-2-board-size-and-backlog-policy.md | разобран в этапе E: принято/закрыто по архиву доски |
-| BOARD-2-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| BOARD-3-board-archive.md | разобран в этапе E: принято/закрыто по архиву доски |
-| CONFIG-AUDIT-1-config-precedence.md | разобран в этапе E: принято/закрыто по архиву доски |
+| AGMEM-1-agent-memory-in-db.md | разобран в этапе E: принято ревью №59 — SQLite memory, 16/16 тестов, мутации 6/6 |
+| AGMEM-1-review-findings.md | разобран в этапе E: доказательный пакет AGMEM-1; ограничения v1 записаны, блокеров нет |
+| A-1-review-findings.md | разобран в этапе E: round 2 принят; live stableRender и мутации 3D readiness подтверждены |
+| A-3-review-findings.md | разобран в этапе E: round 4 принят — exit-code aggregation в test cycle покрыта тремя красными мутациями |
+| ARCHIVE-1-discussion-history.md | разобран в этапе E: закрыто решениями 61/68 — архив доски и docs/tasks как история |
+| AUTHOR-1-commit-authorship-guard.md | разобран в этапе E: authorship guard принят; эксплуатационное условие закрыто AUTHOR-2 |
+| AUTHOR-1-review-findings.md | разобран в этапе E: блокеры authorship закрыты мутациями; corrections механизм действует |
+| AUTHOR-2-hook-activation.md | разобран в этапе E: принято — hooks активны во всех клонах, подписи агентов разведены |
+| AUTHOR-2-review-findings.md | разобран в этапе E: реальный коммит без трейлера красный; 43 исторических хеша признаны журналом |
+| BOARD-1-handoff-retention.md | разобран в этапе E: retention доски принят — статусы/реплики как указатели, не пересказы |
+| BOARD-1-review-findings.md | разобран в этапе E: доказательный пакет BOARD-1, хвостов нет |
+| BOARD-2-board-size-and-backlog-policy.md | разобран в этапе E: лимиты доски приняты; текущий guard зелёный (Devin 1/3, review 4/5) |
+| BOARD-2-review-findings.md | разобран в этапе E: 7 фикстур и мутации лимитов красные; .gitattributes снял шум CRLF |
+| BOARD-3-board-archive.md | разобран в этапе E: архив доски принят — строки сохранены, индекс стабилен, мутации красные |
+| CONFIG-AUDIT-1-config-precedence.md | разобран в этапе E: принято ревью №26 — реестр ключей, precedence и CodeQL-fix |
 | CONFIG-AUDIT-1-review-findings.md | разбор — реестр 189 ключей, лимит графа, 16 мёртвых ключей владельцу |
-| CHECK-ALL-1-runner-cannot-report-failure.md | разобран в этапе E: принято/закрыто по архиву доски |
-| CHECK-ALL-2-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| CHECK-DECISIONS-2-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| DECISIONS-1-decision-index-and-guard.md | разобран в этапе E: входной/исторический документ процесса |
-| DECISIONS-1-review-findings.md | разобран в этапе E: входной/исторический документ процесса |
-| DOC-AUDIT-1-documentation-inspection.md | разобран в этапе E: принято/закрыто по архиву доски |
-| DOC-AUDIT-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| DOC-AUDIT-2-docs-vs-code.md | разобран в этапе E: принято/закрыто по архиву доски |
-| DOC-AUDIT-2-register.md | разобран в этапе E: принято/закрыто по архиву доски |
-| DOC-AUDIT-2-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| DOC-REORG-1-implementation-notes.md | разобран в этапе E: принято/закрыто по архиву доски |
-| DOC-REORG-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| DOCS-LINKS-1-review-findings.md | разобран в этапе E: входной/исторический документ процесса |
-| FACE-1-project-face-from-interview.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
-| I18N-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| P11-3-review-findings.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
-| FREEZE-3D-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| GORDON-1-gordon-documents-review.md | разобран в этапе E: отменено по архиву доски |
-| GORDON-2-deployment-package-analysis.md | разобран в этапе E: принято/закрыто по архиву доски |
-| HOUSEKEEPING-1-review-findings.md | разобран в этапе E: входной/исторический документ процесса |
-| JAVA-REVIEW-1-architecture-prep.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
-| KG-BOARD-1-board-summary-and-staleness.md | разобран в этапе E: принято/закрыто по архиву доски |
-| KG-BOARD-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| BACKUP-4-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| MERMAID-1-overview-diagrams-markdown.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
-| MAIN-CI-1-red-full-suite.md | разобран в этапе E: принято/закрыто по архиву доски |
-| MAIN-CI-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| CLOUD-CI-1-cloud-live-stack-ci.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
-| OVERLAY-1-agent-skills-overlay.md | разобран в этапе E: принято/закрыто по архиву доски |
-| OVERLAY-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| SKILLS-AUDIT-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| CHECK-ALL-1-runner-cannot-report-failure.md | разобран в этапе E: принято — runner снова ненулево краснеет, ASCII/dot-source guards есть |
+| CHECK-ALL-2-review-findings.md | разобран в этапе E: принято — skip несёт причину, код и вывод docker info; мутация красная |
+| CHECK-DECISIONS-2-review-findings.md | разобран в этапе E: принято — marker/date guard decisions краснеет на мутации |
+| DECISIONS-1-decision-index-and-guard.md | разобран в этапе E: принято — DECISIONS index + guard; текущий check-decisions зелёный |
+| DECISIONS-1-review-findings.md | разобран в этапе E: 4 мутации красные; ограничение «форма, не смысл» явно записано |
+| DOC-AUDIT-1-documentation-inspection.md | разобран в этапе E: принято — 9 исправлений документации проверены без выдуманных фактов |
+| DOC-AUDIT-1-review-findings.md | разобран в этапе E: доказательный пакет DOC-AUDIT-1; CONFIG-1 выделен отдельно |
+| DOC-AUDIT-2-docs-vs-code.md | разобран в этапе E: исторический аудит docs-vs-code принят как завершённый срез |
+| DOC-AUDIT-2-register.md | разобран в этапе E: исторический регистр учтён; не является текущим SPEC-AUDIT-1 |
+| DOC-AUDIT-2-review-findings.md | разобран в этапе E: разбор DOC-AUDIT-2 учтён |
+| DOC-REORG-1-implementation-notes.md | разобран в этапе E: реорганизация docs принята — 89 переименований, 0 чистых удалений |
+| DOC-REORG-1-review-findings.md | разобран в этапе E: все 206 docs-путей в scripts/config разрешались на момент ревью |
+| DOCS-LINKS-1-review-findings.md | разобран в этапе E: историческое отклонение historical-link logic; текущий check-docs-links зелёный |
+| FACE-1-project-face-from-interview.md | разобран в этапе E: не сделано — сознательно отложено DeepSeek до конца состава 1.0 |
+| I18N-1-review-findings.md | разобран в этапе E: принято ревью №9 — parity en/ru, мутации удаления ключей красные |
+| P11-3-review-findings.md | разобран в этапе E: принято ревью №10 — пустые keyword sets дают 0.0; недостижимая weighted-Jaccard ветка — мелочь |
+| FREEZE-3D-1-review-findings.md | разобран в этапе E: принято ревью №45 — blocker home-page закрыт, unit 1691/1691 |
+| GORDON-1-gordon-documents-review.md | разобран в этапе E: отменено решением 100 — документы остаются архивом, внедрять не нужно |
+| GORDON-2-deployment-package-analysis.md | разобран в этапе E: разбор принят; производные DEPLOY-3/DB-POOL-1 выполнены |
+| HOUSEKEEPING-1-review-findings.md | разобран в этапе E: принято — ветки не потеряны; squash-merge учтён в методе проверки |
+| JAVA-REVIEW-1-architecture-prep.md | разобран в этапе E: подготовка к ревью есть, само Java architecture review не проведено — активная строка Devin-mxt |
+| KG-BOARD-1-board-summary-and-staleness.md | разобран в этапе E: принято ревью №23 круг 2 — board-status и staleness guards |
+| KG-BOARD-1-review-findings.md | разобран в этапе E: четыре блокера сняты, test/source/config/skills проверены |
+| BACKUP-4-review-findings.md | разобран в этапе E: BACKUP-4 принят ревью №28; остаточные мелочи учтены в OPS/BACKUP |
+| MERMAID-1-overview-diagrams-markdown.md | разобран в этапе E: реализация на ревью — тёмная drawio+markdown Mermaid sync; независимого принятия нет |
+| MAIN-CI-1-red-full-suite.md | разобран в этапе E: принято ревью №49; позже CI временно сужен решением 134 |
+| MAIN-CI-1-review-findings.md | разобран в этапе E: доказательный пакет MAIN-CI-1 учтён в CI/REG |
+| CLOUD-CI-1-cloud-live-stack-ci.md | разобран в этапе E: не сделано — ждёт сервер/доступ/секреты владельца; full live-stack CI пока сужен |
+| OVERLAY-1-agent-skills-overlay.md | разобран в этапе E: принято ревью №24 круг 3 — контуры skills/agents синхронизированы |
+| OVERLAY-1-review-findings.md | разобран в этапе E: критерии 1–8 проверены; check-skills/test-guards зелёные |
+| SKILLS-AUDIT-1-review-findings.md | разобран в этапе E: принято ревью №31 — mutation формулировки красная, check-skills 13/13 |
 | KG-WORK-121-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| KG-WORK-REVIEW-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| LICENSE-1-repository-license.md | разобран в этапе E: принято/закрыто по архиву доски |
-| PROJECT-SKILLS-1-review-findings.md | разобран в этапе E: входной/исторический документ процесса |
-| PROTO-CRITERIA-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| RELEASE-1-scope-1.0.md | разобран в этапе E: принято/закрыто по архиву доски |
-| RULES-IMPORT-1-external-skill-set.md | разобран в этапе E: принято/закрыто по архиву доски |
-| RELEASE-TEST-1-manual-run-1.0.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
-| RELEASE-TEST-2-verify-by-spec-rework.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
-| REVIEW-NUM-1-review-number-registry.md | разобран в этапе E: принято/закрыто по архиву доски |
-| REVIEW-NUM-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| GUARD-HARNESS-1-dsh-personal-data-guard.md | разобран в этапе E: принято/закрыто по архиву доски |
-| GUARD-HARNESS-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| GUARD-POLICY-1-personal-guard-policy-gaps.md | разобран в этапе E: принято/закрыто по архиву доски |
-| GUARD-POLICY-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| SKILLS-AUDIT-1-skills-and-commands.md | разобран в этапе E: принято/закрыто по архиву доски |
-| SKILLS-DEDUP-1-devin-doubles-and-model-triggers.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
-| SKILLS-TEXT-1-skill-text-leftovers.md | разобран в этапе E: принято/закрыто по архиву доски |
-| SKILLS-TEXT-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| SPEC-AUDIT-1-specs-vs-code.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
-| WORKTREES-2-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| VERIFY-SPEC-1-evidence-testing-pilot.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
-| VERIFY-ANCHORS-1-requirements-anchors.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
-| VERIFY-BACKEND-1-backend-invariant-areas.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
-| VERIFY-ENV-1-test-environment-preflight.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
-| VERIFY-FRONTEND-1-frontend-evidence-track.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
-| VERIFY-HARNESS-1-evidence-harness-design.md | разобран в этапе E: аналитический вход VERIFY, не отдельная реализация |
-| VERIFY-HARNESS-1-run-harness.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
-| VERIFY-INVENTORY-1-decision-inventory.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
-| VERIFY-LOG-1-system-event-journal.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
-| VERIFY-MASTER-1-evidence-testing-master.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
-| VERIFY-MASTER-1-review-findings.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
-| VERIFY-PLAN-1-testing-types-and-architecture.md | разобран в этапе E: аналитический вход VERIFY, не отдельная реализация |
-| VERIFY-PLAN-2-expansion-options-detail.md | разобран в этапе E: аналитический вход VERIFY, не отдельная реализация |
-| VERIFY-PLAN-3-invariant-areas.md | разобран в этапе E: аналитический вход VERIFY, не отдельная реализация |
-| VERIFY-PROFILE-1-profile-consolidation.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
-| SPEC-AUDIT-1-review-findings.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
-| SPECS-1-review-findings.md | разобран в этапе E: входной/исторический документ процесса |
-| TASKS-INDEX-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| TASKS-INDEX-1-task-discoverability.md | разобран в этапе E: принято/закрыто по архиву доски |
-| TEST-AUDIT-1-tests-that-matter.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
-| TEST-PORTS-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
-| TRACE-1-decision-task-test.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
-| VERIFY-FINDING-MIRROR-1-review-findings.md | разобран в этапе E: входной/исторический документ процесса |
-| WORKTREE-1-agent-worktrees.md | разобран в этапе E: принято/закрыто по архиву доски |
+| KG-WORK-REVIEW-1-review-findings.md | разобран в этапе E: принято — якоря kg-work проверены исполнением, блокеров нет |
+| LICENSE-1-repository-license.md | разобран в этапе E: принято — PolyForm Noncommercial 1.0.0 действует с зафиксированного коммита |
+| PROJECT-SKILLS-1-review-findings.md | разобран в этапе E: историческое отклонение навигации skills; исправление вошло в действующую систему |
+| PROTO-CRITERIA-1-review-findings.md | разобран в этапе E: принято — норма review criteria в SKILL.md и graph API уточнены |
+| RELEASE-1-scope-1.0.md | разобран в этапе E: принято решением 120 как рамка выпуска; сам выпуск не выполнен |
+| RULES-IMPORT-1-external-skill-set.md | разобран в этапе E: внешний skill set разобран; вехи внедрения зафиксированы |
+| RELEASE-TEST-1-manual-run-1.0.md | разобран в этапе E: не сделано — ручной прогон 1.0 ждёт RELEASE-TEST-2 и кандидата выпуска |
+| RELEASE-TEST-2-verify-by-spec-rework.md | разобран в этапе E: не сделано — ждёт VERIFY-инфраструктуру |
+| REVIEW-NUM-1-review-number-registry.md | разобран в этапе E: принято ревью №47 — registry+guard; текущий check-review-numbers зелёный |
+| REVIEW-NUM-1-review-findings.md | разобран в этапе E: duplicate mutations красные, sync registry/headings 57/57 |
+| GUARD-HARNESS-1-dsh-personal-data-guard.md | разобран в этапе E: принято ревью №42 — backup-policy snapshot единственный источник |
+| GUARD-HARNESS-1-review-findings.md | разобран в этапе E: live deny/allow в Harness доказаны; мутации раскладки красные |
+| GUARD-POLICY-1-personal-guard-policy-gaps.md | разобран в этапе E: принято ревью №48 — find/mv/git-clean закрыты |
+| GUARD-POLICY-1-review-findings.md | разобран в этапе E: 111 assertions + bundle 14/14, мутации красные, snapshot byte-identical |
+| SKILLS-AUDIT-1-skills-and-commands.md | разобран в этапе E: принято ревью №31 — skills/commands сведены и охраняются |
+| SKILLS-DEDUP-1-devin-doubles-and-model-triggers.md | разобран в этапе E: на ревью — config/triggers исправлены; попутно открыт FB-23 про Devin guard |
+| SKILLS-TEXT-1-skill-text-leftovers.md | разобран в этапе E: принято ревью №36 круг 2 |
+| SKILLS-TEXT-1-review-findings.md | разобран в этапе E: регрессии kg-backup/kg-new-chat красные end-to-end |
+| SPEC-AUDIT-1-specs-vs-code.md | разобран в этапе E: сама текущая постановка; завершение фиксируется этим реестром и будущим review |
+| WORKTREES-2-review-findings.md | разобран в этапе E: принято ревью №38 — create-заявки и ручной exact-path разведены |
+| VERIFY-SPEC-1-evidence-testing-pilot.md | разобран в этапе E: не сделано — пилот/внедрение verify-by-spec после 1.0, первая задача за владельцем |
+| VERIFY-ANCHORS-1-requirements-anchors.md | разобран в этапе E: не сделано — якоря требований после 1.0, первым этап D |
+| VERIFY-BACKEND-1-backend-invariant-areas.md | разобран в этапе E: не сделано — backend invariant areas после VERIFY-ANCHORS-1 |
+| VERIFY-ENV-1-test-environment-preflight.md | разобран в этапе E: не сделано — preflight/canary/контуры нужны до RELEASE-TEST-2 |
+| VERIFY-FRONTEND-1-frontend-evidence-track.md | разобран в этапе E: не сделано — frontend evidence track нужен к RELEASE-TEST-2 |
+| VERIFY-HARNESS-1-evidence-harness-design.md | разобран в этапе E: аналитический вход этапа 0 VERIFY; не отдельная реализация |
+| VERIFY-HARNESS-1-run-harness.md | разобран в этапе E: не сделано — writers/harvest/сухая пара нужны к RELEASE-TEST-2 |
+| VERIFY-INVENTORY-1-decision-inventory.md | разобран в этапе E: первый срез 26 точек и guard на ревью; полный каталог не принят |
+| VERIFY-LOG-1-system-event-journal.md | разобран в этапе E: не сделано — ждёт приёмки inventory; высокий риск FB-22 остаётся открытым |
+| VERIFY-MASTER-1-evidence-testing-master.md | разобран в этапе E: этап 0 принят ревью №61, этап 1 записан; этап 2 не выполнен |
+| VERIFY-MASTER-1-review-findings.md | разобран в этапе E: разбор ревью №61 учтён; мелочи ссылок/шапок открыты |
+| VERIFY-PLAN-1-testing-types-and-architecture.md | разобран в этапе E: аналитический материал этапа 0, принят в составе ревью №61 |
+| VERIFY-PLAN-2-expansion-options-detail.md | разобран в этапе E: аналитический материал этапа 0, принят в составе ревью №61 |
+| VERIFY-PLAN-3-invariant-areas.md | разобран в этапе E: аналитический материал этапа 0, принят в составе ревью №61 |
+| VERIFY-PROFILE-1-profile-consolidation.md | разобран в этапе E: не сделано — канонический профиль KG нужен вместе с inventory/harvest |
+| SPEC-AUDIT-1-review-findings.md | разобран в этапе E: будущий разбор текущей задачи; не может быть принят до сдачи реестра |
+| SPECS-1-review-findings.md | разобран в этапе E: историческое ревью постановок PUB/BOARD/AUTO; PUB-1 был возвращён и затем исправлен |
+| TASKS-INDEX-1-review-findings.md | разобран в этапе E: принято — четыре мутации красные, регенерация чистая |
+| TASKS-INDEX-1-task-discoverability.md | разобран в этапе E: индекс tasks реализован и охраняется; текущий check-tasks-index зелёный |
+| TEST-AUDIT-1-tests-that-matter.md | разобран в этапе E: не сделано — после 1.0, большой аудит смысла тестов по этапам |
+| TEST-PORTS-1-review-findings.md | разобран в этапе E: принято — graph-service порты 29090/29091, резерв проверяется |
+| TRACE-1-decision-task-test.md | разобран в этапе E: не сделано — трассировка решение→задача→тест после 1.0 |
+| VERIFY-FINDING-MIRROR-1-review-findings.md | разобран в этапе E: принято — зеркала нормы Verifying a Finding сверены |
+| WORKTREE-1-agent-worktrees.md | разобран в этапе E: принято — карта worktrees, guards и делегирование протокола проверены |
 | WORKTREE-1-review-findings.md | разобран — доработка у Claude Code (ветка отцеплена → норма; сторож реестра в пост-ребейзный список) |
+
+
+### Этап E — процесс, обвязка, VERIFY и открытые управленческие работы
+
+Этап E проверен по действующим сторожам и принятым review-пакетам. Текущий повторяемый срез на этом HEAD: `check-decisions` зелёный; `check-board-limits` зелёный (Devin 1/3, review 4/5); `check-tasks-index` зелёный (286 entries); `check-skills` 13/13; `test_agent_memory.py` 16/16; `check-review-numbers` 57/57; `check-hooks-active` и `check-docs-links` зелёные. Это подтверждает, что принятая процессная обвязка не только была когда-то сдана, но и стоит в репозитории сейчас.
+
+| Группа | Вердикт | Доказательство и остаток |
+|---|---|---|
+| Память агентов AGMEM-1 | есть+тест | SQLite memory реализована; 16/16 тестов, review №59, мутации 6/6. Ограничения v1 честно открыты: большой первый импорт Devin, архивная семантика удалений, Claude gzip перечитывается целиком, `thinking` вне FTS, ChatGPT ждёт экспорт |
+| AUTHOR-1/2 | есть+тест | authorship guard активен; `check-hooks-active` зелёный. Реальный коммит без трейлера краснел, 43 исторических хеша признаны. Новые нарушения требуют corrections + AI_LOG |
+| BOARD-1/2/3 + KG-BOARD-1 | есть+тест | retention, лимиты, архив и сводка доски приняты; текущие `board-status`/`check-board-limits` зелёные. Ограничение: сторожа формы не доказывают смысл статусов |
+| DECISIONS-1/CHECK-DECISIONS-2/REVIEW-NUM-1/TASKS-INDEX-1 | есть+тест | индексы и сторожа на месте; текущие guards зелёные. Это формальные инварианты: они не читают смысл решений |
+| CHECK-ALL/A-3/CI runner | есть+тест | дефект «runner не умеет краснеть» закрыт round 4 тремя мутациями; общий runner/sync guard существует |
+| DOC-AUDIT/DOC-REORG/DOCS-LINKS | есть, проверяется конфигурацией | документационная реорганизация и аудиты приняты; текущий `check-docs-links` зелёный. Это не заменяет содержательный SPEC-AUDIT |
+| CONFIG-AUDIT-1 | есть+тест | реестр конфигурации и precedence приняты ревью №26; CodeQL escaping закрыт. Отдельный хвост CONFIG-1 про устаревший mandatory-keys документ остаётся в этапе D |
+| Skills/OVERLAY/KG-WORK/RULES/PROJECT-SKILLS | есть+тест | контуры `.devin/.agents/.claude` синхронизированы; check-skills 13/13. SKILLS-DEDUP-1 сейчас на ревью, не принят; FB-23 — новый открытый риск Devin guard |
+| Guards Personal/Harness | есть+тест | GUARD-HARNESS-1 и GUARD-POLICY-1 приняты с live deny/allow и большими mutation suites. Но FB-23 показывает разрыв именно в контуре Devin: matcher `Bash` не равен `exec`, deny-list неполон |
+| WORKTREE/WORKTREES/HOUSEKEEPING/ARCHIVE | есть | карты каталогов, архив доски и housekeeping приняты; потерь веток не найдено, squash-merge метод учтён |
+| GORDON/LICENSE/RELEASE-1 | решения/входы | GORDON разобран или отменён, license принята, RELEASE-1 — рамка выпуска, а не доказательство готовности 1.0 |
+| MERMAID-1 | на ревью | тёмная drawio тема и Mermaid markdown sync реализованы и переданы DeepSeek; независимого принятия нет |
+| JAVA-REVIEW-1 | активно | архитектурная подготовка есть; само ревью Java-сервиса не проведено, держатель Devin-mxt |
+| CLOUD-CI-1 | не сделано | ждёт сервер/доступ/секреты владельца; GitHub live-stack CI временно сужен решением 134 |
+| FACE-1/RELEASE-TEST-1/2 | не сделано | release evidence и лицо проекта впереди; RELEASE-TEST-1 ждёт RELEASE-TEST-2, RELEASE-TEST-2 ждёт VERIFY-инфраструктуру |
+| VERIFY-MASTER/PLAN | частично | этап 0 принят ревью №61, gap analysis этапа 1 записан; этап 2 не выполнен. PLAN-1/2/3 — аналитические входы, не реализация |
+| VERIFY-INVENTORY-1 | частично/на ревью | первый срез 26 точек и guard переданы DeepSeek; полный каталог и приёмка не закрыты |
+| VERIFY-LOG/HARNESS/PROFILE/ENV/FRONTEND/BACKEND/ANCHORS/SPEC | не сделано | это основной открытый стек доказательной инфраструктуры. VERIFY-LOG-1 особенно важен из-за подтверждённого FB-22 |
+| TEST-AUDIT-1/TRACE-1 | не сделано | осознанно после 1.0; это отсрочки, не потери |
+| SPEC-AUDIT-1 | активно | текущий реестр является исполнением; review-findings появится только после передачи на ревью |
+
+**Итог этапа E.** Потерянной процессной обвязки не найдено: большинство исторических задач принято и подтверждается текущими сторожами. Главный риск не в старых принятых задачах, а в новом незавершённом контуре доказательного тестирования VERIFY и в инфраструктуре выпуска: CLOUD-CI-1, RELEASE-TEST, VERIFY-LOG/ENV/HARNESS/PROFILE. Второй риск — FB-23: Personal guard в Devin фактически не срабатывает, несмотря на принятые harness/policy guards.
 
 ---
 
