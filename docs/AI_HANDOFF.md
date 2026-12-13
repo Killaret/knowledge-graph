@@ -96,7 +96,7 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **MODEL-3:** выбор модели эмбеддингов на большем массиве данных, возможно не только на заметках владельца | [`tasks/MODEL-3-model-choice-on-larger-corpus.md`](tasks/MODEL-3-model-choice-on-larger-corpus.md) | **бэклог** — после 1.0: решение 88 | 2026-09-29 |
 | **DEPLOY-2:** публиковать проверенные образы из CI | [`tasks/DEPLOY-2-review-findings.md`](tasks/DEPLOY-2-review-findings.md) | **бэклог** — после 1.0 · Devin: креды сняты, публикация на Hub подтверждена; остаётся доверифицировать deploy-compose/OpenAPI | 2026-12-13 |
 | **SKILLS-REVIEW-FULL-1:** полное ревью проектных скиллов: каноны/указатели, команды, триггеры, harness; заменяет SKILLS-GUARD-1 | [`tasks/SKILLS-AUDIT-1-skills-and-commands.md`](tasks/SKILLS-AUDIT-1-skills-and-commands.md) | **бэклог** — после 1.0 · держатель не назначен (решение 138) | 2026-12-13 |
-| **JAVA-ARCH-REVIEW-1:** ревью Java-сервиса и его архитектуры | [`tasks/JAVA-REVIEW-1-architecture-prep.md`](tasks/JAVA-REVIEW-1-architecture-prep.md) | **бэклог** — 1.0 · Devin-mxt (решение 138): вход — подготовка по `441151f`; основной SWE-экземпляр строку не берёт | 2026-12-13 |
+| **JAVA-ARCH-REVIEW-1:** ревью Java-сервиса и его архитектуры | [`tasks/JAVA-REVIEW-1-architecture-dossier.md`](tasks/JAVA-REVIEW-1-architecture-dossier.md) | **бэклог** — 1.0 · владелец (решение 138; этап 2026-12-13): независимая прогонка Devin-mxt (GPT) выполнена и влита в §8.2 досье; архитектурное ревью, ревью слоёв и бизнес-процесса делает владелец; кодовые проблемы для автора — после ревью владельца; код ветки в worktree `D:\kg-build-cache\java-source-text-handler-441151f` | 2026-12-13 |
 
 ---
 
