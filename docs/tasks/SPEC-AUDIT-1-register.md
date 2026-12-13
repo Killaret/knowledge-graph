@@ -353,7 +353,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | URL-A.5 | Кириллица windows-1251/utf-8 без кракозябр через рабочий загрузчик | есть+тест | `TestImportFetcher_Extract_CharsetConversion` (`import_fetcher_test.go:121`) |
 | URL-A.6 | Adversarial phase и документация | есть, проверяется конфигурацией | раздел в постановке; `API_EN.md`, `MASS_IMPORT_TEST_PLAN.md`, `CHANGELOG.md` |
 | URL-A.7 | `metadata.import_truncated` пишется | есть+тест | `TestProcessImportTask_ExtractionMetadata` (`service_test.go:492`) |
-| URL-B.1 | `/rank_titles`, модельный выбор, калибровка λ/τ | не сделано | этап B зависит от MODEL-1 и не начат |
+| URL-B.1 | `/rank_titles`, модельный выбор, калибровка λ/τ | не сделано | endpoint в `nlp-service` отсутствует; в OpenAPI/коде есть только stage-A `title_source="rule"` и кандидаты из правил |
 | SMART-1.1 | Кнопка, listener, задача по ТЗ, статус, frontend | не сделано | реализация отклонена и revert `e1104af`; решение 115 — после Java-сервиса |
 | SMART-1.2 | Контракт строго по ТЗ §3 | не сделано | ревью: тест не ловил отход (`intra_chunk_cohesion/overlap`) |
 | SMART-1.3 | Отправка multipart из SvelteKit не даёт 403 | не сделано | блокер ревью — CSRF без `ORIGIN`; при возврате учесть |
