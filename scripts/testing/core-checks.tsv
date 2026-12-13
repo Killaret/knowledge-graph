@@ -34,6 +34,8 @@ promises	User promises guard	frontend-checks	Check user promises	.	node scripts/
 promises-tests	User promises guard tests	frontend-checks	Run user promises guard tests	.	node scripts/testing/check-promises.test.mjs	node scripts/testing/check-promises.test.mjs	0	node
 graph-write-paths	Graph write-path event guard	frontend-checks	Check graph write paths	.	node scripts/testing/check-graph-write-paths.mjs .	node scripts/testing/check-graph-write-paths.mjs .	0	node
 graph-write-paths-tests	Graph write-path guard tests	frontend-checks	Run graph write-path guard tests	.	node scripts/testing/check-graph-write-paths.test.mjs	node scripts/testing/check-graph-write-paths.test.mjs	0	node
+decision-inventory	Decision inventory guard	frontend-checks	Check decision inventory	.	node scripts/testing/check-decision-inventory.mjs .	node scripts/testing/check-decision-inventory.mjs .	0	node
+decision-inventory-tests	Decision inventory guard tests	frontend-checks	Run decision inventory guard tests	.	node scripts/testing/check-decision-inventory.test.mjs	node scripts/testing/check-decision-inventory.test.mjs	0	node
 test-stack-ownership-tests	Test stack ownership guard tests	frontend-checks	Run test stack ownership guard tests	.	node scripts/testing/check-test-stack-ownership.test.mjs	node scripts/testing/check-test-stack-ownership.test.mjs	0	node
 docker-skip-test	Docker skip reason tests	frontend-checks	Run docker skip reason tests	.	node scripts/testing/check-all-docker-skip.test.mjs	node scripts/testing/check-all-docker-skip.test.mjs	0	node
 commit-authorship	Commit authorship guard	frontend-checks	Check commit authorship	.	node scripts/testing/check-commit-authorship.mjs .	node scripts/testing/check-commit-authorship.mjs .	0	node

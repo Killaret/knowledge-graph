@@ -305,6 +305,14 @@ jobs:
         working-directory: .
         run: node scripts/testing/check-graph-write-paths.test.mjs
 
+      - name: Check decision inventory
+        working-directory: .
+        run: node scripts/testing/check-decision-inventory.mjs .
+
+      - name: Run decision inventory guard tests
+        working-directory: .
+        run: node scripts/testing/check-decision-inventory.test.mjs
+
       - name: Run test stack ownership guard tests
         working-directory: .
         run: node scripts/testing/check-test-stack-ownership.test.mjs
