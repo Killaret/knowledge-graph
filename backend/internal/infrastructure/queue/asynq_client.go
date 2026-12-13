@@ -147,7 +147,7 @@ func (c *AsynqClient) EnqueueImportBookmarks(ctx context.Context, userID uuid.UU
 	if err != nil {
 		return err
 	}
-	task := asynq.NewTask(TypeImportBookmarks, payload, asynq.TaskID(taskID), asynq.MaxRetry(3), asynq.Timeout(10*time.Minute))
+	task := asynq.NewTaskWithHeaders(TypeImportBookmarks, payload, noteTaskHeaders(ctx), asynq.TaskID(taskID), asynq.MaxRetry(3), asynq.Timeout(10*time.Minute))
 	_, err = c.client.EnqueueContext(ctx, task)
 	return err
 }

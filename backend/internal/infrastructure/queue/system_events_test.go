@@ -66,6 +66,24 @@ func TestAsynqClientEnqueueSuccessEmitsEventAndPropagatesRequestID(t *testing.T)
 	assert.Equal(t, "req-queue-1", tasks[0].Headers[common.RequestIDHeader])
 }
 
+func TestAsynqClientImportBookmarksPropagatesRequestIDHeader(t *testing.T) {
+	mr := miniredis.RunT(t)
+	client, err := NewAsynqClient(mr.Addr(), false, false, false)
+	require.NoError(t, err)
+	defer client.Close()
+
+	ctx := common.WithRequestID(context.Background(), "req-import-enqueue")
+	require.NoError(t, client.EnqueueImportBookmarks(ctx, uuid.New(), "import-task-1", []byte(`[]`)))
+
+	inspector := asynq.NewInspector(asynq.RedisClientOpt{Addr: mr.Addr()})
+	defer inspector.Close()
+	tasks, err := inspector.ListPendingTasks("default")
+	require.NoError(t, err)
+	require.Len(t, tasks, 1)
+	assert.Equal(t, TypeImportBookmarks, tasks[0].Type)
+	assert.Equal(t, "req-import-enqueue", tasks[0].Headers[common.RequestIDHeader])
+}
+
 func TestAsynqClientRefreshRecommendationsPropagatesRequestID(t *testing.T) {
 	mr := miniredis.RunT(t)
 	client, err := NewAsynqClient(mr.Addr(), false, false, false)

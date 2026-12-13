@@ -14,6 +14,7 @@ import (
 	"github.com/hibiken/asynq"
 	"github.com/pgvector/pgvector-go"
 
+	"knowledge-graph/internal/application/common"
 	importer "knowledge-graph/internal/application/import"
 	appquality "knowledge-graph/internal/application/quality"
 	dcache "knowledge-graph/internal/domain/cache"
@@ -281,7 +282,10 @@ func (w *Worker) generateGammaLinks(ctx context.Context, n *note.Note, noteID uu
 
 // HandleImportBookmarks processes an async batch bookmark import task.
 func (w *Worker) HandleImportBookmarks(ctx context.Context, t *asynq.Task) error {
-	log.Println("HandleImportBookmarks: received task", string(t.Payload()))
+	if requestID := requestIDFromAsynqTask(t); requestID != "" {
+		ctx = common.WithRequestID(ctx, requestID)
+	}
+	log.Printf("HandleImportBookmarks: received task type=%s payload_bytes=%d", t.Type(), len(t.Payload()))
 
 	var p ImportBookmarksPayload
 	if err := json.Unmarshal(t.Payload(), &p); err != nil {
