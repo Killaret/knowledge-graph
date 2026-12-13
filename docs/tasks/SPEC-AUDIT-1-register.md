@@ -619,23 +619,23 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 
 | Файл | Статус разбора |
 |---|---|
-| A-1-auth-setup-review-findings.md | не начат |
+| A-1-auth-setup-review-findings.md | разобран в группе SEC/PUB: visual auth setup принят после двух отклонений |
 | AUD-1-review-findings.md | не начат |
-| AUD-2-data-isolation.md | не начат |
-| AUD-2-review-findings.md | не начат |
-| AUD-2-seeder-issue.md | не начат |
-| ISOLATION-1-similar-notes-owner-scope.md | не начат |
-| ISOLATION-1-review-findings.md | разбор доработки — `creator_id`-scope в обоих запросах |
+| AUD-2-data-isolation.md | разобран в группе SEC/PUB: изоляция принята, cache-control и seeder на месте |
+| AUD-2-review-findings.md | разобран в группе SEC/PUB: блокер сидера закрыт, ревью принято |
+| AUD-2-seeder-issue.md | разобран в группе SEC/PUB: дефект сидера закрыт integration-тестом |
+| ISOLATION-1-similar-notes-owner-scope.md | разобран в группе SEC/PUB: owner-scope принят, creator_id filters в коде |
+| ISOLATION-1-review-findings.md | разобран в группе SEC/PUB: мутации owner-scope красные, живой прогон 9/9 |
 | DEFECT-BACKLOG-1-found-defects-and-risks.md | не начат |
-| DEFECT-FIX-1-product-defects-before-1.0.md | не начат |
-| DEFECT-FIX-1-review-findings.md | не начат |
-| DEPENDABOT-2-open-prs-2026-09.md | не начат |
-| DEPENDABOT-2-review-findings.md | разбор исполнения — 9 безопасных PR проверены, список владельцу |
-| DEPENDABOT-4-vulnerabilities-triage.md | не начат |
-| DEPENDABOT-4-review-findings.md | разбор исполнения — миграция SvelteKit 3 принята (ревью №46) |
-| AUD-3-token-transport.md | не начат |
-| AUD-4-yandex-oauth-contract.md | не начат |
-| AUD-5-perimeter-separation.md | не начат |
+| DEFECT-FIX-1-product-defects-before-1.0.md | разобран в группе SEC/PUB: пять продуктовых дефектов приняты ревью №56 |
+| DEFECT-FIX-1-review-findings.md | разобран в группе SEC/PUB: доказательный пакет ревью №56 |
+| DEPENDABOT-2-open-prs-2026-09.md | разобран в группе SEC/PUB: волна PR разобрана и принята ревью №14 |
+| DEPENDABOT-2-review-findings.md | разобран в группе SEC/PUB: хвост DEPENDABOT-3 закрыт владельцем 2026-12-13 |
+| DEPENDABOT-4-vulnerabilities-triage.md | разобран в группе SEC/PUB: triage выполнен, nltk/otel/root приняты, sentence-transformers обоснованно после 1.0 |
+| DEPENDABOT-4-review-findings.md | разобран в группе SEC/PUB: миграция SvelteKit 3 и остатки приняты ревью №46/№50 |
+| AUD-3-token-transport.md | разобран в группе SEC/PUB: транспорт токена принят, query-token и plain PKCE устранены |
+| AUD-4-yandex-oauth-contract.md | разобран в группе SEC/PUB: OAuth contract принят живым стендом |
+| AUD-5-perimeter-separation.md | разобран в группе SEC/PUB: периметр graph-service разделён и принят |
 | AUD-6-bdd-reconnaissance.md | не начат |
 | AUD-7a-enforce-boundaries.md | не начат |
 | AUD-7b-lint-tests-and-coverage-denominator.md | не начат |
@@ -667,12 +667,12 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | CONFIG-1-review-findings.md | не начат |
 | COVERAGE-1-align-backend-coverage-threshold.md | не начат |
 | COVERAGE-1-review-findings.md | не начат |
-| CSP-1-content-security-policy.md | не начат |
-| CSP-1-review-findings.md | не начат |
+| CSP-1-content-security-policy.md | разобран в группе SEC/PUB: CSP принят, policy и csp-project в коде |
+| CSP-1-review-findings.md | разобран в группе SEC/PUB: ревью принято, оговорки nginx/visual зафиксированы |
 | DB-POOL-1-postgres-pool-config.md | не начат |
 | DB-POOL-1-review-findings.md | не начат |
-| DEPENDABOT-25-yake-license.md | не начат |
-| DEPENDABOT-79-nltk-vulnerability.md | не начат |
+| DEPENDABOT-25-yake-license.md | разобран в группе SEC/PUB: закрыто заменой YAKE на KeyBERT в NLP-2 |
+| DEPENDABOT-79-nltk-vulnerability.md | разобран в группе SEC/PUB: закрыто обновлением nltk 3.10.4 в DEPENDABOT-4 |
 | DEPLOY-2-deploy-images-from-ci.md | не начат |
 | DEPLOY-2-review-findings.md | не начат |
 | DEPLOY-3-nlp-healthcheck-and-alpine-pin.md | не начат |
@@ -683,24 +683,61 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | PERF-AUDIT-1-operability-and-performance.md | не начат |
 | PERF-AUDIT-1-review-findings.md | не начат |
 | ENV-1-review-findings.md | не начат |
-| GITHUB-SECURITY-1-triage.md | не начат |
+| GITHUB-SECURITY-1-triage.md | разобран в группе SEC/PUB: исторический triage закрыт последующими DEPENDABOT-2/4 |
 | GORM-COMBINED-1-gorm-combined-update.md | не начат |
 | GO-TOOLCHAIN-1-go-1.26.md | не начат |
 | GO-TOOLCHAIN-1-review-findings.md | не начат |
 | LOG-1-zerolog-integration.md | не начат |
 | MONGO-1-drafts-storage-discussion.md | не начат |
-| PUB-1-anonymous-read-and-search.md | не начат |
-| PUB-1-review-findings.md | не начат |
-| PUB-3-rename-graph-endpoints.md | не начат |
-| PUB-3-review-findings.md | не начат |
+| PUB-1-anonymous-read-and-search.md | разобран в группе SEC/PUB: анонимное чтение публичных принято на SKIP_AUTH=false |
+| PUB-1-review-findings.md | разобран в группе SEC/PUB: ревью принято, хвост PUB-FIELD-1 закрыт как ошибка постановки |
+| PUB-3-rename-graph-endpoints.md | разобран в группе SEC/PUB: rename принят, старый путь мёртв |
+| PUB-3-review-findings.md | разобран в группе SEC/PUB: ревью принято; процессная находка о правке критерия зафиксирована |
 | REG-1-review-findings.md | не начат |
 | REG-1-semantic-similarity-card-regression.md | не начат |
 | REG-2-batch-similarity-integration-test.md | не начат |
 | REG-2-review-findings.md | не начат |
-| SEC-1-note-idor.md | не начат |
-| SEC-1-review-findings.md | не начат |
-| SEC-2-yandex-backup-token-rotation.md | не начат |
+| SEC-1-note-idor.md | разобран в группе SEC/PUB: IDOR закрыт, router guard test держит все /notes/:id |
+| SEC-1-review-findings.md | разобран в группе SEC/PUB: ревью принято после мутации маршрутов |
+| SEC-2-yandex-backup-token-rotation.md | разобран в группе SEC/PUB: токен ротирован владельцем, журнал 2026-09-14 |
 | SECURITY-1-handoff.md | не начат |
+
+### SEC/PUB/AUD — безопасность, публичный периметр и зависимости
+
+Текущий прогон разбора: `go test ./cmd/server ./internal/interfaces/api/middleware ./internal/interfaces/api/graphhandler ./internal/infrastructure/db/postgres -count=1` — четыре backend-пакета зелёные. Код продукта не менялся. Живые прогоны и мутации используются как зафиксированное доказательство ревью; аудит дополнительно проверил, что ключевые механизмы не потеряны в текущем коде.
+
+| # | Требование/область | Вердикт | Доказательство |
+|---|---|---|---|
+| AUD-2.1 | Тестовая учётка создаётся сидером, дефект `Scan`/UUID закрыт | есть+тест | `AUD-2-review-findings.md`: round 2 принят; `seed_test.go` под integration tag; мутация теста красная |
+| AUD-2.2 | `SKIP_AUTH` ограничен тестовым контуром, `APP_ENV` введён | есть, проверяется конфигурацией | compose/test конфиги и принятый разбор AUD-2; текущих регрессий в проверенных пакетах нет |
+| AUD-2.3 | Приватные ответы не кэшируются публично | есть+тест | `cacheControlMiddleware` в `cmd/server/router.go`; `TestCacheControlMiddlewareHeaders` зелёный в текущем прогоне; мутация `public` была красной в ревью |
+| AUD-3.1 | Access token не принимается из query | есть | постановка содержит принятие коммита `3950677`; текущий JWT middleware использует заголовки/куки, query-token путь не найден |
+| AUD-3.2 | PKCE не `plain`, state проверяется на правильном флаге | есть | принято в AUD-3; живой разбор фиксирует зелёные критерии |
+| AUD-4.1 | Yandex OAuth route/исключения/формат ответа согласованы | есть | принято коммитом `1a6f0a9` на живом стенде; аудит не перепроверял внешний OAuth живьём |
+| AUD-5.1 | Клиентский `X-Internal-Auth`/`X-User-Id` не проходит через nginx в graph-service | есть | принято коммитом `6c371e3`; разделение периметра подтверждено запросами через живой стенд |
+| SEC-1.1 | Чужая заметка по id недоступна на чтение/запись/удаление | есть+тест | `TestNoteIDRoutesRequireAccessGuard` в `cmd/server/router_test.go` перебирает реальные `r.Routes()`; текущий прогон `cmd/server` зелёный; ревью принято после красной мутации |
+| SEC-1.2 | Новые `/notes/:id` маршруты не могут молча потерять guard | есть+тест | тест не список строк, а route enumeration с нижней границей количества; это закрывает исходный блокер ревью |
+| SEC-2.1 | Скомпрометированный Yandex backup token ротирован | есть как операция владельца | `AI_LOG` 2026-09-14: токен ротирован, значения в репозитории нет; аудит не имеет доступа к Yandex для независимой проверки отзыва |
+| ISOLATION-1.1 | Похожие заметки и автосвязи не пересекают владельца | есть+тест | `embedding_repo.go` содержит `n1.creator_id IS NOT DISTINCT FROM n2.creator_id` в обоих запросах; ревью 2026-09-30 принято, обе мутации красные, живьём 9/9 |
+| PUB-1.1 | Аноним может читать публичную заметку и искать по публичным | есть+тест | `jwt.go` GET-only skip paths; `applyNoteScope` ограничивает anonymous `is_public=true`; ревью принято на реальном `SKIP_AUTH=false` |
+| PUB-1.2 | Приватная заметка анониму скрыта как 404, публичная владельцу доступна | есть+тест | `RequireNoteAccess` и `applyNoteScope`; связанные backend-пакеты зелёные; мутации scope/access были красными в ревью |
+| PUB-1.3 | `Cache-Control` остаётся `private`, `Vary` учитывает auth | есть+тест | `cacheControlMiddleware` и `router_cache_test.go`, текущий прогон зелёный |
+| PUB-3.1 | `/graph/all` заменён на `/graph/public`, старого пути нет | есть+тест | `router.go` регистрирует `/graph/public`; `jwt.go` skip path; router/OpenAPI contract tests зелёные; PUB-3 ревью принято |
+| CSP-1.1 | CSP присутствует одним заголовком и выведена из поведения приложения | есть+тест | `frontend/vite.config.ts` задаёт `kit.csp`; `frontend/tests/csp/csp-policy.spec.ts` и отдельный playwright project `csp` без `bypassCSP`; ревью принято |
+| CSP-1.2 | Проверка падает при нарушении политики | есть+тест | мутация инлайновым `<script>` в ревью давала красные экраны; тестовая инфраструктура сохранена |
+| DEFECT-FIX-1.1–5 | Пять продуктовых дефектов уведомлений/воронки удаления исправлены | есть+тест | ревью №56 принято: unit 1712/1712, svelte-check 0/0, мутации reset/catch/focus красные |
+| DEPENDABOT-2.1 | 9 безопасных PR проверены и слиты, крупные отложены | есть | ревью №14 принято; GitHub-совпадение и локальные прогоны зафиксированы; DEPENDABOT-3 позже закрыт владельцем |
+| DEPENDABOT-4.1 | 92 открытых алерта разобраны по таблице вердиктов | есть | `DEPENDABOT-4-vulnerabilities-triage.md` содержит разбор; frontend migration и NLP/root/go остатки приняты ревью №46/№50 |
+| DEPENDABOT-4.2 | `nltk`, `otel`, root lockfile без открытых уязвимостей | есть | nltk 3.10.4, otel 1.47.0, root lockfile 0; принято ревью №50 |
+| DEPENDABOT-4.3 | `sentence-transformers` major | сделано иначе/отложено | обоснованная отсрочка после 1.0: offline cache, локальная доверенная модель, смена major меняет эмбеддинги; это записано и принято, не потеряно |
+| DEPENDABOT-25 | GPL `yake` | есть | устранено самой NLP-2: `yake` заменён на `keybert`; archive board 2026-09 фиксирует 8/8 критериев и отсутствие yake в образе |
+| DEPENDABOT-79 | уязвимость `nltk` | есть | сентябрьское «нет исправления» устарело; обновление 3.10.4 принято в DEPENDABOT-4 |
+| GITHUB-SECURITY-1 | три открытых алерта на 2026-09-14 | есть как исторический разбор | последующие DEPENDABOT-2/4 закрыли перечисленные ветки; текущая охраняющая метрика — security workflow/audit, не сам старый список |
+
+**Открытые риски группы.** Активный `DEFECT-BACKLOG-1` продолжает пополняться и требует отдельного разбора; в рабочем дереве параллельной сессии уже зафиксирован новый FB-22 о логировании тел запросов. Этот аудит не принимает и не закрывает его — он должен попасть владельцу как высокий продуктовый риск после фиксации соответствующего коммита. `ACCESS-DOC-1` остаётся отдельной документационной задачей после 1.0.
+
+Мутации для выборочного ревью группы: убрать guard с одного `/notes/:id` маршрута; вернуть `public` в `Cache-Control`; убрать owner predicate из embedding query; разрешить anonymous все заметки в `applyNoteScope`; добавить инлайновый script в CSP-проверку. Для первых четырёх путей есть либо текущие зелёные тесты, либо зафиксированные красные мутации в принятых review-пакетах.
+
 
 ## Этап E. Процесс и инструменты
 
