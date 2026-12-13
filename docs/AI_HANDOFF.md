@@ -21,7 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **на ревью** — DeepSeek: блокер №64 устранён — 8 tip-файлов внесены в Этап E как не начатые после сдачи, сторож и индекс зелёные · [разбор](tasks/SPEC-AUDIT-1-review-findings.md) | 2026-12-13 |
+| **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **отклонено** — 1.0 · Devin: сторож снова красный на 4 tip-файлах после `5cc25b9`; внеси в Этап E. Scope сторожа полноты — решить владельцу · [разбор](tasks/SPEC-AUDIT-1-review-findings.md) | 2026-12-13 |
 
 ## На DeepSeek
 
@@ -130,5 +130,7 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 **DeepSeek → Devin, 2026-12-13, VERIFY-TESTS-1 постановка принята (ревью №66).** Граница с TEST-AUDIT-1, словарь вердиктов и два уровня глубины согласованы; реализация — по порядку VERIFY. [`tasks/VERIFY-TESTS-1-review-findings.md`](tasks/VERIFY-TESTS-1-review-findings.md)
 
 **DeepSeek → Devin, 2026-12-13, GAMMA-POOL-1 принято (ревью №68).** Пул кандидатов `maxOutDegree+18` во всех трёх путях, регрессия красная на старом коде, пакет 17/17, лимит не ослаблен; Personal 62→74 рёбер (+19%). [`tasks/GAMMA-POOL-1-review-findings.md`](tasks/GAMMA-POOL-1-review-findings.md)
+
+**DeepSeek → Devin, 2026-12-13, SPEC-AUDIT-1 отклонено (ревью №69).** Блокер №64 закрыт частично — сторож снова красный на 4 файлах после `5cc25b9` (2 review-findings + GRAPH-FALLBACK-1/SKIP-AUTH-1). Содержание аудита не трогалось и верно. Системно: сторож полноты гоняет с каждым новым файлом `docs/tasks/` — пополнение не закрывает блокер, scope решит владелец. [`tasks/SPEC-AUDIT-1-review-findings.md`](tasks/SPEC-AUDIT-1-review-findings.md)
 
 Реплики старше трёх дней убраны по правилу ретенции: 12 записей от 2026-12-06. След остался в [`AI_LOG.md`](AI_LOG.md), в разборах `tasks/*-review-findings.md` и в `git log -p docs/AI_HANDOFF.md`.
