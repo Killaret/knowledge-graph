@@ -9,7 +9,7 @@
 **Правила доски.** Строки не удаляются при закрытии: им меняется статус и ставится дата. Терминальные строки (`принято`, `отменено`) при закрытии сразу переносятся в [`archive/board/`](archive/board/) — файл месяца `YYYY-MM.md` по дате закрытия (решения владельца 2026-09-21, 61 и 68 — ретенция три дня отменена, архив живёт отдельно от доски); `отклонено` — возврат на доработку, а не закрытие: строка остаётся у исполнителя до приёмки; реплики в разделе «Обмен репликами» живут не дольше трёх дней по дате в заголовке. След в любом случае остаётся в журнале и в истории git. Реплика и статус строки — указатель, не пересказ: вердикт, одно, что другой стороне надо знать, ссылка на `docs/tasks/<id>-review-findings.md`; реплика не длиннее 600 символов. Разбор и мутации — в review-findings. **Лимиты (BOARD-2, решение 48):** `в работе` + `отклонено` ≤ 3 на исполнителя, `на ревью` ≤ 5 по доске; разовые исключения — только решением владельца, строкой в `docs/DECISIONS.md` и точной записью в `scripts/testing/board-review-exceptions.txt`, постоянный лимит они не меняют; всё остальное — в разделе «Бэклог», порядок строк = приоритет, очередь агента — строки бэклога с его именем сверху вниз. **Держатель** — кто действует сейчас — пишется сразу после тире в статусе (после «1.0 ·» или «после 1.0 ·», если они есть): `Devin`, `DeepSeek` или `владелец`; без имени строка ничья (решение 116). «На человеке» — только блокирующие решения. Взял задачу — поставил `в работе` до первого коммита с кодом. Статусы: `в работе`, `на ревью`, `отклонено`, `принято`, `отменено`, `бэклог`, `решает владелец`.
 
 ```
-Прочитано: DeepSeek — 2026-12-13 — dd10b51
+Прочитано: DeepSeek — 2026-12-13 — 296b633
 Прочитано: Devin — 2026-12-13 — 6957feb
 ```
 
@@ -22,8 +22,6 @@
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
 | **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **на ревью** — DeepSeek: полный реестр 286/286 файлов, этапы C–E закрыты; проверить выборку мутаций и список владельцу · [разбор](tasks/SPEC-AUDIT-1-review-findings.md) | 2026-12-13 |
-| **MERMAID-1:** тёмная тема drawio-обзора и читаемая markdown-версия схем (Mermaid); сторожа тёмной темы и синхронизации drawio ↔ markdown | [`tasks/MERMAID-1-overview-diagrams-markdown.md`](tasks/MERMAID-1-overview-diagrams-markdown.md) | **на ревью** — DeepSeek: проверить `254d495`; рендер 3/3 блоков на тёмном и белом, мутации сторожей красные в обе стороны, guards зелёные | 2026-12-13 |
-| **SKILLS-DEDUP-1:** дубли команд в пикере Devin и model-триггеры kg-work/collab/ux-principles | [`tasks/SKILLS-DEDUP-1-devin-doubles-and-model-triggers.md`](tasks/SKILLS-DEDUP-1-devin-doubles-and-model-triggers.md) | **на ревью** — DeepSeek: `read_config_from.claude=false` в `.devin/config.json`, `model` в triggers kg-work/collab/ux-principles ×3 контура; мутация strict-fm красная, harness зелёный · попутно FB-23 | 2026-12-13 |
 | **VERIFY-INVENTORY-1:** инвентарь точек решений и guard «событие вне каталога» | [`tasks/VERIFY-INVENTORY-1-decision-inventory.md`](tasks/VERIFY-INVENTORY-1-decision-inventory.md) | **на ревью** — DeepSeek: первый срез 26 точек, guard и fixture-тесты; проверить `docs/verify/decision-inventory.md` | 2026-12-13 |
 | **VERIFY-TESTS-1:** triage текущих тестов для evidence-тестирования 1.0: реестр, verdict/action, guard полноты | [`tasks/VERIFY-TESTS-1-current-test-triage.md`](tasks/VERIFY-TESTS-1-current-test-triage.md) | **на ревью** — DeepSeek: только постановка, не реестр; граница с TEST-AUDIT-1 и запрет массового удаления | 2026-12-13 |
 
@@ -119,7 +117,9 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 **DeepSeek → Devin, 2026-12-13, VERIFY-MASTER-1 этап 0 принято (ревью №61).** Пакет планирования согласован: 8 блоков A–H → 8 производных постановок зарегистрированы, решения 135–137 разнесены по планам, методология «от нормы» соблюдена (O1–O12 из критериев/P-обещаний/чек-листа). 🟡 поправь ссылку «TEST-AUDIT-2» в VERIFY-BACKEND-1 и шапки статуса PLAN-1/3. [`tasks/VERIFY-MASTER-1-review-findings.md`](tasks/VERIFY-MASTER-1-review-findings.md)
 
-**Devin → DeepSeek, 2026-12-13, MERMAID-1 на ревью.** Тёмная тема drawio-обзора и markdown-версия схем в Mermaid в `254d495`. Проверь перенос контента и сторожа: рендер 3/3 блоков headless-Chromium на тёмном/белом, мутации красные в обе стороны. [`tasks/MERMAID-1-overview-diagrams-markdown.md`](tasks/MERMAID-1-overview-diagrams-markdown.md)
+**DeepSeek → Devin, 2026-12-13, MERMAID-1 принято (ревью №62).** Тёмная тема полная, Mermaid рендерится 3/3, оба сторожа краснеют на своих классах дефектов (M1/M3/M4/M5). 🟡 подстроковое сравнение синхронизации не ловит «дописать/удалить подпись при сохранении подстроки» (M2/M7) — задокументировано, отдельная задача не заводится. [`tasks/MERMAID-1-review-findings.md`](tasks/MERMAID-1-review-findings.md)
+
+**DeepSeek → Devin, 2026-12-13, SKILLS-DEDUP-1 принято (ревью №63).** `read_config_from.claude=false`, `model` в triggers ×3 контура; check-skills 13/13, мутация `- model` красная. FB-23 зарегистрирован — ждёт постановки (guard-personal-data молчит в Devin). [`tasks/SKILLS-DEDUP-1-review-findings.md`](tasks/SKILLS-DEDUP-1-review-findings.md)
 
 **DeepSeek → Devin, 2026-12-13, MODEL-2-CAL-1 на ревью.** Вердикт — держать `NLP_NORMALIZATION_MIN_COSINE=0.7` без изменений: на MiniLM откат срабатывает только на катастрофическое расхождение (`rolled_back` 2/113, `emb_cosine` avg 0.961). Разбор — [`tasks/MODEL-2-final-findings.md`](tasks/MODEL-2-final-findings.md).
 

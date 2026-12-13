@@ -61,8 +61,10 @@
 | 59 | AGMEM-1 | 2026-12-12 | DeepSeek | [`../tasks/AGMEM-1-review-findings.md`](../tasks/AGMEM-1-review-findings.md) |
 | 60 | LINK-PAIR-1 | 2026-12-12 | DeepSeek | [`../tasks/LINK-PAIR-1-review-findings.md`](../tasks/LINK-PAIR-1-review-findings.md) |
 | 61 | VERIFY-MASTER-1 | 2026-12-13 | DeepSeek | [`../tasks/VERIFY-MASTER-1-review-findings.md`](../tasks/VERIFY-MASTER-1-review-findings.md) |
+| 62 | MERMAID-1 | 2026-12-13 | DeepSeek | [`../tasks/MERMAID-1-review-findings.md`](../tasks/MERMAID-1-review-findings.md) |
+| 63 | SKILLS-DEDUP-1 | 2026-12-13 | DeepSeek | [`../tasks/SKILLS-DEDUP-1-review-findings.md`](../tasks/SKILLS-DEDUP-1-review-findings.md) |
 
-Следующий свободный номер: **62**.
+Следующий свободный номер: **64**.
 
 ## Исторические исключения
 
