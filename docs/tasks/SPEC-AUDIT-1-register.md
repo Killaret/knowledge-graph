@@ -39,12 +39,16 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | SYNC-1-review-findings.md | разобран — хвосты закрыты A2 |
 | UI-DESIGN-1-app-design-review.md | разобран — хвост UI-LOAD-1 3D (бэклог, решение 69) |
 | UI-DESIGN-1-review-findings.md | разобран — тот же хвост |
-| UX-1-link-creation-and-canvas-refresh.md | разобран — не сделано, ждёт обсуждения UX (решение 67) |
-| UX-1-review-findings.md | не начат |
+| UX-1-link-creation-and-canvas-refresh.md | разобран — принято ревью №4 |
+| UX-1-review-findings.md | разобран — живой прогон и мутация click приняты |
 | UX-2-500-error-page.md | разобран — принято; новая находка F-2 |
 | UX-2-review-findings.md | разобран — хвостов нет |
-| UX-3-canvas-hover-and-black-hole.md | не начат |
-| UX-3-review-findings.md | не начат |
+| UX-3-canvas-hover-and-black-hole.md | разобран — принято; поздний CSRF-дефект закрыт MAIN-CI-1 |
+| UX-3-review-findings.md | разобран — 5/5 мутаций красные, live-проверки чистые |
+| FREEZE-3D-1-hide-3d-view.md | разобран — принято ревью №45 |
+| GRAPH-LIGHT-1-light-graph-and-list.md | разобран — принято; TAIL принято ревью №52 |
+| GRAPH-LIGHT-1-TAIL-review-findings.md | разобран — 97/97, обе мутации красные |
+| PERF-3D-1-3d-rendering-cost.md | разобран — осознанно не сделано до возвращения 3D после 1.0 |
 | VIS-1-split-visual-baselines.md | разобран — разделение есть; открыт дефект F-1 |
 | VIS-1-review-findings.md | разобран — находки закрыты в `2eb3216` |
 | VIS-1-round2-review-findings.md | разобран — блокеры 1 и 3 устранены, блокер 2 жив (F-1) |
@@ -124,11 +128,21 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 
 ### UI-DESIGN-1-review-findings.md — разбор; хвост = UI-LOAD-1 3D (выше)
 
-### UX-1-link-creation-and-canvas-refresh.md — бэклог (решение 67)
+### UX-1/UX-3/FREEZE-3D/GRAPH-LIGHT/PERF-3D — поздние интерфейсные работы
 
 | # | Требование | Вердикт | Доказательство |
 |---|---|---|---|
-| UX-1.1-3 | Связь из правого меню; связь существующих заметок; канвас не пропадает на перезагрузке | не сделано | постановка ждёт обсуждения UX с владельцем; строка бэклога на доске |
+| UX-1.1 | Связь из правого меню открывается и остаётся открытой | есть+тест/живое | ревью №4 принято: `mousedown` вместо `click`, живой probe на `/` и `/graph`, мутация «вернуть click» красная |
+| UX-1.2 | Связь существующих заметок создаётся из пикера | есть+тест/живое | `GraphCanvas.interactions.spec.ts`; живой API показал созданную связь у Alpha/Charlie |
+| UX-1.3 | Канвас не пропадает после удаления/перезагрузки | есть+тест/живое | ревью №4: 0 пустых замеров из 367; связано с SYNC-1/MAIN-CI-1 |
+| UX-3.1 | Подсказка связи не всплывает над заметкой | есть+тест/живое | ревью №49/разбор UX-3: 0 подсказок связи над 160 заметками; мутации 5/5 красные |
+| UX-3.2 | «Чёрная дыра» не уходит под легенду | есть+тест | `black-hole` расчёт footprint/клэмп; живьём дыра целиком на холсте |
+| UX-3.3 | Удаление через black-hole действительно отправляет DELETE | есть+тест | поздний дефект закрыт MAIN-CI-1: SvelteKit CSRF/bodyless DELETE исправлен центральным ky client, e2e UX-3 2/2 |
+| FREEZE-3D.1 | 3D скрыт настройкой, сохранённый вид нормализуется в 2D | есть+тест | ревью №45 принято: unit 1691/1691, мутация нормализации красная |
+| GRAPH-LIGHT.1 | Светлый 2D вид и превращение в список | есть+тест | 43 светлых теста, мутации рекомендаций/затухания красные, `?graphStyle=classic` работает |
+| GRAPH-LIGHT-TAIL.1 | Спецэлементы светлого графа | есть+тест | ревью №52 принято: 97/97, мутации вида unknown и visibility зоны красные |
+| PERF-3D.1 | Instancing/shader/partial update в 3D | не сделано | осознанно после 1.0 и после возвращения 3D; 2D-оптимизации уже в GRAPH-LIGHT, но 3D-код заморожен |
+
 
 ### UX-2-500-error-page.md — принято (AI_LOG 2026-09-13)
 
@@ -151,10 +165,6 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | VIS-1.5 | Блокер round2 «авторизованный проект без сессии» | есть, проверяется конфигурацией (структура) | `visual-real-auth`: `storageState` + dependency `setup-auth` (`playwright.config.ts:122-130`); живой прогон после round2 не зафиксирован |
 | VIS-1.6 | Блокер round2 «`stableRender` портит query» | **не сделано** | `visual-anonymous.spec.ts:75`, `visual-authenticated.spec.ts:128,139` — дефект F-1 жив |
 | VIS-1.7 | Блокер round2 «anon search 401 в эталоне» | есть+тест (устранён PUB-1) | `/api/v1/notes/search` в `SkipGETPaths` (`middleware/jwt.go:66`); `Handler.Search` — `uuid.Nil` → поиск по публичным (`note_handler.go:1713`); тест `TestJWTAuthSkipGETPaths` (`middleware/jwt_test.go:329`); эталон надо переснять — старый содержит плашку ошибки |
-| FREEZE-3D-1-hide-3d-view.md | не начат |
-| GRAPH-LIGHT-1-light-graph-and-list.md | не начат |
-| GRAPH-LIGHT-1-TAIL-review-findings.md | не начат |
-| PERF-3D-1-3d-rendering-cost.md | не начат |
 
 Итог по файлу: разделение сделано и держится; открытый дефект один — F-1 (`stableRender` мёртв в трёх сценариях), эталоны после его починки переснять. Повторной сдачи этапа не было.
 
@@ -172,14 +182,14 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 |---|---|
 | API-1-openapi-contract-and-handover.md | разобран — принято |
 | API-1-review-findings.md | разобран — хвостов нет |
-| AUTHWALL-1-login-wall-stub-notes.md | не начат (постановка добавлена 2026-12-12) |
+| AUTHWALL-1-login-wall-stub-notes.md | разобран — урезанный объём 1.0 не сделан; полный объём после 1.0 |
 | BATCH-1-api-design.md | разобран — реализация принята; дизайн Java-контракта после 1.0 |
 | BATCH-1-review-findings.md | разобран — два открытых хвоста |
 | BATCH-DDD-1-validation.md | разобран — принято |
 | BATCH-TEST-1-strategy.md | разобран — принято как процессная норма |
 | COMET-1-event-reminder-fields.md | разобран — принято ревью №43 |
 | COMET-1-review-findings.md | разобран — хвостов нет после №43 |
-| EXTRACT-1-site-template-noise-cleanup.md | не начат (постановка добавлена 2026-12-12) |
+| EXTRACT-1-site-template-noise-cleanup.md | разобран — обследование начато, корпусно-статистическая очистка не реализована |
 | IMP-1-import-type-restrictions.md | разобран — UI принято; backend-гвард отложен решением 96 |
 | IMP-1-review-findings.md | разобран — открытый хвост backend-гварда |
 | IMP-3-import-ghost-type-ux.md | разобран — принято после `5adf09f` |
@@ -204,12 +214,28 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | NOTE-TYPE-TAXONOMY.md | разобран — принято |
 | PROMISES-1-user-promises.md | разобран — принято ревью №44 |
 | PROMISES-1-review-findings.md | разобран — хвостов нет после №44 |
-| REFETCH-1-legacy-imports-refetch.md | не начат (постановка добавлена 2026-12-12) |
+| REFETCH-1-legacy-imports-refetch.md | разобран — одиночный refetch есть, массовый драйвер и операция не сделаны |
 | SMART-CREATE-1-document-button-via-source-text-handler.md | разобран — отклонено, откачено и отложено до Java (решение 115) |
 | SMART-CREATE-1-review-findings.md | разобран — блокеры актуальны для будущей доработки |
 | URL-HEADING-1-heading-extraction.md | разобран — этап A принят; этап B не сделан |
 | URL-HEADING-1-review-findings.md | разобран — блокеры этапа A закрыты |
 | URL-HEADING-1-findings-probe.md | разобран — исходные наблюдения; ошибки зонда закрыты этапом A |
+
+### AUTHWALL/EXTRACT/REFETCH — качество корпуса после разметки MODEL-2
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| AUTHWALL-1.1 | Инвентарь заметок-стабов за авторизацией | не сделано | постановка есть, отдельного инвентаря/отчёта в репозитории нет |
+| AUTHWALL-1.2 | Стабовые векторы исключены из gamma/автосвязей | не доказано/не сделано | generic quality/no-content механизмы есть (`quality`, `no_content` в NLP), но authwall-классификации и явного фильтра gamma по ней не найдено |
+| AUTHWALL-1.3 | Минимальный технический статус стаба в API/UI | частично как общая инфраструктура | quality API уже умеет `kind=stub` и `can_refetch`, UI показывает «link only»; специального статуса authwall нет |
+| AUTHWALL-1.4 | Захват авторизованного контента и полная индикация | не сделано | осознанно после 1.0 |
+| EXTRACT-1.1 | Обследование пути извлечения и корпуса | частично сделано | live probe 2026-12-12 записан: legacy-корпус, текущее stage-A чище, но доменный boilerplate внутри контента остаётся |
+| EXTRACT-1.2 | Корпусно-статистическое вычитание шаблона домена | не сделано | deterministic normalization/stage-A noise rules существуют, но corpus-statistical domain-template вычитания в коде не найдено |
+| EXTRACT-1.3 | Регрессии «шаблон удаляется, содержимое нет» | не сделано | отдельных тестов доменного вычитания нет |
+| REFETCH-1.1 | Одиночный refetch-путь как основа | есть+тест | `POST /notes/:id/refetch/preview|refetch|restore`, `notehandler/refetch_test.go` покрывает preview/apply/restore/error paths |
+| REFETCH-1.2 | Инвентарь legacy-кандидатов и защита ручных правок | не сделано | массового инвентаря и списка пропусков нет |
+| REFETCH-1.3 | Пакетный драйвер с dry-run/preview/confirm | не сделано | отдельного bulk refetch driver/script в коде не найдено |
+| REFETCH-1.4 | Операция на Personal и пересчёт производных | не сделано | operational run не выполнялся; задача активна в 1.0 |
 
 ### API-1 — контракт OpenAPI и handover
 
