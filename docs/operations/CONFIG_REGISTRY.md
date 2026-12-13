@@ -176,7 +176,7 @@ graph-service и NLP (nlp.* → env через `app/config.py` при старт
 | `mongodb.url` | mongodb.json | backend config.go → MongoDBURL | `MONGO_URL` | compose.deploy, compose.personal, compose.test, compose | + | ok |
 | `mongodb.database` | mongodb.json | backend config.go → MongoDBDatabase | `MONGO_DATABASE` | compose.deploy, compose.personal, compose.test, compose | + | ok |
 | `nlp.model_name` | nlp.json | nlp-service app/config.py → NLP_MODEL_NAME | `NLP_MODEL_NAME` | compose.deploy, compose.personal, compose.test, compose | + | ok |
-| `nlp.max_text_length` | nlp.json | nlp-service app/config.py → NLP_MAX_TEXT_LENGTH | `NLP_MAX_TEXT_LENGTH` | — | + | ok |
+| `nlp.max_text_length` | nlp.json | nlp-service app/config.py → NLP_MAX_TEXT_LENGTH | `NLP_MAX_TEXT_LENGTH` | compose.deploy, compose.personal, compose.test, compose | + | ok |
 | `nlp.hf_home` | nlp.json | nlp-service app/config.py → HF_HOME | `HF_HOME` | compose.deploy, compose.personal, compose.test, compose | + | ok |
 | `nlp.hf_hub_disable_telemetry` | nlp.json | nlp-service app/config.py → HF_HUB_DISABLE_TELEMETRY | `HF_HUB_DISABLE_TELEMETRY` | compose.deploy, compose.personal, compose.test, compose | + | ok |
 | `nlp.hf_hub_offline` | nlp.json | nlp-service app/config.py → HF_HUB_OFFLINE | `HF_HUB_OFFLINE` | compose.deploy, compose.personal, compose.test, compose | + | ok |

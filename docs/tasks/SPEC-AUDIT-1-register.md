@@ -909,6 +909,9 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | SPEC-AUTHOR-1-spec-authorship-guard.md | не начат (добавлено после сдачи аудита) |
 | UX-4-graph-2d-live-evaluation.md | не начат (добавлено после сдачи аудита) |
 | VERIFY-LOG-1-queue-worker-handoff.md | не начат (добавлено после сдачи аудита) |
+| VERIFY-LOG-1-durable-core-handoff.md | не начат (добавлено после сдачи аудита) |
+| VERIFY-LOG-1-remainder.md | не начат (добавлено после сдачи аудита) |
+| NLP-LENGTH-1-text-length-limit.md | не начат (добавлено после сдачи аудита) |
 | SKILLS-TEXT-1-skill-text-leftovers.md | разобран в этапе E: принято ревью №36 круг 2 |
 | SKILLS-TEXT-1-review-findings.md | разобран в этапе E: регрессии kg-backup/kg-new-chat красные end-to-end |
 | SPEC-AUDIT-1-specs-vs-code.md | разобран в этапе E: сама текущая постановка; завершение фиксируется этим реестром и будущим review |
@@ -977,7 +980,7 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 
 Две разные размерности не надо смешивать:
 
-- **Полнота файлов** проверяется механически по решению 143: обязательны постановки и рабочие файлы; `*-review-findings.md` являются протоколами ревью и не обязаны входить в реестр. На 2026-12-13 в `docs/tasks/` 302 содержательных `.md`: 187 обязательных не-review файлов, 115 optional review-findings. Реестр перечисляет 300 файлов; два optional review-findings (`GAMMA-POOL-1`, `MODEL-2-CAL-1`) сознательно не требуются. `README.md` и сам реестр исключены. Повторяемая проверка — `node scripts/testing/check-spec-audit-1-register.mjs .`.
+- **Полнота файлов** проверяется механически по решению 143: обязательны постановки и рабочие файлы; `*-review-findings.md` являются протоколами ревью и не обязаны входить в реестр. На 2026-12-13 в `docs/tasks/` 307 содержательных `.md`: 190 обязательных не-review файлов, 117 optional review-findings. Реестр перечисляет 303 файла; четыре optional review-findings (`GAMMA-POOL-1`, `MODEL-2-CAL-1`, `SPEC-AUTHOR-1`, `VERIFY-LOG-1`) сознательно не требуются. `README.md` и сам реестр исключены. Повторяемая проверка — `node scripts/testing/check-spec-audit-1-register.mjs .`.
 - **Сводка ниже считает строки требований/групповых вердиктов в разборах**, а не файлы. Этапы A–D разобраны преимущественно по пунктам постановок; этап E — по группам процессных задач, потому что большинство его файлов являются review-findings или служебными постановками. Одна строка `KG-WORK-121-review-findings.md` сознательно учитывается в двух файловых классах.
 
 | Этап | файлов в таблице | строк вердиктов | есть+тест/принято | есть без теста | конфигурация | иначе/частично/решение | потеряно | не сделано/открыто |

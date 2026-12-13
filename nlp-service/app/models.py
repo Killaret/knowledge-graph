@@ -8,7 +8,7 @@ from . import config as _config
 _config.seed_env_from_config()
 
 # nlp.max_text_length / NLP_MAX_TEXT_LENGTH (env > file > default)
-MAX_TEXT_LENGTH = int(os.environ.get("NLP_MAX_TEXT_LENGTH", "10000"))
+MAX_TEXT_LENGTH = int(os.environ.get("NLP_MAX_TEXT_LENGTH", "20000"))
 
 
 class ExtractKeywordsRequest(BaseModel):

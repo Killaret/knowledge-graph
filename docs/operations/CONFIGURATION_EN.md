@@ -624,7 +624,7 @@ The service follows the same precedence as backend and graph-service: **environm
 {
   "nlp": {
     "model_name": "paraphrase-multilingual-MiniLM-L12-v2",
-    "max_text_length": 10000,
+    "max_text_length": 20000,
     "hf_home": "/root/.cache/huggingface",
     "hf_hub_disable_telemetry": true,
     "hf_hub_offline": true,
@@ -643,7 +643,7 @@ Top-level `nlp.*` keys map to env vars: `model_name` → `NLP_MODEL_NAME`, `max_
 |----------|-------------|---------|
 | `KG_CONFIG_PATH` | Path to `knowledge-graph.config.json` for the NLP service; unset → `/app/knowledge-graph.config.json`, then repo root | - |
 | `NLP_MODEL_NAME` | HuggingFace model name | `paraphrase-multilingual-MiniLM-L12-v2` |
-| `NLP_MAX_TEXT_LENGTH` | Max accepted text length in request models (`Field(max_length=...)`) | `10000` |
+| `NLP_MAX_TEXT_LENGTH` | Max accepted text length in request models (`Field(max_length=...)`); aligned with the 20,000-character Stage A extraction budget | `20000` |
 | `EMBED_CHUNKING` | Structural chunker in `/embed` and `_doc_vector` (CHUNK-1): `0` — legacy behaviour; `1` — chunks → one batched encode → mean + L2, note title injected into every chunk, response adds `chunks`/`no_content`. On by default since MODEL-2; turn off only together with `NLP_PIPELINE_ENABLED=false` | `1` |
 | `NLP_PIPELINE_ENABLED` | Normalization pipeline (NLP-4): enqueue `nlp:normalize` on note create/update/import so workers write `nlp_artifacts` to MongoDB. On by default since MODEL-2: `compute:embedding` vectors use the artifact normalized text | `true` |
 | `NLP_HISTORY_ENABLED` | Keep superseded `nlp_artifacts` versions; `false` deletes the previous document instead of marking it `superseded` | `true` |

@@ -431,6 +431,27 @@ class TestEmbedChunkingFlag:
         assert all(value.startswith("Note\n\n") for value in model.inputs)
 
     @patch("app.main.get_embedding_model")
+    def test_embed_long_text_still_chunks_with_chunking_on(self, mock_get_model):
+        model = _FakeModel()
+        model.max_seq_length = 128
+        mock_get_model.return_value = model
+        text = "Semantic graph embedding chunk regression sentence. " * 240
+
+        assert 10000 < len(text) <= 20000
+        with patch.dict(os.environ, {"EMBED_CHUNKING": "1"}):
+            response = client.post(
+                "/embed",
+                json={"text": text, "title": "Long import"},
+            )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["chunks"] > 1
+        assert data["no_content"] is False
+        assert len(model.inputs) == data["chunks"]
+        assert all(value.startswith("Long import\n\n") for value in model.inputs)
+
+    @patch("app.main.get_embedding_model")
     def test_embed_on_stub_note_is_no_content(self, mock_get_model):
         model = _FakeModel()
         mock_get_model.return_value = model

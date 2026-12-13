@@ -643,7 +643,7 @@ score = α × explicit_score + β × semantic_score
 {
   "nlp": {
     "model_name": "paraphrase-multilingual-MiniLM-L12-v2",
-    "max_text_length": 10000,
+    "max_text_length": 20000,
     "hf_home": "/root/.cache/huggingface",
     "hf_hub_disable_telemetry": true,
     "hf_hub_offline": true,
@@ -662,7 +662,7 @@ score = α × explicit_score + β × semantic_score
 | Переменная | Описание | Умолчание |
 |-----------|----------|-----------|
 | `NLP_MODEL_NAME` | Название модели HuggingFace | `paraphrase-multilingual-MiniLM-L12-v2` |
-| `NLP_MAX_TEXT_LENGTH` | Максимальная длина текста для обработки | `10000` |
+| `NLP_MAX_TEXT_LENGTH` | Максимальная длина текста для обработки; выровнена с бюджетом извлечения Stage A 20 000 символов | `20000` |
 | `HF_HOME` | Путь к локальному кешу HuggingFace | `/root/.cache/huggingface` |
 | `HF_HUB_OFFLINE` | Работа в оффлайн-режиме (без интернета) | `true` |
 | `HF_HUB_DISABLE_TELEMETRY` | Отключить телеметрию HuggingFace | `true` |

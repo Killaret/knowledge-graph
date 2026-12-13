@@ -4,6 +4,7 @@ Precedence: environment > config file > code default.
 """
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -58,6 +59,37 @@ class TestSeedEnvFromConfig:
         assert os.environ["HF_HUB_OFFLINE"] == "0"  # bool -> "1"/"0"
         assert os.environ["HF_HUB_DISABLE_TELEMETRY"] == "1"
         assert os.environ["HF_HOME"] == "/tmp/hf-from-file"
+
+    def test_models_default_max_text_length_without_config_or_env(self, tmp_path):
+        service_root = Path(__file__).resolve().parents[1]
+        probe = """
+from pathlib import Path
+from app import config as app_config
+app_config._candidates = lambda: iter([Path('missing-config.json')])
+from app.models import MAX_TEXT_LENGTH
+print(MAX_TEXT_LENGTH)
+"""
+        env = os.environ.copy()
+        env.pop("NLP_MAX_TEXT_LENGTH", None)
+        env["KG_CONFIG_PATH"] = str(tmp_path / "missing.json")
+
+        result = subprocess.run(
+            [sys.executable, "-c", probe],
+            cwd=service_root,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+
+        assert result.stdout.strip() == "20000"
+
+    def test_shared_config_max_text_length_is_20000(self):
+        repo_root = Path(__file__).resolve().parents[2]
+
+        for relative in ("config/nlp.json", "knowledge-graph.config.json"):
+            data = json.loads((repo_root / relative).read_text(encoding="utf-8"))
+            assert data["nlp"]["max_text_length"] == 20000, relative
 
     def test_missing_file_returns_none_and_seeds_nothing(self, tmp_path, monkeypatch):
         missing = tmp_path / "absent.json"
