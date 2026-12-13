@@ -22,6 +22,7 @@
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
 | **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **отклонено** — 1.0 · Devin: сторож снова красный на 4 tip-файлах после `5cc25b9`; внеси в Этап E. Scope сторожа полноты — решить владельцу · [разбор](tasks/SPEC-AUDIT-1-review-findings.md) | 2026-12-13 |
+| **VERIFY-LOG-1:** системный журнал решений: конверт, `slog`, `request_id`, `event_log` | [`tasks/VERIFY-LOG-1-system-event-journal.md`](tasks/VERIFY-LOG-1-system-event-journal.md) | **в работе** — 1.0 · Devin: backend slice — envelope/redaction/request_id, auth+note CRUD events, FB-22 fix; дальше queue/worker/NLP/event_log | 2026-12-13 |
 
 ## На DeepSeek
 
@@ -51,7 +52,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **YC-DEPLOY-1:** пробный боевой деплой в Yandex Cloud на бесплатном/trial периоде: VM, Docker, TLS, секреты, бюджет и rollback | — | **бэклог** — после 1.0 · владелец: trial-аккаунт, доступ и бюджет; затем постановка облачного деплоя | 2026-12-12 |
 | **P11-4:** кластеризация графа: гибрид векторов и связей, два уровня с семантическим масштабом, цветные области, имена по леммам | [`tasks/P11-4-graph-clustering.md`](tasks/P11-4-graph-clustering.md) | **бэклог** — 1.0 · Devin; после MODEL-2 (решения 28, 79) | 2026-09-27 |
 | **VERIFY-MASTER-1** и VERIFY-PLAN-1, VERIFY-PLAN-2, VERIFY-PLAN-3: этап 1 — разведка и анализ разрывов | [`tasks/VERIFY-MASTER-1-evidence-testing-master.md`](tasks/VERIFY-MASTER-1-evidence-testing-master.md) | **бэклог** — 1.0 · Devin: этап 2 — минимальный инвентарь/системный журнал; этап 1 записан в `docs/verify/gap-analysis.md`; этап 0 принят 2026-12-13 (ревью №61) | 2026-12-13 |
-| **VERIFY-LOG-1:** системный журнал решений: конверт, `slog`, `request_id`, `event_log` | [`tasks/VERIFY-LOG-1-system-event-journal.md`](tasks/VERIFY-LOG-1-system-event-journal.md) | **бэклог** — 1.0 · Devin: инвентарь принят (ревью №65), блокер снят; начать с конверта/secret filter/request_id | 2026-12-13 |
 | **VERIFY-HARNESS-1:** писатели журнала прогона, harvest, сухая пара | [`tasks/VERIFY-HARNESS-1-run-harness.md`](tasks/VERIFY-HARNESS-1-run-harness.md) | **бэклог** — 1.0 · Devin: нужна к RELEASE-TEST-2; ревью — DeepSeek | 2026-12-13 |
 | **VERIFY-PROFILE-1:** канонический профиль KG, окно очереди, сканер аномалий | [`tasks/VERIFY-PROFILE-1-profile-consolidation.md`](tasks/VERIFY-PROFILE-1-profile-consolidation.md) | **бэклог** — 1.0 · Devin: с инвентарём и harvest; ревью — DeepSeek | 2026-12-13 |
 | **VERIFY-ENV-1:** preflight, канарейка, контуры synthetic/copy, режим в `start` | [`tasks/VERIFY-ENV-1-test-environment-preflight.md`](tasks/VERIFY-ENV-1-test-environment-preflight.md) | **бэклог** — 1.0 · Devin: до RELEASE-TEST-2; ревью — DeepSeek | 2026-12-13 |

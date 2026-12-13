@@ -49,7 +49,7 @@
 | FB-19 | продукт | средняя | Правило `truncated_by_import` ошибается в обе стороны | подтверждено разбором NOTE-QUALITY-1-TAIL |
 | FB-20 | обвязка | низкая | `personal-volumes-raw-*.tar.gz` не покрыты ретенцией — копятся бессрочно | подтверждено кодом 12.12 |
 | FB-21 | обвязка | средняя | В `DECISIONS.md` две разные строки имеют №134 — ссылки на решение неоднозначны | подтверждено чтением 13.12 |
-| FB-22 | продукт | высокая | `[API_LOG]` логирует JSON-тела запросов без redaction: пароли/auth payloads и текст заметок попадают в docker logs | подтверждено исполнением 13.12 |
+| FB-22 | продукт | высокая | `[API_LOG]` логирует JSON-тела запросов без redaction: пароли/auth payloads и текст заметок попадали в docker logs | закрыто в VERIFY-LOG-1 backend slice 13.12 |
 | FB-23 | обвязка | высокая | В Devin `guard-personal-data` не срабатывает (matcher `Bash` ≠ `exec`); deny-лист `.devin/config.json` не покрывает `compose down -v` | подтверждено чтением доков 13.12 |
 
 ## Находки
@@ -319,7 +319,7 @@
 
 - **Класс:** продукт
 - **Тяжесть:** высокая
-- **Статус:** подтверждено исполнением 2026-12-13; не исправлено
+- **Статус:** закрыто 2026-12-13 в VERIFY-LOG-1 backend slice: wholesale body logging удалён; `[API_LOG]` пишет только технические метаданные, `request_body_bytes` и `request_id`; regression test `TestLoggingMiddlewareDoesNotLogRequestBodySecrets` зелёный; контрольная мутация «вернуть HEAD-версию с request_data» красная по secret/content/request_data
 - **Источник:** VERIFY-MASTER-1 этап 1, разведка системного журнала
 - **Файлы:** `backend/internal/interfaces/api/middleware/logging.go`, `backend/cmd/server/router.go`
 - **Что найдено:** `LoggingMiddleware` глобально подключён до маршрутов (`router.go`) и для не-GET запросов читает JSON body до 10 КБ в `request_data`, после чего выводит его в stdout контейнера строкой `[API_LOG]` без какого-либо redaction/allowlist. На глобальном пути находятся `/api/v1/auth/login`, `/auth/register`, `/auth/reset-password`, а также mutation endpoints заметок и импорта.

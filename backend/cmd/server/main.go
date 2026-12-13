@@ -35,6 +35,7 @@ import (
 	oauthpkg "knowledge-graph/internal/infrastructure/oauth"
 	"knowledge-graph/internal/infrastructure/outbox"
 	"knowledge-graph/internal/infrastructure/queue"
+	"knowledge-graph/internal/infrastructure/systemlog"
 	"knowledge-graph/internal/infrastructure/web"
 	"knowledge-graph/internal/interfaces/api/graphhandler"
 	achievementhandler "knowledge-graph/internal/interfaces/api/handlers/achievement"
@@ -189,6 +190,7 @@ func run(
 	}
 
 	cacheClient := infracache.NewRedisCacheClient(redisClient)
+	systemEventLogger := systemlog.NewLogger(os.Stdout, systemlog.ParseLevel(cfg.SystemLogLevel))
 
 	// SYNC-1 A2: note/link writes go through the outbox decorators — every
 	// repository write commits its graph event in the same transaction, and
@@ -264,6 +266,7 @@ func run(
 
 	// Handlers with new parameters
 	noteHandler := notehandler.New(noteRepo, taskQueue, suggestionsHandler, affectedNotesSvc, taskDelay, recRepo, embeddingRepo, cacheClient, cfg, graphCache, achievementService, importService)
+	noteHandler.SetSystemEventLogger(systemEventLogger)
 	noteHandler.SetLinkRepository(linkRepo)
 	// NOTE-QUALITY-1 part 3: re-fetch uses the same stage-A extractor as the
 	// import preview — a user action, never the quality pipeline.
@@ -297,6 +300,7 @@ func run(
 		return oauthpkg.NewYandex(clientID, clientSecret, redirectURI)
 	}
 	authHandler := authhandler.NewHandler(userRepo, refreshTokenRepo, tokenStore, jwtManager, cfg, emailSender, oauthProviderFactory)
+	authHandler.SetSystemEventLogger(systemEventLogger)
 
 	// User handler
 	passwordConfig := &auth.PasswordConfig{

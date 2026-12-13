@@ -84,7 +84,13 @@ Two routes are open anonymously since the public-read release: `GET
 notes only. A `200` without a token on these is intended, not a broken guard —
 private notes answer `404` to callers who do not own them, anonymous or not.
 
-## 7. What `POST /api/v1/notes` returns
+## 7. Correlation id
+
+Every API response carries `X-Request-ID`. A client may send its own id in the same header; backend preserves it when it is at most 128 characters and contains only letters, digits, `-`, `_`, `.` or `:`. Missing or malformed values are replaced with a generated UUID, and the effective id is always returned in the response header.
+
+Use this id when comparing browser actions, `[API_LOG]` lines and VERIFY-LOG-1 decision events. It is a correlation key, not an authentication credential.
+
+## 8. What `POST /api/v1/notes` returns
 
 A created note answers `201` with the standard envelope, and the contract spells
 the shape out, not just the code:
@@ -108,7 +114,7 @@ The full field list is `components.schemas.Note` in the spec; errors follow
 `components.schemas.ErrorResponse` (`code`, `message`, `details[]`) — see
 [`API_ERRORS_EN.md`](API_ERRORS_EN.md) for the error catalogue.
 
-## 8. Publishing and unpublishing a note
+## 9. Publishing and unpublishing a note
 
 A note is created **private** by default. The only supported way to change
 public visibility is through the dedicated publish endpoints:
@@ -137,7 +143,7 @@ Do **not** set `is_public` in `POST /api/v1/notes` or `PUT /api/v1/notes/{id}` �
 read endpoints described in section 5 only return notes whose `is_public` is
 `true`.
 
-## 9. Graph view: personal and community
+## 10. Graph view: personal and community
 
 The graph is served by **graph-service**, not the main backend, and is reached through
 the `/graph-service/api` proxy — `http://127.0.0.1:29091/api/v1/graph/...` when talking
@@ -165,7 +171,7 @@ records a "not related" suppression, so the UI must warn before deleting).
 The main backend exposes `GET /api/v1/graph/public`, an anonymous route that returns
 the public subset. It was renamed from the old `all` path (PUB-3) and has no alias.
 
-## 10. Creating notes in batches
+## 11. Creating notes in batches
 
 For clients that produce many notes at once — the Java source-text handler, bulk
 import — three synchronous routes exist on the main backend:
@@ -247,7 +253,7 @@ status `notes` field carries `{id, title}` pairs resolved from `note_ids`. A doc
 task with no answer after 10 minutes is swept to `failed`/`reason: "timeout"` — the
 timeout is Go-side only, the contract does not define it.
 
-## 11. Note quality and refetch (NOTE-QUALITY-1 stage 1)
+## 12. Note quality and refetch (NOTE-QUALITY-1 stage 1)
 
 The stage-1 quality pipeline is read-only and indicator-only — it never edits or blocks
 a note. Two endpoints expose it:
@@ -278,7 +284,7 @@ and stores the previous body in `metadata.previous_content`; restore uses that f
 A fetch failure leaves the note unchanged. Refetch is offered for `stub`/`truncated`
 verdicts when `source_url` is present.
 
-## 12. Comets — task fields and the upcoming list (COMET-1 stage A)
+## 13. Comets — task fields and the upcoming list (COMET-1 stage A)
 
 A comet is a task ("дело"). Three nullable fields live on the note row itself
 (migration 038) — `due_at`, `remind_before_seconds`, `done_at`:
@@ -295,7 +301,7 @@ without a resulting `due_at` is a `400`. `GET /notes/comets` orders dated comets
 ascending (most overdue on top) and keeps undated ones in a separate group; done
 comets are excluded entirely.
 
-## 12.1 Comet reminders and in-app notifications (COMET-1 stage C)
+## 13.1 Comet reminders and in-app notifications (COMET-1 stage C)
 
 When a comet has `due_at` + `remind_before_seconds`, saving it enqueues the
 asynq task `comet:remind` for `due_at − remind_before_seconds`. The task is
@@ -323,7 +329,7 @@ whose asynq task fires while the app is open — also raises an in-app toast.
 Notifications already unread on the first load are shown in the list rather than
 replayed as a popup storm.
 
-## 12.2 «Add to calendar» — .ics export (COMET-1 stage D)
+## 13.2 «Add to calendar» — .ics export (COMET-1 stage D)
 
 ```bash
 GET /api/v1/notes/{id}/calendar.ics     # text/calendar download

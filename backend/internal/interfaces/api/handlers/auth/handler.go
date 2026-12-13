@@ -2,6 +2,7 @@
 package auth
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"knowledge-graph/internal/application/common"
 	authpkg "knowledge-graph/internal/auth"
 	"knowledge-graph/internal/config"
 	domainuser "knowledge-graph/internal/domain/user"
@@ -37,6 +39,7 @@ type Handler struct {
 	oauthProvider        authpkg.OAuthProvider
 	oauthProviderFactory authpkg.OAuthProviderFactory
 	cfg                  *config.Config
+	systemEventLogger    common.SystemEventLogger
 }
 
 // NewHandler creates a new auth handler
@@ -76,6 +79,15 @@ func NewHandler(
 // SetOAuthProvider is used by tests to inject a mock OAuth provider.
 func (h *Handler) SetOAuthProvider(p authpkg.OAuthProvider) {
 	h.oauthProvider = p
+}
+
+// SetSystemEventLogger installs the VERIFY-LOG-1 decision-event port.
+func (h *Handler) SetSystemEventLogger(logger common.SystemEventLogger) {
+	h.systemEventLogger = logger
+}
+
+func (h *Handler) emitSystemEvent(ctx context.Context, event common.SystemEvent) {
+	common.EmitSystemEvent(ctx, h.systemEventLogger, event)
 }
 
 // isSecureRequest returns true if the request is served over HTTPS.
@@ -257,6 +269,10 @@ func (h *Handler) Login(c *gin.Context) {
 
 	var req LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
+		h.emitSystemEvent(c.Request.Context(), common.SystemEvent{
+			Level: "warn", Service: "backend", Event: "auth.login.failed", Msg: "login rejected",
+			Layer: "interfaces", Data: map[string]any{"reason_class": "validation"},
+		})
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -264,10 +280,18 @@ func (h *Handler) Login(c *gin.Context) {
 	// Find user by login
 	u, err := h.userRepo.FindByLogin(c.Request.Context(), req.Login)
 	if err != nil {
+		h.emitSystemEvent(c.Request.Context(), common.SystemEvent{
+			Level: "warn", Service: "backend", Event: "auth.login.failed", Msg: "login failed",
+			Layer: "interfaces", Data: map[string]any{"reason_class": "lookup_error"},
+		})
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
 		return
 	}
 	if u == nil {
+		h.emitSystemEvent(c.Request.Context(), common.SystemEvent{
+			Level: "warn", Service: "backend", Event: "auth.login.failed", Msg: "login failed",
+			Layer: "interfaces", Data: map[string]any{"reason_class": "invalid_credentials"},
+		})
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
 		return
 	}
@@ -275,6 +299,10 @@ func (h *Handler) Login(c *gin.Context) {
 	// Verify password
 	valid, err := authpkg.VerifyPassword(req.Password, u.PasswordHash())
 	if err != nil || !valid {
+		h.emitSystemEvent(c.Request.Context(), common.SystemEvent{
+			Level: "warn", Service: "backend", Event: "auth.login.failed", Msg: "login failed",
+			Layer: "interfaces", Data: map[string]any{"reason_class": "invalid_credentials", "user_id": u.ID().String()},
+		})
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
 		return
 	}
@@ -287,17 +315,29 @@ func (h *Handler) Login(c *gin.Context) {
 	// Generate tokens
 	tokens, err := h.jwtManager.GenerateTokenPair(u.ID(), u.Login(), roleName)
 	if err != nil {
+		h.emitSystemEvent(c.Request.Context(), common.SystemEvent{
+			Level: "warn", Service: "backend", Event: "auth.login.failed", Msg: "login failed",
+			Layer: "interfaces", Data: map[string]any{"reason_class": "token_generation_failed", "user_id": u.ID().String()},
+		})
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to generate tokens"})
 		return
 	}
 
 	// Store refresh token
 	if err := h.storeRefreshToken(c, u.ID(), tokens.RefreshToken); err != nil {
+		h.emitSystemEvent(c.Request.Context(), common.SystemEvent{
+			Level: "warn", Service: "backend", Event: "auth.login.failed", Msg: "login failed",
+			Layer: "interfaces", Data: map[string]any{"reason_class": "refresh_token_store_failed", "user_id": u.ID().String()},
+		})
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to store refresh token"})
 		return
 	}
 
 	h.setAuthCookies(c, tokens.AccessToken, tokens.RefreshToken)
+	h.emitSystemEvent(c.Request.Context(), common.SystemEvent{
+		Level: "info", Service: "backend", Event: "auth.login.succeeded", Msg: "login succeeded",
+		Layer: "interfaces", Data: map[string]any{"user_id": u.ID().String(), "login": u.Login(), "auth_method": "password"},
+	})
 
 	c.JSON(http.StatusOK, TokenResponse{
 		AccessToken:  tokens.AccessToken,

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -99,8 +100,8 @@ func TestLoggingMiddlewareRestoresLargeRequestBody(t *testing.T) {
 		c.JSON(http.StatusOK, gin.H{"message": "ok"})
 	})
 
-	// Bodies >= 10KB must still reach the handler: the middleware consumes the
-	// body for logging and has to restore it regardless of size.
+	// Bodies >= 10KB must still reach the handler untouched: FB-22 forbids
+	// request-body capture, so this is a regression check against reintroducing it.
 	payload := map[string]string{"key": strings.Repeat("x", 11000)}
 	bodyBytes, _ := json.Marshal(payload)
 	require.Greater(t, len(bodyBytes), 10000)
@@ -112,6 +113,51 @@ func TestLoggingMiddlewareRestoresLargeRequestBody(t *testing.T) {
 	router.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusOK, w.Code)
+}
+
+func TestLoggingMiddlewareDoesNotLogRequestBodySecrets(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	var logBuf bytes.Buffer
+	oldOutput := log.Writer()
+	oldFlags := log.Flags()
+	log.SetOutput(&logBuf)
+	log.SetFlags(0)
+	defer func() {
+		log.SetOutput(oldOutput)
+		log.SetFlags(oldFlags)
+	}()
+
+	router := gin.New()
+	router.Use(RequestIDMiddleware())
+	router.Use(LoggingMiddleware())
+	router.POST("/login", func(c *gin.Context) {
+		body, err := io.ReadAll(c.Request.Body)
+		if err != nil || len(body) == 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "body unavailable"})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"message": "ok"})
+	})
+
+	payload := []byte(`{"login":"user","password":"super-secret-password","content":"private note text"}`)
+	req := httptest.NewRequest(http.MethodPost, "/login", bytes.NewReader(payload))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Request-ID", "req-fb22-1")
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+
+	require.Equal(t, http.StatusOK, w.Code, "middleware must not consume the body")
+	output := logBuf.String()
+	require.Contains(t, output, "[API_LOG] ")
+	for _, secret := range []string{"super-secret-password", "private note text", "request_data", "response_data"} {
+		assert.NotContains(t, output, secret)
+	}
+
+	var entry map[string]interface{}
+	require.NoError(t, json.Unmarshal([]byte(strings.TrimPrefix(strings.TrimSpace(output), "[API_LOG] ")), &entry))
+	assert.Equal(t, "req-fb22-1", entry["request_id"])
+	assert.Equal(t, float64(len(payload)), entry["request_body_bytes"])
 }
 
 func TestLoggingMiddlewareWithDBContext(t *testing.T) {

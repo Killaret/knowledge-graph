@@ -75,6 +75,9 @@ func setupRouter(
 	// Recovery middleware - catches panics and returns 500
 	r.Use(middleware.RecoveryMiddleware())
 
+	// VERIFY-LOG-1: correlation id must exist before any observability or auth middleware.
+	r.Use(middleware.RequestIDMiddleware())
+
 	// CORS middleware - allow requests from frontend
 	r.Use(corsMiddleware())
 

@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "event-schema.json",
+  "title": "Knowledge Graph system event envelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ts", "level", "service", "event", "msg", "layer", "request_id", "data"],
+  "properties": {
+    "ts": {"type": "string", "format": "date-time"},
+    "level": {"enum": ["debug", "info", "warn", "error"]},
+    "service": {"enum": ["backend", "worker", "nlp", "graph-service", "frontend", "operations"]},
+    "event": {"type": "string", "pattern": "^[a-z][a-z0-9]*(\\.[a-z0-9_]+){2,}$"},
+    "msg": {"type": "string"},
+    "layer": {"enum": ["interfaces", "application", "domain", "infrastructure", "worker", "nlp", "graph", "frontend", "operations"]},
+    "request_id": {"type": "string"},
+    "data": {"type": "object"}
+  }
+}
