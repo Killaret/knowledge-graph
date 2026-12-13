@@ -296,7 +296,7 @@ for (const file of walk(repoRoot)) {
 
     for (const match of body.matchAll(linkPattern)) {
         const target = match[1].trim();
-        if (/^(https?:|mailto:|tel:|#)/.test(target)) continue;
+        if (/^(https?:|mailto:|tel:|javascript:|data:|#)/.test(target)) continue;
         if (!existsSync(resolve(dirname(file), decodeURIComponent(target)))) {
             brokenLinks.push(`${rel} -> ${target}`);
         }

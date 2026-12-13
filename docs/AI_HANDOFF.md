@@ -30,6 +30,7 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
+| **SPEC-AUTHOR-1:** сторож авторства постановки — принуждение решения 142 (`Исполнитель: Devin` → `Автор: DeepSeek`/`владелец`) | [`tasks/SPEC-AUTHOR-1-spec-authorship-guard.md`](tasks/SPEC-AUTHOR-1-spec-authorship-guard.md) | **на ревью** — 1.0 · Devin: реализация в `check-board.py` + 5 фикстур в `test-guards.sh`, AC1-5 исполнением · [разбор](tasks/SPEC-AUTHOR-1-spec-authorship-guard.md) | 2026-12-13 |
 
 ## На человеке
 
@@ -46,7 +47,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 |---|---|---|---|
 | **MODEL-2:** конвейер на текущей модели включён, пересчёт/разметка/сверка завершены | [`tasks/MODEL-2-e5-base-migration.md`](tasks/MODEL-2-e5-base-migration.md) | **бэклог** — 1.0 · DeepSeek: калибровка после REFETCH-1; детали в `MODEL-2-final-findings.md` | 2026-12-13 |
 | **NLP-LENGTH-1:** лимит NLP 10 000 против извлечения 20 000: пилот дал 422 на 2 из 5; без решения перезабор длинных ломает индексацию | — | **бэклог** — 1.0 · DeepSeek: постановка (слово владельца); факты — в REFETCH-1, «Сухая проба» | 2026-12-13 |
-| **SPEC-AUTHOR-1:** сторож авторства постановки — принуждение решения 142 (`Исполнитель: Devin` → `Автор: DeepSeek`/`владелец`) | [`tasks/SPEC-AUTHOR-1-spec-authorship-guard.md`](tasks/SPEC-AUTHOR-1-spec-authorship-guard.md) | **бэклог** — 1.0 · Devin: постановка готова (решение 142), реализация сторожа + фикстуры + `core-checks.tsv` | 2026-12-13 |
 | **REFETCH-1:** инвентарь Personal готов; массовый перезабор не выполнялся | [`tasks/REFETCH-1-legacy-imports-refetch.md`](tasks/REFETCH-1-legacy-imports-refetch.md) | **бэклог** — 1.0 · Devin: 57 кандидатов только на preview, 56 пропусков; до записи — показать изменения владельцу | 2026-12-13 |
 | **EXTRACT-1:** корпусно-статистическая очистка контента от шаблона домена — структурная очистка уже в бою, ядро не покрыто никем | [`tasks/EXTRACT-1-site-template-noise-cleanup.md`](tasks/EXTRACT-1-site-template-noise-cleanup.md) | **бэклог** — после 1.0 · держатель не назначен (решения 133, 134) | 2026-12-12 |
 | **AUTHWALL-1:** страницы за авторизацией — пустые стабы: в 1.0 инвентарь, исключение стабовых векторов из gamma, минимальный статус; захват контента и полная индикация — после 1.0 | [`tasks/AUTHWALL-1-login-wall-stub-notes.md`](tasks/AUTHWALL-1-login-wall-stub-notes.md) | **бэклог** — 1.0 · без держателя (решения 133, 134) | 2026-12-12 |

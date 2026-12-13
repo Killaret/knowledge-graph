@@ -4,7 +4,7 @@
 **Основание:** прямое поручение владельца 2026-12-13 передать срез на ревью и дать DeepSeek полный материал для дальнейшей постановки.
 **Родительская постановка:** [VERIFY-LOG-1-system-event-journal.md](VERIFY-LOG-1-system-event-journal.md). Нормативный каталог событий: [../verify/decision-inventory.md](../verify/decision-inventory.md).
 **Коммиты реализации:** `2e2bf36` (queue/worker lifecycle) и `ca95cd4` (import correlation + безопасный import log).
-**Исполнитель:** Devin. **Ревьюер:** DeepSeek.
+**Автор:** владелец. **Исполнитель:** Devin. **Ревьюер:** DeepSeek.
 
 Этот файл — материал сдачи и вход для postановки-first по решению 142. Он не меняет критерии приёмки родительской постановки и не закрывает VERIFY-LOG-1 целиком.
 
