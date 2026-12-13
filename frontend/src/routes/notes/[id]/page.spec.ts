@@ -144,4 +144,32 @@ describe("Note detail page", () => {
     expect(deleteBtn.className).toContain("ghost");
     expect(deleteBtn.className).not.toContain("danger");
   });
+
+  it("renders Markdown note content as readable markup on the detail page", async () => {
+    setNoteResponse({
+      id: "note-1",
+      title: "Imported note",
+      content: "## Консоль JavaScript\n\n**Инспектор** и `код`\n\n- первый пункт",
+      type: "star",
+      created_at: "2025-01-01T00:00:00Z",
+      updated_at: "2025-01-02T00:00:00Z",
+      metadata: {},
+    });
+
+    const Page = (await import("./+page.svelte")).default;
+    render(Page);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("note-detail-title")).toHaveTextContent("Imported note");
+    });
+
+    const content = screen.getByTestId("note-detail-content");
+    const heading = content.querySelector("h2");
+    expect(heading?.textContent).toBe("Консоль JavaScript");
+    expect(content.querySelector("strong")?.textContent).toBe("Инспектор");
+    expect(content.querySelector("code")?.textContent).toBe("код");
+    expect(content.querySelectorAll("ul li")).toHaveLength(1);
+    expect(content.textContent).not.toContain("##");
+    expect(content.textContent).not.toContain("**Инспектор**");
+  });
 });

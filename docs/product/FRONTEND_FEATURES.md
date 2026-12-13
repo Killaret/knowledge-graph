@@ -23,6 +23,7 @@ The graph canvas supports double-tap zoom functionality for mobile and touch dev
 **Location:** `frontend/src/features/graph-interaction/zoom-pan.ts` (wired into the canvas through `event-bridge.ts`; the canvas component is `frontend/src/widgets/graph-canvas/GraphCanvas.svelte`).
 
 **State Variables:**
+
 ```typescript
 let lastTouchTime = 0;
 let lastTouchPos = { x: 0, y: 0 };
@@ -30,6 +31,7 @@ let tapCount = 0;
 ```
 
 **Touch Detection Logic:**
+
 ```typescript
 function handleTouchStart(e: TouchEvent) {
   if (!browser) return; // Skip in SSR
@@ -56,6 +58,7 @@ function handleTouchStart(e: TouchEvent) {
 ```
 
 **Zoom Logic:**
+
 ```typescript
 function handleDoubleTap(clientX: number, clientY: number) {
   const rect = canvas.getBoundingClientRect();
@@ -86,23 +89,25 @@ function handleDoubleTap(clientX: number, clientY: number) {
 
 ```html
 <canvas
-  bind:this={canvas}
-  onmousedown={onPanStart}
-  onmousemove={onPanMove}
-  onmouseup={onPanEnd}
-  onclick={onClick}
-  ontouchstart={handleTouchStart}
-  onwheel={onZoom}
+  bind:this="{canvas}"
+  onmousedown="{onPanStart}"
+  onmousemove="{onPanMove}"
+  onmouseup="{onPanEnd}"
+  onclick="{onClick}"
+  ontouchstart="{handleTouchStart}"
+  onwheel="{onZoom}"
 />
 ```
 
 ### Testing
 
 **Unit Tests:** `frontend/src/widgets/graph-canvas/GraphCanvas.interactions.spec.ts` and `frontend/src/features/graph-interaction/zoom-pan.test.ts`
+
 - Verifies touch handler is attached to canvas
 - Confirms canvas element is rendered correctly
 
 **Manual Testing:**
+
 1. Open graph page on mobile device or browser DevTools touch emulation
 2. Tap twice quickly (<300ms) on the same area (<30px apart)
 3. Verify zoom in 2x at touch point
@@ -116,8 +121,11 @@ function handleDoubleTap(clientX: number, clientY: number) {
 **Location:** `frontend/src/shared/styles/global.css`
 
 Added global box-sizing for better responsive behavior:
+
 ```css
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 ```
@@ -133,6 +141,7 @@ Added global box-sizing for better responsive behavior:
 **Location:** `frontend/src/widgets/cosmic-cockpit/CockpitNoteDetails.svelte` (renamed from `NoteSidePanel.svelte` — the cockpit redesign moved it)
 
 **Changes:**
+
 - Panel content uses `height: 100%` with `overflow: hidden` on `.note-details` (current code, 2026-09-30; the earlier `max-height: 100vh` rule no longer exists)
 - Prevents overflow issues on smaller screens
 
@@ -187,6 +196,7 @@ The application uses a dark "allotropic carbon" visual language: deep carbon sur
 **Location:** `frontend/src/shared/styles/global.css`
 
 Key token groups:
+
 - `--carbon-*` color tokens (backgrounds, surfaces, text, borders)
 - `--carbon-gradient-*` for primary (cyan → violet), amber, danger, success, surface, and card gradients
 - `--carbon-glow-*` for neon glows: cyan, amber, red, green, purple
@@ -239,3 +249,56 @@ The note detail page (`frontend/src/routes/notes/[id]/+page.svelte`) was rebuilt
 5. Edit, delete, and child-note actions open the corresponding modals.
 6. Graph/constellation buttons navigate to `/graph/{id}` and `/graph/3d/{id}`.
 7. No console errors and no layout shifts on load.
+
+## Markdown Reading Mode
+
+### Overview
+
+Note content is stored as plain text with Markdown structure markers (URL
+imports carry headings, lists, tables, and fenced code from the Stage-A
+extractor). Since 2026-12-13 the reading surfaces render that structure as
+article markup instead of showing raw `##`/`**` characters. Storage is
+unchanged: the editor still works with the raw Markdown source.
+
+### Surfaces
+
+- **Note detail page** (`/notes/{id}`) and the **cockpit note panel**
+  (`CockpitNoteDetails`) render content through
+  `frontend/src/components/molecules/MarkdownView.svelte`: headings, bold /
+  italic / inline code, fenced code blocks, lists, pipe tables, blockquotes,
+  links.
+- **NoteCard preview and tooltip** show a plain-text projection
+  (`markdownToPlainText`): structure markers are dropped, content words
+  survive, links contribute only their label.
+
+### Rendering rules
+
+- The parser (`frontend/src/shared/utils/markdown.ts`) covers the extractor
+  subset plus common user markup. Anything unrecognized degrades to the
+  original plain text — never worse than the pre-Markdown rendering.
+- Single line breaks inside a paragraph stay visible line breaks, because
+  most existing notes are plain text where newlines are meaningful
+  (deviation from CommonMark, deliberate).
+- Copying a rendered fragment copies the visible text, not the Markdown
+  source.
+
+### Security posture
+
+- No `{@html}` anywhere in the reading path: the block tree renders through
+  ordinary Svelte interpolation, so note content can never execute markup.
+  Embedded `<script>`/`<img>` in a note displays as literal text.
+- Link destinations are scheme-checked: only `http(s)`, `mailto`, rooted
+  relative and fragment links become anchors; `javascript:`, `data:` and
+  protocol-relative destinations degrade to their visible label.
+- The NoteCard search-highlight path HTML-escapes text before adding `<mark>`
+  wrappers; the tooltip escapes title and content. (Before this change both
+  were raw injection points for stored note text.)
+
+### Manual Testing Notes
+
+1. Open an imported URL note: headings render as headings, the first line
+   `## [title](url)` becomes a linked heading.
+2. Copy a fragment of the rendered article: the clipboard holds visible
+   text without `#`/`*` markers.
+3. Open the editor: the raw Markdown source is still there, unchanged.
+4. A plain-text note without any markup renders exactly as before.

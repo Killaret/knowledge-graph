@@ -11,6 +11,7 @@
   import { formatDate } from "$shared/utils/date";
   import { CelestialBody, LinkType } from "$entities";
   import LinkTypeSelector from "$components/molecules/LinkTypeSelector.svelte";
+  import MarkdownView from "$components/molecules/MarkdownView.svelte";
   import IconButton from "$components/atoms/IconButton.svelte";
   import Chip from "$components/atoms/Chip.svelte";
   import ConfirmModal from "$widgets/confirm/ConfirmModal.svelte";
@@ -552,7 +553,7 @@
         {/if}
       {/if}
 
-      <div class="content">{note.content}</div>
+      <div class="content"><MarkdownView source={note.content} /></div>
 
       {#if tags.length > 0}
         <div class="tags">

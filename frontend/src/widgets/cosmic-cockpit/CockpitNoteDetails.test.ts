@@ -90,6 +90,26 @@ describe("CockpitNoteDetails Component", () => {
     expect(getByText("A triple star system.")).toBeInTheDocument();
   });
 
+  it("renders Markdown note content as readable markup, not raw markers", async () => {
+    vi.mocked(notesApi.getNote).mockResolvedValue({
+      ...mockNote,
+      content: "## Система\n\n**Тройная** звезда\n\n<script>alert(1)</script>",
+    } as any);
+    const { container, getByTestId } = render(CockpitNoteDetails, {
+      props: { nodeId: "n1" },
+    });
+
+    await waitFor(() => {
+      expect(getByTestId("cockpit-note-details")).toBeInTheDocument();
+    });
+
+    const heading = container.querySelector(".content h2");
+    expect(heading?.textContent).toBe("Система");
+    expect(container.querySelector(".content strong")?.textContent).toBe("Тройная");
+    expect(container.querySelector(".content script")).toBeNull();
+    expect(container.querySelector(".content")?.textContent).not.toContain("##");
+  });
+
   it("calls onClose callback", async () => {
     const onClose = vi.fn();
     const { getByTitle } = render(CockpitNoteDetails, {

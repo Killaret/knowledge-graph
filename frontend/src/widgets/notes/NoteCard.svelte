@@ -7,6 +7,7 @@
   import "tippy.js/dist/tippy.css";
   import { CelestialBody } from "$entities";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
+  import { markdownToPlainText } from "$shared/utils/markdown";
 
   const locale = getCurrentLocale();
   const t = (key: string, params?: Record<string, string | number>) =>
@@ -47,16 +48,42 @@
   let tippyInstance: Instance | null = $state(null);
   const isExiting = $state(false);
 
+  // The card preview is plain text: Markdown structure markers are dropped
+  // (markdownToPlainText) and every character is HTML-escaped before the
+  // optional <mark> wrapper is added. The {@html} below must never receive
+  // unescaped note text — a note can contain arbitrary markup characters.
+  function escapeHtml(text: string): string {
+    return text
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
   function highlightText(text: string, query: string): string {
-    if (!query.trim()) return text;
+    if (!query.trim()) return escapeHtml(text);
     const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const regex = new RegExp(`(${escapedQuery})`, "gi");
-    return text.replace(regex, "<mark>$1</mark>");
+    let html = "";
+    let last = 0;
+    for (const match of text.matchAll(regex)) {
+      const index = match.index ?? 0;
+      html += escapeHtml(text.slice(last, index));
+      html += `<mark>${escapeHtml(match[0])}</mark>`;
+      last = index + match[0].length;
+    }
+    html += escapeHtml(text.slice(last));
+    return html;
   }
 
   function truncateText(text: string, maxLength: number): string {
     if (!text || text.length <= maxLength) return text;
     return text.slice(0, maxLength) + "...";
+  }
+
+  function previewText(text: string, maxLength: number): string {
+    return truncateText(markdownToPlainText(text), maxLength);
   }
 
   function getTypeColor(type?: string): string {
@@ -127,8 +154,8 @@
 
   function buildTooltipContent(): string {
     const emoji = getTypeEmoji(note.type);
-    const title = note.title; // Полный заголовок без обрезки
-    const contentPreview = truncateText(note.content, 200); // Больше контента для превью
+    const title = escapeHtml(note.title); // Полный заголовок без обрезки
+    const contentPreview = escapeHtml(previewText(note.content, 200)); // Больше контента для превью
     const keywordChips = keywords
       .slice(0, 5)
       .map((k) => `<span class="nc-tooltip-keyword">${k}</span>`)
@@ -264,13 +291,19 @@
     </div>
 
     <h3 class="note-card__title" data-testid="note-title">
-      {@html highlightQuery ? highlightText(note.title, highlightQuery) : note.title}
+      {#if highlightQuery}
+        {@html highlightText(note.title, highlightQuery)}
+      {:else}
+        {note.title}
+      {/if}
     </h3>
 
     <div class="note-card__body" data-testid="note-content">
-      {@html highlightQuery
-        ? highlightText(truncateText(note.content, 180), highlightQuery)
-        : truncateText(note.content, 180)}
+      {#if highlightQuery}
+        {@html highlightText(previewText(note.content, 180), highlightQuery)}
+      {:else}
+        {previewText(note.content, 180)}
+      {/if}
     </div>
 
     <div class="note-card__footer">
