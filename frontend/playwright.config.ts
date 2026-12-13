@@ -1,13 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 import { createArgosReporterOptions } from "@argos-ci/playwright/reporter";
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-
-// Resolve paths relative to this config file, not process.cwd(): Playwright
-// resolves storageState and setup paths against the caller's working directory,
-// so running from the repo root would create tests/setup/.auth outside frontend/.
-const configDir = dirname(fileURLToPath(import.meta.url));
+import { resolve } from "node:path";
 
 // Load Argos token from gitignored argos.json if ARGOS_TOKEN is not set.
 // This lets local runs upload screenshots without hardcoding the secret in the repo.
@@ -77,11 +71,6 @@ export default defineConfig({
       name: "setup-skip",
       testMatch: "**/setup/skip-auth.setup.ts",
     },
-    // Setup project for real auth (used by real-auth projects)
-    {
-      name: "setup-auth",
-      testMatch: "**/setup/auth.setup.ts",
-    },
     // SKIP_AUTH mode project: skip-auth tests only, excludes real-auth tests
     {
       name: "chromium-skip-auth",
@@ -123,13 +112,11 @@ export default defineConfig({
       name: "visual-real-auth",
       use: {
         ...devices["Desktop Chrome"],
-        storageState: resolve(configDir, "tests/setup/.auth/testuser.json"),
         launchOptions: {
           args: ["--disable-web-security"],
         },
       },
       testMatch: "**/visual/visual-authenticated.spec.ts",
-      dependencies: ["setup-auth"],
     },
     // CSP-1: screens walked with the policy actually enforced. Every other
     // project sets bypassCSP for Argos, so this is the only place a broken

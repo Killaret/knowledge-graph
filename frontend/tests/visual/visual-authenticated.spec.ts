@@ -1,12 +1,16 @@
 import { test, expect, type Page } from "@playwright/test";
 import { argosScreenshot } from "@argos-ci/playwright";
 import { clickViewToggle, clickFilterChip } from "../helpers/testUtils";
+import { loginAsTestUser } from "../helpers/auth";
 
 /**
  * Authenticated visual baseline — scenarios that need a real session.
  *
- * Runs in the `visual-real-auth` project: storageState comes from
- * tests/setup/auth.setup.ts and the backend runs with SKIP_AUTH=false.
+ * Runs in the `visual-real-auth` project against a backend started with
+ * SKIP_AUTH=false. Authentication is per-test: each test logs in through the
+ * API and injects the access token via window.__ACCESS_TOKEN__. This avoids the
+ * shared storageState file whose single-use refresh token is rotated on first
+ * use, dropping every other parallel context to the anonymous view.
  * Scenarios that must render for a logged-out visitor belong in
  * visual-anonymous.spec.ts.
  */
@@ -20,8 +24,9 @@ const VIEWPORTS = [
 ];
 
 test.describe("Visual Regression - authenticated @visual", { tag: "@visual" }, () => {
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page, request }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
+    await loginAsTestUser(page, request);
     await page.addInitScript(() => {
       // Disable cockpit panel slide/resize animations so the 3D scene element
       // is stable before the element-screenshot in argosScreenshot.
