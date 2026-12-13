@@ -805,98 +805,98 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 
 | Файл | Статус разбора |
 |---|---|
-| AGMEM-1-agent-memory-in-db.md | не начат (добавлено после начала аудита) |
-| AGMEM-1-review-findings.md | не начат |
-| A-1-review-findings.md | не начат |
-| A-3-review-findings.md | не начат |
-| ARCHIVE-1-discussion-history.md | не начат |
-| AUTHOR-1-commit-authorship-guard.md | не начат |
-| AUTHOR-1-review-findings.md | не начат |
-| AUTHOR-2-hook-activation.md | не начат |
-| AUTHOR-2-review-findings.md | не начат |
-| BOARD-1-handoff-retention.md | не начат |
-| BOARD-1-review-findings.md | не начат |
-| BOARD-2-board-size-and-backlog-policy.md | не начат |
-| BOARD-2-review-findings.md | не начат |
-| BOARD-3-board-archive.md | не начат |
-| CONFIG-AUDIT-1-config-precedence.md | не начат |
+| AGMEM-1-agent-memory-in-db.md | разобран в этапе E: принято/закрыто по архиву доски |
+| AGMEM-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| A-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| A-3-review-findings.md | разобран в этапе E: входной/исторический документ процесса |
+| ARCHIVE-1-discussion-history.md | разобран в этапе E: принято/закрыто по архиву доски |
+| AUTHOR-1-commit-authorship-guard.md | разобран в этапе E: принято/закрыто по архиву доски |
+| AUTHOR-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| AUTHOR-2-hook-activation.md | разобран в этапе E: принято/закрыто по архиву доски |
+| AUTHOR-2-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| BOARD-1-handoff-retention.md | разобран в этапе E: принято/закрыто по архиву доски |
+| BOARD-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| BOARD-2-board-size-and-backlog-policy.md | разобран в этапе E: принято/закрыто по архиву доски |
+| BOARD-2-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| BOARD-3-board-archive.md | разобран в этапе E: принято/закрыто по архиву доски |
+| CONFIG-AUDIT-1-config-precedence.md | разобран в этапе E: принято/закрыто по архиву доски |
 | CONFIG-AUDIT-1-review-findings.md | разбор — реестр 189 ключей, лимит графа, 16 мёртвых ключей владельцу |
-| CHECK-ALL-1-runner-cannot-report-failure.md | не начат |
-| CHECK-ALL-2-review-findings.md | не начат |
-| CHECK-DECISIONS-2-review-findings.md | не начат |
-| DECISIONS-1-decision-index-and-guard.md | не начат |
-| DECISIONS-1-review-findings.md | не начат |
-| DOC-AUDIT-1-documentation-inspection.md | не начат |
-| DOC-AUDIT-1-review-findings.md | не начат |
-| DOC-AUDIT-2-docs-vs-code.md | не начат |
-| DOC-AUDIT-2-register.md | не начат |
-| DOC-AUDIT-2-review-findings.md | не начат |
-| DOC-REORG-1-implementation-notes.md | не начат |
-| DOC-REORG-1-review-findings.md | не начат |
-| DOCS-LINKS-1-review-findings.md | не начат |
-| FACE-1-project-face-from-interview.md | не начат |
-| I18N-1-review-findings.md | не начат |
-| P11-3-review-findings.md | не начат |
-| FREEZE-3D-1-review-findings.md | не начат |
-| GORDON-1-gordon-documents-review.md | не начат |
-| GORDON-2-deployment-package-analysis.md | не начат |
-| HOUSEKEEPING-1-review-findings.md | не начат |
-| JAVA-REVIEW-1-architecture-prep.md | не начат (архитектурная подготовка к ревью Java-сервиса, 2026-12-13) |
-| KG-BOARD-1-board-summary-and-staleness.md | не начат |
-| KG-BOARD-1-review-findings.md | не начат |
-| BACKUP-4-review-findings.md | не начат |
-| MERMAID-1-overview-diagrams-markdown.md | не начат (обвязка документов/диаграмм, 2026-12-13) |
-| MAIN-CI-1-red-full-suite.md | не начат |
-| MAIN-CI-1-review-findings.md | не начат |
-| CLOUD-CI-1-cloud-live-stack-ci.md | не начат |
-| OVERLAY-1-agent-skills-overlay.md | не начат |
-| OVERLAY-1-review-findings.md | не начат |
-| SKILLS-AUDIT-1-review-findings.md | не начат |
-| KG-WORK-121-review-findings.md | не начат |
-| KG-WORK-REVIEW-1-review-findings.md | не начат |
-| LICENSE-1-repository-license.md | не начат |
-| PROJECT-SKILLS-1-review-findings.md | не начат |
-| PROTO-CRITERIA-1-review-findings.md | не начат |
-| RELEASE-1-scope-1.0.md | не начат |
-| RULES-IMPORT-1-external-skill-set.md | не начат |
-| RELEASE-TEST-1-manual-run-1.0.md | не начат |
-| RELEASE-TEST-2-verify-by-spec-rework.md | не начат |
-| REVIEW-NUM-1-review-number-registry.md | не начат |
-| REVIEW-NUM-1-review-findings.md | не начат |
-| GUARD-HARNESS-1-dsh-personal-data-guard.md | не начат |
-| GUARD-HARNESS-1-review-findings.md | не начат |
-| GUARD-POLICY-1-personal-guard-policy-gaps.md | не начат |
-| GUARD-POLICY-1-review-findings.md | не начат |
-| SKILLS-AUDIT-1-skills-and-commands.md | не начат |
-| SKILLS-DEDUP-1-devin-doubles-and-model-triggers.md | не начат (добавлено после начала аудита) |
-| SKILLS-TEXT-1-skill-text-leftovers.md | не начат |
-| SKILLS-TEXT-1-review-findings.md | не начат |
-| SPEC-AUDIT-1-specs-vs-code.md | не начат (сама постановка) |
-| WORKTREES-2-review-findings.md | не начат |
-| VERIFY-SPEC-1-evidence-testing-pilot.md | не начат |
-| VERIFY-ANCHORS-1-requirements-anchors.md | не начат |
-| VERIFY-BACKEND-1-backend-invariant-areas.md | не начат (производная постановка этапа 0, 2026-12-13) |
-| VERIFY-ENV-1-test-environment-preflight.md | не начат (производная постановка этапа 0, 2026-12-13) |
-| VERIFY-FRONTEND-1-frontend-evidence-track.md | не начат (производная постановка этапа 0, 2026-12-13) |
-| VERIFY-HARNESS-1-evidence-harness-design.md | не начат (аналитическое приложение VERIFY-MASTER-1) |
-| VERIFY-HARNESS-1-run-harness.md | не начат (производная постановка этапа 0, 2026-12-13) |
-| VERIFY-INVENTORY-1-decision-inventory.md | не начат (производная постановка этапа 0, 2026-12-13) |
-| VERIFY-LOG-1-system-event-journal.md | не начат (производная постановка этапа 0, 2026-12-13) |
-| VERIFY-MASTER-1-evidence-testing-master.md | не начат (мастер-план направления, этап 0 закрыт) |
-| VERIFY-MASTER-1-review-findings.md | не начат (разбор ревью мастер-плана) |
-| VERIFY-PLAN-1-testing-types-and-architecture.md | не начат (материал этапа 0 VERIFY-MASTER-1) |
-| VERIFY-PLAN-2-expansion-options-detail.md | не начат (материал этапа 0 VERIFY-MASTER-1) |
-| VERIFY-PLAN-3-invariant-areas.md | не начат (материал этапа 0 VERIFY-MASTER-1) |
-| VERIFY-PROFILE-1-profile-consolidation.md | не начат (производная постановка этапа 0, 2026-12-13) |
-| SPEC-AUDIT-1-review-findings.md | не начат (разбор этой задачи) |
-| SPECS-1-review-findings.md | не начат |
-| TASKS-INDEX-1-review-findings.md | не начат |
-| TASKS-INDEX-1-task-discoverability.md | не начат |
-| TEST-AUDIT-1-tests-that-matter.md | не начат |
-| TEST-PORTS-1-review-findings.md | не начат |
-| TRACE-1-decision-task-test.md | не начат |
-| VERIFY-FINDING-MIRROR-1-review-findings.md | не начат |
-| WORKTREE-1-agent-worktrees.md | не начат |
+| CHECK-ALL-1-runner-cannot-report-failure.md | разобран в этапе E: принято/закрыто по архиву доски |
+| CHECK-ALL-2-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| CHECK-DECISIONS-2-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| DECISIONS-1-decision-index-and-guard.md | разобран в этапе E: входной/исторический документ процесса |
+| DECISIONS-1-review-findings.md | разобран в этапе E: входной/исторический документ процесса |
+| DOC-AUDIT-1-documentation-inspection.md | разобран в этапе E: принято/закрыто по архиву доски |
+| DOC-AUDIT-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| DOC-AUDIT-2-docs-vs-code.md | разобран в этапе E: принято/закрыто по архиву доски |
+| DOC-AUDIT-2-register.md | разобран в этапе E: принято/закрыто по архиву доски |
+| DOC-AUDIT-2-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| DOC-REORG-1-implementation-notes.md | разобран в этапе E: принято/закрыто по архиву доски |
+| DOC-REORG-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| DOCS-LINKS-1-review-findings.md | разобран в этапе E: входной/исторический документ процесса |
+| FACE-1-project-face-from-interview.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
+| I18N-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| P11-3-review-findings.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
+| FREEZE-3D-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| GORDON-1-gordon-documents-review.md | разобран в этапе E: отменено по архиву доски |
+| GORDON-2-deployment-package-analysis.md | разобран в этапе E: принято/закрыто по архиву доски |
+| HOUSEKEEPING-1-review-findings.md | разобран в этапе E: входной/исторический документ процесса |
+| JAVA-REVIEW-1-architecture-prep.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
+| KG-BOARD-1-board-summary-and-staleness.md | разобран в этапе E: принято/закрыто по архиву доски |
+| KG-BOARD-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| BACKUP-4-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| MERMAID-1-overview-diagrams-markdown.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
+| MAIN-CI-1-red-full-suite.md | разобран в этапе E: принято/закрыто по архиву доски |
+| MAIN-CI-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| CLOUD-CI-1-cloud-live-stack-ci.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
+| OVERLAY-1-agent-skills-overlay.md | разобран в этапе E: принято/закрыто по архиву доски |
+| OVERLAY-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| SKILLS-AUDIT-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| KG-WORK-121-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| KG-WORK-REVIEW-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| LICENSE-1-repository-license.md | разобран в этапе E: принято/закрыто по архиву доски |
+| PROJECT-SKILLS-1-review-findings.md | разобран в этапе E: входной/исторический документ процесса |
+| PROTO-CRITERIA-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| RELEASE-1-scope-1.0.md | разобран в этапе E: принято/закрыто по архиву доски |
+| RULES-IMPORT-1-external-skill-set.md | разобран в этапе E: принято/закрыто по архиву доски |
+| RELEASE-TEST-1-manual-run-1.0.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
+| RELEASE-TEST-2-verify-by-spec-rework.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
+| REVIEW-NUM-1-review-number-registry.md | разобран в этапе E: принято/закрыто по архиву доски |
+| REVIEW-NUM-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| GUARD-HARNESS-1-dsh-personal-data-guard.md | разобран в этапе E: принято/закрыто по архиву доски |
+| GUARD-HARNESS-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| GUARD-POLICY-1-personal-guard-policy-gaps.md | разобран в этапе E: принято/закрыто по архиву доски |
+| GUARD-POLICY-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| SKILLS-AUDIT-1-skills-and-commands.md | разобран в этапе E: принято/закрыто по архиву доски |
+| SKILLS-DEDUP-1-devin-doubles-and-model-triggers.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
+| SKILLS-TEXT-1-skill-text-leftovers.md | разобран в этапе E: принято/закрыто по архиву доски |
+| SKILLS-TEXT-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| SPEC-AUDIT-1-specs-vs-code.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
+| WORKTREES-2-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| VERIFY-SPEC-1-evidence-testing-pilot.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
+| VERIFY-ANCHORS-1-requirements-anchors.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
+| VERIFY-BACKEND-1-backend-invariant-areas.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
+| VERIFY-ENV-1-test-environment-preflight.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
+| VERIFY-FRONTEND-1-frontend-evidence-track.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
+| VERIFY-HARNESS-1-evidence-harness-design.md | разобран в этапе E: аналитический вход VERIFY, не отдельная реализация |
+| VERIFY-HARNESS-1-run-harness.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
+| VERIFY-INVENTORY-1-decision-inventory.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
+| VERIFY-LOG-1-system-event-journal.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
+| VERIFY-MASTER-1-evidence-testing-master.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
+| VERIFY-MASTER-1-review-findings.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
+| VERIFY-PLAN-1-testing-types-and-architecture.md | разобран в этапе E: аналитический вход VERIFY, не отдельная реализация |
+| VERIFY-PLAN-2-expansion-options-detail.md | разобран в этапе E: аналитический вход VERIFY, не отдельная реализация |
+| VERIFY-PLAN-3-invariant-areas.md | разобран в этапе E: аналитический вход VERIFY, не отдельная реализация |
+| VERIFY-PROFILE-1-profile-consolidation.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
+| SPEC-AUDIT-1-review-findings.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
+| SPECS-1-review-findings.md | разобран в этапе E: входной/исторический документ процесса |
+| TASKS-INDEX-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| TASKS-INDEX-1-task-discoverability.md | разобран в этапе E: принято/закрыто по архиву доски |
+| TEST-AUDIT-1-tests-that-matter.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
+| TEST-PORTS-1-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| TRACE-1-decision-task-test.md | разобран в этапе E: активная/открытая работа, принятого завершения нет |
+| VERIFY-FINDING-MIRROR-1-review-findings.md | разобран в этапе E: входной/исторический документ процесса |
+| WORKTREE-1-agent-worktrees.md | разобран в этапе E: принято/закрыто по архиву доски |
 | WORKTREE-1-review-findings.md | разобран — доработка у Claude Code (ветка отцеплена → норма; сторож реестра в пост-ребейзный список) |
 
 ---
