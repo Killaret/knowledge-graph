@@ -29,6 +29,21 @@ type GammaLinkGenerator struct {
 	minScore      float64
 }
 
+// candidatePoolMargin is how many extra similar notes are fetched beyond
+// maxOutDegree. Candidates are filtered after fetching (self-loop, existing
+// manual or gamma links, human suppressions, min score); a candidate pool cut
+// at exactly maxOutDegree means every discarded candidate kills its slot with
+// no replacement, so notes systematically end up with fewer links than the cap
+// allows. The margin makes the pool wide enough for the cap to be applied to
+// the survivors. Fetching extra rows is cheap: pgvector returns top-k in one
+// index scan either way.
+const candidatePoolMargin = 18
+
+// candidatePoolSize is the number of similar notes to fetch before filtering.
+func (g *GammaLinkGenerator) candidatePoolSize() int {
+	return g.maxOutDegree + candidatePoolMargin
+}
+
 // NewGammaLinkGenerator creates a generator with the given out-degree cap and
 // minimum similarity score. maxOutDegree must be > 0; keep it small (2) —
 // every gamma edge makes the graph denser and the closure refresh (migration
@@ -56,7 +71,7 @@ func NewGammaLinkGenerator(embeddingRepo EmbeddingRepository, linkRepo BatchLink
 // GenerateForNote creates up to maxOutDegree gamma links from noteID and
 // returns the created links so the caller can publish LinkCreated events.
 func (g *GammaLinkGenerator) GenerateForNote(ctx context.Context, noteID uuid.UUID) ([]*link.Link, error) {
-	similar, err := g.embeddingRepo.FindSimilarNotes(ctx, noteID, g.maxOutDegree)
+	similar, err := g.embeddingRepo.FindSimilarNotes(ctx, noteID, g.candidatePoolSize())
 	if err != nil {
 		return nil, fmt.Errorf("finding similar notes for %s: %w", noteID, err)
 	}
@@ -86,7 +101,7 @@ func (g *GammaLinkGenerator) GenerateForNotes(ctx context.Context, noteIDs []uui
 		return nil, nil
 	}
 
-	similarMap, err := g.embeddingRepo.FindSimilarNotesBatch(ctx, noteIDs, g.maxOutDegree)
+	similarMap, err := g.embeddingRepo.FindSimilarNotesBatch(ctx, noteIDs, g.candidatePoolSize())
 	if err != nil {
 		return nil, fmt.Errorf("finding similar notes in batch: %w", err)
 	}
@@ -123,7 +138,7 @@ func (g *GammaLinkGenerator) PlanForNotes(ctx context.Context, noteIDs []uuid.UU
 		return nil, 0, nil
 	}
 
-	similarMap, err := g.embeddingRepo.FindSimilarNotesBatch(ctx, noteIDs, g.maxOutDegree)
+	similarMap, err := g.embeddingRepo.FindSimilarNotesBatch(ctx, noteIDs, g.candidatePoolSize())
 	if err != nil {
 		return nil, 0, fmt.Errorf("finding similar notes in batch: %w", err)
 	}

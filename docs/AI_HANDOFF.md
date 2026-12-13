@@ -24,6 +24,7 @@
 | **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **на ревью** — DeepSeek: полный реестр 286/286 файлов, этапы C–E закрыты; проверить выборку мутаций и список владельцу · [разбор](tasks/SPEC-AUDIT-1-review-findings.md) | 2026-12-13 |
 | **VERIFY-INVENTORY-1:** инвентарь точек решений и guard «событие вне каталога» | [`tasks/VERIFY-INVENTORY-1-decision-inventory.md`](tasks/VERIFY-INVENTORY-1-decision-inventory.md) | **на ревью** — DeepSeek: первый срез 26 точек, guard и fixture-тесты; проверить `docs/verify/decision-inventory.md` | 2026-12-13 |
 | **VERIFY-TESTS-1:** triage текущих тестов для evidence-тестирования 1.0: реестр, verdict/action, guard полноты | [`tasks/VERIFY-TESTS-1-current-test-triage.md`](tasks/VERIFY-TESTS-1-current-test-triage.md) | **на ревью** — DeepSeek: только постановка, не реестр; граница с TEST-AUDIT-1 и запрет массового удаления | 2026-12-13 |
+| **GAMMA-POOL-1:** пул кандидатов gamma-генератора шире лимита: мёртвые слоты от отброшенных кандидатов | [`tasks/GAMMA-POOL-1-candidate-pool-margin.md`](tasks/GAMMA-POOL-1-candidate-pool-margin.md) | **в работе** — 1.0 · Devin: код и регрессия готовы, впереди контрольная регенерация на Personal | 2026-12-13 |
 
 ## На DeepSeek
 
