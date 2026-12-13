@@ -10,6 +10,7 @@
 
 | Дата | Агент | Задача | Статус | Коммит |
 |---|---|---|---|---|
+| 2026-12-13 | Devin | MAIN-CI-1 — сужение GitHub CI проверено в деле: Partial Test Suite/Performance/Docker зелёные на `34fb68e` после фикса гонки компиляции backend (`cf3ba88`); Visual Regression впервые исполнился — 17/20, три падения = anonymous fallback storageState (ротация refresh token, зацепки в разборе MAIN-CI-1); контекст сессии исчерпан, разбор передан новой сессии | в работе | [`tasks/MAIN-CI-1-red-full-suite.md`](tasks/MAIN-CI-1-red-full-suite.md) |
 | 2026-12-13 | Devin | AUTHOR-1 — признано повторное историческое нарушение подписи: коммит `9f31e0a` (MODEL-2 lost-edges/degree-cap) записан автором `Devin <devin@cognition.ai>` вместо протокольного адреса; история не переписывается, хеш внесён в `scripts/testing/authorship-corrections.txt` | в работе | `9f31e0a` |
 | 2026-12-13 | Devin | Решение 139 — SPEC-AUDIT-1 доводится до конца без остановки на промежуточных группах; состояние коммитится в реестр, продолжение допустимо через перенос контекста или новую сессию | в работе | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) |
 | 2026-12-13 | Devin | SPEC-AUDIT-1 — в работе по указанию владельца: продолжается этап C (NLP, связи, рекомендации); этап B принят ревью №57, этапы D–E дальше по одному | в работе | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) |

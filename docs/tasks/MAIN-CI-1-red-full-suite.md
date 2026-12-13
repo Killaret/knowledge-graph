@@ -131,3 +131,28 @@ CLOUD-CI-1)», пять live-stack тестов Playwright и три graph-сц�
 `@live-stack` и исключены из этого job. Полный контур возвращается с CLOUD-CI-1
 (решение 126). Разбор среды выше остаётся действующим описанием проблемы; эта строка
 закрывает пункт «решить контракт CI» на переходный период.
+
+## Visual Regression в CI — разбор начат, не закончен (2026-12-13, Devin)
+
+После сужения full-tests (решение 134) и фикса гонки компиляции backend прогон
+`49034121595` впервые добрался до Visual Regression: **17 passed / 3 failed**.
+Сам стек работает — падают только тесты, зависящие от авторизованных контролов
+(`visual-authenticated.spec.ts:65` `type-dropdown-toggle`, `:101` select-mode, `:144`).
+
+**Доказательство из артефакта** (`visual-test-results`, error-context.md): снапшот
+страницы показывает кнопки «Sign in»/«Register» — страница в **анонимном** состоянии,
+хотя `setup-auth` прошёл. Т.е. storageState не даёт живой сессии в visual-real-auth.
+
+**Главная зацепка** — комментарий в самом `frontend/tests/setup/auth.setup.ts`:
+«the saved state is one-shot. The backend rotates the refresh token, so a reused file
+yields refresh 401 and the app silently falls back to the anonymous view». В CI
+`workers: 2` + retries: первый же контекст, обновивший токен, ротирует его на сервере,
+и все остальные контексты с исходной копией состояния падают в anonymous — ровно то,
+что видно в снапшоте. Открытые вопросы для следующей сессии: (1) почему вообще нужен
+refresh при живом access token — есть ли он в storageState и каков его TTL;
+(2) проходит ли этот сьют на локальном тест-стеке стабильно или там тоже флаки;
+(3) варианты fix: serial workers для visual-real-auth, per-test login вместо общего
+state, отключение ротации в тестовом APP_ENV, или auth через API вместо UI-state.
+
+Артефакты прогона сохранены в GitHub (run 49034121595, retention 7 дней),
+копия error-context — `/tmp/visart2` на машине владельца (временный каталог).
