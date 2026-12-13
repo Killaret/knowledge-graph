@@ -1771,7 +1771,7 @@ func (h *Handler) GetSuggestions(c *gin.Context) {
 				if recs[0].UpdatedAt.Before(note.UpdatedAt()) {
 					stale = true
 					// Trigger background refresh
-					h.enqueueRefreshWithDelay(noteID)
+					h.enqueueRefreshWithDelay(ctx, noteID)
 				}
 			}
 
@@ -1842,7 +1842,7 @@ func (h *Handler) GetSuggestions(c *gin.Context) {
 			c.Header("X-Recommendations-Source", "semantic")
 			c.Header("X-Recommendations-Stale", "true")
 			c.JSON(200, SuggestionsResponse{Suggestions: suggestions, GeneratedAt: time.Now()})
-			h.enqueueRefreshWithDelay(noteID)
+			h.enqueueRefreshWithDelay(ctx, noteID)
 			return
 		}
 	}
@@ -1867,27 +1867,27 @@ func (h *Handler) GetSuggestions(c *gin.Context) {
 				c.Header("X-Recommendations-Source", "redis")
 				c.Header("X-Recommendations-Stale", "true")
 				c.JSON(200, SuggestionsResponse{Suggestions: live})
-				h.enqueueRefreshWithDelay(noteID)
+				h.enqueueRefreshWithDelay(ctx, noteID)
 				return
 			}
 		}
 	}
 
 	// 4. Nothing available - trigger background calculation and return Accepted
-	h.enqueueRefreshWithDelay(noteID)
+	h.enqueueRefreshWithDelay(ctx, noteID)
 	c.Header("X-Recommendations-Source", "empty")
 	c.Header("X-Recommendations-Stale", "true")
 	c.JSON(202, SuggestionsResponse{Suggestions: []Suggestion{}})
 }
 
 // enqueueRefreshWithDelay creates and enqueues a refresh task with configured delay
-func (h *Handler) enqueueRefreshWithDelay(noteID uuid.UUID) {
+func (h *Handler) enqueueRefreshWithDelay(ctx context.Context, noteID uuid.UUID) {
 	if h.taskQueue == nil {
 		return
 	}
 
 	delay := time.Duration(h.cfg.RecommendationTaskDelaySeconds) * time.Second
-	if err := h.taskQueue.EnqueueRefreshRecommendations(context.Background(), noteID, delay); err != nil {
+	if err := h.taskQueue.EnqueueRefreshRecommendations(context.WithoutCancel(ctx), noteID, delay); err != nil {
 		log.Printf("failed to enqueue refresh task: %v", err)
 	}
 }

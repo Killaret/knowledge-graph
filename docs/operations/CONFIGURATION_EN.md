@@ -382,6 +382,8 @@ All other parameters can be configured via `knowledge-graph.config.json` or over
 - `/embeddings` — vector embeddings generation
 - `/health` — service health check
 
+**SYSTEM_LOG_LEVEL** — VERIFY-LOG-1 decision events are JSON lines on stdout. The first queue slice covers note post-processing enqueue success/failure (`queue.note_task.*`) and worker lifecycle (`worker.task.*`). Note tasks propagate `X-Request-ID` through asynq headers; task payloads, note titles/content, payload text and raw error strings are never valid `data` fields — only stable classes, identifiers, counts and durations.
+
 ---
 
 ## Server & Rate Limiting

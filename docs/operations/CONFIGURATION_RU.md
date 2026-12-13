@@ -361,6 +361,7 @@ MongoDB используется для хранения черновиков з
 | Переменная | Компонент | Описание | Умолчание |
 |-----------|-----------|----------|-----------|
 | `SERVER_PORT` | backend | Порт HTTP-сервера (Gin) | `8080` |
+| `SYSTEM_LOG_LEVEL` | backend, worker | Минимальный уровень JSON-событий решений VERIFY-LOG-1: `debug`, `info`, `warn`, `error`; неизвестное значение трактуется как `info` | `info` |
 | `REDIS_URL` | backend, worker | Адрес Redis для очередей asynq и кеша рекомендаций | `localhost:6379` |
 | `NLP_SERVICE_URL` | backend, worker | URL Python NLP-сервиса | `http://localhost:5000` |
 | `IMPORT_CONTENT_MAX_RUNES` | backend | URL-HEADING-1, этап A: бюджет извлечённого тела страницы в рунах — обрезка идёт по целым разделам (никогда внутри списка или кодового блока); число не вошедших разделов пишется в `metadata.import_truncated.sections_dropped` | `20000` |
@@ -379,6 +380,8 @@ MongoDB используется для хранения черновиков з
 - `/extract_keywords` — извлечение ключевых слов
 - `/embeddings` — генерация векторных эмбеддингов
 - `/health` — проверка работоспособности сервиса
+
+**SYSTEM_LOG_LEVEL** — события решений VERIFY-LOG-1 пишутся JSON-строками в stdout. Первый queue-срез покрывает постановку note post-processing задач (`queue.note_task.*`) и жизненный цикл worker (`worker.task.*`). `X-Request-ID` передаётся через заголовки asynq; payload задачи, заголовки/тексты заметок, пользовательский текст и сырые строки ошибок не являются допустимыми полями `data` — только стабильные классы, идентификаторы, счётчики и длительности.
 
 ---
 

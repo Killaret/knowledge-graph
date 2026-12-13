@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-13 — dc1d079
-Прочитано: Devin — 2026-12-13 — 6957feb
+Прочитано: Devin — 2026-12-13 — b887588
 ```
 
 ---
@@ -22,7 +22,7 @@
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
 | **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **отклонено** — 1.0 · Devin: сторож снова красный на 4 tip-файлах после `5cc25b9`; внеси в Этап E. Scope сторожа полноты — решить владельцу · [разбор](tasks/SPEC-AUDIT-1-review-findings.md) | 2026-12-13 |
-| **VERIFY-LOG-1:** системный журнал решений: конверт, `slog`, `request_id`, `event_log` | [`tasks/VERIFY-LOG-1-system-event-journal.md`](tasks/VERIFY-LOG-1-system-event-journal.md) | **в работе** — 1.0 · Devin: backend slice — envelope/redaction/request_id, auth login/token/access + note CRUD events, FB-22 fix; дальше queue/worker/NLP/event_log | 2026-12-13 |
+| **VERIFY-LOG-1:** системный журнал решений: конверт, `slog`, `request_id`, `event_log` | [`tasks/VERIFY-LOG-1-system-event-journal.md`](tasks/VERIFY-LOG-1-system-event-journal.md) | **в работе** — 1.0 · Devin: backend auth/note slice + queue/worker DP-020..024: enqueue/lifecycle events, asynq X-Request-ID correlation, safe error_class; дальше NLP/autosync/event_log | 2026-12-13 |
 
 ## На DeepSeek
 

@@ -32,6 +32,7 @@ import (
 	"knowledge-graph/internal/infrastructure/outbox"
 	"knowledge-graph/internal/infrastructure/queue"
 	"knowledge-graph/internal/infrastructure/queue/tasks"
+	"knowledge-graph/internal/infrastructure/systemlog"
 	"knowledge-graph/internal/infrastructure/web"
 )
 
@@ -63,6 +64,7 @@ func main() {
 
 	log.Printf("Worker config loaded: DatabaseURL=%s, RedisURL=%s, NLPServiceURL=%s",
 		maskURL(cfg.DatabaseURL), cfg.RedisURL, cfg.NLPServiceURL)
+	systemEventLogger := systemlog.NewLogger(os.Stdout, systemlog.ParseLevel(cfg.SystemLogLevel))
 	// Инициализация БД
 	database, err := db.ConnectWithPool(cfg.DatabaseURL, db.PoolConfig{
 		MaxOpenConns:           cfg.DatabasePoolMaxOpenConns,
@@ -264,14 +266,14 @@ func main() {
 	srv := queue.NewServer(redisAddr, cfg.AsynqConcurrency, queues)
 
 	mux := queue.NewServeMux()
-	mux.HandleFunc(queue.TypeExtractKeywords, worker.HandleExtractKeywords)
-	mux.HandleFunc(queue.TypeComputeEmbedding, worker.HandleComputeEmbedding)
-	mux.HandleFunc(queue.TypeRecalculateLinkWeights, queue.RecalculateLinkWeightsHandler(weightRecalc))
-	mux.HandleFunc(queue.TypeRefreshRecommendations, queue.RefreshRecommendationsHandler(refreshSvc))
+	mux.HandleFunc(queue.TypeExtractKeywords, queue.InstrumentNoteTaskHandler(queue.TypeExtractKeywords, systemEventLogger, worker.HandleExtractKeywords))
+	mux.HandleFunc(queue.TypeComputeEmbedding, queue.InstrumentNoteTaskHandler(queue.TypeComputeEmbedding, systemEventLogger, worker.HandleComputeEmbedding))
+	mux.HandleFunc(queue.TypeRecalculateLinkWeights, queue.InstrumentNoteTaskHandler(queue.TypeRecalculateLinkWeights, systemEventLogger, queue.RecalculateLinkWeightsHandler(weightRecalc)))
+	mux.HandleFunc(queue.TypeRefreshRecommendations, queue.InstrumentNoteTaskHandler(queue.TypeRefreshRecommendations, systemEventLogger, queue.RefreshRecommendationsHandler(refreshSvc)))
 	mux.HandleFunc(queue.TypeImportBookmarks, worker.HandleImportBookmarks)
-	mux.HandleFunc(queue.TypeNormalizeNote, worker.HandleNormalizeNote)
-	mux.HandleFunc(queue.TypeNlpArtifactsCleanup, worker.HandleNlpArtifactsCleanup)
-	mux.HandleFunc(queue.TypeAssessQuality, worker.HandleAssessQuality)
+	mux.HandleFunc(queue.TypeNormalizeNote, queue.InstrumentNoteTaskHandler(queue.TypeNormalizeNote, systemEventLogger, worker.HandleNormalizeNote))
+	mux.HandleFunc(queue.TypeNlpArtifactsCleanup, queue.InstrumentNoteTaskHandler(queue.TypeNlpArtifactsCleanup, systemEventLogger, worker.HandleNlpArtifactsCleanup))
+	mux.HandleFunc(queue.TypeAssessQuality, queue.InstrumentNoteTaskHandler(queue.TypeAssessQuality, systemEventLogger, worker.HandleAssessQuality))
 	// COMET-1 stage C: comet reminders. In-app delivery is unconditional;
 	// email goes only when SMTP is configured (Console sender otherwise).
 	{

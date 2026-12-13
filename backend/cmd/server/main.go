@@ -191,6 +191,11 @@ func run(
 
 	cacheClient := infracache.NewRedisCacheClient(redisClient)
 	systemEventLogger := systemlog.NewLogger(os.Stdout, systemlog.ParseLevel(cfg.SystemLogLevel))
+	if q, ok := taskQueue.(interface {
+		UseSystemEvents(common.SystemEventLogger, string)
+	}); ok {
+		q.UseSystemEvents(systemEventLogger, "backend")
+	}
 
 	// SYNC-1 A2: note/link writes go through the outbox decorators — every
 	// repository write commits its graph event in the same transaction, and

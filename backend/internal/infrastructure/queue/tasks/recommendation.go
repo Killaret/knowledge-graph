@@ -21,7 +21,7 @@ type RefreshRecommendationsPayload struct {
 
 // NewRefreshRecommendationsTask creates a new Asynq task for refreshing recommendations
 // delay: time to wait before processing (for deduplication)
-func NewRefreshRecommendationsTask(noteID uuid.UUID, delay time.Duration) (*asynq.Task, error) {
+func NewRefreshRecommendationsTask(noteID uuid.UUID, delay time.Duration, headerMaps ...map[string]string) (*asynq.Task, error) {
 	payload, err := json.Marshal(RefreshRecommendationsPayload{NoteID: noteID})
 	if err != nil {
 		return nil, fmt.Errorf("failed to marshal payload: %w", err)
@@ -42,7 +42,7 @@ func NewRefreshRecommendationsTask(noteID uuid.UUID, delay time.Duration) (*asyn
 		opts = append(opts, asynq.ProcessIn(delay))
 	}
 
-	return asynq.NewTask(TypeRefreshRecommendations, payload, opts...), nil
+	return asynq.NewTaskWithHeaders(TypeRefreshRecommendations, payload, mergeTaskHeaders(headerMaps...), opts...), nil
 }
 
 // RefreshServiceInterface defines the interface for refresh service

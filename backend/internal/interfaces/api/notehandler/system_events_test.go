@@ -30,6 +30,19 @@ func installCaptureNoteLogger(h *Handler) *captureNoteEventLogger {
 	return logger
 }
 
+func TestEnqueueRefreshWithDelayPreservesRequestContext(t *testing.T) {
+	h, _, tq, _, _, _ := setupUnitHandler(t)
+	noteID := uuid.New()
+	ctx := common.WithRequestID(context.Background(), "req-refresh-suggestions")
+
+	tq.On("EnqueueRefreshRecommendations", mock.MatchedBy(func(got context.Context) bool {
+		return common.RequestIDFromContext(got) == "req-refresh-suggestions"
+	}), noteID, mock.AnythingOfType("time.Duration")).Return(nil).Once()
+
+	h.enqueueRefreshWithDelay(ctx, noteID)
+	tq.AssertExpectations(t)
+}
+
 func TestCreateNoteEmitsAcceptedSystemEventWithoutUserContent(t *testing.T) {
 	h, repo, tq, _, _, _ := setupUnitHandler(t)
 	logger := installCaptureNoteLogger(h)

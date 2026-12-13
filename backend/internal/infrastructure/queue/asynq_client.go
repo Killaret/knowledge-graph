@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"knowledge-graph/internal/application/common"
 	"knowledge-graph/internal/infrastructure/queue/tasks"
 
 	"github.com/google/uuid"
@@ -19,6 +20,8 @@ type AsynqClient struct {
 	backupEnabled      bool
 	nlpPipelineEnabled bool
 	qualityEnabled     bool
+	systemEventLogger  common.SystemEventLogger
+	systemEventService string
 }
 
 // NewAsynqClient creates a new asynq client.
@@ -54,21 +57,13 @@ func (c *AsynqClient) EnqueueBackupOnNoteChange(ctx context.Context) error {
 }
 
 func (c *AsynqClient) EnqueueRefreshRecommendations(ctx context.Context, noteID uuid.UUID, delay time.Duration) error {
-	task, err := tasks.NewRefreshRecommendationsTask(noteID, delay)
-	if err != nil {
-		return err
-	}
-	_, err = c.client.EnqueueContext(ctx, task)
-	return err
+	task, err := tasks.NewRefreshRecommendationsTask(noteID, delay, noteTaskHeaders(ctx))
+	return c.enqueueBuiltNoteTask(ctx, TypeRefreshRecommendations, noteID.String(), delay, task, err)
 }
 
 func (c *AsynqClient) EnqueueRecalculateLinkWeights(ctx context.Context, noteID uuid.UUID, delay time.Duration) error {
-	task, err := tasks.NewRecalculateLinkWeightsTask(noteID, delay)
-	if err != nil {
-		return err
-	}
-	_, err = c.client.EnqueueContext(ctx, task)
-	return err
+	task, err := tasks.NewRecalculateLinkWeightsTask(noteID, delay, noteTaskHeaders(ctx))
+	return c.enqueueBuiltNoteTask(ctx, TypeRecalculateLinkWeights, noteID.String(), delay, task, err)
 }
 
 func (c *AsynqClient) EnqueueExtractKeywords(ctx context.Context, noteID string, topN int) error {
@@ -78,23 +73,7 @@ func (c *AsynqClient) EnqueueExtractKeywords(ctx context.Context, noteID string,
 // EnqueueExtractKeywordsDelayed schedules keyword extraction with a delay.
 func (c *AsynqClient) EnqueueExtractKeywordsDelayed(ctx context.Context, noteID string, topN int, delay time.Duration) error {
 	log.Printf("EnqueueExtractKeywords called for note %s (delay=%v)", noteID, delay)
-	payload, err := json.Marshal(ExtractKeywordsTaskPayload{NoteID: noteID, TopN: topN})
-	if err != nil {
-		log.Printf("Marshal error: %v", err)
-		return err
-	}
-	var opts []asynq.Option
-	if delay > 0 {
-		opts = append(opts, asynq.ProcessIn(delay))
-	}
-	task := asynq.NewTask(TypeExtractKeywords, payload, opts...)
-	info, err := c.client.EnqueueContext(ctx, task)
-	if err != nil {
-		log.Printf("Enqueue error: %v", err)
-	} else {
-		log.Printf("Task enqueued: %+v", info)
-	}
-	return err
+	return c.enqueueNoteTaskPayload(ctx, TypeExtractKeywords, noteID, ExtractKeywordsTaskPayload{NoteID: noteID, TopN: topN}, delay)
 }
 
 // EnqueueComputeEmbedding schedules embedding computation for a note.
@@ -105,23 +84,7 @@ func (c *AsynqClient) EnqueueComputeEmbedding(ctx context.Context, noteID string
 // EnqueueComputeEmbeddingDelayed schedules embedding computation with a delay.
 func (c *AsynqClient) EnqueueComputeEmbeddingDelayed(ctx context.Context, noteID string, delay time.Duration) error {
 	log.Printf("EnqueueComputeEmbedding called for note %s (delay=%v)", noteID, delay)
-	payload, err := json.Marshal(ComputeEmbeddingTaskPayload{NoteID: noteID})
-	if err != nil {
-		log.Printf("Marshal error: %v", err)
-		return err
-	}
-	var opts []asynq.Option
-	if delay > 0 {
-		opts = append(opts, asynq.ProcessIn(delay))
-	}
-	task := asynq.NewTask(TypeComputeEmbedding, payload, opts...)
-	info, err := c.client.EnqueueContext(ctx, task)
-	if err != nil {
-		log.Printf("Enqueue error: %v", err)
-	} else {
-		log.Printf("Task enqueued: %+v", info)
-	}
-	return err
+	return c.enqueueNoteTaskPayload(ctx, TypeComputeEmbedding, noteID, ComputeEmbeddingTaskPayload{NoteID: noteID}, delay)
 }
 
 // EnqueueNormalizeNote schedules NLP-4 normalization for a note.
@@ -131,13 +94,7 @@ func (c *AsynqClient) EnqueueNormalizeNote(ctx context.Context, noteID string) e
 	if !c.nlpPipelineEnabled {
 		return nil
 	}
-	payload, err := json.Marshal(NormalizeNotePayload{NoteID: noteID})
-	if err != nil {
-		return err
-	}
-	task := asynq.NewTask(TypeNormalizeNote, payload)
-	_, err = c.client.EnqueueContext(ctx, task)
-	return err
+	return c.enqueueNoteTaskPayload(ctx, TypeNormalizeNote, noteID, NormalizeNotePayload{NoteID: noteID}, 0)
 }
 
 // EnqueueNlpArtifactsCleanup schedules removal of a note's nlp_artifacts.
@@ -145,13 +102,7 @@ func (c *AsynqClient) EnqueueNormalizeNote(ctx context.Context, noteID string) e
 // while the flag was on, so it enqueues whenever the queue is available.
 // The worker no-ops when the artifacts store is absent.
 func (c *AsynqClient) EnqueueNlpArtifactsCleanup(ctx context.Context, noteID string) error {
-	payload, err := json.Marshal(NlpArtifactsCleanupPayload{NoteID: noteID})
-	if err != nil {
-		return err
-	}
-	task := asynq.NewTask(TypeNlpArtifactsCleanup, payload)
-	_, err = c.client.EnqueueContext(ctx, task)
-	return err
+	return c.enqueueNoteTaskPayload(ctx, TypeNlpArtifactsCleanup, noteID, NlpArtifactsCleanupPayload{NoteID: noteID}, 0)
 }
 
 // EnqueueAssessQuality schedules a NOTE-QUALITY-1 assessment. Gated by
@@ -162,13 +113,7 @@ func (c *AsynqClient) EnqueueAssessQuality(ctx context.Context, noteID string, t
 	if !c.qualityEnabled {
 		return nil
 	}
-	payload, err := json.Marshal(AssessQualityPayload{NoteID: noteID, Trigger: trigger})
-	if err != nil {
-		return err
-	}
-	task := asynq.NewTask(TypeAssessQuality, payload)
-	_, err = c.client.EnqueueContext(ctx, task)
-	return err
+	return c.enqueueNoteTaskPayload(ctx, TypeAssessQuality, noteID, AssessQualityPayload{NoteID: noteID, Trigger: trigger}, 0)
 }
 
 func (c *AsynqClient) EnqueueNotification(ctx context.Context, payload []byte) error {
