@@ -103,6 +103,7 @@
       NLP_QUALITY_ENABLED: ${NLP_QUALITY_ENABLED:-false}
       APP_ENV: development
       SYSTEM_LOG_LEVEL: ${SYSTEM_LOG_LEVEL:-info}
+      EVENT_LOG_RETENTION_DAYS: ${EVENT_LOG_RETENTION_DAYS:-30}
       SKIP_AUTH: ${SKIP_AUTH:-false}  # ONLY allowed with APP_ENV=test
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:3001,http://localhost:5173,http://localhost:18080,http://localhost:18081,http://localhost:18082,http://localhost:18084,http://127.0.0.1:3000,http://127.0.0.1:3001,http://127.0.0.1:5173,http://127.0.0.1:18080,http://127.0.0.1:18081,http://127.0.0.1:18082,http://127.0.0.1:18084}
       YANDEX_CLIENT_ID: ${YANDEX_CLIENT_ID}
@@ -189,6 +190,7 @@
       NLP_NORMALIZATION_MIN_COSINE: ${NLP_NORMALIZATION_MIN_COSINE:-0.7}
       APP_ENV: development
       SYSTEM_LOG_LEVEL: ${SYSTEM_LOG_LEVEL:-info}
+      EVENT_LOG_RETENTION_DAYS: ${EVENT_LOG_RETENTION_DAYS:-30}
       BACKUP_ENABLED: "false"
       BACKUP_CLOUD_ENABLED: "false"
       BACKUP_YANDEX_OAUTH_TOKEN: ""

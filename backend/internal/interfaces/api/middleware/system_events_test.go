@@ -52,7 +52,7 @@ func TestJWTAuthEmitsTokenRejectedWithoutTokenValue(t *testing.T) {
 	assert.Equal(t, "req-auth-reject-1", event.RequestID)
 	assert.Equal(t, "/api/v1/notes", event.Data["route_template"])
 	assert.Equal(t, "invalid_or_expired", event.Data["reason_class"])
-	assert.Equal(t, "header", event.Data["token_lookup"])
+	assert.Equal(t, "header", event.Data["token_lookup_type"])
 	for key, value := range event.Data {
 		assert.NotContains(t, value, secretToken, "key %s must not carry token material", key)
 	}

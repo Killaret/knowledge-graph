@@ -77,6 +77,20 @@ func main() {
 	}
 	log.Println("Worker: Connected to PostgreSQL")
 
+	// VERIFY-LOG-1 stage A: durable=yes events (worker.task.failed and the
+	// operational set) are mirrored into event_log by the asynchronous writer.
+	// The table itself is created by the backend migrations; until they run,
+	// inserts surface as counted operational errors, never as worker failures.
+	eventLogWriter := systemlog.NewEventLogWriter(database, systemlog.WithEventLogRetentionDays(cfg.EventLogRetentionDays))
+	systemEventLogger.AttachDurableSink(eventLogWriter)
+	defer func() {
+		closeCtx, closeCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer closeCancel()
+		if err := eventLogWriter.Close(closeCtx); err != nil {
+			log.Printf("[eventlog] WARNING: writer shutdown incomplete: %v", err)
+		}
+	}()
+
 	// Redis для кэша
 	redisAddr := cfg.RedisURL
 	if redisAddr == "" {

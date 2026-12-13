@@ -5,8 +5,10 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"math"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"knowledge-graph/internal/application/common"
@@ -20,9 +22,35 @@ const (
 	maxDataDepth        = 8
 )
 
+// DurableSink is the minimal contract of the durable consumer. *EventLogWriter
+// implements it; tests substitute fakes. Enqueue must never block the caller.
+type DurableSink interface {
+	Enqueue(ev DurableEvent)
+}
+
 // Logger is the infrastructure implementation of common.SystemEventLogger.
 type Logger struct {
 	logger *slog.Logger
+	sink   atomic.Value // stores DurableSink; nil until AttachDurableSink
+}
+
+// AttachDurableSink installs the durable consumer. Events whose names are
+// durable=yes in docs/verify/decision-inventory.md are mirrored into event_log
+// in addition to stdout. Called once during wiring, before traffic starts.
+func (l *Logger) AttachDurableSink(sink DurableSink) {
+	if sink == nil {
+		return
+	}
+	l.sink.Store(sink)
+}
+
+func (l *Logger) durableSink() DurableSink {
+	if v := l.sink.Load(); v != nil {
+		if sink, ok := v.(DurableSink); ok {
+			return sink
+		}
+	}
+	return nil
 }
 
 // NewLogger creates a JSON system-event logger writing to w.
@@ -96,13 +124,30 @@ func (l *Logger) EmitSystemEvent(ctx context.Context, event common.SystemEvent) 
 	if requestID == "" {
 		requestID = common.RequestIDFromContext(ctx)
 	}
+	emittedAt := time.Now()
+	sanitized := SanitizeData(event.Data)
 	logger.LogAttrs(ctx, ParseLevel(event.Level), event.Msg,
 		slog.String("service", event.Service),
 		slog.String("event", event.Event),
 		slog.String("layer", event.Layer),
 		slog.String("request_id", requestID),
-		slog.Any("data", SanitizeData(event.Data)),
+		slog.Any("data", sanitized),
 	)
+	// VERIFY-LOG-1 stage A: durable events are mirrored into event_log. The
+	// sink receives the same sanitized payload stdout just rendered — user
+	// content and secrets must not exist in a form that could reach the table.
+	if sink := l.durableSink(); sink != nil && IsDurableEvent(event.Event) {
+		sink.Enqueue(DurableEvent{
+			TS:        emittedAt,
+			Level:     levelName(ParseLevel(event.Level)),
+			Service:   event.Service,
+			Event:     event.Event,
+			Msg:       event.Msg,
+			Layer:     event.Layer,
+			RequestID: requestID,
+			Data:      sanitized,
+		})
+	}
 }
 
 // SanitizeData applies the VERIFY-LOG-1 data policy recursively. It is
@@ -136,7 +181,19 @@ func sanitizeValue(value any, depth int) any {
 		return sanitizeString(v)
 	case bool:
 		return v
-	case int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64, float32, float64:
+	case float32:
+		// Non-finite floats are unmarshalable by encoding/json: left as-is they
+		// would break the stdout render and make every durable insert fail.
+		if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
+			return RedactedValue
+		}
+		return v
+	case float64:
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return RedactedValue
+		}
+		return v
+	case int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64:
 		return v
 	case time.Time:
 		return v.UTC().Format(time.RFC3339Nano)

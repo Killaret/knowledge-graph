@@ -10,6 +10,7 @@ knowledge-graph/cmd/quality-recompute
 knowledge-graph/cmd/rotate-api-keys
 knowledge-graph/cmd/seed
 knowledge-graph/cmd/checkmigrations
+knowledge-graph/cmd/eventlog
 knowledge-graph/cmd/worker
 knowledge-graph/internal/testutil
 knowledge-graph/internal/domain/cache/cachetest

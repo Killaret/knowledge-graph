@@ -363,6 +363,7 @@ All other parameters can be configured via `knowledge-graph.config.json` or over
 |----------|-----------|-------------|---------|
 | `SERVER_PORT` | backend | HTTP server port (Gin) | `8080` |
 | `SYSTEM_LOG_LEVEL` | backend, worker | Minimum level for VERIFY-LOG-1 JSON decision events: `debug`, `info`, `warn`, `error`. Unknown values fall back to `info`; decision events must use the schema in `scripts/verify/event-schema.json` | `info` |
+| `EVENT_LOG_RETENTION_DAYS` | backend, worker | VERIFY-LOG-1 durable journal: purge `event_log` rows older than this many days (writer startup + every 24h); `0` disables the purge — see `docs/operations/EVENT_LOG.md` | `30` |
 | `REDIS_URL` | backend, worker | Redis address for asynq queues and recommendation cache | `localhost:6379` |
 | `NLP_SERVICE_URL` | backend, worker | Python NLP service URL | `http://localhost:5000` |
 | `IMPORT_CONTENT_MAX_RUNES` | backend | URL-HEADING-1 stage A: rune budget for the extracted page body — content is truncated by whole sections (never inside a list or a code fence); dropped sections are reported via `metadata.import_truncated.sections_dropped` | `20000` |
@@ -382,7 +383,7 @@ All other parameters can be configured via `knowledge-graph.config.json` or over
 - `/embeddings` — vector embeddings generation
 - `/health` — service health check
 
-**SYSTEM_LOG_LEVEL** — VERIFY-LOG-1 decision events are JSON lines on stdout. The first queue slice covers note post-processing enqueue success/failure (`queue.note_task.*`) and worker lifecycle (`worker.task.*`). Note tasks propagate `X-Request-ID` through asynq headers; task payloads, note titles/content, payload text and raw error strings are never valid `data` fields — only stable classes, identifiers, counts and durations.
+**SYSTEM_LOG_LEVEL** — VERIFY-LOG-1 decision events are JSON lines on stdout. The first queue slice covers note post-processing enqueue success/failure (`queue.note_task.*`) and worker lifecycle (`worker.task.*`). Note tasks propagate `X-Request-ID` through asynq headers; task payloads, note titles/content, payload text and raw error strings are never valid `data` fields — only stable classes, identifiers, counts and durations. Events marked `durable=yes` in `docs/verify/decision-inventory.md` are additionally mirrored into the PostgreSQL `event_log` table by the asynchronous writer — see `docs/operations/EVENT_LOG.md` for the architecture, read access (`cmd/eventlog`) and retention.
 
 ---
 

@@ -191,6 +191,11 @@ func run(
 
 	cacheClient := infracache.NewRedisCacheClient(redisClient)
 	systemEventLogger := systemlog.NewLogger(os.Stdout, systemlog.ParseLevel(cfg.SystemLogLevel))
+	// VERIFY-LOG-1 stage A: durable=yes events are mirrored into event_log by
+	// the asynchronous writer. It runs outside request critical paths and its
+	// failures never decide whether the server operates.
+	eventLogWriter := systemlog.NewEventLogWriter(database, systemlog.WithEventLogRetentionDays(cfg.EventLogRetentionDays))
+	systemEventLogger.AttachDurableSink(eventLogWriter)
 	if q, ok := taskQueue.(interface {
 		UseSystemEvents(common.SystemEventLogger, string)
 	}); ok {
@@ -372,6 +377,13 @@ func run(
 	}
 
 	cleanup := func() {
+		// Drain the durable journal before the database pool goes away:
+		// events buffered here are the security/audit copy of decisions.
+		closeCtx, closeCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		if err := eventLogWriter.Close(closeCtx); err != nil {
+			log.Printf("[eventlog] WARNING: writer shutdown incomplete: %v", err)
+		}
+		closeCancel()
 		if asynq, ok := taskQueue.(interface{ Close() error }); ok && asynq != nil {
 			if err := asynq.Close(); err != nil {
 				log.Printf("Error closing asynq client: %v", err)

@@ -23,9 +23,9 @@ func emitAuthTokenRejected(c *gin.Context, logger common.SystemEventLogger, reas
 	emitMiddlewareSystemEvent(c.Request.Context(), logger, common.SystemEvent{
 		Level: "warn", Service: "backend", Event: "auth.token.rejected", Msg: "token rejected", Layer: "interfaces",
 		Data: map[string]any{
-			"route_template": middlewareRouteTemplate(c),
-			"reason_class":   reasonClass,
-			"token_lookup":   tokenLookup,
+			"route_template":    middlewareRouteTemplate(c),
+			"reason_class":      reasonClass,
+			"token_lookup_type": tokenLookup,
 		},
 	})
 }

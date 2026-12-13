@@ -362,6 +362,7 @@ MongoDB используется для хранения черновиков з
 |-----------|-----------|----------|-----------|
 | `SERVER_PORT` | backend | Порт HTTP-сервера (Gin) | `8080` |
 | `SYSTEM_LOG_LEVEL` | backend, worker | Минимальный уровень JSON-событий решений VERIFY-LOG-1: `debug`, `info`, `warn`, `error`; неизвестное значение трактуется как `info` | `info` |
+| `EVENT_LOG_RETENTION_DAYS` | backend, worker | Durable-журнал VERIFY-LOG-1: очистка строк `event_log` старше указанного числа дней (при старте писателя и далее раз в 24 часа); `0` отключает очистку — см. `docs/operations/EVENT_LOG.md` | `30` |
 | `REDIS_URL` | backend, worker | Адрес Redis для очередей asynq и кеша рекомендаций | `localhost:6379` |
 | `NLP_SERVICE_URL` | backend, worker | URL Python NLP-сервиса | `http://localhost:5000` |
 | `IMPORT_CONTENT_MAX_RUNES` | backend | URL-HEADING-1, этап A: бюджет извлечённого тела страницы в рунах — обрезка идёт по целым разделам (никогда внутри списка или кодового блока); число не вошедших разделов пишется в `metadata.import_truncated.sections_dropped` | `20000` |
@@ -381,7 +382,7 @@ MongoDB используется для хранения черновиков з
 - `/embeddings` — генерация векторных эмбеддингов
 - `/health` — проверка работоспособности сервиса
 
-**SYSTEM_LOG_LEVEL** — события решений VERIFY-LOG-1 пишутся JSON-строками в stdout. Первый queue-срез покрывает постановку note post-processing задач (`queue.note_task.*`) и жизненный цикл worker (`worker.task.*`). `X-Request-ID` передаётся через заголовки asynq; payload задачи, заголовки/тексты заметок, пользовательский текст и сырые строки ошибок не являются допустимыми полями `data` — только стабильные классы, идентификаторы, счётчики и длительности.
+**SYSTEM_LOG_LEVEL** — события решений VERIFY-LOG-1 пишутся JSON-строками в stdout. Первый queue-срез покрывает постановку note post-processing задач (`queue.note_task.*`) и жизненный цикл worker (`worker.task.*`). `X-Request-ID` передаётся через заголовки asynq; payload задачи, заголовки/тексты заметок, пользовательский текст и сырые строки ошибок не являются допустимыми полями `data` — только стабильные классы, идентификаторы, счётчики и длительности. События с `durable=yes` в `docs/verify/decision-inventory.md` дополнительно зеркалируются в таблицу PostgreSQL `event_log` асинхронным писателем — архитектура, доступ на чтение (`cmd/eventlog`) и retention описаны в `docs/operations/EVENT_LOG.md`.
 
 ---
 

@@ -105,6 +105,7 @@ services:
       NLP_QUALITY_ENABLED: ${NLP_QUALITY_ENABLED:-false}
       APP_ENV: test
       SYSTEM_LOG_LEVEL: ${SYSTEM_LOG_LEVEL:-info}
+      EVENT_LOG_RETENTION_DAYS: ${EVENT_LOG_RETENTION_DAYS:-30}
       SKIP_AUTH: ${SKIP_AUTH:-true}
       JWT_SECRET: ${JWT_SECRET:-test-jwt-secret-32-characters-long}
       YANDEX_CLIENT_ID: ${YANDEX_CLIENT_ID}
@@ -250,6 +251,7 @@ services:
       NLP_NORMALIZATION_MIN_COSINE: ${NLP_NORMALIZATION_MIN_COSINE:-0.7}
       APP_ENV: test
       SYSTEM_LOG_LEVEL: ${SYSTEM_LOG_LEVEL:-info}
+      EVENT_LOG_RETENTION_DAYS: ${EVENT_LOG_RETENTION_DAYS:-30}
       SKIP_AUTH: ${SKIP_AUTH:-true}
       JWT_SECRET: ${JWT_SECRET:-test-jwt-secret-32-characters-long}
       CORS_ALLOWED_ORIGINS: http://localhost:3000,http://localhost:3001,http://localhost:3002,http://localhost:5173,http://localhost:8080,http://localhost:8081,http://localhost:8082,http://localhost:18083,http://127.0.0.1:3000,http://127.0.0.1:3001,http://127.0.0.1:3002,http://127.0.0.1:5173,http://127.0.0.1:8080,http://127.0.0.1:8082

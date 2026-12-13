@@ -19,7 +19,10 @@ type JSONConfig struct {
 	Backend struct {
 		AppEnv         string `json:"app_env"`
 		SystemLogLevel string `json:"system_log_level"`
-		Server         struct {
+		// EventLogRetentionDays is the purge window of the VERIFY-LOG-1
+		// durable journal; zero disables the purge.
+		EventLogRetentionDays int `json:"event_log_retention_days"`
+		Server                struct {
 			RateLimit struct {
 				Enabled       bool           `json:"enabled"`
 				Requests      int            `json:"requests"`
@@ -171,6 +174,7 @@ type Config struct {
 
 	// Server
 	SystemLogLevel               string
+	EventLogRetentionDays        int
 	ServerPort                   string
 	ServerRateLimitEnabled       bool
 	ServerRateLimitRequests      int
@@ -458,6 +462,7 @@ func resolveConfig(jsonCfg *JSONConfig) (*Config, error) {
 
 		// Server
 		SystemLogLevel:               getEnv("SYSTEM_LOG_LEVEL", getJSONStringOrDefault(jsonCfg, func(j *JSONConfig) string { return j.Backend.SystemLogLevel }, "info")),
+		EventLogRetentionDays:        getIntEnv("EVENT_LOG_RETENTION_DAYS", getJSONIntOrDefault(jsonCfg, func(j *JSONConfig) int { return j.Backend.EventLogRetentionDays }, 30)),
 		ServerPort:                   getEnv("SERVER_PORT", "8080"),
 		ServerRateLimitEnabled:       getBoolEnv("SERVER_RATE_LIMIT_ENABLED", getJSONBoolOrDefault(jsonCfg, func(j *JSONConfig) bool { return j.Backend.Server.RateLimit.Enabled }, true)),
 		ServerRateLimitRequests:      getIntEnv("SERVER_RATE_LIMIT_REQUESTS", getJSONIntOrDefault(jsonCfg, func(j *JSONConfig) int { return j.Backend.Server.RateLimit.Requests }, 100)),
@@ -685,6 +690,7 @@ func defaultJSONConfig() *JSONConfig {
 
 	cfg.Backend.AppEnv = "development"
 	cfg.Backend.SystemLogLevel = "info"
+	cfg.Backend.EventLogRetentionDays = 30
 	cfg.Backend.Server.RateLimit.Enabled = true
 	cfg.Backend.Server.RateLimit.Requests = 100
 	cfg.Backend.Server.RateLimit.WindowSeconds = 60
