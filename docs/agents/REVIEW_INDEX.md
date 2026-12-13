@@ -63,8 +63,11 @@
 | 61 | VERIFY-MASTER-1 | 2026-12-13 | DeepSeek | [`../tasks/VERIFY-MASTER-1-review-findings.md`](../tasks/VERIFY-MASTER-1-review-findings.md) |
 | 62 | MERMAID-1 | 2026-12-13 | DeepSeek | [`../tasks/MERMAID-1-review-findings.md`](../tasks/MERMAID-1-review-findings.md) |
 | 63 | SKILLS-DEDUP-1 | 2026-12-13 | DeepSeek | [`../tasks/SKILLS-DEDUP-1-review-findings.md`](../tasks/SKILLS-DEDUP-1-review-findings.md) |
+| 64 | SPEC-AUDIT-1 | 2026-12-13 | DeepSeek | [`../tasks/SPEC-AUDIT-1-review-findings.md`](../tasks/SPEC-AUDIT-1-review-findings.md) |
+| 65 | VERIFY-INVENTORY-1 | 2026-12-13 | DeepSeek | [`../tasks/VERIFY-INVENTORY-1-review-findings.md`](../tasks/VERIFY-INVENTORY-1-review-findings.md) |
+| 66 | VERIFY-TESTS-1 | 2026-12-13 | DeepSeek | [`../tasks/VERIFY-TESTS-1-review-findings.md`](../tasks/VERIFY-TESTS-1-review-findings.md) |
 
-Следующий свободный номер: **64**.
+Следующий свободный номер: **67**.
 
 ## Исторические исключения
 
