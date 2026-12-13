@@ -66,8 +66,10 @@
 | 64 | SPEC-AUDIT-1 | 2026-12-13 | DeepSeek | [`../tasks/SPEC-AUDIT-1-review-findings.md`](../tasks/SPEC-AUDIT-1-review-findings.md) |
 | 65 | VERIFY-INVENTORY-1 | 2026-12-13 | DeepSeek | [`../tasks/VERIFY-INVENTORY-1-review-findings.md`](../tasks/VERIFY-INVENTORY-1-review-findings.md) |
 | 66 | VERIFY-TESTS-1 | 2026-12-13 | DeepSeek | [`../tasks/VERIFY-TESTS-1-review-findings.md`](../tasks/VERIFY-TESTS-1-review-findings.md) |
+| 67 | MODEL-2-CAL-1 | 2026-12-13 | Devin | [`../tasks/MODEL-2-CAL-1-review-findings.md`](../tasks/MODEL-2-CAL-1-review-findings.md) |
+| 68 | GAMMA-POOL-1 | 2026-12-13 | DeepSeek | [`../tasks/GAMMA-POOL-1-review-findings.md`](../tasks/GAMMA-POOL-1-review-findings.md) |
 
-Следующий свободный номер: **67**.
+Следующий свободный номер: **69**.
 
 ## Исторические исключения
 

@@ -1,4 +1,4 @@
-# MODEL-2-CAL-1 — находки ревью №67 (Devin, 2026-12-13)
+# MODEL-2-CAL-1 — разбор ревью №67 (Devin, 2026-12-13)
 
 **Предмет ревью:** вердикт DeepSeek «держать `NLP_NORMALIZATION_MIN_COSINE=0.7` без изменений»
 в [`MODEL-2-final-findings.md`](MODEL-2-final-findings.md), раздел «Вердикт MODEL-2-CAL-1».
