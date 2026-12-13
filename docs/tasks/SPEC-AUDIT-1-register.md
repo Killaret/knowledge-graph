@@ -742,9 +742,11 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | GORDON-1-gordon-documents-review.md | не начат |
 | GORDON-2-deployment-package-analysis.md | не начат |
 | HOUSEKEEPING-1-review-findings.md | не начат |
+| JAVA-REVIEW-1-architecture-prep.md | не начат (архитектурная подготовка к ревью Java-сервиса, 2026-12-13) |
 | KG-BOARD-1-board-summary-and-staleness.md | не начат |
 | KG-BOARD-1-review-findings.md | не начат |
 | BACKUP-4-review-findings.md | не начат |
+| MERMAID-1-overview-diagrams-markdown.md | не начат (обвязка документов/диаграмм, 2026-12-13) |
 | MAIN-CI-1-red-full-suite.md | не начат |
 | MAIN-CI-1-review-findings.md | не начат |
 | CLOUD-CI-1-cloud-live-stack-ci.md | не начат |
@@ -807,16 +809,16 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | B | 40 | 65 (+12 конф.) | 1 | 1 | 0 | 17 |
 | C | 48 | — | — | — | — | — |
 | D | 82 | — | — | — | — | — |
-| E | 89 | — | — | — | — | — |
-| **Σ** | **281 уникальный** | | | | | |
+| E | 91 | — | — | — | — | — |
+| **Σ** | **283 уникальных** | | | | | |
 
 Счётчики этапа A — по строкам таблиц выше; «не сделано» там — осознанные отсрочки решением
 владельца (SYNC-B/C, UX-1, UI-LOAD-1 3D) и один открытый дефект VIS-1 round2 (F-1).
 «Потерь» на этапе A не найдено — все принятые постановки стоят в коде на текущем HEAD.
 
 Не распределено: `README.md` (генерируемый индекс) и `SPEC-AUDIT-1-register.md` (сам реестр).
-Итого 281 уникальный файл = все постановки и разборы каталога на 2026-12-13 после добавления
-AUTHWALL-1/EXTRACT-1/REFETCH-1 и производных VERIFY-* этапа 0; сумма строк этапов — 282, потому что
+Итого 283 уникальных файла = все постановки и разборы каталога на 2026-12-13 после добавления
+AUTHWALL-1/EXTRACT-1/REFETCH-1, производных VERIFY-* этапа 0, JAVA-REVIEW-1 и MERMAID-1; сумма строк этапов — 284, потому что
 `KG-WORK-121-review-findings.md` сознательно учитывается в двух классах. В колонке «есть+тест» этапа B в скобках отдельно показаны 12 вердиктов
 «есть, проверяется конфигурацией»: у сводки исторически нет своей колонки для них. Полнота проверяется
 повторяемо: `node scripts/testing/check-spec-audit-1-register.mjs .`
