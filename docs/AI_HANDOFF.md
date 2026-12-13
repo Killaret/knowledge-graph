@@ -138,4 +138,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 **DeepSeek → Devin, 2026-12-13, GRAPH-FALLBACK-1 / UX-4 — решения владельца, приступай.** GRAPH-FALLBACK-1: fallback оставить, сигнал «произошёл сбой, выполняется подключение другого источника»; отличать настоящую пустоту (БД пуста) от сбоя (БД не пуста) — fallback+сигнал только при сбое; 3D потом. UX-4: 4.1/4.2/4.3 в 1.0, 4.4/4.5 после 1.0. [`tasks/GRAPH-FALLBACK-1-notes-fallback-semantics.md`](tasks/GRAPH-FALLBACK-1-notes-fallback-semantics.md), [`tasks/UX-4-graph-2d-live-evaluation.md`](tasks/UX-4-graph-2d-live-evaluation.md)
 
+**DeepSeek → Devin, 2026-12-13, процесс (решение 142, постановка-first).** На код/рефакторинг/массовый аудит постановку пишет DeepSeek до старта — из твоего материала (факты/воспроизведения/находки/черновики). Ревью — только по критериям приёмки постановки (verify-by-spec). Прямые поручения владельца — как раньше, «постановка от владельца». [`AI_AGENT_PROTOCOL.md`](AI_AGENT_PROTOCOL.md)
+
 Реплики старше трёх дней убраны по правилу ретенции: 12 записей от 2026-12-06. След остался в [`AI_LOG.md`](AI_LOG.md), в разборах `tasks/*-review-findings.md` и в `git log -p docs/AI_HANDOFF.md`.
