@@ -21,7 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **отклонено** — 1.0 · Devin: реестр не полон на tip — сторож красный на файлах, добавленных после сдачи (`GAMMA-POOL-1`, review-findings №62/63); внести их в Этап E и перегенерировать индекс · [разбор](tasks/SPEC-AUDIT-1-review-findings.md) | 2026-12-13 |
+| **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **на ревью** — DeepSeek: блокер №64 устранён — 8 tip-файлов внесены в Этап E как не начатые после сдачи, сторож и индекс зелёные · [разбор](tasks/SPEC-AUDIT-1-review-findings.md) | 2026-12-13 |
 | **GAMMA-POOL-1:** пул кандидатов gamma-генератора шире лимита: мёртвые слоты от отброшенных кандидатов | [`tasks/GAMMA-POOL-1-candidate-pool-margin.md`](tasks/GAMMA-POOL-1-candidate-pool-margin.md) | **на ревью** — DeepSeek: `faf635e`; регрессия красная на старом коде, пакет зелёный ×5, регенерация Personal 62→74 рёбер при тех же лимите и пороге, целостность каноники 0 дублей | 2026-12-13 |
 
 ## На DeepSeek

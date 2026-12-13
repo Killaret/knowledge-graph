@@ -871,7 +871,7 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | KG-BOARD-1-board-summary-and-staleness.md | разобран в этапе E: принято ревью №23 круг 2 — board-status и staleness guards |
 | KG-BOARD-1-review-findings.md | разобран в этапе E: четыре блокера сняты, test/source/config/skills проверены |
 | BACKUP-4-review-findings.md | разобран в этапе E: BACKUP-4 принят ревью №28; остаточные мелочи учтены в OPS/BACKUP |
-| MERMAID-1-overview-diagrams-markdown.md | разобран в этапе E: реализация на ревью — тёмная drawio+markdown Mermaid sync; независимого принятия нет |
+| MERMAID-1-overview-diagrams-markdown.md | разобран в этапе E: принято ревью №62 — тёмная drawio+markdown Mermaid sync; неблокирующий хвост подстроковых сторожей записан |
 | MAIN-CI-1-red-full-suite.md | разобран в этапе E: принято ревью №49; позже CI временно сужен решением 134 |
 | MAIN-CI-1-review-findings.md | разобран в этапе E: доказательный пакет MAIN-CI-1 учтён в CI/REG |
 | CLOUD-CI-1-cloud-live-stack-ci.md | разобран в этапе E: не сделано — ждёт сервер/доступ/секреты владельца; full live-stack CI пока сужен |
@@ -894,7 +894,15 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | GUARD-POLICY-1-personal-guard-policy-gaps.md | разобран в этапе E: принято ревью №48 — find/mv/git-clean закрыты |
 | GUARD-POLICY-1-review-findings.md | разобран в этапе E: 111 assertions + bundle 14/14, мутации красные, snapshot byte-identical |
 | SKILLS-AUDIT-1-skills-and-commands.md | разобран в этапе E: принято ревью №31 — skills/commands сведены и охраняются |
-| SKILLS-DEDUP-1-devin-doubles-and-model-triggers.md | разобран в этапе E: на ревью — config/triggers исправлены; попутно открыт FB-23 про Devin guard |
+| SKILLS-DEDUP-1-devin-doubles-and-model-triggers.md | разобран в этапе E: принято ревью №63 — config/triggers исправлены; FB-23 остаётся отдельной открытой находкой |
+| GAMMA-POOL-1-candidate-pool-margin.md | не начат (добавлено после сдачи аудита) |
+| JAVA-REVIEW-1-architecture-dossier.md | не начат (добавлено после сдачи аудита) |
+| JAVA-REVIEW-1-author-code-problems.md | не начат (добавлено после сдачи аудита) |
+| JAVA-REVIEW-1-raw-material.md | не начат (добавлено после сдачи аудита) |
+| MERMAID-1-review-findings.md | не начат (добавлено после сдачи аудита) |
+| SKILLS-DEDUP-1-review-findings.md | не начат (добавлено после сдачи аудита) |
+| VERIFY-INVENTORY-1-review-findings.md | не начат (добавлено после сдачи аудита) |
+| VERIFY-TESTS-1-review-findings.md | не начат (добавлено после сдачи аудита) |
 | SKILLS-TEXT-1-skill-text-leftovers.md | разобран в этапе E: принято ревью №36 круг 2 |
 | SKILLS-TEXT-1-review-findings.md | разобран в этапе E: регрессии kg-backup/kg-new-chat красные end-to-end |
 | SPEC-AUDIT-1-specs-vs-code.md | разобран в этапе E: сама текущая постановка; завершение фиксируется этим реестром и будущим review |
@@ -906,8 +914,8 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | VERIFY-FRONTEND-1-frontend-evidence-track.md | разобран в этапе E: не сделано — frontend evidence track нужен к RELEASE-TEST-2 |
 | VERIFY-HARNESS-1-evidence-harness-design.md | разобран в этапе E: аналитический вход этапа 0 VERIFY; не отдельная реализация |
 | VERIFY-HARNESS-1-run-harness.md | разобран в этапе E: не сделано — writers/harvest/сухая пара нужны к RELEASE-TEST-2 |
-| VERIFY-INVENTORY-1-decision-inventory.md | разобран в этапе E: первый срез 26 точек и guard на ревью; полный каталог не принят |
-| VERIFY-TESTS-1-current-test-triage.md | разобран в этапе E: постановка на ревью — triage текущих тестов не начат; нужен до RELEASE-TEST-2 |
+| VERIFY-INVENTORY-1-decision-inventory.md | разобран в этапе E: первый срез 26 точек и guard приняты ревью №65; DP-041/042 wording — неблокирующий хвост |
+| VERIFY-TESTS-1-current-test-triage.md | разобран в этапе E: постановка принята ревью №66; реализация triage ещё не начата и ждёт VERIFY-HARNESS-1 |
 | VERIFY-LOG-1-system-event-journal.md | разобран в этапе E: не сделано — ждёт приёмки inventory; высокий риск FB-22 остаётся открытым |
 | VERIFY-MASTER-1-evidence-testing-master.md | разобран в этапе E: этап 0 принят ревью №61, этап 1 записан; этап 2 не выполнен |
 | VERIFY-MASTER-1-review-findings.md | разобран в этапе E: разбор ревью №61 учтён; мелочи ссылок/шапок открыты |
@@ -951,6 +959,7 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | VERIFY-MASTER/PLAN | частично | этап 0 принят ревью №61, gap analysis этапа 1 записан; этап 2 не выполнен. PLAN-1/2/3 — аналитические входы, не реализация |
 | VERIFY-INVENTORY-1 | частично/на ревью | первый срез 26 точек и guard переданы DeepSeek; полный каталог и приёмка не закрыты |
 | VERIFY-LOG/HARNESS/PROFILE/ENV/FRONTEND/BACKEND/ANCHORS/SPEC | не сделано | это основной открытый стек доказательной инфраструктуры. VERIFY-LOG-1 особенно важен из-за подтверждённого FB-22 |
+| Пост-сдачные добавления №62/63/65/66, GAMMA-POOL-1 и JAVA-REVIEW материалы | частично/вне исходного среза | Файлы появились после `0da6ec4` и стали единственной причиной отклонения №64: реестр был содержательно принят, но completeness guard краснел. Теперь они перечислены здесь; это не пересмотр уже разобранных этапов, а догоняющее покрытие новых файлов |
 | TEST-AUDIT-1/TRACE-1 | не сделано | осознанно после 1.0; это отсрочки, не потери |
 | SPEC-AUDIT-1 | активно | текущий реестр является исполнением; review-findings появится только после передачи на ревью |
 
@@ -962,7 +971,7 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 
 Две разные размерности не надо смешивать:
 
-- **Полнота файлов** проверяется механически: 286 содержательных `.md` в `docs/tasks/` перечислены в реестре; `README.md` и сам реестр исключены. Повторяемая проверка — `node scripts/testing/check-spec-audit-1-register.mjs .` (зелёная на 2026-12-13).
+- **Полнота файлов** проверяется механически: 294 содержательных `.md` в `docs/tasks/` перечислены в реестре; `README.md` и сам реестр исключены. Повторяемая проверка — `node scripts/testing/check-spec-audit-1-register.mjs .` (зелёная на 2026-12-13 после догоняющего включения файлов, появившихся во время ревью №64).
 - **Сводка ниже считает строки требований/групповых вердиктов в разборах**, а не файлы. Этапы A–D разобраны преимущественно по пунктам постановок; этап E — по группам процессных задач, потому что большинство его файлов являются review-findings или служебными постановками. Одна строка `KG-WORK-121-review-findings.md` сознательно учитывается в двух файловых классах.
 
 | Этап | файлов в таблице | строк вердиктов | есть+тест/принято | есть без теста | конфигурация | иначе/частично/решение | потеряно | не сделано/открыто |
@@ -971,8 +980,8 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | B | 40 | 107 | 65 | 1 | 13 | 3 | 0 | 25 |
 | C | 48 | 101 | 73 | 1 | 3 | 13 | 0 | 11 |
 | D | 82 | 65 | 46 | 0 | 8 | 9 | 0 | 2 |
-| E | 93 | 20 групп | 9 | 0 | 1 | 4 | 0 | 6 |
-| **Σ** | **286 уникальных** | **340** | **222** | **5** | **34** | **30** | **0** | **49** |
+| E | 101 | 21 группа | 9 | 0 | 1 | 5 | 0 | 6 |
+| **Σ** | **294 уникальных** | **341** | **222** | **5** | **34** | **31** | **0** | **49** |
 
 Главный результат: **подтверждённых потерь принятой реализации на текущем HEAD не найдено**. Исторический случай UI-LOAD-1 относится к экспериментальному непринятому коду, а не к потере принятой функциональности; ошибочный oracle REG-2 исправлен LINKS-3. При этом «потерь нет» не значит «1.0 готова»: почти все крупные открытия сосредоточены в отложенных/незавершённых требованиях и в доказательной инфраструктуре выпуска.
 

@@ -347,3 +347,7 @@ NOTE-*, NOTES-LIMIT-1, PROMISES-1, SMART-CREATE-1, URL-HEADING-1. Постано
 `check-board-limits`, `check-docs-links`, `check-decisions`, `check-board.py` — зелёные.
 `check-tasks-index` — красный по той же причине (дрейф индекса из-за новых файлов), лечится
 перегенерацией.
+### Доработка после ревью №64 — Devin, 2026-12-13
+
+Блокер полноты устранён без содержательной правки вердиктов: восемь файлов, появившихся на tip после сдачи (`GAMMA-POOL-1`, три JAVA-REVIEW-1 материала, разборы MERMAID-1/SKILLS-DEDUP-1/VERIFY-INVENTORY-1/VERIFY-TESTS-1), внесены в Этап E как `не начат (добавлено после сдачи аудита)`. Индекс задач перегенерирован; `check-spec-audit-1-register.mjs` и `check-tasks-index.mjs` зелёные. Возвращено на ревью DeepSeek.
+
