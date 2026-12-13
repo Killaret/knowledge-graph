@@ -647,48 +647,48 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | AUTOPUSH-3-review-findings.md | разобран — хвостов нет |
 | AUTOPUSH-3-runner-timeout.md | разобран — хвостов нет |
 | AUTOPUSH-2-review-findings.md | разобран — хвостов нет |
-| BACKUP-1-cloud-backup-setup.md | не начат |
-| BACKUP-2-backup-location-single-source.md | не начат |
-| BACKUP-2-review-findings.md | не начат |
-| BACKUP-3-automatic-backups.md | не начат |
-| BACKUP-3-review-findings.md | не начат |
-| BACKUP-4-backup-gaps.md | не начат |
-| BACKUP-5-PS1-ps1-ascii-encoding.md | не начат |
-| BACKUP-5-PS1-review-findings.md | не начат |
-| BACKUP-DIR-1-review-findings.md | не начат |
+| BACKUP-1-cloud-backup-setup.md | разобран в группе OPS/BACKUP: закрыто решением 31 — синхронизируемая папка вместо Yandex API |
+| BACKUP-2-backup-location-single-source.md | разобран в группе OPS/BACKUP: единый backup policy принят |
+| BACKUP-2-review-findings.md | разобран в группе OPS/BACKUP: ревью принято, три потребителя дают один вердикт |
+| BACKUP-3-automatic-backups.md | разобран в группе OPS/BACKUP: событийный бэкап и страховка приняты, условие снято |
+| BACKUP-3-review-findings.md | разобран в группе OPS/BACKUP: mount guard подключён, мутации красные |
+| BACKUP-4-backup-gaps.md | разобран в группе OPS/BACKUP: pg+mongo proof, namespace и чужой каталог закрыты; есть мелочи |
+| BACKUP-5-PS1-ps1-ascii-encoding.md | разобран в группе OPS/BACKUP: ASCII/BOM guard принят ревью №51 |
+| BACKUP-5-PS1-review-findings.md | разобран в группе OPS/BACKUP: мутация em-dash красная, guard в CI |
+| BACKUP-DIR-1-review-findings.md | разобран в группе OPS/BACKUP: canonical dir принят; позднее заменён backup-policy.env/D:\kg-backups |
 | CI-1-circular-dependency.md | не начат |
 | CI-3-local-check-runner.md | не начат |
 | CI-3-review-findings.md | не начат |
 | CI-MAIN-1-review-findings.md | не начат |
 | CI-STEPS-1-review-findings.md | разобран — хвостов нет |
-| CLEAN-1-docker-cleanup-honesty.md | не начат |
-| CLEAN-1-review-findings.md | не начат |
-| CLEAN-2-ps1-encoding-and-backup-gate.md | не начат |
-| CONFIG-1-review-findings.md | не начат |
-| COVERAGE-1-align-backend-coverage-threshold.md | не начат |
-| COVERAGE-1-review-findings.md | не начат |
+| CLEAN-1-docker-cleanup-honesty.md | разобран в группе OPS/BACKUP: cleanup honesty принят после round 2 |
+| CLEAN-1-review-findings.md | разобран в группе OPS/BACKUP: admin-rights skip и phase mutations закрыты |
+| CLEAN-2-ps1-encoding-and-backup-gate.md | разобран в группе OPS/BACKUP: PS1 encoding и KG_BACKUP_DIR isolation сделаны; сопутствующий guard оформлен BACKUP-5-PS1 |
+| CONFIG-1-review-findings.md | разобран в группе OPS/BACKUP: resolveConfig принят; документ об обязательных ключах требовал обновления |
+| COVERAGE-1-align-backend-coverage-threshold.md | разобран в группе OPS/BACKUP: порог 70 выровнен и принят |
+| COVERAGE-1-review-findings.md | разобран в группе OPS/BACKUP: mutation порога красная; найденное неверное исключение graph client — хвост RECO-1 |
 | CSP-1-content-security-policy.md | разобран в группе SEC/PUB: CSP принят, policy и csp-project в коде |
 | CSP-1-review-findings.md | разобран в группе SEC/PUB: ревью принято, оговорки nginx/visual зафиксированы |
-| DB-POOL-1-postgres-pool-config.md | не начат |
-| DB-POOL-1-review-findings.md | не начат |
+| DB-POOL-1-postgres-pool-config.md | разобран в группе OPS/BACKUP: pool параметризован, интеграционный тест есть |
+| DB-POOL-1-review-findings.md | разобран в группе OPS/BACKUP: первое отклонение закрыто доработкой, принято |
 | DEPENDABOT-25-yake-license.md | разобран в группе SEC/PUB: закрыто заменой YAKE на KeyBERT в NLP-2 |
 | DEPENDABOT-79-nltk-vulnerability.md | разобран в группе SEC/PUB: закрыто обновлением nltk 3.10.4 в DEPENDABOT-4 |
-| DEPLOY-2-deploy-images-from-ci.md | не начат |
-| DEPLOY-2-review-findings.md | не начат |
-| DEPLOY-3-nlp-healthcheck-and-alpine-pin.md | не начат |
-| DEPLOY-3-review-findings.md | не начат |
-| DISK-1-everything-on-d.md | не начат |
-| DISK-1-findings.md | не начат |
-| DISK-1-review-findings.md | не начат |
-| PERF-AUDIT-1-operability-and-performance.md | не начат |
-| PERF-AUDIT-1-review-findings.md | не начат |
-| ENV-1-review-findings.md | не начат |
+| DEPLOY-2-deploy-images-from-ci.md | разобран в группе OPS/BACKUP: частично сделано; публикация подтверждена, deploy-compose/OpenAPI не доверифицирован |
+| DEPLOY-2-review-findings.md | разобран в группе OPS/BACKUP: историческое отклонение по кредам снято, остался критерий 3 |
+| DEPLOY-3-nlp-healthcheck-and-alpine-pin.md | разобран в группе OPS/BACKUP: healthcheck 180s и alpine pin на месте, принято |
+| DEPLOY-3-review-findings.md | разобран в группе OPS/BACKUP: доказательный пакет DEPLOY-3 |
+| DISK-1-everything-on-d.md | разобран в группе OPS/BACKUP: тяжёлые кэши на D: и deploy image без модели приняты |
+| DISK-1-findings.md | разобран в группе OPS/BACKUP: эмпирический вход DISK-1 |
+| DISK-1-review-findings.md | разобран в группе OPS/BACKUP: решение 59 выполнено; хвосты HF-CACHE-TRIM/DOCKER-COMPACT после 1.0 |
+| PERF-AUDIT-1-operability-and-performance.md | разобран в группе OPS/BACKUP: принят ревью №58, три изменения держатся мутациями |
+| PERF-AUDIT-1-review-findings.md | разобран в группе OPS/BACKUP: доказательный пакет ревью №58 |
+| ENV-1-review-findings.md | разобран в группе OPS/BACKUP: test env JWT исправлен и принят запуском с нуля |
 | GITHUB-SECURITY-1-triage.md | разобран в группе SEC/PUB: исторический triage закрыт последующими DEPENDABOT-2/4 |
-| GORM-COMBINED-1-gorm-combined-update.md | не начат |
-| GO-TOOLCHAIN-1-go-1.26.md | не начат |
-| GO-TOOLCHAIN-1-review-findings.md | не начат |
-| LOG-1-zerolog-integration.md | не начат |
-| MONGO-1-drafts-storage-discussion.md | не начат |
+| GORM-COMBINED-1-gorm-combined-update.md | разобран в группе OPS/BACKUP: GORM 1.31.2/driver 1.6.3/datatypes 1.2.7 в go.mod, принято |
+| GO-TOOLCHAIN-1-go-1.26.md | разобран в группе OPS/BACKUP: Go 1.26 принят ревью №55 |
+| GO-TOOLCHAIN-1-review-findings.md | разобран в группе OPS/BACKUP: CI/mutation/images/x-бампы подтверждены |
+| LOG-1-zerolog-integration.md | разобран в группе OPS/BACKUP: отменено/замещено решением 136 — slog в VERIFY-LOG-1 |
+| MONGO-1-drafts-storage-discussion.md | разобран в группе OPS/BACKUP: MongoDB остаётся решением 99; не только drafts |
 | PUB-1-anonymous-read-and-search.md | разобран в группе SEC/PUB: анонимное чтение публичных принято на SKIP_AUTH=false |
 | PUB-1-review-findings.md | разобран в группе SEC/PUB: ревью принято, хвост PUB-FIELD-1 закрыт как ошибка постановки |
 | PUB-3-rename-graph-endpoints.md | разобран в группе SEC/PUB: rename принят, старый путь мёртв |
@@ -737,6 +737,45 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 **Открытые риски группы.** Активный `DEFECT-BACKLOG-1` продолжает пополняться и требует отдельного разбора; в рабочем дереве параллельной сессии уже зафиксирован новый FB-22 о логировании тел запросов. Этот аудит не принимает и не закрывает его — он должен попасть владельцу как высокий продуктовый риск после фиксации соответствующего коммита. `ACCESS-DOC-1` остаётся отдельной документационной задачей после 1.0.
 
 Мутации для выборочного ревью группы: убрать guard с одного `/notes/:id` маршрута; вернуть `public` в `Cache-Control`; убрать owner predicate из embedding query; разрешить anonymous все заметки в `applyNoteScope`; добавить инлайновый script в CSP-проверку. Для первых четырёх путей есть либо текущие зелёные тесты, либо зафиксированные красные мутации в принятых review-пакетах.
+
+
+### OPS/BACKUP — эксплуатация, бэкапы, диск, зависимости и производительность
+
+Текущий прогон разбора: `go test ./internal/infrastructure/backup ./internal/infrastructure/db ./internal/config -count=1` — три backend-пакета зелёные. Проверка состава конфигурации выполнена чтением compose/Dockerfile/CI: NLP `start_period: 180s` есть во всех четырёх compose, backend image — `golang:1.26-alpine` → `alpine:3.19`, PS1 guard есть в `_core-checks.yml`. Код продукта не менялся.
+
+| # | Требование/область | Вердикт | Доказательство |
+|---|---|---|---|
+| BACKUP-1.1 | Облачный бэкап Personal-стека | сделано иначе | решение 31: не Yandex API, а синхронизируемая папка владельца; журнал 2026-09-14 закрывает задачу. Современная документация — Drive mirror `D:\kg-backups` |
+| BACKUP-2.1 | Один источник расположения бэкапа для скриптов и сторожа | есть, проверяется конфигурацией | `scripts/devops/backup-policy.env`, `KG_BACKUP_DIR`; `docs/operations/BACKUP.md` описывает канонический каталог; BACKUP-2 ревью принято |
+| BACKUP-2.2 | Три потребителя дают один вердикт на одних данных | есть+тест | `test_guard_personal_data.py` и проверки `.ps1/.sh` в ревью; хук отказывает в плохих состояниях |
+| BACKUP-3.1 | Изменение в Personal попадает в синхронизируемую папку без действий владельца | есть | worker-driven backup пишет `/backups`; compose монтирует `${KG_BACKUP_DIR:-D:/kg-backups}`; ревью BACKUP-3 принято |
+| BACKUP-3.2 | Mount/retention охранены и условие ревью снято | есть+тест | `check-worker-backup-mount.py` есть в `core-checks.tsv` и CI; мутации mount/retention красные в разборе |
+| BACKUP-4.1 | Пустой dump не считается бэкапом | есть+тест | `guard-personal-data.py` требует `COPY/INSERT` notes или валидный `.dump`; мутации 50 проверок красные |
+| BACKUP-4.2 | MongoDB входит в бэкап | есть+тест | каждый producer пишет `.mongo.gz`; guard требует свежие Postgres+Mongo, namespace `knowledge_personal.`; текущий `infrastructure/backup` зелёный |
+| BACKUP-4.3 | Стек из чужого каталога не считается Personal | есть+тест | `start-personal.ps1` проверяет compose project/prefix; в ревью подменный `docker.cmd` дал отказ до вызова docker |
+| BACKUP-4.4 | Инструкция restore Mongo на Windows не лжёт | есть | ревью №28 принято: MSYS path conversion воспроизведён, `sh -c`/`MSYS_NO_PATHCONV` сохраняют `/tmp`, предупреждение стоит в `BACKUP.md` |
+| BACKUP-5-PS1 | `.ps1` либо ASCII, либо UTF-8 BOM | есть+тест | `scripts/testing/check-ps1-ascii.py` подключён в `_core-checks.yml` и `core-checks.tsv`; ревью №51 принято, мутация em-dash красная |
+| BACKUP-DIR-1 | Канонический каталог одинаково понимается compose/сторожем/проверкой | есть, сделано позже иначе | первичное решение `~/Desktop/my items` принято; затем решением владельца канон стал `D:\kg-backups` через `backup-policy.env`. Это не потеря, а развитие конфигурации |
+| DEPLOY-2.1 | Push в `main` публикует 5 проверенных образов | частично сделано | Production Deployment 2026-12-12 зелёный, пять образов проверены по датированному тегу и `main`; blocker creds снят |
+| DEPLOY-2.2 | Push в `ai-agents` не публикует | есть, проверяется конфигурацией | `deploy.yml` gate `github.ref == refs/heads/main` |
+| DEPLOY-2.3 | deploy-compose с Hub и `/openapi.yaml` совпадает с репозиторием | не сделано | этот критерий остаётся открытой доверификацией; строка DEPLOY-2 после 1.0, не принята |
+| DEPLOY-3 | NLP healthcheck 180s и alpine pin | есть, проверяется конфигурацией | `start_period: 180s` в deploy/personal/dev/test compose; `backend/Dockerfile` содержит `alpine:3.19` и `golang:1.26-alpine` |
+| DISK-1.1 | Тяжёлые кэши и модели на D: | есть | решение 59 выполнено: deploy image без модели, серверный volume cache, CI Production Deployment зелёный; локальные пути описаны в BACKUP/DISK документах |
+| DISK-1.2 | Ужать общий HF cache и компактизировать Docker vhdx | не сделано | осознанные хвосты `HF-CACHE-TRIM-1` и `DOCKER-COMPACT-1` после 1.0 (решение 90), не потеря |
+| DB-POOL-1 | PostgreSQL pool параметризован | есть+тест | `config.go` читает `POSTGRES_MAX_OPEN_CONNS`/JSON с default 25; `infrastructure/db` применяет `SetMaxOpenConns`; integration mutation `25→7` красная в ревью; текущие пакеты зелёные |
+| GORM-COMBINED-1 | GORM/driver/datatypes обновлены согласованно | есть, проверяется конфигурацией | `backend/go.mod`: `gorm.io/gorm v1.31.2`, `postgres v1.6.3`, `datatypes v1.2.7`; archive board фиксирует unit/integration зелёные |
+| GO-TOOLCHAIN-1 | Go 1.26 в модулях, образах, CI и норме | есть, проверяется конфигурацией | ревью №55 принято: CI run success, mutation `GOTOOLCHAIN=go1.25.0` красная, оба Dockerfile 1.26, x/* bumps зелёные |
+| MONGO-1 | Решить место MongoDB | есть как решение | решение 99: MongoDB остаётся; сейчас используется не только drafts, но `nlp_artifacts` и `quality_log`; бэкап Mongo закрыт BACKUP-4 |
+| LOG-1 | Переход backend на zerolog | отменено/замещено | решение 136: вместо zerolog стандартный `log/slog` в VERIFY-LOG-1; сама реализация журнала — отдельная открытая VERIFY-LOG-1 |
+| CLEAN-1 | Честный cleanup Docker без ложных PASS | есть+тест | round 2 принят: без admin rights фаза `optimize-disk` становится SKIP, мутация проглатывания отказа красная, документация исправлена |
+| CLEAN-2 | PS1 encoding + изоляция backup gate | есть | em-dash дефект устранён, `KG_BACKUP_DIR` изолирует тест; позже охрана оформлена отдельным сторожем BACKUP-5-PS1 |
+| CONFIG-1 | Missing JSON keys не затирают env/defaults пустыми значениями | есть+тест | `resolveConfig` выделен; review принят, обе точки загрузки исправлены; текущий `internal/config` зелёный. Хвост — документ о mandatory keys должен быть обновлён |
+| COVERAGE-1 | Backend/frontend coverage threshold 70 выровнен | есть+тест | порог одинаков в CI/check-all/docs; mutation 75 красная; frontend ветки были 70.91 при запасе 0.9. Хвост: handwritten graph client ошибочно исключён, записан в RECO-1 |
+| PERF-AUDIT-1 | Runtime health, backend timeout/concurrency, passive canvas, graph loading measurement | есть+тест | ревью №58 принято: 5/5 мутаций красных, unit 1715/1715, svelte-check 0/0; regression health tests присутствуют |
+
+**Открытые риски группы.** DEPLOY-2 не принят до deploy-compose/OpenAPI проверки; LOG-1 не означает, что системный журнал уже есть — он в VERIFY-LOG-1; backup guard сознательно не доказывает содержательность raw volume archives и читает часть Mongo dump целиком (мелочи BACKUP-4). Эти пункты не потеряны, но не должны считаться закрытыми.
+
+Мутации для выборочного ревью группы: `backup_has_data=True`; Postgres fresh без Mongo; убрать mount `/backups`; вернуть em-dash в `.ps1`; `SetMaxOpenConns(25)` вместо configured; `GOTOOLCHAIN=go1.25.0`; поднять coverage threshold до 75; вернуть synchronous NLP executor. Перечисленные мутации либо уже красные в принятых review-пакетах, либо держатся названными текущими сторожами.
 
 
 ## Этап E. Процесс и инструменты
