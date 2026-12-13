@@ -25,6 +25,7 @@
 | **MERMAID-1:** тёмная тема drawio-обзора и читаемая markdown-версия схем (Mermaid); сторожа тёмной темы и синхронизации drawio ↔ markdown | [`tasks/MERMAID-1-overview-diagrams-markdown.md`](tasks/MERMAID-1-overview-diagrams-markdown.md) | **на ревью** — DeepSeek: проверить `254d495`; рендер 3/3 блоков на тёмном и белом, мутации сторожей красные в обе стороны, guards зелёные | 2026-12-13 |
 | **SKILLS-DEDUP-1:** дубли команд в пикере Devin и model-триггеры kg-work/collab/ux-principles | [`tasks/SKILLS-DEDUP-1-devin-doubles-and-model-triggers.md`](tasks/SKILLS-DEDUP-1-devin-doubles-and-model-triggers.md) | **на ревью** — DeepSeek: `read_config_from.claude=false` в `.devin/config.json`, `model` в triggers kg-work/collab/ux-principles ×3 контура; мутация strict-fm красная, harness зелёный · попутно FB-23 | 2026-12-13 |
 | **VERIFY-INVENTORY-1:** инвентарь точек решений и guard «событие вне каталога» | [`tasks/VERIFY-INVENTORY-1-decision-inventory.md`](tasks/VERIFY-INVENTORY-1-decision-inventory.md) | **на ревью** — DeepSeek: первый срез 26 точек, guard и fixture-тесты; проверить `docs/verify/decision-inventory.md` | 2026-12-13 |
+| **VERIFY-TESTS-1:** triage текущих тестов для evidence-тестирования 1.0: реестр, verdict/action, guard полноты | [`tasks/VERIFY-TESTS-1-current-test-triage.md`](tasks/VERIFY-TESTS-1-current-test-triage.md) | **на ревью** — DeepSeek: только постановка, не реестр; граница с TEST-AUDIT-1 и запрет массового удаления | 2026-12-13 |
 
 ## На DeepSeek
 

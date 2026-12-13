@@ -907,6 +907,7 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | VERIFY-HARNESS-1-evidence-harness-design.md | разобран в этапе E: аналитический вход этапа 0 VERIFY; не отдельная реализация |
 | VERIFY-HARNESS-1-run-harness.md | разобран в этапе E: не сделано — writers/harvest/сухая пара нужны к RELEASE-TEST-2 |
 | VERIFY-INVENTORY-1-decision-inventory.md | разобран в этапе E: первый срез 26 точек и guard на ревью; полный каталог не принят |
+| VERIFY-TESTS-1-current-test-triage.md | разобран в этапе E: постановка на ревью — triage текущих тестов не начат; нужен до RELEASE-TEST-2 |
 | VERIFY-LOG-1-system-event-journal.md | разобран в этапе E: не сделано — ждёт приёмки inventory; высокий риск FB-22 остаётся открытым |
 | VERIFY-MASTER-1-evidence-testing-master.md | разобран в этапе E: этап 0 принят ревью №61, этап 1 записан; этап 2 не выполнен |
 | VERIFY-MASTER-1-review-findings.md | разобран в этапе E: разбор ревью №61 учтён; мелочи ссылок/шапок открыты |

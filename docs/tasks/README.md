@@ -283,6 +283,7 @@ Do not edit it manually; run the generator after changing the task directory.
 | VERIFY-PLAN-3 | VERIFY-PLAN-3. Области инвариантов — вывод из нормативных источников | [VERIFY-PLAN-3-invariant-areas.md](VERIFY-PLAN-3-invariant-areas.md) | — | 2026-12-13 |
 | VERIFY-PROFILE-1 | VERIFY-PROFILE-1. Канонический профиль системы и аномалии | [VERIFY-PROFILE-1-profile-consolidation.md](VERIFY-PROFILE-1-profile-consolidation.md) | **бэклог** — 1.0 · Devin: с инвентарём и harvest; ревью — DeepSeek | 2026-12-13 |
 | VERIFY-SPEC-1 | VERIFY-SPEC-1. Доказательное тестирование: внедрение, первая задача — обкатка | [VERIFY-SPEC-1-evidence-testing-pilot.md](VERIFY-SPEC-1-evidence-testing-pilot.md) | **бэклог** — после 1.0 · Devin: скрипты, профиль KG, обкатка, норма приёмки; первую задачу выбирает владелец (решения 108, 118) | 2026-11-15 |
+| VERIFY-TESTS-1 | VERIFY-TESTS-1. Триаж текущих тестов для доказательного тестирования 1.0 | [VERIFY-TESTS-1-current-test-triage.md](VERIFY-TESTS-1-current-test-triage.md) | **на ревью** — DeepSeek: только постановка, не реестр; граница с TEST-AUDIT-1 и запрет массового удаления | — |
 | VIS-1 | Findings ревью изменения Argos (`11cab1f`) | [VIS-1-review-findings.md](VIS-1-review-findings.md) | — | 2026-09-22 |
 | VIS-1 | VIS-1. Ревью разделения визуальных сценариев | [VIS-1-round2-review-findings.md](VIS-1-round2-review-findings.md) | — | 2026-09-22 |
 | VIS-1 | VIS-1. Разделить визуальные сценарии на анонимные и авторизованные | [VIS-1-split-visual-baselines.md](VIS-1-split-visual-baselines.md) | — | 2026-09-11 |
