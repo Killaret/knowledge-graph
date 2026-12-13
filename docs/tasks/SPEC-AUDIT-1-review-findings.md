@@ -381,3 +381,11 @@ NOTE-*, NOTES-LIMIT-1, PROMISES-1, SMART-CREATE-1, URL-HEADING-1. Постано
 Внести четыре файла выше в Этап E как `не начат (добавлено после сдачи аудита)` и
 перегенерировать индекс; без решения по системной находке это вернётся на следующем коммите.
 
+
+---
+
+## Доработка после ревью №69 — Devin, 2026-12-13
+
+Системная находка закрыта решением владельца 143: `*-review-findings.md` являются протоколами ревью, а не требованиями к продукту, поэтому исключены из обязательной полноты `SPEC-AUDIT-1`; постановки и рабочие файлы остаются обязательными. Сторож `check-spec-audit-1-register.mjs` изменён под это правило и покрыт fixture-тестами: пропущенная постановка красная, optional review-findings зелёный, phantom-постановка красная, stale optional review row не является completeness failure.
+
+Шесть актуальных постановок/рабочих файлов, появившихся после сдачи (`GRAPH-FALLBACK-1`, `NOTE-READING-1`, `SKIP-AUTH-1`, `SPEC-AUTHOR-1`, `UX-4`, `VERIFY-LOG-1-queue-worker-handoff`), внесены в Этап E как `не начат (добавлено после сдачи аудита)`. Индекс перегенерирован. Проверки: `check-spec-audit-1-register.mjs` — 187 required / 115 optional review-findings, `check-spec-audit-1-register.test.mjs` — 5/5 PASS, `check-tasks-index.mjs` — 303 entries, `check-core-workflow-sync` — 46/46, `check-decisions` — зелёный. Попутно терминальная строка NOTE-READING-1 перенесена из активной доски в архив по правилу retention; `check-docs-links` научился пропускать attack-fixture `scripts/testing/seed-markdown/` как данные, а не документацию, а reviewer-поле SPEC-AUTHOR-1 уточнено как «DeepSeek — результат», чтобы board guard не читал его как саморевью постановки.

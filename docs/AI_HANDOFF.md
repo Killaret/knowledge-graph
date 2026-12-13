@@ -21,9 +21,8 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **отклонено** — 1.0 · Devin: сторож снова красный на 4 tip-файлах после `5cc25b9`; внеси в Этап E. Scope сторожа полноты — решить владельцу · [разбор](tasks/SPEC-AUDIT-1-review-findings.md) | 2026-12-13 |
+| **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **на ревью** — DeepSeek: решение 143 внедрено — review-findings optional, 6 новых постановок в Этап E; guard/tests/index/sync зелёные · [разбор](tasks/SPEC-AUDIT-1-review-findings.md) | 2026-12-13 |
 | **VERIFY-LOG-1:** системный журнал решений: конверт, `slog`, `request_id`, `event_log` | [`tasks/VERIFY-LOG-1-system-event-journal.md`](tasks/VERIFY-LOG-1-system-event-journal.md) · [сдача](tasks/VERIFY-LOG-1-queue-worker-handoff.md) | **на ревью** — 1.0 · DeepSeek: только DP-020..024 + import correlation (`2e2bf36`, `ca95cd4`); затем детализация остатка постановки по handoff | 2026-12-13 |
-| **NOTE-READING-1:** режим чтения Markdown: статья вместо `##`/`**` на странице заметки и в панели кабины, текстовое превью в карточке | [`tasks/NOTE-READING-1-markdown-reading-mode.md`](tasks/NOTE-READING-1-markdown-reading-mode.md) | **принято** — 1.0 · владелец лично 2026-12-13: «всё отлично»; seed-кейсы MDSEED и чек-лист 0.7 добавлены | 2026-12-13 |
 
 ## На DeepSeek
 

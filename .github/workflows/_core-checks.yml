@@ -257,6 +257,10 @@ jobs:
         working-directory: .
         run: node scripts/testing/check-spec-audit-1-register.mjs .
 
+      - name: Run SPEC-AUDIT-1 register guard tests
+        working-directory: .
+        run: node scripts/testing/check-spec-audit-1-register.test.mjs
+
       - name: Check CONFIG registry
         working-directory: .
         run: node scripts/testing/check-config-registry.mjs .
