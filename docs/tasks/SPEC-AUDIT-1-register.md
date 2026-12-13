@@ -620,13 +620,13 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | Файл | Статус разбора |
 |---|---|
 | A-1-auth-setup-review-findings.md | разобран в группе SEC/PUB: visual auth setup принят после двух отклонений |
-| AUD-1-review-findings.md | не начат |
+| AUD-1-review-findings.md | разобран в группе CI/REG: найденная битая ссылка исправлена, asset path валиден |
 | AUD-2-data-isolation.md | разобран в группе SEC/PUB: изоляция принята, cache-control и seeder на месте |
 | AUD-2-review-findings.md | разобран в группе SEC/PUB: блокер сидера закрыт, ревью принято |
 | AUD-2-seeder-issue.md | разобран в группе SEC/PUB: дефект сидера закрыт integration-тестом |
 | ISOLATION-1-similar-notes-owner-scope.md | разобран в группе SEC/PUB: owner-scope принят, creator_id filters в коде |
 | ISOLATION-1-review-findings.md | разобран в группе SEC/PUB: мутации owner-scope красные, живой прогон 9/9 |
-| DEFECT-BACKLOG-1-found-defects-and-risks.md | не начат |
+| DEFECT-BACKLOG-1-found-defects-and-risks.md | разобран в группе CI/REG: живой реестр, FB-01/02/04/10/11 закрыты DEFECT-FIX-1; FB-22 и другие хвосты открыты |
 | DEFECT-FIX-1-product-defects-before-1.0.md | разобран в группе SEC/PUB: пять продуктовых дефектов приняты ревью №56 |
 | DEFECT-FIX-1-review-findings.md | разобран в группе SEC/PUB: доказательный пакет ревью №56 |
 | DEPENDABOT-2-open-prs-2026-09.md | разобран в группе SEC/PUB: волна PR разобрана и принята ревью №14 |
@@ -636,14 +636,14 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | AUD-3-token-transport.md | разобран в группе SEC/PUB: транспорт токена принят, query-token и plain PKCE устранены |
 | AUD-4-yandex-oauth-contract.md | разобран в группе SEC/PUB: OAuth contract принят живым стендом |
 | AUD-5-perimeter-separation.md | разобран в группе SEC/PUB: периметр graph-service разделён и принят |
-| AUD-6-bdd-reconnaissance.md | не начат |
-| AUD-7a-enforce-boundaries.md | не начат |
-| AUD-7b-lint-tests-and-coverage-denominator.md | не начат |
-| AUD-10-handoff-loop.md | не начат |
-| AUD-10-review-findings.md | не начат |
-| AUTO-1-push-and-trigger.md | не начат |
+| AUD-6-bdd-reconnaissance.md | разобран в группе CI/REG: измерение 125 BDD выполнено и принято |
+| AUD-7a-enforce-boundaries.md | разобран в группе CI/REG: depguard/FSD/coverage gate приняты; критерий CI подтверждён |
+| AUD-7b-lint-tests-and-coverage-denominator.md | разобран в группе CI/REG: lint tests и src/** coverage реализованы и приняты |
+| AUD-10-handoff-loop.md | разобран в группе CI/REG: контур kg-work принят; ослабления ограничений не найдены |
+| AUD-10-review-findings.md | разобран в группе CI/REG: методологические мелочи зафиксированы, блокеров нет |
+| AUTO-1-push-and-trigger.md | разобран в группе CI/REG: отменено владельцем 2026-09-08; замещено AUTOPUSH-2 |
 | KG-WORK-121-review-findings.md | разобран — хвостов нет |
-| AUTOPUSH-2-ai-agents-runtime.md | не начат |
+| AUTOPUSH-2-ai-agents-runtime.md | разобран в группе CI/REG: автопуш runtime принят ревью №32 |
 | AUTOPUSH-3-review-findings.md | разобран — хвостов нет |
 | AUTOPUSH-3-runner-timeout.md | разобран — хвостов нет |
 | AUTOPUSH-2-review-findings.md | разобран — хвостов нет |
@@ -656,10 +656,10 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | BACKUP-5-PS1-ps1-ascii-encoding.md | разобран в группе OPS/BACKUP: ASCII/BOM guard принят ревью №51 |
 | BACKUP-5-PS1-review-findings.md | разобран в группе OPS/BACKUP: мутация em-dash красная, guard в CI |
 | BACKUP-DIR-1-review-findings.md | разобран в группе OPS/BACKUP: canonical dir принят; позднее заменён backup-policy.env/D:\kg-backups |
-| CI-1-circular-dependency.md | не начат |
-| CI-3-local-check-runner.md | не начат |
-| CI-3-review-findings.md | не начат |
-| CI-MAIN-1-review-findings.md | не начат |
+| CI-1-circular-dependency.md | разобран в группе CI/REG: цикл shared снят переносом applyHueShift, принято |
+| CI-3-local-check-runner.md | разобран в группе CI/REG: единый check-all/core-checks принят, findings закрыты round 2 |
+| CI-3-review-findings.md | разобран в группе CI/REG: threshold/command drift/strict/lint-fix проверены мутациями |
+| CI-MAIN-1-review-findings.md | разобран в группе CI/REG: ревью №49 принято; позже CI сужен решением 134 до CLOUD-CI-1 |
 | CI-STEPS-1-review-findings.md | разобран — хвостов нет |
 | CLEAN-1-docker-cleanup-honesty.md | разобран в группе OPS/BACKUP: cleanup honesty принят после round 2 |
 | CLEAN-1-review-findings.md | разобран в группе OPS/BACKUP: admin-rights skip и phase mutations закрыты |
@@ -693,14 +693,14 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | PUB-1-review-findings.md | разобран в группе SEC/PUB: ревью принято, хвост PUB-FIELD-1 закрыт как ошибка постановки |
 | PUB-3-rename-graph-endpoints.md | разобран в группе SEC/PUB: rename принят, старый путь мёртв |
 | PUB-3-review-findings.md | разобран в группе SEC/PUB: ревью принято; процессная находка о правке критерия зафиксирована |
-| REG-1-review-findings.md | не начат |
-| REG-1-semantic-similarity-card-regression.md | не начат |
-| REG-2-batch-similarity-integration-test.md | не начат |
-| REG-2-review-findings.md | не начат |
+| REG-1-review-findings.md | разобран в группе CI/REG: semantic suggestions regression принят, обе мутации красные |
+| REG-1-semantic-similarity-card-regression.md | разобран в группе CI/REG: интеграционный тест pgvector покрывает score/title |
+| REG-2-batch-similarity-integration-test.md | разобран в группе CI/REG: исходный тест принят, но позже перевёрнут LINKS-3 после найденного дефекта порядка |
+| REG-2-review-findings.md | разобран в группе CI/REG: историческое ревью принято; урок ошибки зафиксирован в LINKS-3/DOC-RULE-2 |
 | SEC-1-note-idor.md | разобран в группе SEC/PUB: IDOR закрыт, router guard test держит все /notes/:id |
 | SEC-1-review-findings.md | разобран в группе SEC/PUB: ревью принято после мутации маршрутов |
 | SEC-2-yandex-backup-token-rotation.md | разобран в группе SEC/PUB: токен ротирован владельцем, журнал 2026-09-14 |
-| SECURITY-1-handoff.md | не начат |
+| SECURITY-1-handoff.md | разобран в группе CI/REG: security handoff выполнен, API-key rotation задокументирована |
 
 ### SEC/PUB/AUD — безопасность, публичный периметр и зависимости
 
@@ -778,6 +778,29 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 Мутации для выборочного ревью группы: `backup_has_data=True`; Postgres fresh без Mongo; убрать mount `/backups`; вернуть em-dash в `.ps1`; `SetMaxOpenConns(25)` вместо configured; `GOTOOLCHAIN=go1.25.0`; поднять coverage threshold до 75; вернуть synchronous NLP executor. Перечисленные мутации либо уже красные в принятых review-пакетах, либо держатся названными текущими сторожами.
 
 
+### CI/REG/AUD — проверяемость, локальный CI, регрессии и процессные аудиты
+
+Эта группа проверена преимущественно по принятым review-пакетам и текущему наличию сторожей; продуктовый код не менялся. Точечная текущая сверка: `backend/.golangci.yml` содержит `depguard`, backend coverage gate в `core-checks.tsv` и `_core-checks.yml` — 70%, `check-all.ps1/.sh`, `core-checks.tsv` и `check-core-workflow-sync.mjs` существуют; ссылка из AUD-1 теперь ведёт в существующий `docs/assets/a1-3d-visual-regression`.
+
+| # | Область | Вердикт | Доказательство |
+|---|---|---|---|
+| AUD-6 | Разведка 125 неисполняемых BDD — задача на измерение | есть | 8 passed / 88 failed / 11 ambiguous / 18 undefined зафиксированы; коммит `cc09058` принят. Это не означает зелёный BDD — задача была измерить и дать владельцу решение |
+| AUD-7a | Границы backend/FSD и coverage gate проверяемы | есть, проверяется конфигурацией | `depguard` в `.golangci.yml`, frontend import boundaries, coverage gate; принято с оговоркой, затем criterion 1 подтверждён зелёной Backend Checks |
+| AUD-7b | Линтер на Go tests и честный знаменатель frontend coverage | есть, проверяется конфигурацией | этап 2 принят `fe0443d`: `run.tests` включён, 0 issues; `coverage.include` расширен на `src/**`, порог 70 сохранён |
+| AUD-10 | Контур handoff/kg-work без ослабления ограничений | есть | ревью принято: запреты Personal/чужих разделов/самопроверки сохранены; замечания о полноте чек-листа и авторстве журнала — не блокеры |
+| AUTO-1 | Push-trigger автозапуска Devin | отменено | владелец отменил 2026-09-08; позже рабочая модель реализована иначе через AUTOPUSH-2 |
+| AUTOPUSH-2 | Автопуш-модель агентов | есть+тест | ревью №32 принято: задачи Ready/Last Result 0, heartbeat, `test-guards.sh` end-to-end, per-mode lock; чужая ветка не трогается |
+| CI-1 | Циклический импорт frontend `shared` | есть | `applyHueShift` перенесён в leaf helper, цикл снят; журнал фиксирует принятие `e75c2f7`/`162c06c` |
+| CI-3 | Один локальный runner, зеркалящий CI | есть+тест | `check-all.ps1/.sh`, `core-checks.tsv`, sync guard; round 2 принят: coverage threshold и command drift ловятся, strict skip работает, lint не правит исходники |
+| MAIN-CI-1 review | 14 красных Playwright на main разобраны | есть, но контур изменён | ревью №49 принято: ghost-form/mass-import/UX-3 исправлены. Позже решение 134 временно сузило GitHub full tests до Partial до CLOUD-CI-1 — это отдельная открытая инфраструктурная строка, не откат принятых исправлений |
+| REG-1 | Regression semantic similarity card | есть+тест | integration pgvector test проверяет score/title/source; обе мутации alias/title красные |
+| REG-2 | Batch similarity integration test | сделано иначе/исторически опасно | первоначальный тест принят, но позже выяснилось, что он закреплял неверный UUID-order. LINKS-3 перевернул oracle и исправил SQL; текущая истина — разбор LINKS-3, а не первоначальный REG-2 |
+| SECURITY-1 | Security handoff и API-key rotation | есть | этап 4 зелёный, PR #55 влит; `rotate-api-keys` CLI и инструкция присутствуют. Это operational handoff, не отдельный текущий критерий продукта |
+| DEFECT-BACKLOG-1 | Реестр найденных дефектов | частично разобран/живой | FB-01/02/04/10/11 закрыты DEFECT-FIX-1; FB-03/06/07/09/12 и поздние FB-20/21/22 остаются открытыми или ждут решений. FB-22 высокий: `[API_LOG]` логирует тела запросов без redaction — подтверждён исполнением, не исправлен |
+
+**Главные открытые риски этапа D после этой группы:** FB-22 (секреты/контент в docker logs), deploy-compose/OpenAPI в DEPLOY-2, временно суженный live-stack CI до CLOUD-CI-1, необновлённая документация mandatory keys из CONFIG-1, открытые строки DEFECT-BACKLOG. Потерянных принятых реализаций в этой группе не найдено; REG-2 — не потеря, а задокументированный случай ошибочного теста, исправленный LINKS-3.
+
+
 ## Этап E. Процесс и инструменты
 
 | Файл | Статус разбора |
@@ -845,6 +868,7 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | GUARD-POLICY-1-personal-guard-policy-gaps.md | не начат |
 | GUARD-POLICY-1-review-findings.md | не начат |
 | SKILLS-AUDIT-1-skills-and-commands.md | не начат |
+| SKILLS-DEDUP-1-devin-doubles-and-model-triggers.md | не начат (добавлено после начала аудита) |
 | SKILLS-TEXT-1-skill-text-leftovers.md | не начат |
 | SKILLS-TEXT-1-review-findings.md | не начат |
 | SPEC-AUDIT-1-specs-vs-code.md | не начат (сама постановка) |

@@ -50,6 +50,7 @@
 | FB-20 | обвязка | низкая | `personal-volumes-raw-*.tar.gz` не покрыты ретенцией — копятся бессрочно | подтверждено кодом 12.12 |
 | FB-21 | обвязка | средняя | В `DECISIONS.md` две разные строки имеют №134 — ссылки на решение неоднозначны | подтверждено чтением 13.12 |
 | FB-22 | продукт | высокая | `[API_LOG]` логирует JSON-тела запросов без redaction: пароли/auth payloads и текст заметок попадают в docker logs | подтверждено исполнением 13.12 |
+| FB-23 | обвязка | высокая | В Devin `guard-personal-data` не срабатывает (matcher `Bash` ≠ `exec`); deny-лист `.devin/config.json` не покрывает `compose down -v` | подтверждено чтением доков 13.12 |
 
 ## Находки
 
@@ -326,6 +327,18 @@
 - **Влияние:** пароли, reset/auth payloads, tokens из тел запросов и содержимое заметок пользователя могут сохраняться в docker logs и далее в любых копиях/выгрузках логов. Для персональной knowledge base это также создаёт незащищённую копию пользовательского контента вне БД.
 - **Предлагаемое исправление:** убрать wholesale body logging; оставить allowlist безопасных метаданных либо строгий redaction по ключам и маршрутам. Правила redaction обязать в VERIFY-LOG-1 до расширения системного журнала; auth/password/token/content ключи никогда не логировать значениями.
 - **Проверка закрытия:** regression test: login/register/reset payload не содержит значения password/token в captured log; note mutation не пишет content/title значениями; mutation test «вернуть request_data» красный. Дополнительно прогон static guard на запрещённые ключи в логируемых payload.
+
+### FB-23. Защита Personal-стека молчит в контуре Devin
+
+- **Класс:** обвязка
+- **Тяжесть:** высокая
+- **Статус:** подтверждено чтением документации 2026-12-13; не исправлено
+- **Источник:** SKILLS-DEDUP-1, разбор импорта `.claude` в Devin
+- **Файлы:** `.claude/settings.json` (хук), `.devin/config.json` (deny-лист), `scripts/devops/guard-personal-data.py`
+- **Что найдено:** хук `PreToolUse` на `guard-personal-data.py` имеет matcher `Bash` — имя инструмента шелла в Claude-совместимых контурах. В Devin инструмент называется `exec` (таблица матчеров lifecycle-hooks в документации Devin), поэтому хук в сессиях Devin не срабатывает никогда. При этом deny-лист `.devin/config.json` покрывает `docker volume rm/prune`, `docker system prune`, `rm/del/Remove-Item`, но не покрывает `docker compose -f docker-compose.personal.yml down -v` — главный путь уничтожения томов Personal-стека. Условная защита («можно только после свежего бэкапа») в контуре Devin отсутствует полностью: ни хуком, ни запретом.
+- **Влияние:** сессия Devin, получившая от владельца разрешение на exec docker compose, может выполнить `down -v` Personal-стека без проверки бэкапа — именно тот сценарий, ради которого хук писался.
+- **Предлагаемое исправление:** `.devin/hooks.v1.json` с нейтивным хуком PreToolUse matcher `^exec$` на тот же `guard-personal-data.py` (формат stdin/exit-кодов совместим), либо дополнение deny-листа шаблонами `docker compose * down*`. Решение — отдельной постановкой, хук проверить красным прогоном в живой сессии.
+- **Проверка закрытия:** в сессии Devin команда `docker compose -f docker-compose.personal.yml down -v` блокируется до выполнения при отсутствии свежего бэкапа и пропускается при наличии; безобидные команды не блокируются.
 
 ## Разбор 2026-12-06 (Devin)
 

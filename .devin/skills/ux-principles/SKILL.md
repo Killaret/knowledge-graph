@@ -3,6 +3,7 @@ name: ux-principles
 description: Оценка интерфейсов и пользовательских потоков Knowledge Graph по Шнайдерману, Рамсу и Нильсену — экраны заметок, граф 2D/3D, авторизация, состояния загрузки и ошибок. Применяется при оценке UI, потоков, макетов и UX-критериев приёмки.
 triggers:
   - user
+  - model
 ---
 
 # Skill: ux-principles — оценка UI в Knowledge Graph

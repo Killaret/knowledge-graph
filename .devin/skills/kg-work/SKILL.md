@@ -3,6 +3,7 @@ name: kg-work
 description: Прочитать доску docs/AI_HANDOFF.md и сделать свою часть — ревью работы DeepSeek или свою очередь.
 triggers:
   - user
+  - model
 ---
 
 # /kg-work — основная проектная команда

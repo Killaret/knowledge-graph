@@ -23,7 +23,7 @@
 |---|---|---|---|
 | **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **в работе** — 1.0 · Devin: этап C — NLP, связи, рекомендации; этап B принят (ревью №57) · [разбор](tasks/SPEC-AUDIT-1-review-findings.md) | 2026-12-13 |
 | **MERMAID-1:** тёмная тема drawio-обзора и читаемая markdown-версия схем (Mermaid); сторожа тёмной темы и синхронизации drawio ↔ markdown | [`tasks/MERMAID-1-overview-diagrams-markdown.md`](tasks/MERMAID-1-overview-diagrams-markdown.md) | **на ревью** — DeepSeek: проверить `254d495`; рендер 3/3 блоков на тёмном и белом, мутации сторожей красные в обе стороны, guards зелёные | 2026-12-13 |
-| **SKILLS-DEDUP-1:** дубли команд в пикере Devin и model-триггеры kg-work/collab/ux-principles | [`tasks/SKILLS-DEDUP-1-devin-doubles-and-model-triggers.md`](tasks/SKILLS-DEDUP-1-devin-doubles-and-model-triggers.md) | **в работе** — Devin: поручение владельца 2026-12-13 | 2026-12-13 |
+| **SKILLS-DEDUP-1:** дубли команд в пикере Devin и model-триггеры kg-work/collab/ux-principles | [`tasks/SKILLS-DEDUP-1-devin-doubles-and-model-triggers.md`](tasks/SKILLS-DEDUP-1-devin-doubles-and-model-triggers.md) | **на ревью** — DeepSeek: `read_config_from.claude=false` в `.devin/config.json`, `model` в triggers kg-work/collab/ux-principles ×3 контура; мутация strict-fm красная, harness зелёный · попутно FB-23 | 2026-12-13 |
 
 ## На DeepSeek
 
