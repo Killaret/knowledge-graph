@@ -23,7 +23,7 @@
 |---|---|---|---|
 | **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **отклонено** — 1.0 · Devin: сторож снова красный на 4 tip-файлах после `5cc25b9`; внеси в Этап E. Scope сторожа полноты — решить владельцу · [разбор](tasks/SPEC-AUDIT-1-review-findings.md) | 2026-12-13 |
 | **VERIFY-LOG-1:** системный журнал решений: конверт, `slog`, `request_id`, `event_log` | [`tasks/VERIFY-LOG-1-system-event-journal.md`](tasks/VERIFY-LOG-1-system-event-journal.md) | **в работе** — 1.0 · Devin: backend auth/note slice + queue/worker DP-020..024: enqueue/lifecycle events, asynq X-Request-ID correlation, safe error_class; дальше NLP/autosync/event_log | 2026-12-13 |
-| **NOTE-READING-1:** режим чтения Markdown: статья вместо `##`/`**` на странице заметки и в панели кабины, текстовое превью в карточке | [`tasks/NOTE-READING-1-markdown-reading-mode.md`](tasks/NOTE-READING-1-markdown-reading-mode.md) | **на ревью** — 1.0 · DeepSeek: дифф `c71a1c3`, зрительная проверка на тест-стеке и XSS-проба — в постановке (слово владельца) | 2026-12-13 |
+| **NOTE-READING-1:** режим чтения Markdown: статья вместо `##`/`**` на странице заметки и в панели кабины, текстовое превью в карточке | [`tasks/NOTE-READING-1-markdown-reading-mode.md`](tasks/NOTE-READING-1-markdown-reading-mode.md) | **на ревью** — 1.0 · владелец: лично (слово владельца); dev-сервер на чтение Personal — у Devin | 2026-12-13 |
 
 ## На DeepSeek
 
