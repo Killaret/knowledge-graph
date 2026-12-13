@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-13 — dc1d079
-Прочитано: Devin — 2026-12-13 — 62e991b
+Прочитано: Devin — 2026-12-13 — f64ffdd
 ```
 
 ---
@@ -30,7 +30,7 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **SPEC-AUTHOR-1:** сторож авторства постановки — принуждение решения 142 (`Исполнитель: Devin` → `Автор: DeepSeek`/`владелец`) | [`tasks/SPEC-AUTHOR-1-spec-authorship-guard.md`](tasks/SPEC-AUTHOR-1-spec-authorship-guard.md) | **на ревью** — 1.0 · Devin: реализация в `check-board.py` + 5 фикстур в `test-guards.sh`, AC1-5 исполнением · [разбор](tasks/SPEC-AUTHOR-1-spec-authorship-guard.md) | 2026-12-13 |
+| **SPEC-AUTHOR-1:** сторож авторства постановки — принуждение решения 142 (`Исполнитель: Devin` → `Автор: DeepSeek`/`владелец`) | [`tasks/SPEC-AUTHOR-1-spec-authorship-guard.md`](tasks/SPEC-AUTHOR-1-spec-authorship-guard.md) | **отклонено** — 1.0 · DeepSeek: белый список не enforced — `Автор: Claude` проходит; нужен negative fixture и whitelist · [разбор](tasks/SPEC-AUTHOR-1-review-findings.md) | 2026-12-13 |
 
 ## На человеке
 
