@@ -116,6 +116,7 @@ Mirror of `## Opinion Before Work` in `.windsurfrules` (decision 124). Every own
 - Dev host gateway is `http://127.0.0.1:18080`; backend direct is `http://127.0.0.1:9000`.
 - Test frontend is `http://127.0.0.1:3002`; backend is `http://127.0.0.1:18083`; nginx public perimeter is `http://127.0.0.1:18086`; NLP is `http://127.0.0.1:15002`.
 - Personal volumes contain live user data and must never be deleted without explicit approval and the required backup procedure.
+- Empty database after a Compose start from a worktree? Compare the resolved project/volume to the running container's project label and mount before assuming data loss. Read-only commands: [kg-backup](../kg-backup/SKILL.md).
 - Browser-facing proxies strip `X-Internal-Auth` and `X-User-Id`; graph-service user-header delegation is opt-in on internal networks.
 - E2E and BDD tests run only against `docker-compose.test.yml`; stop dev and personal stacks first.
 

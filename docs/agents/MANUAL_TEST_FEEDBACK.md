@@ -19,6 +19,12 @@
 
 ## Findings
 
+### REFETCH-1 — 2026-12-13, Devin (Personal, только чтение)
+
+- **Screenshot / Logs:** `docker inspect kg-postgres-personal`: проект `knowledge-graph`, mount `knowledge-graph_pgdata_personal`; `SELECT current_database(),current_setting('transaction_read_only'),count(*) FROM notes` → `knowledge_personal | on | 113`. План из worktree (`docker compose … config`, без `up`) указывал на другой том: `kg-devin-refetch-inventory_pgdata_personal`.
+- [Разбор и границы измерения](../tasks/REFETCH-1-legacy-imports-refetch.md): 113 различных UUID в локальном листе = 113 активных UUID в базе. Ни одного сетевого перезабора.
+- **Отдельная сухая проба после инвентаря:** пять сетевых чтений Stage A; локальные `originals.json`, `extracted.json`, `pair-scores.json` и `comparison.html` в `D:\kg-refetch-personal\pilot-20261213`. 10 из 10 панелей сравнены с исходным и новым телом. На 11 254 и 15 870 рунах `/normalize` → 422 `body.text/string_too_long`, `max_length=10000`. Ни один результат не применён.
+
 ### GRAPH-LIGHT-1-TAIL — 2026-12-06, Devin
 
 - На одной базе `kg-test`, в Chromium при `stableRender=true` и reduced motion: исходный
