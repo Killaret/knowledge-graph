@@ -22,7 +22,7 @@
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
 | **SPEC-AUDIT-1:** все постановки против кода: вердикт с доказательством на каждое требование | [`tasks/SPEC-AUDIT-1-specs-vs-code.md`](tasks/SPEC-AUDIT-1-specs-vs-code.md) | **отклонено** — 1.0 · Devin: сторож снова красный на 4 tip-файлах после `5cc25b9`; внеси в Этап E. Scope сторожа полноты — решить владельцу · [разбор](tasks/SPEC-AUDIT-1-review-findings.md) | 2026-12-13 |
-| **VERIFY-LOG-1:** системный журнал решений: конверт, `slog`, `request_id`, `event_log` | [`tasks/VERIFY-LOG-1-system-event-journal.md`](tasks/VERIFY-LOG-1-system-event-journal.md) | **в работе** — 1.0 · Devin: backend slice — envelope/redaction/request_id, auth+note CRUD events, FB-22 fix; дальше queue/worker/NLP/event_log | 2026-12-13 |
+| **VERIFY-LOG-1:** системный журнал решений: конверт, `slog`, `request_id`, `event_log` | [`tasks/VERIFY-LOG-1-system-event-journal.md`](tasks/VERIFY-LOG-1-system-event-journal.md) | **в работе** — 1.0 · Devin: backend slice — envelope/redaction/request_id, auth login/token/access + note CRUD events, FB-22 fix; дальше queue/worker/NLP/event_log | 2026-12-13 |
 
 ## На DeepSeek
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"knowledge-graph/internal/application/common"
 	"knowledge-graph/internal/domain/note"
 	apicommon "knowledge-graph/internal/interfaces/api/common"
 
@@ -39,7 +40,11 @@ type deletedAwareNoteRepo interface {
 // a note id in the `:id` param. Every refusal answers 404 — the existence of
 // someone else's private note must not be confirmable. The SKIP_AUTH test
 // bypass is honored so the E2E suite keeps working against seeded data.
-func RequireNoteAccess(noteRepo note.Repository, access NoteAccessLevel) gin.HandlerFunc {
+func RequireNoteAccess(noteRepo note.Repository, access NoteAccessLevel, loggers ...common.SystemEventLogger) gin.HandlerFunc {
+	var systemEventLogger common.SystemEventLogger
+	if len(loggers) > 0 {
+		systemEventLogger = loggers[0]
+	}
 	return func(c *gin.Context) {
 		if IsSkipAuth(c.Request.Context()) {
 			c.Next()
@@ -71,6 +76,8 @@ func RequireNoteAccess(noteRepo note.Repository, access NoteAccessLevel) gin.Han
 			return
 		}
 		if n == nil {
+			_, authed := GetUserID(c)
+			emitNoteAccessDenied(c, systemEventLogger, id.String(), "not_found", access, authed, false)
 			apicommon.NotFound(c, "Note")
 			c.Abort()
 			return
@@ -84,6 +91,11 @@ func RequireNoteAccess(noteRepo note.Repository, access NoteAccessLevel) gin.Han
 		allowed := owned ||
 			(access == NoteAccessRead && c.Request.Method == http.MethodGet && n.IsPublic())
 		if !allowed {
+			reasonClass := "access_level_denied"
+			if access == NoteAccessRead && c.Request.Method == http.MethodGet && !n.IsPublic() {
+				reasonClass = "foreign_private"
+			}
+			emitNoteAccessDenied(c, systemEventLogger, id.String(), reasonClass, access, authed, n.IsPublic())
 			apicommon.NotFound(c, "Note")
 			c.Abort()
 			return

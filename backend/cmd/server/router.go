@@ -11,6 +11,7 @@ import (
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
 
+	"knowledge-graph/internal/application/common"
 	"knowledge-graph/internal/config"
 	"knowledge-graph/internal/domain/note"
 	"knowledge-graph/internal/domain/notification"
@@ -66,6 +67,7 @@ func setupRouter(
 	skipAuthConfig *middleware.SkipAuthConfig,
 	noteRepo note.Repository,
 	notificationRepo notification.Repository,
+	systemEventLogger common.SystemEventLogger,
 ) *gin.Engine {
 	r := gin.Default()
 
@@ -149,11 +151,11 @@ func setupRouter(
 		// Read allows the owner and, for public notes, any caller; write is
 		// owner-only. Refusals answer 404 so a foreign private note is
 		// indistinguishable from a missing one.
-		noteRead := middleware.RequireNoteAccess(noteRepo, middleware.NoteAccessRead)
-		noteWrite := middleware.RequireNoteAccess(noteRepo, middleware.NoteAccessWrite)
+		noteRead := middleware.RequireNoteAccess(noteRepo, middleware.NoteAccessRead, systemEventLogger)
+		noteWrite := middleware.RequireNoteAccess(noteRepo, middleware.NoteAccessWrite, systemEventLogger)
 		// Restore's target sits in the trash, so its access check must see
 		// soft-deleted notes.
-		noteWriteTrash := middleware.RequireNoteAccess(noteRepo, middleware.NoteAccessWriteIncludeDeleted)
+		noteWriteTrash := middleware.RequireNoteAccess(noteRepo, middleware.NoteAccessWriteIncludeDeleted, systemEventLogger)
 
 		// Share routes
 		v1.POST("/notes/:id/share", writeLimiter, noteWrite, shareHandler.ShareNote)

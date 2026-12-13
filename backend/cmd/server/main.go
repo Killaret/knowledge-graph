@@ -332,6 +332,7 @@ func run(
 	// Router setup with all middleware and routes
 	writeLimiter := newWriteLimiter(cfg)
 	jwtConfig := newJWTConfig(jwtManager, tokenStore)
+	jwtConfig.SystemEventLogger = systemEventLogger
 	apiKeyConfig := newAPIKeyConfig(apiKeyRepo, cfg.APIKeyEnabled, cfg.StaticAPIKey)
 	skipAuthConfig := middleware.DefaultSkipAuthConfig(cfg.SkipAuth)
 
@@ -356,6 +357,7 @@ func run(
 		skipAuthConfig,
 		noteRepo,
 		postgres.NewNotificationRepository(database),
+		systemEventLogger,
 	)
 
 	// Create HTTP server

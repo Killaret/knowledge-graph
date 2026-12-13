@@ -78,6 +78,7 @@ func TestRouterMatchesOpenAPISpec(t *testing.T) {
 		skipAuthConfig,
 		nil,
 		contractNotificationRepo{},
+		nil,
 	)
 
 	routerOps := make(map[string]bool)
