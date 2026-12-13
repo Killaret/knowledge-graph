@@ -376,34 +376,34 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | LINKS-3-review-findings.md | разобран как доказательный пакет LINKS-3 |
 | ORIGIN-1-born-from-relation.md | разобран: не сделано, осознанно после 1.0 (решение 94) |
 | MATCH-1-interest-matching.md | разобран: не сделано, осознанно после 1.0 (решение 100) |
-| MODEL-1-embedding-model-measurement.md | не начат |
-| MODEL-1-findings-raw.md | не начат |
-| MODEL-1-review-findings.md | не начат |
-| MODEL-1B-findings.md | не начат |
-| MODEL-1B-measurement-gaps.md | не начат |
-| MODEL-1B-public-findings.md | не начат |
-| MODEL-1B-review-findings.md | не начат |
-| MODEL-1B-separation-findings.md | не начат |
-| MODEL-1B-separation-public.md | не начат |
-| MODEL-2-e5-base-migration.md | не начат |
-| MODEL-2-final-findings.md | не начат |
-| MODEL-3-model-choice-on-larger-corpus.md | не начат |
-| NLP-2-review-findings.md | не начат |
-| NLP-2-yake-replace-keybert-lemmatization.md | не начат |
-| NLP-3-nlp-service-structure-review.md | не начат |
-| NLP-4-normalization-measurement.md | не начат |
-| NLP-4-note-logical-form-normalization.md | не начат |
-| NLP-4-review-findings.md | не начат |
-| P11-1-clustering-design-notes.md | не начат |
-| P11-2-live-verification.md | не начат |
-| P11-2-multilingual-embeddings.md | не начат |
-| P11-2-review-findings.md | не начат |
-| P11-3-keyword-normalization.md | не начат |
-| P11-4-graph-clustering.md | не начат |
+| MODEL-1-embedding-model-measurement.md | разобран в группе MODEL-1: замер выполнен; сырой корпус осознанно удалён решением 56 |
+| MODEL-1-findings-raw.md | разобран как вход MODEL-1; не требование к коду |
+| MODEL-1-review-findings.md | разобран как итоговый отчёт замера MODEL-1 |
+| MODEL-1B-findings.md | разобран в группе MODEL-1B: дефолт признан годным, но с пустым хвостом корпуса |
+| MODEL-1B-measurement-gaps.md | разобран в группе MODEL-1B: честный вход и ограничения замера |
+| MODEL-1B-public-findings.md | разобран в группе MODEL-1B: публичный корпус проверен на приватность |
+| MODEL-1B-review-findings.md | разобран в группе MODEL-1B: ревью принято, хвосты закрыты |
+| MODEL-1B-separation-findings.md | разобран в группе MODEL-1B: дефолт не разделяет умышленно разные темы |
+| MODEL-1B-separation-public.md | разобран в группе MODEL-1B: публичная копия вывода о разделении |
+| MODEL-2-e5-base-migration.md | разобран в группе MODEL-2: миграция выполнена, калибровка/разметка ещё не закрыты |
+| MODEL-2-final-findings.md | разобран в группе MODEL-2: операция Personal и вторая разметка зафиксированы, найдены открытые дефекты |
+| MODEL-3-model-choice-on-larger-corpus.md | разобран: не сделано, осознанно после 1.0 |
+| NLP-2-review-findings.md | разобран в группе NLP-2: ревью принято, мутации красные |
+| NLP-2-yake-replace-keybert-lemmatization.md | разобран в группе NLP-2: есть+тест |
+| NLP-3-nlp-service-structure-review.md | разобран: разбор устройства не завершён отдельным вердиктом; строка остаётся в работе/бэклоге 1.0 |
+| NLP-4-normalization-measurement.md | разобран в группе NLP-4: измерение и выбор порога выполнены |
+| NLP-4-note-logical-form-normalization.md | разобран в группе NLP-4: есть+тест, pipeline включён |
+| NLP-4-review-findings.md | разобран в группе NLP-4: ревью принято, живой стенд подтверждён |
+| P11-1-clustering-design-notes.md | разобран как журнал проектирования: не постановка кода, вход P11-2/3/4 на месте |
+| P11-2-live-verification.md | разобран в группе P11-2: живой замер модели зафиксирован |
+| P11-2-multilingual-embeddings.md | разобран в группе P11-2: принято после второго раунда, интеграционный прогон graph-service подключён |
+| P11-2-review-findings.md | разобран в группе P11-2: блокер первого раунда закрыт, хвостов нет |
+| P11-3-keyword-normalization.md | разобран в группе P11-3: реализация и мутации есть, отдельный ревью-вердикт ещё не записан |
+| P11-4-graph-clustering.md | разобран: не сделано; активная задача 1.0, кластеров в коде нет |
 | RECO-1-recommendation-formula.md | разобран: формула не сделана, осознанно после 1.0 |
 | RECO-1-review-findings.md | разобран: разведка без вердикта; расхождение 81/92 принято до RECO-1 |
-| W-1-eval-findings.md | не начат |
-| W-1-link-weight-formula-validation.md | не начат |
+| W-1-eval-findings.md | разобран в группе W-1: eval-харнес и baseline выполнены |
+| W-1-link-weight-formula-validation.md | разобран в группе W-1: частично сделано; финальные веса после 1.0 |
 
 Разбор начат Devin 2026-12-13 на HEAD `973512c`; первая закрытая группа — CHUNK/JAVA-HANDOVER.
 Прогоны этого разбора: `pytest tests/test_api.py::TestEmbedChunkingFlag
@@ -531,6 +531,89 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | RECO-1 | не сделано | решение владельца 2026-09-29 и DOC-AUDIT-2: полная формула после 1.0; в 1.0 остаются нынешние подсказки. `RECO-1-review-findings.md` — разведка без вердикта, не потерянная реализация |
 
 Мутации для выборочного ревью этой группы: направленное сравнение пары; удаление `metadata.gamma` при повышении; удаление unordered suppression lookup; UUID-order в `FindSimilarNotesBatch`; удаление canonical `NormalizePair`; наивный survivor в миграции 037. Все перечисленные линии держатся названными тестами и/или уже были красными в принятых review-пакетах.
+
+### MODEL/NLP/P11/W — модели, ключевые слова, нормализация, кластеризация и веса
+
+Текущие прогоны разбора: `pytest tests/test_measure_models_report.py -q` — **5 passed** за 49,15 с;
+`pytest tests/test_nlp_utils.py tests/test_api.py::TestKeywordsEndpoint -q` — **52 passed** за 30,29 с;
+`go test ./internal/application/recommendation ./internal/infrastructure/queue ./internal/interfaces/api/notehandler ./internal/application/import -count=1` —
+четыре backend-пакета зелёные. Код продукта не менялся.
+
+#### MODEL-1 / MODEL-1B — первичные замеры модели
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| MODEL-1.1 | Пять таблиц по пяти вариантам на реальном корпусе | сделано иначе | Замер выполнен и описан в `MODEL-1-review-findings.md`; таблицы 1–3 с приватными текстами удалены решением 56, публичный пересказ сохранён. Это осознанное усечение артефакта приватности, а не потеря реализации |
+| MODEL-1.2 | Проверить фактические параметры модели | есть+тест | Таблица 0 отчёта; генератор отчёта охраняется `test_measure_models_report.py`, текущий прогон 5/5 |
+| MODEL-1.3 | Скрипт воспроизводим | есть+тест | `nlp-service/scripts/measure_models.py`; тесты выполняются без скачивания реальной модели |
+| MODEL-1.4 | Продуктивная модель не меняется без отдельного решения | есть, проверяется конфигурацией | Сейчас активна `paraphrase-multilingual-MiniLM-L12-v2` уже по P11-2/MODEL-2; compose и `.env.example` согласованы |
+| MODEL-1.5 | Офлайн-старт текущей модели | есть | offline-first зафиксирован в `nlp_utils.py` и проверялся живым стендом P11-2/MODEL-2; контейнерный прогон в SPEC-AUDIT не повторялся |
+| MODEL-1B.1 | Замер разрыва «похожее/непохожее» | есть | `MODEL-1B-findings.md` и `MODEL-1B-measurement-gaps.md`; вывод: дефолт годится для рекомендаций, но хвост пустых/коротких заметок ограничивает доверие |
+| MODEL-1B.2 | Публичный корпус без приватных данных | есть+тест | `MODEL-1B-public-findings.md`; `check_corpus_privacy.py` и `fetch_public_corpus.py` присутствуют |
+| MODEL-1B.3 | Проверка разделения умышленно разных тем | есть | `MODEL-1B-separation-findings.md`/`separation-public.md`; вывод стал входом MODEL-2 |
+| MODEL-1B.4 | Ревью и хвосты | есть | `MODEL-1B-review-findings.md`: ревью принято, хвосты закрыты |
+
+`MODEL-1-findings-raw.md` — рабочий вход отчёта, а не критерий кода. Приватные данные осознанно не восстанавливались.
+
+#### MODEL-2 — миграция на мультиязычную модель и normalized input
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| MODEL-2.1 | Pipeline нормализации включён и влияет на embedding path | есть+тест | compose/env ставят `NLP_PIPELINE_ENABLED`/`EMBED_CHUNKING=1`; `TestWorker_EmbedTextForNote` проверяет выбор normalized/raw; backend-прогон зелёный |
+| MODEL-2.2 | Однократный пересчёт embeddings/keywords/gamma после бэкапа | есть как операция | `MODEL-2-final-findings.md`: Personal backup 2026-12-12, затем пересчёт; LINK-PAIR-1 подтверждает последующую корректную gamma-разметку |
+| MODEL-2.3 | Контрольный замер варианта D против A | есть+тест | `measure_model2.py`, `MODEL-2-final-findings.md`; генератор отчёта покрыт текущими 5/5 pytest |
+| MODEL-2.4 | Разметка владельца и объяснение деградаций | частично сделано | Два прохода записаны, но не закрыты: остались 3 lost anime-pairs из-за degree-cap и скрытый дефект усечения candidate pool |
+| MODEL-2.5 | Офлайн NLP с новой моделью | есть | P11-2/MODEL-2 живые прогоны фиксируют health с `HF_HUB_OFFLINE=1`; кэш/entrypoint параметризованы по модели |
+| MODEL-2.6 | Пороги gamma и нормализации заново откалиброваны | не сделано | `GAMMA_LINK_MIN_SCORE` остаётся умолчанием 0.6; калибровка вынесена в `MODEL-2-CAL-1`, вводные готовы, работа не выполнена |
+
+Открытые дефекты/риски MODEL-2: усечение candidate pool до сортировки может прятать ближайших кандидатов; `NLP_NORMALIZATION_MIN_COSINE=0.7` наследован от e5-шкалы; 3 потерянные anime-пары не объяснены полностью. Это незакрытая часть MODEL-2, а не повод откатывать уже выполненную миграцию. `MODEL-3` осознанно не сделан и относится после 1.0.
+
+#### NLP-2 / NLP-3 / NLP-4 — ключевые слова, устройство сервиса, нормализация
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| NLP-2.1 | KeyBERT-гибрид вместо YAKE | есть+тест | `extract_keywords` возвращает `(lemma,surface,weight)`; версия `keybert-hybrid-0.9`; `TestKeywordsEndpoint` и keyword-тесты в текущих 52/52 |
+| NLP-2.2 | Лемматизация ru/en и дедуп по лемме с исходной формой | есть+тест | `test_russian_lemma`, `test_english_plural_lemma`, `test_dedup_by_lemma`, `test_surface_distinct_from_lemma` зелёные |
+| NLP-2.3 | Backend хранит lemma/surface/extractor и находит заметки старой версии | есть+тест | `NoteKeywordModel`; `FindNoteIDsMissingExtractor`; worker persistence test; backend-пакеты зелёные |
+| NLP-2.4 | API-контракт и учёт title | есть+тест | `TestKeywordsEndpoint`; `test_extract_keywords_passes_title` в 52/52 |
+| NLP-2.5 | Ревью и мутации | есть | `NLP-2-review-findings.md` принят; мутации красные, живой стенд зафиксирован |
+| NLP-3.1 | Отдельный разбор устройства nlp-service | частично сделано | Многие риски закрыты NLP-2/CHUNK/MODEL-2, но принятой карты endpoint→callers→frequency и полного вердикта по шести пунктам нет; задачу нельзя считать выполненной |
+| NLP-4.1 | `/normalize` сохраняет artifact в Mongo и не переписывает `notes.content` | есть+тест | `worker_nlp4_test.go`: `SavesArtifact`, `NeverWritesNoteContent`, `SkipsUnchangedSource`; go-прогон зелёный |
+| NLP-4.2 | Pipeline gate и очередь нормализации | есть+тест | `TestAsynqClient_NormalizeGatedByFlag`, `TestCreateBatch_EnqueuesNormalize`, import/service tests зелёные |
+| NLP-4.3 | Embedding читает свежий normalized artifact, иначе raw fallback | есть+тест | табличный `TestWorker_EmbedTextForNote` зелёный |
+| NLP-4.4 | Удаление заметки чистит artifacts | есть+тест | `DeletedNoteCleansArtifacts` и handler unit coverage зелёные |
+| NLP-4.5 | Измерение порога и живой стенд | есть | `NLP-4-normalization-measurement.md` и принятый `NLP-4-review-findings.md` |
+| NLP-4.6 | Порог валиден для новой модели | частично/не закрыто | механизм есть, но значение 0.7 мерилось на e5-шкале и входит в MODEL-2-CAL-1 |
+
+#### P11-1 / P11-2 / P11-3 / P11-4 — кластеризационный трек
+
+`P11-1` — журнал проектирования, а не постановка кода. Он выполнен как документ: решения о гибридной мультиязычной модели, нормализации ключевых слов, весе ребра и числах сходства записаны; из него выведены P11-2/3/4.
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| P11-2.1 | Модельно-осведомлённая схема и фильтрация векторов по `model_name` | есть+тест | миграция 030, backend integration coverage; graph-service query фильтрует `model_name` |
+| P11-2.2 | Интеграционные тесты graph-service действительно запускаются | есть, проверяется конфигурацией | первый раунд ревью нашёл, что они не запускались нигде; сейчас `.github/workflows/_core-checks.yml` и `run-full-test-cycle` содержат `go test -tags=integration` в `services/graph-service` |
+| P11-2.3 | `embed-recompute` в образе, без пароля в логе, пост-пересчёт описан | есть | замечания первого раунда закрыты и приняты во втором раунде `P11-2-review-findings.md` |
+| P11-2.4 | Живой пересчёт и offline health | есть | `P11-2-live-verification.md`; кросс-языковые пары 0.96–0.99 против несвязанных 0.51–0.60 |
+| P11-2.5 | Числа для P11-4 перенесены в журнал | есть | `P11-1-clustering-design-notes.md` содержит таблицу сходства |
+| P11-3.1 | Два пустых keyword-набора → 0.0 во всех метриках | есть+тест | `keyword_similarity.go`; `both empty` cases и matcher test; backend package recommendation зелёный |
+| P11-3.2 | Один пустой набор → 0.0 | есть+тест | table cases в `keyword_similarity_test.go` |
+| P11-3.3 | NLP-2 нормализация сверена | есть+тест | lemma/surface/dedup подтверждены текущими pytest 52/52 |
+| P11-3.4 | Мутация «вернуть 1.0» красная | есть | зафиксированы красные мутации Jaccard/Cosine; формальный внешний ревью-вердикт P11-3 отдельно не найден |
+| P11-4.1–10 | Louvain, два уровня, стабильные id, API, UI-области, команда пересчёта и документация | не сделано | В graph-service, backend API и frontend нет `cluster_id/subcluster_id` и кластерных областей; активная задача 1.0, не потерянная реализация |
+
+#### W-1 — валидация формулы веса связи
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| W-1.1 | Eval-харнес precision@k на `folder_path` | есть | `nlp-service/scripts/eval_link_formula.py`, `work-w1/` datasets/raw; `W-1-eval-findings.md` |
+| W-1.2 | Baseline и grid-search α/β/γ | частично сделано | baseline снят: семантика доминирует, keywords ортогональны, предварительные веса α=0 β=0.25 γ=0.75; финальный grid на чистых входах не выполнен |
+| W-1.3 | Split-brain реализаций рекомендаций | частично сделано | независимый семантический канал подтверждён и используется, но финальная формула RECO-1 после 1.0 не выбрана |
+| W-1.4 | Порог автолинка и степень из кривой | частично сделано | кривая получена и использована как вход LINKS-1; эксплуатационный порог — предмет MODEL-2-CAL-1 |
+| W-1.5 | Финальные веса в конфиге | не сделано | осознанно ждёт MODEL-2/NLP-2/LINKS-1 и относится после 1.0 |
+
+Мутации/атаки для выборочного ревью группы: убрать `AND model_name = $2`; вернуть 1.0 на двух пустых keyword-наборах; заставить worker писать `notes.content` в normalize path; выбрать raw content при свежем artifact; убрать dedup по лемме; подменить extractor в `FindNoteIDsMissingExtractor`. Для перечисленных путей есть названные тесты либо уже зафиксированные красные мутации в review-пакетах.
+
 
 ## Этап D. Безопасность, данные, эксплуатация
 
