@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-20 — 18e47d9
-Прочитано: Devin — 2026-12-20 — b422717
+Прочитано: Devin — 2026-12-20 — 2a0ad15
 ```
 
 ---
@@ -102,6 +102,8 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **DEPLOY-2:** публиковать проверенные образы из CI | [`tasks/DEPLOY-2-review-findings.md`](tasks/DEPLOY-2-review-findings.md) | **бэклог** — после 1.0 · Devin: креды сняты, публикация на Hub подтверждена; остаётся доверифицировать deploy-compose/OpenAPI | 2026-12-13 |
 | **SKILLS-REVIEW-FULL-1:** полное ревью проектных скиллов: каноны/указатели, команды, триггеры, harness; заменяет SKILLS-GUARD-1 | [`tasks/SKILLS-AUDIT-1-skills-and-commands.md`](tasks/SKILLS-AUDIT-1-skills-and-commands.md) | **бэклог** — после 1.0 · держатель не назначен (решение 138) | 2026-12-13 |
 | **JAVA-ARCH-REVIEW-1:** ревью Java-сервиса и его архитектуры | [`tasks/JAVA-REVIEW-1-architecture-dossier.md`](tasks/JAVA-REVIEW-1-architecture-dossier.md) | **бэклог** — 1.0 · владелец (решение 138): прогонка Devin-mxt влита в досье; архитектурное ревью — владелец, детали в досье | 2026-12-13 |
+| **AGENT-WORKTREE-CLEANUP-1:** разбор предупреждений check-board — старые agent-worktree без строки на доске и AI_LOG > 400: инвентаризация без удаления, деструктивное — по подтверждению владельца | — | **бэклог** — после 1.0 · Devin | 2026-12-20 |
+| **AI-LOG-ARCHIVE-1:** безопасная ротация AI_LOG.md — контур `docs/archive/log/YYYY-MM.md`, перенос старых строк перед сокращением, поддержка generate-tasks-index | — | **бэклог** — после 1.0 · Devin: доработка по замечанию владельца 2026-12-20 | 2026-12-20 |
 
 ---
 
