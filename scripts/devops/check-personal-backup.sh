@@ -72,13 +72,24 @@ custom_dump_has_tables() {
     pg_restore --list "$1" 2>/dev/null | grep -Eq 'TABLE[[:space:]]+[^[:space:]]+[[:space:]]+notes\b'
 }
 
+# mongodump stores db/collection as separate BSON string fields — the dot-joined
+# namespace never physically exists in the archive, the old needle matched
+# nothing mongodump ever wrote (FB-41). Byte-exact structural scan is delegated
+# to python, which this repo already requires for the git hooks.
+mongo_ns_scan() {
+    local pybin
+    pybin=$(command -v python || command -v python3) || return 1
+    "$pybin" -c "import sys
+data = sys.stdin.buffer.read()
+sys.exit(0 if bytes([2])+b'db'+bytes([0,19,0,0,0])+b'knowledge_personal'+bytes([0]) in data else 1)"
+}
+
 mongo_dump_has_namespace() {
-    grep -aq 'knowledge_personal\.' "$1" && return 0
     if is_gzip "$1"; then
-        gzip -dc "$1" 2>/dev/null | head -c 8388608 | grep -aq 'knowledge_personal\.'
+        gzip -dc "$1" 2>/dev/null | head -c 8388608 | mongo_ns_scan
         return $?
     fi
-    return 1
+    mongo_ns_scan < "$1"
 }
 
 backup_has_data() {
