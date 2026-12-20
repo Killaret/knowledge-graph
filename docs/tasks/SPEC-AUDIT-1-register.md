@@ -898,6 +898,7 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | GAMMA-POOL-1-candidate-pool-margin.md | не начат (добавлено после сдачи аудита) |
 | JAVA-REVIEW-1-architecture-dossier.md | не начат (добавлено после сдачи аудита) |
 | JAVA-REVIEW-1-author-code-problems.md | не начат (добавлено после сдачи аудита) |
+| JAVA-REVIEW-1-quiz-spot-the-defect.md | не начат (добавлено после сдачи аудита) |
 | JAVA-REVIEW-1-raw-material.md | не начат (добавлено после сдачи аудита) |
 | MERMAID-1-review-findings.md | не начат (добавлено после сдачи аудита) |
 | SKILLS-DEDUP-1-review-findings.md | не начат (добавлено после сдачи аудита) |
