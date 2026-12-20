@@ -72,8 +72,10 @@
 | 70 | SPEC-AUDIT-1 | 2026-12-13 | DeepSeek | [`../tasks/SPEC-AUDIT-1-review-findings.md`](../tasks/SPEC-AUDIT-1-review-findings.md) |
 | 71 | VERIFY-LOG-1 | 2026-12-13 | DeepSeek | [`../tasks/VERIFY-LOG-1-review-findings.md`](../tasks/VERIFY-LOG-1-review-findings.md) |
 | 72 | SPEC-AUTHOR-1 | 2026-12-13 | Devin | [`../tasks/SPEC-AUTHOR-1-review-findings.md`](../tasks/SPEC-AUTHOR-1-review-findings.md) |
+| 73 | VERIFY-LOG-1 | 2026-12-20 | DeepSeek | [`../tasks/VERIFY-LOG-1-review-findings.md`](../tasks/VERIFY-LOG-1-review-findings.md) |
+| 74 | NLP-LENGTH-1 | 2026-12-20 | DeepSeek | [`../tasks/NLP-LENGTH-1-review-findings.md`](../tasks/NLP-LENGTH-1-review-findings.md) |
 
-Следующий свободный номер: **73**.
+Следующий свободный номер: **75**.
 
 ## Исторические исключения
 
