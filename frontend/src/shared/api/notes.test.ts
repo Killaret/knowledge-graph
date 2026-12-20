@@ -117,15 +117,19 @@ describe("notes API", () => {
         updated_at: "2024-01-01T00:00:00Z",
       };
 
+      // UX-6.5: the real backend wraps the note in { data, message } — the
+      // pre-fix version of this test mocked a bare note, which is exactly how
+      // the suite stayed green while production corrupted note state.
       server.use(
         http.post("http://localhost:8080/api/v1/notes", () =>
-          HttpResponse.json(mockResponse, { status: 201 })
+          HttpResponse.json({ data: mockResponse, message: "created" }, { status: 201 })
         )
       );
 
       const result = await createNote(newNote);
 
       expect(result).toEqual(mockResponse);
+      expect(result.id).toBe("2");
     });
   });
 
@@ -143,12 +147,16 @@ describe("notes API", () => {
       };
 
       server.use(
-        http.put("http://localhost:8080/api/v1/notes/1", () => HttpResponse.json(mockResponse))
+        http.put("http://localhost:8080/api/v1/notes/1", () =>
+          HttpResponse.json({ data: mockResponse, message: "updated" })
+        )
       );
 
       const result = await updateNote("1", updateData);
 
       expect(result.title).toBe("Updated Title");
+      expect(result.id).toBe("1");
+      expect(result.created_at).toBe("2024-01-01T00:00:00Z");
     });
   });
 
@@ -284,7 +292,7 @@ describe("notes API", () => {
       const published = { ...mockNote, is_public: true };
       server.use(
         http.post("http://localhost:8080/api/v1/notes/1/publish", () =>
-          HttpResponse.json(published)
+          HttpResponse.json({ data: published, message: "published" })
         )
       );
 
@@ -308,7 +316,7 @@ describe("notes API", () => {
       const unpublished = { ...mockNote, is_public: false };
       server.use(
         http.post("http://localhost:8080/api/v1/notes/1/unpublish", () =>
-          HttpResponse.json(unpublished)
+          HttpResponse.json({ data: unpublished, message: "unpublished" })
         )
       );
 
