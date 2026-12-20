@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-20 — 18e47d9
-Прочитано: Devin — 2026-12-20 — 956cc5e
+Прочитано: Devin — 2026-12-20 — b422717
 ```
 
 ---
@@ -63,6 +63,7 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **RELEASE-TEST-1:** прогон 1.0 — сложить, связать, найти, не потерять, 2D и 3D, кластеры, напоминания; два прохода | [`tasks/RELEASE-TEST-1-manual-run-1.0.md`](tasks/RELEASE-TEST-1-manual-run-1.0.md) | **бэклог** — 1.0 · DeepSeek: после RELEASE-TEST-2 (инварианты и обвязка); прогон на кандидате в выпуск | 2026-12-05 |
 | **FACE-1:** лицо проекта из интервью с владельцем | [`tasks/FACE-1-project-face-from-interview.md`](tasks/FACE-1-project-face-from-interview.md) | **бэклог** — 1.0 · DeepSeek: пишется последним, после состава (решения 15, 67) | 2026-09-26 |
 | **VERIFY-SPEC-1:** пилот доказательного тестирования на одной задаче Devin | [`tasks/VERIFY-SPEC-1-evidence-testing-pilot.md`](tasks/VERIFY-SPEC-1-evidence-testing-pilot.md) | **бэклог** — после 1.0 · Devin: скрипты, профиль KG, обкатка, норма приёмки; первую задачу выбирает владелец (решения 108, 118) | 2026-11-15 |
+| **MCP-1:** инженерный граф проекта в Knowledge Graph, история `main` и доступ агентов через MCP | [`product/BACKLOG.md`](product/BACKLOG.md#mcp-1-инженерный-граф-knowledge-graph-и-доступ-агентов-через-mcp) | **бэклог** — кандидат № 1 после выпуска 1.0 (решение 144) | 2026-12-20 |
 | **VERIFY-ANCHORS-1:** якоря требований в реестре SPEC-AUDIT-1 — номер, цитата, действующее решение; отменённое отдельно | [`tasks/VERIFY-ANCHORS-1-requirements-anchors.md`](tasks/VERIFY-ANCHORS-1-requirements-anchors.md) | **бэклог** — после 1.0 · Devin: первым этап D; ревью — DeepSeek (решение 118) | 2026-11-15 |
 | **VERIFY-BACKEND-1:** инварианты бэкенда по областям после 1.0, первой — безопасность/данные/операции | [`tasks/VERIFY-BACKEND-1-backend-invariant-areas.md`](tasks/VERIFY-BACKEND-1-backend-invariant-areas.md) | **бэклог** — после 1.0 · Devin: после VERIFY-ANCHORS-1; ревью — DeepSeek (решение 118) | 2026-12-13 |
 | **TEST-AUDIT-1:** все тесты — на смысл, а не покрытие: ловит ли тест поломку, соответствует ли нормам и скиллам, оправдан ли | [`tasks/TEST-AUDIT-1-tests-that-matter.md`](tasks/TEST-AUDIT-1-tests-that-matter.md) | **бэклог** — после 1.0 · Devin, большая, по этапам: решения 86, 90 | 2026-09-29 |
