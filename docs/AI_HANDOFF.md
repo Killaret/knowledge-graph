@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-20 — 18e47d9
-Прочитано: Devin — 2026-12-13 — a9d2010
+Прочитано: Devin — 2026-12-20 — af31918
 ```
 
 ---
@@ -69,6 +69,7 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **GRAPH-FALLBACK-1:** семантика fallback graph-service → notes при пустой проекции | [`tasks/GRAPH-FALLBACK-1-notes-fallback-semantics.md`](tasks/GRAPH-FALLBACK-1-notes-fallback-semantics.md) | **бэклог** — после 1.0 · Devin: fallback оставить + сигнал, отличать пустоту от сбоя, 3D потом (решение 140) | 2026-12-13 |
 | **SKIP-AUTH-1:** сужение skip-auth до dev-only; e2e/CI на API-login; убрать build-time `VITE_SKIP_AUTH` из образов | [`tasks/SKIP-AUTH-1-reduce-to-dev-only.md`](tasks/SKIP-AUTH-1-reduce-to-dev-only.md) | **бэклог** — после 1.0 · **Devin: постановка готова (DeepSeek) — реализация** | 2026-12-13 |
 | **UX-4:** доработки 2D-графа по живой оценке — мёртвый поиск на /graph, интент List теряется, пустое состояние без CTA, коллизии подписей, миникарта | [`tasks/UX-4-graph-2d-live-evaluation.md`](tasks/UX-4-graph-2d-live-evaluation.md) | **бэклог** — 1.0 · Devin: решение владельца — 4.1/4.2/4.3 в 1.0, 4.4/4.5 после 1.0 | 2026-12-13 |
+| **UX-5:** баги живого использования: пустой `/notes`, гонка поиска, зависшая панель комет, Ctrl+F браузерный, i18n панелей | [`tasks/UX-5-live-use-bugs.md`](tasks/UX-5-live-use-bugs.md) | **бэклог** — Devin: находки владельца 2026-12-20 подтверждены разбором; пометка 1.0 — решение владельца | 2026-12-20 |
 | **NOTE-QUALITY-1-TAIL:** правило обрезки ошибается в обе стороны: метит целые новые импорты, не видит 33 из 40 старых обрезанных; потом живьём три снимка | [`tasks/NOTE-QUALITY-1-review-findings.md`](tasks/NOTE-QUALITY-1-review-findings.md) | **бэклог** — после 1.0 · Devin; первая из NOTE-QUALITY | 2026-10-18 |
 | **NOTE-QUALITY-1 (этап 1б):** выход из `enrich`: 3 попытки, сырая заметка, одна загрузка для ссылки без текста, первичная версия, сокращённая по бюджету — `create` | [`tasks/NOTE-QUALITY-1-quality-loop.md`](tasks/NOTE-QUALITY-1-quality-loop.md) | **бэклог** — после 1.0 · Devin; после NOTE-QUALITY-1-TAIL (решения 77, 90) | 2026-09-29 |
 | **NOTE-HEALTH-1:** здоровье заметки: техническое и пользовательское раздельно; этап 0 — скрыть «HEALTH», «Качество» → «Обработка» | [`tasks/NOTE-HEALTH-1-technical-and-user-health.md`](tasks/NOTE-HEALTH-1-technical-and-user-health.md) | **бэклог** — после 1.0 · Devin: этапы 1–2 после этапа 2 NOTE-QUALITY-1; этап 0 принят 15.11 (ревью №12) | 2026-11-15 |
