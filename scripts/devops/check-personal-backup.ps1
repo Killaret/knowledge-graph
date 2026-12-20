@@ -54,7 +54,7 @@ function Test-CustomDumpHasTables([string]$Path) {
 function Test-MongoDumpHasNamespace([string]$Path) {
     try {
         $bytes = [System.IO.File]::ReadAllBytes($Path)
-        if ([System.Text.Encoding]::ASCII.GetString($bytes).Contains("knowledge_personal.")) { return $true }
+        if ([System.Text.Encoding]::ASCII.GetString($bytes).Contains(([char]2 + "db" + [char]0 + [char]19 + [char]0 + [char]0 + [char]0 + "knowledge_personal" + [char]0))) { return $true }
         if ($bytes.Length -ge 2 -and $bytes[0] -eq 0x1f -and $bytes[1] -eq 0x8b) {
             $fs = [System.IO.File]::OpenRead($Path)
             try {
@@ -62,7 +62,7 @@ function Test-MongoDumpHasNamespace([string]$Path) {
                 $buffer = New-Object byte[] (8MB)
                 $read = $stream.Read($buffer, 0, $buffer.Length)
                 $inner = [System.Text.Encoding]::ASCII.GetString($buffer, 0, $read)
-                return $inner.Contains("knowledge_personal.")
+                return $inner.Contains(([char]2 + "db" + [char]0 + [char]19 + [char]0 + [char]0 + [char]0 + "knowledge_personal" + [char]0))
             } finally {
                 $fs.Close()
             }
