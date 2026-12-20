@@ -121,7 +121,7 @@ def write_sql_gz(path: Path, line: bytes = b"COPY public.notes (id) FROM stdin;\
     path.write_bytes(gzip.compress(line))
 
 
-def write_mongo_gz(path: Path, ns: bytes = b"knowledge_personal.nlp_artifacts") -> None:
+def write_mongo_gz(path: Path, ns: bytes = b"\x02db\x00\x13\x00\x00\x00knowledge_personal\x00") -> None:
     path.write_bytes(gzip.compress(b"\x00hdr\x00" + ns + b"\x00data"))
 
 

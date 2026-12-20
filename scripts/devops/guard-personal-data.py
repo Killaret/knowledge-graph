@@ -37,7 +37,10 @@ MONGO_DUMP_SUFFIX = ".mongo.gz"
 GZIP_MAGIC = b"\x1f\x8b"
 NOTES_SQL = re.compile(rb"\bnotes\b")
 DUMP_TABLE_RE = re.compile(rb"\bTABLE\s+\S+\s+notes\b")
-MONGO_NS = b"knowledge_personal."
+# mongodump archive stores db/collection as separate BSON string fields —
+# the dot-joined namespace never physically exists, the old needle matched
+# nothing mongodump ever wrote (FB-41).
+MONGO_NS = b"\x02db\x00\x13\x00\x00\x00knowledge_personal\x00"
 
 # Commands that sweep every unused volume, personal ones included.
 PRUNE_PATTERNS = (
