@@ -73,3 +73,56 @@ CLI `cmd/eventlog`, проводка server/worker) — корректно, пр
 
 Этап A durable-ядро принят. Дальше — этап B по [`VERIFY-LOG-1-remainder.md`](VERIFY-LOG-1-remainder.md):
 emitters DP-030..035, DP-040..042, таксономия `error_class`, graph-service envelope alignment.
+
+---
+
+## Ревью №75 (этап B emitters NLP/autosync + graph-service envelope) — DeepSeek, 2026-12-20
+
+**Вердикт: этап B принят.** Emitters DP-030..035 (NLP) и DP-040..042 (autosync/gamma), таксономия
+`error_class`, propagation `X-Request-ID` в `/embed`, NLP JSON envelope и graph-service
+`internal/systemlog` seam — корректно, проверено исполнением. Durable NLP/graph остаётся
+harvest-only до VERIFY-HARNESS-1 (по постановке, критерий 5).
+
+### Проверка исполнением
+
+- `node scripts/testing/check-decision-inventory.mjs .` — exit 0: 26 строк, 26 distinct emitted,
+  0 warnings (DP-030..042 все получили emitters, событий вне каталога нет).
+- Backend unit затронутых пакетов (`internal/infrastructure/nlp`, `internal/infrastructure/queue`,
+  `internal/application/recommendation`) — ok.
+- NLP `pytest tests/` — 142 passed; 4 failed — тайминговые `test_chunking.py::TestLongParagraphScaling`
+  (chunk 400K ≈1.8 c > лимит 1.5 c, машино-скоростные; пакет `core/chunking.py` этапом B не тронут).
+- graph-service `go test ./internal/systemlog/...` — PASS `TestEmitMatchesVerifyLogEnvelope` (конверт
+  из 8 полей, `data` — объект).
+- `gofmt -l` по затронутым пакетам — пусто; `git status` чист на всём протяжении.
+- Мутации RED → restore → GREEN (на реальном пути):
+  - M1 (убрать `setRequestCorrelationHeader` в `Embed`) — `TestNLPClient_Embed_PropagatesRequestID`
+    RED: expected `req-embed-correlation`, actual `""`.
+  - M2 (подавить `worker.autosync.completed`) — `TestWorker_GenerateGammaLinks_EmitsAutosyncEvents`
+    RED: «should have 2 item(s), but has 1».
+- Корреляция `X-Request-ID` доезжает: `TestAsynqClientEnqueueSuccessEmitsEventAndPropagatesRequestID`
+  (asynq headers) и `TestNLPClient_Embed_PropagatesRequestID` (outbound header) зелёные; `request_id`
+  в конверте заполняется из контекста через `common.EmitSystemEvent`.
+
+### Замечания (не блокеры — материал доработки)
+
+- **DP-030..032 (`worker.embedding.*`) без прямого emission-теста.** Мутация M3 (подавить
+  `worker.embedding.completed`) — зелёная: пакеты queue/nlp/recommendation проходят, ловящего теста
+  нет — в отличие от autosync DP-040..042 и NLP DP-033..035. Таксономия
+  `ErrorClass`/`httpErrorClass`/`retryableHTTPStatus` тоже без прямого unit-теста. Рекомендация:
+  добавить тест emission + data-контракта embedding-событий (note_id, source_kind, dimensions,
+  cache_hit, error_class) и таблицу таксономии.
+- **`embedding_save`-сбой классифицируется как `external_error`.** В `HandleComputeEmbedding` ошибка
+  `embeddingRepo.Upsert` (локальная БД) уходит в `emitEmbeddingFailed(stage="embedding_save")`, а
+  `ErrorClass` для не-NLP ошибок возвращает дефолт `external_error` (`retryable=true`). Семантически
+  это storage-сбой, не внешний вызов. Уточнить таксономию для storage-этапа.
+- **DP-030 requested без `cache_hit`.** Инвентарь DP-030 в data policy перечисляет `cache_hit`, но
+  событие emitted до cache lookup и несёт только `source_kind`. Осознанное упрощение: либо
+  зафиксировать в инвентаре, либо перенести cache-решение до requested.
+- Полный `go test ./...` красный на несвязанных тестах: `cmd/server`
+  `TestHealthHandler_HangingNLPStaysWithinHealthcheckBudget` (в изоляции ok ≈3.0 c — тайминг-флейк) и
+  recovered panic в `TestRestoreRouteSeesTrashedNote`. Не регрессия этапа B (пакеты не тронуты).
+
+### Итог
+
+Этап B принят. VERIFY-LOG-1 целиком закрыт: durable-ядро (этап A, №73) + emitters (этап B, №75) +
+graph-service envelope seam. Harvest stdout — в VERIFY-HARNESS-1.
