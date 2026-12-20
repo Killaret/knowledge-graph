@@ -218,7 +218,7 @@ Write-Host "Created $($noteIds.Count) notes." -ForegroundColor Green
 #      rendered blocks vs source Markdown, inert XSS probes, plain-text
 #      regression and graceful degradation of unsupported syntax.
 #      Content lives in UTF-8 files under scripts/testing/seed-markdown/;
-#      the files carry Cyrillic on purpose — it proves the end-to-end
+#      the files carry Cyrillic on purpose -- it proves the end-to-end
 #      encoding path that pure-ASCII seed content cannot.
 # ---------------------------------------------------------------------------
 $mdCasesDir = Join-Path $PSScriptRoot "seed-markdown"
