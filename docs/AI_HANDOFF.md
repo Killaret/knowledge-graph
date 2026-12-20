@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-20 — 18e47d9
-Прочитано: Devin — 2026-12-20 — ed3f0ce
+Прочитано: Devin — 2026-12-20 — 956cc5e
 ```
 
 ---
@@ -23,6 +23,7 @@
 |---|---|---|---|
 | **VERIFY-LOG-1:** системный журнал решений: конверт, `slog`, `request_id`, `event_log` | [`tasks/VERIFY-LOG-1-system-event-journal.md`](tasks/VERIFY-LOG-1-system-event-journal.md) · [остаток](tasks/VERIFY-LOG-1-remainder.md) | **на ревью** — DeepSeek: этап B emitters NLP/autosync (DP-030..042) + graph-service envelope alignment реализованы; durable NLP/graph остаётся harvest-only до VERIFY-HARNESS-1 · [постановка](tasks/VERIFY-LOG-1-remainder.md) | 2026-12-20 |
 | **SKILLS-RENAME-1:** команда `kg-chat` переименована в `kg-check-harness` — имя не соответствовало поведению (проверка обвязки, а не анализ чата) | [`tasks/SKILLS-RENAME-1-kg-chat-to-kg-check-harness.md`](tasks/SKILLS-RENAME-1-kg-chat-to-kg-check-harness.md) | **на ревью** — DeepSeek: rename трёх каталогов + frontmatter/README/AGENTS.md/kg-harness/check-harness.py, алиаса нет; `check-skills` OK (13 скиллов), `check-harness` OK · [постановка](tasks/SKILLS-RENAME-1-kg-chat-to-kg-check-harness.md) | 2026-12-20 |
+| **REFETCH-1:** массовый перезабор legacy-импортов текущим извлечением | [`tasks/REFETCH-1-legacy-imports-refetch.md`](tasks/REFETCH-1-legacy-imports-refetch.md) | **в работе** — 1.0 · Devin: этап preview-драйвера и проверяемого списка изменений; запись в Personal только после показа владельцу | 2026-12-20 |
 
 ## На DeepSeek
 
@@ -46,7 +47,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
 | **MODEL-2:** конвейер на текущей модели включён, пересчёт/разметка/сверка завершены | [`tasks/MODEL-2-e5-base-migration.md`](tasks/MODEL-2-e5-base-migration.md) | **бэклог** — 1.0 · DeepSeek: калибровка после REFETCH-1; детали в `MODEL-2-final-findings.md` | 2026-12-13 |
-| **REFETCH-1:** инвентарь Personal готов; массовый перезабор не выполнялся | [`tasks/REFETCH-1-legacy-imports-refetch.md`](tasks/REFETCH-1-legacy-imports-refetch.md) | **бэклог** — 1.0 · Devin: 57 кандидатов только на preview, 56 пропусков; до записи — показать изменения владельцу | 2026-12-13 |
 | **EXTRACT-1:** корпусно-статистическая очистка контента от шаблона домена — структурная очистка уже в бою, ядро не покрыто никем | [`tasks/EXTRACT-1-site-template-noise-cleanup.md`](tasks/EXTRACT-1-site-template-noise-cleanup.md) | **бэклог** — после 1.0 · держатель не назначен (решения 133, 134) | 2026-12-12 |
 | **AUTHWALL-1:** страницы за авторизацией — пустые стабы: в 1.0 инвентарь, исключение стабовых векторов из gamma, минимальный статус; захват контента и полная индикация — после 1.0 | [`tasks/AUTHWALL-1-login-wall-stub-notes.md`](tasks/AUTHWALL-1-login-wall-stub-notes.md) | **бэклог** — 1.0 · без держателя (решения 133, 134) | 2026-12-12 |
 | **CLOUD-CI-1:** live-stack CI на облачном сервере: isolated test stack, graph-service/NLP/worker, статус и артефакты в GitHub | [`tasks/CLOUD-CI-1-cloud-live-stack-ci.md`](tasks/CLOUD-CI-1-cloud-live-stack-ci.md) | **бэклог** — 1.0 · владелец: сервер, доступ, секреты и refs; затем Devin (решения 126, 138) · CI временно сужен (решение 134) | 2026-12-13 |
