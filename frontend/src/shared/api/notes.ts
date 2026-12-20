@@ -76,7 +76,11 @@ export async function createNote(
     metadata?: Record<string, unknown>;
   } & CometFields
 ): Promise<Note> {
-  return api.post("v1/notes", { json: data }).json();
+  // Backend answers { data: Note, message } — unwrap the envelope. Consumers
+  // assign the result straight into note state; the raw envelope used to land
+  // there instead and rendered every field undefined (UX-6.5, FB-39).
+  const response = await api.post("v1/notes", { json: data }).json<{ data: Note }>();
+  return response.data;
 }
 
 // COMET-1: «Ближайшие дела» — незакрытые кометы пользователя по группам.
@@ -94,7 +98,9 @@ export async function downloadCometIcs(id: string): Promise<Blob> {
 
 // Обновить существующую заметку
 export async function updateNote(id: string, data: Partial<Note>): Promise<Note> {
-  return api.put(`v1/notes/${id}`, { json: data }).json();
+  // Same envelope as createNote — see UX-6.5.
+  const response = await api.put(`v1/notes/${id}`, { json: data }).json<{ data: Note }>();
+  return response.data;
 }
 
 // Delete a single note
@@ -114,12 +120,14 @@ export async function restoreNote(id: string): Promise<void> {
 
 // Publish a note to the public graph
 export async function publishNote(id: string): Promise<Note> {
-  return api.post(`v1/notes/${id}/publish`).json<Note>();
+  const response = await api.post(`v1/notes/${id}/publish`).json<{ data: Note }>();
+  return response.data;
 }
 
 // Unpublish a note from the public graph
 export async function unpublishNote(id: string): Promise<Note> {
-  return api.post(`v1/notes/${id}/unpublish`).json<Note>();
+  const response = await api.post(`v1/notes/${id}/unpublish`).json<{ data: Note }>();
+  return response.data;
 }
 
 // Получить рекомендации для заметки (похожие по явным связям и эмбеддингам).
