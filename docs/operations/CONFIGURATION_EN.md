@@ -383,7 +383,7 @@ All other parameters can be configured via `knowledge-graph.config.json` or over
 - `/embeddings` — vector embeddings generation
 - `/health` — service health check
 
-**SYSTEM_LOG_LEVEL** — VERIFY-LOG-1 decision events are JSON lines on stdout. The first queue slice covers note post-processing enqueue success/failure (`queue.note_task.*`) and worker lifecycle (`worker.task.*`). Note tasks propagate `X-Request-ID` through asynq headers; task payloads, note titles/content, payload text and raw error strings are never valid `data` fields — only stable classes, identifiers, counts and durations. Events marked `durable=yes` in `docs/verify/decision-inventory.md` are additionally mirrored into the PostgreSQL `event_log` table by the asynchronous writer — see `docs/operations/EVENT_LOG.md` for the architecture, read access (`cmd/eventlog`) and retention.
+**SYSTEM_LOG_LEVEL** — VERIFY-LOG-1 decision events are JSON lines on stdout. Covered emitters now include note-task enqueue/lifecycle, worker embedding (`worker.embedding.*`), NLP embed/model readiness (`nlp.embed.*`, `nlp.model.unready`) and gamma autosync (`worker.autosync.*`). Note tasks propagate `X-Request-ID` through asynq headers, and the Go NLP client forwards it to `/embed`; task payloads, note titles/content, payload text and raw error strings are never valid `data` fields — only stable classes, identifiers, counts and durations. Events marked `durable=yes` in `docs/verify/decision-inventory.md` are additionally mirrored into the PostgreSQL `event_log` table by the asynchronous writer — see `docs/operations/EVENT_LOG.md`. Graph-service has no decision events in the current inventory; `services/graph-service/internal/systemlog` fixes the same envelope for future emitters.
 
 ---
 

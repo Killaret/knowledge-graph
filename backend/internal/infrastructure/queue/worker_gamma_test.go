@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"knowledge-graph/internal/application/common"
 	"knowledge-graph/internal/domain/link"
 	"knowledge-graph/internal/domain/note"
 
@@ -110,4 +111,38 @@ func TestWorker_GenerateGammaLinks_GeneratorErrorPropagates(t *testing.T) {
 
 	err := w.generateGammaLinks(context.Background(), newWorkerNote(t, nil), uuid.New())
 	require.Error(t, err)
+}
+
+func TestWorker_GenerateGammaLinks_EmitsAutosyncEvents(t *testing.T) {
+	sourceID := uuid.New()
+	target := uuid.New()
+	runner := &fakeGammaRunner{links: []*link.Link{newGammaLink(t, sourceID, target)}}
+	logger := &captureQueueEventLogger{}
+	w := NewWorker(nil, nil, nil, nil, nil, nil, runner, &fakeRefreshEnqueuer{}, 0, nil, false, "")
+	w.UseSystemEvents(logger)
+
+	err := w.generateGammaLinks(common.WithRequestID(context.Background(), "req-autosync-1"), newWorkerNote(t, nil), sourceID)
+	require.NoError(t, err)
+	require.Len(t, logger.events, 2)
+	assert.Equal(t, "worker.autosync.started", logger.events[0].Event)
+	assert.Equal(t, "req-autosync-1", logger.events[0].RequestID)
+	assert.Equal(t, "worker.autosync.completed", logger.events[1].Event)
+	assert.Equal(t, sourceID.String(), logger.events[1].Data["note_id"])
+	assert.NotContains(t, logger.events[1].Data, "text")
+	assert.NotContains(t, logger.events[1].Data, "title")
+}
+
+func TestWorker_GenerateGammaLinks_EmitsFailureWithoutContent(t *testing.T) {
+	runner := &fakeGammaRunner{err: errors.New("db down")}
+	logger := &captureQueueEventLogger{}
+	w := NewWorker(nil, nil, nil, nil, nil, nil, runner, &fakeRefreshEnqueuer{}, 0, nil, false, "")
+	w.UseSystemEvents(logger)
+
+	err := w.generateGammaLinks(context.Background(), newWorkerNote(t, nil), uuid.New())
+	require.Error(t, err)
+	require.Len(t, logger.events, 2)
+	assert.Equal(t, "worker.autosync.failed", logger.events[1].Event)
+	assert.Equal(t, "generate", logger.events[1].Data["stage"])
+	assert.Equal(t, "autosync_error", logger.events[1].Data["error_class"])
+	assert.NotContains(t, logger.events[1].Data, "error")
 }

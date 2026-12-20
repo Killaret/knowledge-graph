@@ -382,7 +382,7 @@ MongoDB используется для хранения черновиков з
 - `/embeddings` — генерация векторных эмбеддингов
 - `/health` — проверка работоспособности сервиса
 
-**SYSTEM_LOG_LEVEL** — события решений VERIFY-LOG-1 пишутся JSON-строками в stdout. Первый queue-срез покрывает постановку note post-processing задач (`queue.note_task.*`) и жизненный цикл worker (`worker.task.*`). `X-Request-ID` передаётся через заголовки asynq; payload задачи, заголовки/тексты заметок, пользовательский текст и сырые строки ошибок не являются допустимыми полями `data` — только стабильные классы, идентификаторы, счётчики и длительности. События с `durable=yes` в `docs/verify/decision-inventory.md` дополнительно зеркалируются в таблицу PostgreSQL `event_log` асинхронным писателем — архитектура, доступ на чтение (`cmd/eventlog`) и retention описаны в `docs/operations/EVENT_LOG.md`.
+**SYSTEM_LOG_LEVEL** — события решений VERIFY-LOG-1 пишутся JSON-строками в stdout. Покрытые эмиттеры теперь включают постановку и жизненный цикл note-задач, worker embedding (`worker.embedding.*`), NLP embed/readiness (`nlp.embed.*`, `nlp.model.unready`) и gamma autosync (`worker.autosync.*`). `X-Request-ID` передаётся через заголовки asynq, а Go NLP client дополнительно передаёт его в `/embed`; payload задачи, заголовки/тексты заметок, пользовательский текст и сырые строки ошибок не являются допустимыми полями `data` — только стабильные классы, идентификаторы, счётчики и длительности. События с `durable=yes` в `docs/verify/decision-inventory.md` зеркалируются в PostgreSQL `event_log` асинхронным писателем — см. `docs/operations/EVENT_LOG.md`. В graph-service сейчас нет событий каталога; `services/graph-service/internal/systemlog` фиксирует тот же конверт для будущих эмиттеров.
 
 ---
 

@@ -204,6 +204,7 @@ func main() {
 	worker := queue.NewWorker(noteRepo, keywordRepo, embeddingRepo, nlpClient, cacheClient, importSvc,
 		gammaGen, queueClient, taskDelay,
 		artifactsStore, cfg.NLPHistoryEnabled, cfg.NLPModelName)
+	worker.UseSystemEvents(systemEventLogger)
 
 	// MODEL-2: when the pipeline is on, embeddings are computed over the
 	// normalized nlp_artifacts text and normalize chains a re-embed.

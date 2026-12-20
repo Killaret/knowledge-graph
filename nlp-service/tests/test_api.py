@@ -519,3 +519,70 @@ class TestDocVectorFlag:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+class TestSystemEventEnvelope:
+    @patch("app.main.get_embedding_model")
+    def test_embed_completed_event_uses_envelope_and_correlation(self, mock_get_model, capsys):
+        import json
+
+        mock_model = MagicMock()
+        mock_get_model.return_value = mock_model
+        mock_model.encode.return_value = MagicMock()
+        mock_model.encode.return_value.tolist.return_value = [0.1, 0.2]
+        capsys.readouterr()
+
+        response = client.post(
+            "/embed",
+            json={"text": "secret text that must not be logged"},
+            headers={"X-Request-ID": "req-nlp-1"},
+        )
+
+        assert response.status_code == 200
+        events = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line.startswith("{")]
+        completed = [event for event in events if event.get("event") == "nlp.embed.completed"]
+        assert completed, events
+        event = completed[-1]
+        assert event["service"] == "nlp"
+        assert event["layer"] == "nlp"
+        assert event["request_id"] == "req-nlp-1"
+        assert event["data"]["dimensions"] == 2
+        assert event["data"]["text_length"] == len("secret text that must not be logged")
+        assert "secret text" not in json.dumps(event, ensure_ascii=False)
+
+    @patch("app.main.get_embedding_model")
+    def test_embed_failure_event_has_reason_class_not_traceback(self, mock_get_model, capsys):
+        import json
+
+        mock_model = MagicMock()
+        mock_get_model.return_value = mock_model
+        mock_model.encode.side_effect = RuntimeError("sensitive backend detail")
+        capsys.readouterr()
+
+        response = client.post("/embed", json={"text": "private note"}, headers={"X-Request-ID": "req-nlp-fail"})
+
+        assert response.status_code == 500
+        events = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line.startswith("{")]
+        failed = [event for event in events if event.get("event") == "nlp.embed.failed"]
+        assert failed, events
+        event = failed[-1]
+        assert event["request_id"] == "req-nlp-fail"
+        assert event["data"]["reason_class"] == "compute_error"
+        rendered = json.dumps(event, ensure_ascii=False)
+        assert "private note" not in rendered
+        assert "sensitive backend detail" not in rendered
+
+    @patch("app.main.is_model_loaded", return_value=False)
+    def test_health_unready_event_uses_envelope(self, _mock_loaded, capsys):
+        import json
+
+        capsys.readouterr()
+        response = client.get("/health", headers={"X-Request-ID": "req-health-1"})
+        assert response.status_code == 503
+        events = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line.startswith("{")]
+        unready = [event for event in events if event.get("event") == "nlp.model.unready"]
+        assert unready, events
+        event = unready[-1]
+        assert event["request_id"] == "req-health-1"
+        assert event["data"]["error_class"] == "model_not_loaded"
+        assert "model_name" in event["data"]

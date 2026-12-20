@@ -20,6 +20,12 @@ const (
 	systemEventWorkerTaskStarted          = "worker.task.started"
 	systemEventWorkerTaskCompleted        = "worker.task.completed"
 	systemEventWorkerTaskFailed           = "worker.task.failed"
+	systemEventWorkerEmbeddingRequested   = "worker.embedding.requested"
+	systemEventWorkerEmbeddingCompleted   = "worker.embedding.completed"
+	systemEventWorkerEmbeddingFailed      = "worker.embedding.failed"
+	systemEventWorkerAutosyncStarted      = "worker.autosync.started"
+	systemEventWorkerAutosyncCompleted    = "worker.autosync.completed"
+	systemEventWorkerAutosyncFailed       = "worker.autosync.failed"
 )
 
 // UseSystemEvents installs the VERIFY-LOG-1 decision-event port on the queue

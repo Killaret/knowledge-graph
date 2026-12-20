@@ -13,6 +13,8 @@ import (
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"knowledge-graph/internal/application/common"
 )
 
 // TestNLPClient_ExtractKeywords_Success тестирует успешное извлечение ключевых слов
@@ -621,4 +623,38 @@ func TestNLPClient_Normalize_HTTPError(t *testing.T) {
 	_, err := client.Normalize(context.Background(), "text", "")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "500")
+}
+
+func TestNLPClient_Embed_PropagatesRequestID(t *testing.T) {
+	var gotRequestID string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotRequestID = r.Header.Get("X-Request-ID")
+		w.Header().Set("Content-Type", "application/json")
+		require.NoError(t, json.NewEncoder(w).Encode(map[string]interface{}{"embedding": []float32{0.1}}))
+	}))
+	defer server.Close()
+
+	client := NewNLPClient(server.URL, nil, time.Minute)
+	ctx := common.WithRequestID(context.Background(), "req-embed-correlation")
+	_, err := client.Embed(ctx, "test text", "")
+	require.NoError(t, err)
+	require.Equal(t, "req-embed-correlation", gotRequestID)
+}
+
+func TestNLPClient_EmbedDetailed_ReportsCacheHit(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		require.NoError(t, json.NewEncoder(w).Encode(map[string]interface{}{"embedding": []float32{0.2}}))
+	}))
+	defer server.Close()
+
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	client := NewNLPClient(server.URL, rdb, time.Hour)
+	first, err := client.EmbedDetailed(context.Background(), "cached decision text", "")
+	require.NoError(t, err)
+	require.False(t, first.CacheHit)
+	second, err := client.EmbedDetailed(context.Background(), "cached decision text", "")
+	require.NoError(t, err)
+	require.True(t, second.CacheHit)
 }
