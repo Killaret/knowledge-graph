@@ -908,6 +908,9 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | SKIP-AUTH-1-reduce-to-dev-only.md | не начат (добавлено после сдачи аудита) |
 | SPEC-AUTHOR-1-spec-authorship-guard.md | не начат (добавлено после сдачи аудита) |
 | UX-4-graph-2d-live-evaluation.md | не начат (добавлено после сдачи аудита) |
+| UX-5-live-use-bugs.md | не начат (добавлено после сдачи аудита) |
+| UX-6-note-links-and-editor-bugs.md | не начат (добавлено после сдачи аудита) |
+| SKILLS-RENAME-1-kg-chat-to-kg-check-harness.md | не начат (добавлено после сдачи аудита) |
 | VERIFY-LOG-1-queue-worker-handoff.md | не начат (добавлено после сдачи аудита) |
 | VERIFY-LOG-1-durable-core-handoff.md | не начат (добавлено после сдачи аудита) |
 | VERIFY-LOG-1-remainder.md | не начат (добавлено после сдачи аудита) |
