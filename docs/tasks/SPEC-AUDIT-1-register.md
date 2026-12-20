@@ -39,12 +39,16 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | SYNC-1-review-findings.md | разобран — хвосты закрыты A2 |
 | UI-DESIGN-1-app-design-review.md | разобран — хвост UI-LOAD-1 3D (бэклог, решение 69) |
 | UI-DESIGN-1-review-findings.md | разобран — тот же хвост |
-| UX-1-link-creation-and-canvas-refresh.md | разобран — не сделано, ждёт обсуждения UX (решение 67) |
-| UX-1-review-findings.md | не начат |
+| UX-1-link-creation-and-canvas-refresh.md | разобран — принято ревью №4 |
+| UX-1-review-findings.md | разобран — живой прогон и мутация click приняты |
 | UX-2-500-error-page.md | разобран — принято; новая находка F-2 |
 | UX-2-review-findings.md | разобран — хвостов нет |
-| UX-3-canvas-hover-and-black-hole.md | не начат |
-| UX-3-review-findings.md | не начат |
+| UX-3-canvas-hover-and-black-hole.md | разобран — принято; поздний CSRF-дефект закрыт MAIN-CI-1 |
+| UX-3-review-findings.md | разобран — 5/5 мутаций красные, live-проверки чистые |
+| FREEZE-3D-1-hide-3d-view.md | разобран — принято ревью №45 |
+| GRAPH-LIGHT-1-light-graph-and-list.md | разобран — принято; TAIL принято ревью №52 |
+| GRAPH-LIGHT-1-TAIL-review-findings.md | разобран — 97/97, обе мутации красные |
+| PERF-3D-1-3d-rendering-cost.md | разобран — осознанно не сделано до возвращения 3D после 1.0 |
 | VIS-1-split-visual-baselines.md | разобран — разделение есть; открыт дефект F-1 |
 | VIS-1-review-findings.md | разобран — находки закрыты в `2eb3216` |
 | VIS-1-round2-review-findings.md | разобран — блокеры 1 и 3 устранены, блокер 2 жив (F-1) |
@@ -124,11 +128,21 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 
 ### UI-DESIGN-1-review-findings.md — разбор; хвост = UI-LOAD-1 3D (выше)
 
-### UX-1-link-creation-and-canvas-refresh.md — бэклог (решение 67)
+### UX-1/UX-3/FREEZE-3D/GRAPH-LIGHT/PERF-3D — поздние интерфейсные работы
 
 | # | Требование | Вердикт | Доказательство |
 |---|---|---|---|
-| UX-1.1-3 | Связь из правого меню; связь существующих заметок; канвас не пропадает на перезагрузке | не сделано | постановка ждёт обсуждения UX с владельцем; строка бэклога на доске |
+| UX-1.1 | Связь из правого меню открывается и остаётся открытой | есть+тест/живое | ревью №4 принято: `mousedown` вместо `click`, живой probe на `/` и `/graph`, мутация «вернуть click» красная |
+| UX-1.2 | Связь существующих заметок создаётся из пикера | есть+тест/живое | `GraphCanvas.interactions.spec.ts`; живой API показал созданную связь у Alpha/Charlie |
+| UX-1.3 | Канвас не пропадает после удаления/перезагрузки | есть+тест/живое | ревью №4: 0 пустых замеров из 367; связано с SYNC-1/MAIN-CI-1 |
+| UX-3.1 | Подсказка связи не всплывает над заметкой | есть+тест/живое | ревью №49/разбор UX-3: 0 подсказок связи над 160 заметками; мутации 5/5 красные |
+| UX-3.2 | «Чёрная дыра» не уходит под легенду | есть+тест | `black-hole` расчёт footprint/клэмп; живьём дыра целиком на холсте |
+| UX-3.3 | Удаление через black-hole действительно отправляет DELETE | есть+тест | поздний дефект закрыт MAIN-CI-1: SvelteKit CSRF/bodyless DELETE исправлен центральным ky client, e2e UX-3 2/2 |
+| FREEZE-3D.1 | 3D скрыт настройкой, сохранённый вид нормализуется в 2D | есть+тест | ревью №45 принято: unit 1691/1691, мутация нормализации красная |
+| GRAPH-LIGHT.1 | Светлый 2D вид и превращение в список | есть+тест | 43 светлых теста, мутации рекомендаций/затухания красные, `?graphStyle=classic` работает |
+| GRAPH-LIGHT-TAIL.1 | Спецэлементы светлого графа | есть+тест | ревью №52 принято: 97/97, мутации вида unknown и visibility зоны красные |
+| PERF-3D.1 | Instancing/shader/partial update в 3D | не сделано | осознанно после 1.0 и после возвращения 3D; 2D-оптимизации уже в GRAPH-LIGHT, но 3D-код заморожен |
+
 
 ### UX-2-500-error-page.md — принято (AI_LOG 2026-09-13)
 
@@ -151,10 +165,6 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | VIS-1.5 | Блокер round2 «авторизованный проект без сессии» | есть, проверяется конфигурацией (структура) | `visual-real-auth`: `storageState` + dependency `setup-auth` (`playwright.config.ts:122-130`); живой прогон после round2 не зафиксирован |
 | VIS-1.6 | Блокер round2 «`stableRender` портит query» | **не сделано** | `visual-anonymous.spec.ts:75`, `visual-authenticated.spec.ts:128,139` — дефект F-1 жив |
 | VIS-1.7 | Блокер round2 «anon search 401 в эталоне» | есть+тест (устранён PUB-1) | `/api/v1/notes/search` в `SkipGETPaths` (`middleware/jwt.go:66`); `Handler.Search` — `uuid.Nil` → поиск по публичным (`note_handler.go:1713`); тест `TestJWTAuthSkipGETPaths` (`middleware/jwt_test.go:329`); эталон надо переснять — старый содержит плашку ошибки |
-| FREEZE-3D-1-hide-3d-view.md | не начат |
-| GRAPH-LIGHT-1-light-graph-and-list.md | не начат |
-| GRAPH-LIGHT-1-TAIL-review-findings.md | не начат |
-| PERF-3D-1-3d-rendering-cost.md | не начат |
 
 Итог по файлу: разделение сделано и держится; открытый дефект один — F-1 (`stableRender` мёртв в трёх сценариях), эталоны после его починки переснять. Повторной сдачи этапа не было.
 
@@ -172,14 +182,14 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 |---|---|
 | API-1-openapi-contract-and-handover.md | разобран — принято |
 | API-1-review-findings.md | разобран — хвостов нет |
-| AUTHWALL-1-login-wall-stub-notes.md | не начат (постановка добавлена 2026-12-12) |
+| AUTHWALL-1-login-wall-stub-notes.md | разобран — урезанный объём 1.0 не сделан; полный объём после 1.0 |
 | BATCH-1-api-design.md | разобран — реализация принята; дизайн Java-контракта после 1.0 |
 | BATCH-1-review-findings.md | разобран — два открытых хвоста |
 | BATCH-DDD-1-validation.md | разобран — принято |
 | BATCH-TEST-1-strategy.md | разобран — принято как процессная норма |
 | COMET-1-event-reminder-fields.md | разобран — принято ревью №43 |
 | COMET-1-review-findings.md | разобран — хвостов нет после №43 |
-| EXTRACT-1-site-template-noise-cleanup.md | не начат (постановка добавлена 2026-12-12) |
+| EXTRACT-1-site-template-noise-cleanup.md | разобран — обследование начато, корпусно-статистическая очистка не реализована |
 | IMP-1-import-type-restrictions.md | разобран — UI принято; backend-гвард отложен решением 96 |
 | IMP-1-review-findings.md | разобран — открытый хвост backend-гварда |
 | IMP-3-import-ghost-type-ux.md | разобран — принято после `5adf09f` |
@@ -204,12 +214,28 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | NOTE-TYPE-TAXONOMY.md | разобран — принято |
 | PROMISES-1-user-promises.md | разобран — принято ревью №44 |
 | PROMISES-1-review-findings.md | разобран — хвостов нет после №44 |
-| REFETCH-1-legacy-imports-refetch.md | не начат (постановка добавлена 2026-12-12) |
+| REFETCH-1-legacy-imports-refetch.md | разобран — одиночный refetch есть, массовый драйвер и операция не сделаны |
 | SMART-CREATE-1-document-button-via-source-text-handler.md | разобран — отклонено, откачено и отложено до Java (решение 115) |
 | SMART-CREATE-1-review-findings.md | разобран — блокеры актуальны для будущей доработки |
 | URL-HEADING-1-heading-extraction.md | разобран — этап A принят; этап B не сделан |
 | URL-HEADING-1-review-findings.md | разобран — блокеры этапа A закрыты |
 | URL-HEADING-1-findings-probe.md | разобран — исходные наблюдения; ошибки зонда закрыты этапом A |
+
+### AUTHWALL/EXTRACT/REFETCH — качество корпуса после разметки MODEL-2
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| AUTHWALL-1.1 | Инвентарь заметок-стабов за авторизацией | не сделано | постановка есть, отдельного инвентаря/отчёта в репозитории нет |
+| AUTHWALL-1.2 | Стабовые векторы исключены из gamma/автосвязей | не доказано/не сделано | generic quality/no-content механизмы есть (`quality`, `no_content` в NLP), но authwall-классификации и явного фильтра gamma по ней не найдено |
+| AUTHWALL-1.3 | Минимальный технический статус стаба в API/UI | частично как общая инфраструктура | quality API уже умеет `kind=stub` и `can_refetch`, UI показывает «link only»; специального статуса authwall нет |
+| AUTHWALL-1.4 | Захват авторизованного контента и полная индикация | не сделано | осознанно после 1.0 |
+| EXTRACT-1.1 | Обследование пути извлечения и корпуса | частично сделано | live probe 2026-12-12 записан: legacy-корпус, текущее stage-A чище, но доменный boilerplate внутри контента остаётся |
+| EXTRACT-1.2 | Корпусно-статистическое вычитание шаблона домена | не сделано | deterministic normalization/stage-A noise rules существуют, но corpus-statistical domain-template вычитания в коде не найдено |
+| EXTRACT-1.3 | Регрессии «шаблон удаляется, содержимое нет» | не сделано | отдельных тестов доменного вычитания нет |
+| REFETCH-1.1 | Одиночный refetch-путь как основа | есть+тест | `POST /notes/:id/refetch/preview|refetch|restore`, `notehandler/refetch_test.go` покрывает preview/apply/restore/error paths |
+| REFETCH-1.2 | Инвентарь legacy-кандидатов и защита ручных правок | не сделано | массового инвентаря и списка пропусков нет |
+| REFETCH-1.3 | Пакетный драйвер с dry-run/preview/confirm | не сделано | отдельного bulk refetch driver/script в коде не найдено |
+| REFETCH-1.4 | Операция на Personal и пересчёт производных | не сделано | operational run не выполнялся; задача активна в 1.0 |
 
 ### API-1 — контракт OpenAPI и handover
 
@@ -327,7 +353,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | URL-A.5 | Кириллица windows-1251/utf-8 без кракозябр через рабочий загрузчик | есть+тест | `TestImportFetcher_Extract_CharsetConversion` (`import_fetcher_test.go:121`) |
 | URL-A.6 | Adversarial phase и документация | есть, проверяется конфигурацией | раздел в постановке; `API_EN.md`, `MASS_IMPORT_TEST_PLAN.md`, `CHANGELOG.md` |
 | URL-A.7 | `metadata.import_truncated` пишется | есть+тест | `TestProcessImportTask_ExtractionMetadata` (`service_test.go:492`) |
-| URL-B.1 | `/rank_titles`, модельный выбор, калибровка λ/τ | не сделано | этап B зависит от MODEL-1 и не начат |
+| URL-B.1 | `/rank_titles`, модельный выбор, калибровка λ/τ | не сделано | endpoint в `nlp-service` отсутствует; в OpenAPI/коде есть только stage-A `title_source="rule"` и кандидаты из правил |
 | SMART-1.1 | Кнопка, listener, задача по ТЗ, статус, frontend | не сделано | реализация отклонена и revert `e1104af`; решение 115 — после Java-сервиса |
 | SMART-1.2 | Контракт строго по ТЗ §3 | не сделано | ревью: тест не ловил отход (`intra_chunk_cohesion/overlap`) |
 | SMART-1.3 | Отправка multipart из SvelteKit не даёт 403 | не сделано | блокер ревью — CSRF без `ORIGIN`; при возврате учесть |
@@ -362,48 +388,48 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | CHUNK-PERF-1-long-paragraph.md | разобран в группе CHUNK-PERF-1; perf-сторож нестабилен на текущей машине |
 | CHUNK-PERF-1-review-findings.md | разобран в группе CHUNK-PERF-1; CHUNK-PACK-1 после 1.0 |
 | JAVA-HANDOVER-1-chunking-and-text-know-how.md | разобран: не сделано, осознанно после 1.0 (решение 100) |
-| LINK-NEXT-1-automatic-and-own-link-types.md | не начат |
-| LINK-PAIR-1-bidirectional-gamma-links.md | не начат (добавлено после начала аудита) |
-| LINK-PAIR-1-review-findings.md | не начат |
-| LINK-TYPES-1-link-types-and-visuals.md | не начат |
-| LINK-TYPES-1-review-findings.md | не начат |
-| LINKS-1-findings.md | не начат |
-| LINKS-1-review-findings.md | не начат |
-| LINKS-1-wire-gamma-links.md | не начат |
-| LINKS-2-manual-link-over-gamma.md | не начат |
-| LINKS-2-review-findings.md | не начат |
-| LINKS-3-batch-similarity-order.md | не начат |
-| LINKS-3-review-findings.md | не начат |
-| ORIGIN-1-born-from-relation.md | не начат |
-| MATCH-1-interest-matching.md | не начат |
-| MODEL-1-embedding-model-measurement.md | не начат |
-| MODEL-1-findings-raw.md | не начат |
-| MODEL-1-review-findings.md | не начат |
-| MODEL-1B-findings.md | не начат |
-| MODEL-1B-measurement-gaps.md | не начат |
-| MODEL-1B-public-findings.md | не начат |
-| MODEL-1B-review-findings.md | не начат |
-| MODEL-1B-separation-findings.md | не начат |
-| MODEL-1B-separation-public.md | не начат |
-| MODEL-2-e5-base-migration.md | не начат |
-| MODEL-2-final-findings.md | не начат |
-| MODEL-3-model-choice-on-larger-corpus.md | не начат |
-| NLP-2-review-findings.md | не начат |
-| NLP-2-yake-replace-keybert-lemmatization.md | не начат |
-| NLP-3-nlp-service-structure-review.md | не начат |
-| NLP-4-normalization-measurement.md | не начат |
-| NLP-4-note-logical-form-normalization.md | не начат |
-| NLP-4-review-findings.md | не начат |
-| P11-1-clustering-design-notes.md | не начат |
-| P11-2-live-verification.md | не начат |
-| P11-2-multilingual-embeddings.md | не начат |
-| P11-2-review-findings.md | не начат |
-| P11-3-keyword-normalization.md | не начат |
-| P11-4-graph-clustering.md | не начат |
-| RECO-1-recommendation-formula.md | не начат |
-| RECO-1-review-findings.md | не начат |
-| W-1-eval-findings.md | не начат |
-| W-1-link-weight-formula-validation.md | не начат |
+| LINK-NEXT-1-automatic-and-own-link-types.md | разобран: не сделано, рамка следующей версии после 1.0 |
+| LINK-PAIR-1-bidirectional-gamma-links.md | разобран в группе LINK-PAIR-1: есть+тест, ревью №60 принято |
+| LINK-PAIR-1-review-findings.md | разобран как доказательный пакет ревью №60 |
+| LINK-TYPES-1-link-types-and-visuals.md | разобран в группе LINK-TYPES-1: основная часть есть+тест, рекомендации вынесены решением 83 |
+| LINK-TYPES-1-review-findings.md | разобран как доказательный пакет LINK-TYPES-1 |
+| LINKS-1-findings.md | разобран как эмпирический/операционный пакет LINKS-1 |
+| LINKS-1-review-findings.md | разобран как доказательный пакет LINKS-1 |
+| LINKS-1-wire-gamma-links.md | разобран в группе LINKS-1: есть+тест |
+| LINKS-2-manual-link-over-gamma.md | разобран в группе LINKS-2: есть+тест |
+| LINKS-2-review-findings.md | разобран как доказательный пакет LINKS-2/LINK-HIT/PANEL-LINKS |
+| LINKS-3-batch-similarity-order.md | разобран в группе LINKS-3: есть+тест |
+| LINKS-3-review-findings.md | разобран как доказательный пакет LINKS-3 |
+| ORIGIN-1-born-from-relation.md | разобран: не сделано, осознанно после 1.0 (решение 94) |
+| MATCH-1-interest-matching.md | разобран: не сделано, осознанно после 1.0 (решение 100) |
+| MODEL-1-embedding-model-measurement.md | разобран в группе MODEL-1: замер выполнен; сырой корпус осознанно удалён решением 56 |
+| MODEL-1-findings-raw.md | разобран как вход MODEL-1; не требование к коду |
+| MODEL-1-review-findings.md | разобран как итоговый отчёт замера MODEL-1 |
+| MODEL-1B-findings.md | разобран в группе MODEL-1B: дефолт признан годным, но с пустым хвостом корпуса |
+| MODEL-1B-measurement-gaps.md | разобран в группе MODEL-1B: честный вход и ограничения замера |
+| MODEL-1B-public-findings.md | разобран в группе MODEL-1B: публичный корпус проверен на приватность |
+| MODEL-1B-review-findings.md | разобран в группе MODEL-1B: ревью принято, хвосты закрыты |
+| MODEL-1B-separation-findings.md | разобран в группе MODEL-1B: дефолт не разделяет умышленно разные темы |
+| MODEL-1B-separation-public.md | разобран в группе MODEL-1B: публичная копия вывода о разделении |
+| MODEL-2-e5-base-migration.md | разобран в группе MODEL-2: миграция выполнена, калибровка/разметка ещё не закрыты |
+| MODEL-2-final-findings.md | разобран в группе MODEL-2: операция Personal и вторая разметка зафиксированы, найдены открытые дефекты |
+| MODEL-3-model-choice-on-larger-corpus.md | разобран: не сделано, осознанно после 1.0 |
+| NLP-2-review-findings.md | разобран в группе NLP-2: ревью принято, мутации красные |
+| NLP-2-yake-replace-keybert-lemmatization.md | разобран в группе NLP-2: есть+тест |
+| NLP-3-nlp-service-structure-review.md | разобран: разбор устройства не завершён отдельным вердиктом; строка остаётся в работе/бэклоге 1.0 |
+| NLP-4-normalization-measurement.md | разобран в группе NLP-4: измерение и выбор порога выполнены |
+| NLP-4-note-logical-form-normalization.md | разобран в группе NLP-4: есть+тест, pipeline включён |
+| NLP-4-review-findings.md | разобран в группе NLP-4: ревью принято, живой стенд подтверждён |
+| P11-1-clustering-design-notes.md | разобран как журнал проектирования: не постановка кода, вход P11-2/3/4 на месте |
+| P11-2-live-verification.md | разобран в группе P11-2: живой замер модели зафиксирован |
+| P11-2-multilingual-embeddings.md | разобран в группе P11-2: принято после второго раунда, интеграционный прогон graph-service подключён |
+| P11-2-review-findings.md | разобран в группе P11-2: блокер первого раунда закрыт, хвостов нет |
+| P11-3-keyword-normalization.md | разобран в группе P11-3: принято ревью №10, одна недостижимая ветка — мелочь |
+| P11-4-graph-clustering.md | разобран: не сделано; активная задача 1.0, кластеров в коде нет |
+| RECO-1-recommendation-formula.md | разобран: формула не сделана, осознанно после 1.0 |
+| RECO-1-review-findings.md | разобран: разведка без вердикта; расхождение 81/92 принято до RECO-1 |
+| W-1-eval-findings.md | разобран в группе W-1: eval-харнес и baseline выполнены |
+| W-1-link-weight-formula-validation.md | разобран в группе W-1: частично сделано; финальные веса после 1.0 |
 
 Разбор начат Devin 2026-12-13 на HEAD `973512c`; первая закрытая группа — CHUNK/JAVA-HANDOVER.
 Прогоны этого разбора: `pytest tests/test_api.py::TestEmbedChunkingFlag
@@ -452,210 +478,560 @@ tests/test_api.py::TestDocVectorFlag tests/test_nlp_utils.py -q` — **52 passed
 по которому выбраны mean-агрегация, title-injection и обработка stub-заметок. Его выводы учтены в
 CHUNK-1.1–CHUNK-1.8; оговорка о сроке годности замеров после изменения корпуса остаётся действующей.
 
+### LINKS-1 / LINKS-2 / LINKS-3 / LINK-PAIR-1 / LINK-TYPES-1 — автосвязи и типы
+
+Текущие прогоны разбора: `go test ./internal/application/recommendation ./internal/domain/link
+./internal/infrastructure/queue ./internal/config -count=1` — четыре backend-пакета зелёные;
+`go test -tags=integration ./internal/infrastructure/queue -run
+'TestWorker_ComputeEmbeddingCreatesGammaLinks|TestWorker_GammaLinkRemovedWithTarget' -count=1` — зелёный за 15,2 с;
+`npm run test:unit -- --run src/widgets/graph-canvas/GraphCanvas.auto-links.spec.ts
+src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/GraphCanvas.links-detailed.spec.ts`
+— 3 файла, 27 тестов passed. Код продукта не менялся. Архивные живые прогоны и мутации используются вместе с этими текущими подтверждениями.
+
+#### LINKS-1 — подключение автосвязей
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| LINKS-1.1 | `GAMMA_LINK_MIN_SCORE` по тройке конфигурации, умолчание 0.6; ниже порога связи нет | есть+тест | `gamma_link_generator.go:38-52,:262`; `TestGammaLinkGenerator_EnforcesMinScore`, `TestGammaLinkMinScore`; текущий go-прогон зелёный; `CONFIGURATION_EN.md:470` |
+| LINKS-1.2 | Степень ≤2, идемпотентность, ручная связь блокирует gamma, самосвязи нет | есть+тест | `maxOutDegree=2` в worker/regenerate; выбор `gamma_link_generator.go:220-276`; тесты recommendation зелёные; архивные мутации в `LINKS-1-findings.md` |
+| LINKS-1.3 | После успешного embedding worker создаёт связи, публикует `LinkCreated`, ставит refresh источнику и целям | есть+тест | `worker.go:242,:257-274`; `TestWorker_ComputeEmbeddingCreatesGammaLinks` и `TestWorker_GammaLinkRemovedWithTarget` сейчас зелёные |
+| LINKS-1.4 | `gamma-links-regenerate` удаляет только gamma, имеет `--dry-run`, batch-пересоздание и refresh | есть+тест | `cmd/gamma-links-regenerate/main.go:61-146`; архивный живой прогон `197/200` и повторная идемпотентность; мутация фильтра `source_type` красная |
+| LINKS-1.5 | `note_links_closure` обновляется; степень 2 замерена | есть+тест | дефект миграции closure исправлен миграцией 032; refresh на сиде 125/33 мс при ~200 связях (`LINKS-1-findings.md`); повышение степени не разрешено без нового замера |
+| LINKS-1.6 | gamma визуально отличима | есть+тест | `GraphCanvas.auto-links.spec.ts` в текущих 27/27 |
+| LINKS-1.7 | Автосвязи описаны в архитектуре и эксплуатации | есть | `ARCHITECTURE_SUMMARY.md:240-246`, `CONFIGURATION_EN.md:470` |
+
+#### LINKS-2 — подтверждение и отказ поверх gamma
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| LINKS-2.1 | `POST /links` поверх gamma повышает строку: 200, одна строка, `source_type=user`, `metadata.gamma` сохраняется | есть+тест | `TestCreateLink_PromotesGammaLink` `link_handler_test.go:1161` и reverse/weight cases; архивная мутация «409 вместо повышения» красная |
+| LINKS-2.2 | Отказ от gamma/promoted пишется в нормализованную `link_suppressions`; чисто ручное удаление отказом не является | есть+тест | suppression lookup `gamma_link_generator.go:175-190`; `link_handler_test.go:1329-1390`; мутации suppressions/одного направления красные |
+| LINKS-2.3 | Отказ симметричен и действует в worker, regenerate и `PlanForNotes`/`--dry-run` | есть+тест | unordered `pairKey` в `selectGammaLinks`; счётчик discarded candidates в regenerate; интеграционный worker-путь зелёный |
+| LINKS-2.4 | Создание ручной связи на отвергнутой паре снимает suppression | есть+тест | `link_handler_test.go:1408-1412`; мутация «не снимать отказ» красная |
+| LINKS-2.5 | Ручная поверх ручной остаётся 409; удаление заметки каскадно уносит suppressions/связи | есть+тест | linkhandler/repository integration coverage; текущий `TestWorker_GammaLinkRemovedWithTarget` зелёный |
+| LINKS-2.6 | UI даёт «Подтвердить»/«Не связаны», предупреждение и promoted-формулировку | есть+тест | `CockpitNoteDetails.test.ts` в текущих 27/27 |
+| LINKS-2.7 | `gamma_origin` доходит backend → graph-service → frontend независимо от текущего `source_type` | есть+тест | `graph_handler_extra_test.go:190-192`; `GraphCanvas.events.spec.ts`; мутации всех звеньев красные в `LINKS-2-review-findings.md` |
+| LINKS-2.8 | OpenAPI и документация трёх состояний | есть | 200/201 у `POST /links`, архитектурный и product docs обновлены в принятой работе |
+
+#### LINKS-3 — batch выбирает ближайших
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| LINKS-3.1 | SQL batch выбирает top-N по близости окном `row_number`, tie-break детерминирован | есть+тест | `FindSimilarNotesBatch` на пути `GenerateForNotes`; принятый REG-2/oracle, мутация UUID-order красная (`LINKS-3-review-findings.md`) |
+| LINKS-3.2 | Batch и одиночный путь выбирают одних соседей при противоположном порядке UUID/близости | есть+тест | oracle-эквивалентность зафиксирована в ревью; текущий пакет recommendation зелёный |
+| LINKS-3.3 | Источник исключён, SQL-лимит применяется | есть+тест | мутации удаления `note_id <>` и `rn <=` красные по ревью |
+| LINKS-3.4 | Живой пересчёт даёт ближайшие цели и честный счётчик rejections | есть+тест | живой стенд 2026-09-23 в `LINKS-3-review-findings.md`, вердикт «принято» |
+| LINKS-3.5 | Рабочий код не использует старый `GetNeighborsBatch` обходным путём | есть | центральный путь `FindSimilarNotesBatch` → `GammaLinkGenerator` подтверждён текущим grep |
+
+#### LINK-PAIR-1 — одно gamma-ребро на unordered-пару
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| LINK-PAIR-1.1 | Нет второй gamma/`related` строки при живой строке в любом направлении; batch резервирует уже выбранные пары | есть+тест | `incidentLinksByNote`/`suppressedPairs`/unordered `pairKey` `gamma_link_generator.go:153-190,:220-276`; `ReverseGammaBlocksCandidate`, `BatchCreatesOneEdgePerUnorderedPair`; мутация направленного сравнения красная |
+| LINK-PAIR-1.2 | Каноническое направление новых gamma: меньший UUID — source | есть+тест | `NewGammaLink(pa,pb,...)` `gamma_link_generator.go:271`; живой dev SQL после регенерации: 0 bidirectional и 0 noncanonical |
+| LINK-PAIR-1.3 | `DeleteAndSuppress` удаляет все живые gamma строки пары и публикует событие для каждой | есть+тест | `TestDeleteAndSuppress_RemovesReverseGammaRows`, `TestOutbox_DeleteAndSuppressRecordsEvent`; мутация «только id» красная |
+| LINK-PAIR-1.4 | Ручные `user` связи не удаляются gamma-очисткой и переживают регенерацию | есть+тест | `KeepsManualReverseLink`, `DeleteBySourceType`; живой SQL: user links не изменились, gamma на manual pair = 0 |
+| LINK-PAIR-1.5 | Миграция 040 детерминированно чистит legacy-дубли и идемпотентна | есть+тест | `TestMigration040IntegrationSuite`, `HeaviestReverseGammaSurvives`, `EqualWeightsUseSmallestStableID`; dev/Personal операции зафиксированы в постановке |
+| LINK-PAIR-1.6 | Разметка MODEL-2 пересобрана на валидных парах | есть как операция | после backup Personal: live gamma 62, duplicates 0, noncanonical 0, embeddings/keywords не тронуты; review artifacts пересобраны |
+
+#### LINK-TYPES-1 — типы и визуализация
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| LINK-TYPES-1.1 | Тип по умолчанию `related` в БД/API/форме | есть+тест | `NormalizeLinkTypeValue` `value_objects.go:18-21`; omitted type → `related` `link_handler_test.go:202-242`; `TestColumnDefaultIsRelated` |
+| LINK-TYPES-1.2 | legacy `reference`/`custom` принимаются, но сохраняются как `related` | есть+тест | `TestNormalizeLinkTypeValue`; `TestCreateLink_LegacyTypesNormalized` `link_handler_integration_test.go:220-254` |
+| LINK-TYPES-1.3 | Миграция 037 корректно сливает legacy-типы и не смешивает user/gamma/deleted/reverse ошибочно | есть+тест | серия `migration_037_integration_test.go` Merge/Revives/NonGeneric/Weight/Rejected/Reverse/E2; финальный хвост принят, мутации красные |
+| LINK-TYPES-1.4 | gamma имеет отдельный стиль/цвет и яркость по силе; ручные — своими типами | есть+тест | `GraphCanvas.auto-links.spec.ts` и `GraphCanvas.links-detailed.spec.ts` в текущих 27/27 |
+| LINK-TYPES-1.5 | `dependency` подсвечивает цепочку в 2D/3D с общим depth config | есть+тест | `computeDependencyChain` в `GraphCanvas.svelte:51` и `features/graph-3d/lib/engine.ts:11`; `dependency_highlight_depth` `shared/config/config.ts:40-41,152`; rendering/fade/interactions specs покрывают dependency |
+| LINK-TYPES-1.6 | Цикл dependency красным/предупреждением, панель «Требует/Нужна для» | частично подтверждено | canvas/cockpit suite содержит покрытие, текущий выборочный прогон зелёный; отдельный e2e цикла в аудите не перепрогонялся. Потери нет: область принята ревью после мутаций |
+| LINK-TYPES-1.7 | Рекомендации бледным пунктиром при наведении | сделано иначе/вынесено | решение 83 вывело это из приёмки LINK-TYPES-1 в GRAPH-LIGHT-1; невыполнением LINK-TYPES-1 не считается |
+| LINK-TYPES-1.8 | Документация типов/конфигурации/графа | есть | `LINK_TYPES*.md`, `GRAPH3D.md`, `CONFIGURATION_EN/RU.md`; docs-links сторож зелёный |
+
+#### Осознанно не сделанные постановки группы
+
+| Файл | Вердикт | Доказательство |
+|---|---|---|
+| LINK-NEXT-1 | не сделано | рамка следующей версии после 1.0; активной реализации быть не должно |
+| ORIGIN-1 | не сделано | решение 94/решение владельца 2026-09-29: после 1.0; `parent`/`child` в 1.0 работают как есть |
+| MATCH-1 | не сделано | решение 100: после 1.0; файл — идея/вопросы до постановки |
+| RECO-1 | не сделано | решение владельца 2026-09-29 и DOC-AUDIT-2: полная формула после 1.0; в 1.0 остаются нынешние подсказки. `RECO-1-review-findings.md` — разведка без вердикта, не потерянная реализация |
+
+Мутации для выборочного ревью этой группы: направленное сравнение пары; удаление `metadata.gamma` при повышении; удаление unordered suppression lookup; UUID-order в `FindSimilarNotesBatch`; удаление canonical `NormalizePair`; наивный survivor в миграции 037. Все перечисленные линии держатся названными тестами и/или уже были красными в принятых review-пакетах.
+
+### MODEL/NLP/P11/W — модели, ключевые слова, нормализация, кластеризация и веса
+
+Текущие прогоны разбора: `pytest tests/test_measure_models_report.py -q` — **5 passed** за 49,15 с;
+`pytest tests/test_nlp_utils.py tests/test_api.py::TestKeywordsEndpoint -q` — **52 passed** за 30,29 с;
+`go test ./internal/application/recommendation ./internal/infrastructure/queue ./internal/interfaces/api/notehandler ./internal/application/import -count=1` —
+четыре backend-пакета зелёные. Код продукта не менялся.
+
+#### MODEL-1 / MODEL-1B — первичные замеры модели
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| MODEL-1.1 | Пять таблиц по пяти вариантам на реальном корпусе | сделано иначе | Замер выполнен и описан в `MODEL-1-review-findings.md`; таблицы 1–3 с приватными текстами удалены решением 56, публичный пересказ сохранён. Это осознанное усечение артефакта приватности, а не потеря реализации |
+| MODEL-1.2 | Проверить фактические параметры модели | есть+тест | Таблица 0 отчёта; генератор отчёта охраняется `test_measure_models_report.py`, текущий прогон 5/5 |
+| MODEL-1.3 | Скрипт воспроизводим | есть+тест | `nlp-service/scripts/measure_models.py`; тесты выполняются без скачивания реальной модели |
+| MODEL-1.4 | Продуктивная модель не меняется без отдельного решения | есть, проверяется конфигурацией | Сейчас активна `paraphrase-multilingual-MiniLM-L12-v2` уже по P11-2/MODEL-2; compose и `.env.example` согласованы |
+| MODEL-1.5 | Офлайн-старт текущей модели | есть | offline-first зафиксирован в `nlp_utils.py` и проверялся живым стендом P11-2/MODEL-2; контейнерный прогон в SPEC-AUDIT не повторялся |
+| MODEL-1B.1 | Замер разрыва «похожее/непохожее» | есть | `MODEL-1B-findings.md` и `MODEL-1B-measurement-gaps.md`; вывод: дефолт годится для рекомендаций, но хвост пустых/коротких заметок ограничивает доверие |
+| MODEL-1B.2 | Публичный корпус без приватных данных | есть+тест | `MODEL-1B-public-findings.md`; `check_corpus_privacy.py` и `fetch_public_corpus.py` присутствуют |
+| MODEL-1B.3 | Проверка разделения умышленно разных тем | есть | `MODEL-1B-separation-findings.md`/`separation-public.md`; вывод стал входом MODEL-2 |
+| MODEL-1B.4 | Ревью и хвосты | есть | `MODEL-1B-review-findings.md`: ревью принято, хвосты закрыты |
+
+`MODEL-1-findings-raw.md` — рабочий вход отчёта, а не критерий кода. Приватные данные осознанно не восстанавливались.
+
+#### MODEL-2 — миграция на мультиязычную модель и normalized input
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| MODEL-2.1 | Pipeline нормализации включён и влияет на embedding path | есть+тест | compose/env ставят `NLP_PIPELINE_ENABLED`/`EMBED_CHUNKING=1`; `TestWorker_EmbedTextForNote` проверяет выбор normalized/raw; backend-прогон зелёный |
+| MODEL-2.2 | Однократный пересчёт embeddings/keywords/gamma после бэкапа | есть как операция | `MODEL-2-final-findings.md`: Personal backup 2026-12-12, затем пересчёт; LINK-PAIR-1 подтверждает последующую корректную gamma-разметку |
+| MODEL-2.3 | Контрольный замер варианта D против A | есть+тест | `measure_model2.py`, `MODEL-2-final-findings.md`; генератор отчёта покрыт текущими 5/5 pytest |
+| MODEL-2.4 | Разметка владельца и объяснение деградаций | частично сделано | Два прохода записаны, но не закрыты: остались 3 lost anime-pairs из-за degree-cap и скрытый дефект усечения candidate pool |
+| MODEL-2.5 | Офлайн NLP с новой моделью | есть | P11-2/MODEL-2 живые прогоны фиксируют health с `HF_HUB_OFFLINE=1`; кэш/entrypoint параметризованы по модели |
+| MODEL-2.6 | Пороги gamma и нормализации заново откалиброваны | не сделано | `GAMMA_LINK_MIN_SCORE` остаётся умолчанием 0.6; калибровка вынесена в `MODEL-2-CAL-1`, вводные готовы, работа не выполнена |
+
+Открытые дефекты/риски MODEL-2: усечение candidate pool до сортировки может прятать ближайших кандидатов; `NLP_NORMALIZATION_MIN_COSINE=0.7` наследован от e5-шкалы; 3 потерянные anime-пары не объяснены полностью. Это незакрытая часть MODEL-2, а не повод откатывать уже выполненную миграцию. `MODEL-3` осознанно не сделан и относится после 1.0.
+
+#### NLP-2 / NLP-3 / NLP-4 — ключевые слова, устройство сервиса, нормализация
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| NLP-2.1 | KeyBERT-гибрид вместо YAKE | есть+тест | `extract_keywords` возвращает `(lemma,surface,weight)`; версия `keybert-hybrid-0.9`; `TestKeywordsEndpoint` и keyword-тесты в текущих 52/52 |
+| NLP-2.2 | Лемматизация ru/en и дедуп по лемме с исходной формой | есть+тест | `test_russian_lemma`, `test_english_plural_lemma`, `test_dedup_by_lemma`, `test_surface_distinct_from_lemma` зелёные |
+| NLP-2.3 | Backend хранит lemma/surface/extractor и находит заметки старой версии | есть+тест | `NoteKeywordModel`; `FindNoteIDsMissingExtractor`; worker persistence test; backend-пакеты зелёные |
+| NLP-2.4 | API-контракт и учёт title | есть+тест | `TestKeywordsEndpoint`; `test_extract_keywords_passes_title` в 52/52 |
+| NLP-2.5 | Ревью и мутации | есть | `NLP-2-review-findings.md` принят; мутации красные, живой стенд зафиксирован |
+| NLP-3.1 | Отдельный разбор устройства nlp-service | частично сделано | Многие риски закрыты NLP-2/CHUNK/MODEL-2, но принятой карты endpoint→callers→frequency и полного вердикта по шести пунктам нет; задачу нельзя считать выполненной |
+| NLP-4.1 | `/normalize` сохраняет artifact в Mongo и не переписывает `notes.content` | есть+тест | `worker_nlp4_test.go`: `SavesArtifact`, `NeverWritesNoteContent`, `SkipsUnchangedSource`; go-прогон зелёный |
+| NLP-4.2 | Pipeline gate и очередь нормализации | есть+тест | `TestAsynqClient_NormalizeGatedByFlag`, `TestCreateBatch_EnqueuesNormalize`, import/service tests зелёные |
+| NLP-4.3 | Embedding читает свежий normalized artifact, иначе raw fallback | есть+тест | табличный `TestWorker_EmbedTextForNote` зелёный |
+| NLP-4.4 | Удаление заметки чистит artifacts | есть+тест | `DeletedNoteCleansArtifacts` и handler unit coverage зелёные |
+| NLP-4.5 | Измерение порога и живой стенд | есть | `NLP-4-normalization-measurement.md` и принятый `NLP-4-review-findings.md` |
+| NLP-4.6 | Порог валиден для новой модели | частично/не закрыто | механизм есть, но значение 0.7 мерилось на e5-шкале и входит в MODEL-2-CAL-1 |
+
+#### P11-1 / P11-2 / P11-3 / P11-4 — кластеризационный трек
+
+`P11-1` — журнал проектирования, а не постановка кода. Он выполнен как документ: решения о гибридной мультиязычной модели, нормализации ключевых слов, весе ребра и числах сходства записаны; из него выведены P11-2/3/4.
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| P11-2.1 | Модельно-осведомлённая схема и фильтрация векторов по `model_name` | есть+тест | миграция 030, backend integration coverage; graph-service query фильтрует `model_name` |
+| P11-2.2 | Интеграционные тесты graph-service действительно запускаются | есть, проверяется конфигурацией | первый раунд ревью нашёл, что они не запускались нигде; сейчас `.github/workflows/_core-checks.yml` и `run-full-test-cycle` содержат `go test -tags=integration` в `services/graph-service` |
+| P11-2.3 | `embed-recompute` в образе, без пароля в логе, пост-пересчёт описан | есть | замечания первого раунда закрыты и приняты во втором раунде `P11-2-review-findings.md` |
+| P11-2.4 | Живой пересчёт и offline health | есть | `P11-2-live-verification.md`; кросс-языковые пары 0.96–0.99 против несвязанных 0.51–0.60 |
+| P11-2.5 | Числа для P11-4 перенесены в журнал | есть | `P11-1-clustering-design-notes.md` содержит таблицу сходства |
+| P11-3.1 | Два пустых keyword-набора → 0.0 во всех метриках | есть+тест | `keyword_similarity.go`; `both empty` cases и matcher test; backend package recommendation зелёный |
+| P11-3.2 | Один пустой набор → 0.0 | есть+тест | table cases в `keyword_similarity_test.go` |
+| P11-3.3 | NLP-2 нормализация сверена | есть+тест | lemma/surface/dedup подтверждены текущими pytest 52/52 |
+| P11-3.4 | Мутация «вернуть 1.0» красная | есть+тест | ревью №10 принято: Jaccard/overlap/Tversky/cosine красные; weighted-Jaccard с непустыми весами недостижим на живых данных — мелочь |
+| P11-4.1–10 | Louvain, два уровня, стабильные id, API, UI-области, команда пересчёта и документация | не сделано | В graph-service, backend API и frontend нет `cluster_id/subcluster_id` и кластерных областей; активная задача 1.0, не потерянная реализация |
+
+#### W-1 — валидация формулы веса связи
+
+| # | Требование | Вердикт | Доказательство |
+|---|---|---|---|
+| W-1.1 | Eval-харнес precision@k на `folder_path` | есть | `nlp-service/scripts/eval_link_formula.py`, `work-w1/` datasets/raw; `W-1-eval-findings.md` |
+| W-1.2 | Baseline и grid-search α/β/γ | частично сделано | baseline снят: семантика доминирует, keywords ортогональны, предварительные веса α=0 β=0.25 γ=0.75; финальный grid на чистых входах не выполнен |
+| W-1.3 | Split-brain реализаций рекомендаций | частично сделано | независимый семантический канал подтверждён и используется, но финальная формула RECO-1 после 1.0 не выбрана |
+| W-1.4 | Порог автолинка и степень из кривой | частично сделано | кривая получена и использована как вход LINKS-1; эксплуатационный порог — предмет MODEL-2-CAL-1 |
+| W-1.5 | Финальные веса в конфиге | не сделано | осознанно ждёт MODEL-2/NLP-2/LINKS-1 и относится после 1.0 |
+
+Мутации/атаки для выборочного ревью группы: убрать `AND model_name = $2`; вернуть 1.0 на двух пустых keyword-наборах; заставить worker писать `notes.content` в normalize path; выбрать raw content при свежем artifact; убрать dedup по лемме; подменить extractor в `FindNoteIDsMissingExtractor`. Для перечисленных путей есть названные тесты либо уже зафиксированные красные мутации в review-пакетах.
+
+
 ## Этап D. Безопасность, данные, эксплуатация
 
 | Файл | Статус разбора |
 |---|---|
-| A-1-auth-setup-review-findings.md | не начат |
-| AUD-1-review-findings.md | не начат |
-| AUD-2-data-isolation.md | не начат |
-| AUD-2-review-findings.md | не начат |
-| AUD-2-seeder-issue.md | не начат |
-| ISOLATION-1-similar-notes-owner-scope.md | не начат |
-| ISOLATION-1-review-findings.md | разбор доработки — `creator_id`-scope в обоих запросах |
-| DEFECT-BACKLOG-1-found-defects-and-risks.md | не начат |
-| DEFECT-FIX-1-product-defects-before-1.0.md | не начат |
-| DEFECT-FIX-1-review-findings.md | не начат |
-| DEPENDABOT-2-open-prs-2026-09.md | не начат |
-| DEPENDABOT-2-review-findings.md | разбор исполнения — 9 безопасных PR проверены, список владельцу |
-| DEPENDABOT-4-vulnerabilities-triage.md | не начат |
-| DEPENDABOT-4-review-findings.md | разбор исполнения — миграция SvelteKit 3 принята (ревью №46) |
-| AUD-3-token-transport.md | не начат |
-| AUD-4-yandex-oauth-contract.md | не начат |
-| AUD-5-perimeter-separation.md | не начат |
-| AUD-6-bdd-reconnaissance.md | не начат |
-| AUD-7a-enforce-boundaries.md | не начат |
-| AUD-7b-lint-tests-and-coverage-denominator.md | не начат |
-| AUD-10-handoff-loop.md | не начат |
-| AUD-10-review-findings.md | не начат |
-| AUTO-1-push-and-trigger.md | не начат |
-| KG-WORK-121-review-findings.md | разобран — хвостов нет |
-| AUTOPUSH-2-ai-agents-runtime.md | не начат |
+| A-1-auth-setup-review-findings.md | разобран в группе SEC/PUB: visual auth setup принят после двух отклонений |
+| AUD-1-review-findings.md | разобран в группе CI/REG: найденная битая ссылка исправлена, asset path валиден |
+| AUD-2-data-isolation.md | разобран в группе SEC/PUB: изоляция принята, cache-control и seeder на месте |
+| AUD-2-review-findings.md | разобран в группе SEC/PUB: блокер сидера закрыт, ревью принято |
+| AUD-2-seeder-issue.md | разобран в группе SEC/PUB: дефект сидера закрыт integration-тестом |
+| ISOLATION-1-similar-notes-owner-scope.md | разобран в группе SEC/PUB: owner-scope принят, creator_id filters в коде |
+| ISOLATION-1-review-findings.md | разобран в группе SEC/PUB: мутации owner-scope красные, живой прогон 9/9 |
+| DEFECT-BACKLOG-1-found-defects-and-risks.md | разобран в группе CI/REG: живой реестр, FB-01/02/04/10/11 закрыты DEFECT-FIX-1; FB-22 и другие хвосты открыты |
+| DEFECT-FIX-1-product-defects-before-1.0.md | разобран в группе SEC/PUB: пять продуктовых дефектов приняты ревью №56 |
+| DEFECT-FIX-1-review-findings.md | разобран в группе SEC/PUB: доказательный пакет ревью №56 |
+| DEPENDABOT-2-open-prs-2026-09.md | разобран в группе SEC/PUB: волна PR разобрана и принята ревью №14 |
+| DEPENDABOT-2-review-findings.md | разобран в группе SEC/PUB: хвост DEPENDABOT-3 закрыт владельцем 2026-12-13 |
+| DEPENDABOT-4-vulnerabilities-triage.md | разобран в группе SEC/PUB: triage выполнен, nltk/otel/root приняты, sentence-transformers обоснованно после 1.0 |
+| DEPENDABOT-4-review-findings.md | разобран в группе SEC/PUB: миграция SvelteKit 3 и остатки приняты ревью №46/№50 |
+| AUD-3-token-transport.md | разобран в группе SEC/PUB: транспорт токена принят, query-token и plain PKCE устранены |
+| AUD-4-yandex-oauth-contract.md | разобран в группе SEC/PUB: OAuth contract принят живым стендом |
+| AUD-5-perimeter-separation.md | разобран в группе SEC/PUB: периметр graph-service разделён и принят |
+| AUD-6-bdd-reconnaissance.md | разобран в группе CI/REG: измерение 125 BDD выполнено и принято |
+| AUD-7a-enforce-boundaries.md | разобран в группе CI/REG: depguard/FSD/coverage gate приняты; критерий CI подтверждён |
+| AUD-7b-lint-tests-and-coverage-denominator.md | разобран в группе CI/REG: lint tests и src/** coverage реализованы и приняты |
+| AUD-10-handoff-loop.md | разобран в группе CI/REG: контур kg-work принят; ослабления ограничений не найдены |
+| AUD-10-review-findings.md | разобран в группе CI/REG: методологические мелочи зафиксированы, блокеров нет |
+| AUTO-1-push-and-trigger.md | разобран в группе CI/REG: отменено владельцем 2026-09-08; замещено AUTOPUSH-2 |
+| KG-WORK-121-review-findings.md | разобран в этапе E: принято ревью №30 — канон и pointers без дублирования |
+| AUTOPUSH-2-ai-agents-runtime.md | разобран в группе CI/REG: автопуш runtime принят ревью №32 |
 | AUTOPUSH-3-review-findings.md | разобран — хвостов нет |
 | AUTOPUSH-3-runner-timeout.md | разобран — хвостов нет |
 | AUTOPUSH-2-review-findings.md | разобран — хвостов нет |
-| BACKUP-1-cloud-backup-setup.md | не начат |
-| BACKUP-2-backup-location-single-source.md | не начат |
-| BACKUP-2-review-findings.md | не начат |
-| BACKUP-3-automatic-backups.md | не начат |
-| BACKUP-3-review-findings.md | не начат |
-| BACKUP-4-backup-gaps.md | не начат |
-| BACKUP-5-PS1-ps1-ascii-encoding.md | не начат |
-| BACKUP-5-PS1-review-findings.md | не начат |
-| BACKUP-DIR-1-review-findings.md | не начат |
-| CI-1-circular-dependency.md | не начат |
-| CI-3-local-check-runner.md | не начат |
-| CI-3-review-findings.md | не начат |
-| CI-MAIN-1-review-findings.md | не начат |
+| BACKUP-1-cloud-backup-setup.md | разобран в группе OPS/BACKUP: закрыто решением 31 — синхронизируемая папка вместо Yandex API |
+| BACKUP-2-backup-location-single-source.md | разобран в группе OPS/BACKUP: единый backup policy принят |
+| BACKUP-2-review-findings.md | разобран в группе OPS/BACKUP: ревью принято, три потребителя дают один вердикт |
+| BACKUP-3-automatic-backups.md | разобран в группе OPS/BACKUP: событийный бэкап и страховка приняты, условие снято |
+| BACKUP-3-review-findings.md | разобран в группе OPS/BACKUP: mount guard подключён, мутации красные |
+| BACKUP-4-backup-gaps.md | разобран в группе OPS/BACKUP: pg+mongo proof, namespace и чужой каталог закрыты; есть мелочи |
+| BACKUP-5-PS1-ps1-ascii-encoding.md | разобран в группе OPS/BACKUP: ASCII/BOM guard принят ревью №51 |
+| BACKUP-5-PS1-review-findings.md | разобран в группе OPS/BACKUP: мутация em-dash красная, guard в CI |
+| BACKUP-DIR-1-review-findings.md | разобран в группе OPS/BACKUP: canonical dir принят; позднее заменён backup-policy.env/D:\kg-backups |
+| CI-1-circular-dependency.md | разобран в группе CI/REG: цикл shared снят переносом applyHueShift, принято |
+| CI-3-local-check-runner.md | разобран в группе CI/REG: единый check-all/core-checks принят, findings закрыты round 2 |
+| CI-3-review-findings.md | разобран в группе CI/REG: threshold/command drift/strict/lint-fix проверены мутациями |
+| CI-MAIN-1-review-findings.md | разобран в группе CI/REG: ревью №49 принято; позже CI сужен решением 134 до CLOUD-CI-1 |
 | CI-STEPS-1-review-findings.md | разобран — хвостов нет |
-| CLEAN-1-docker-cleanup-honesty.md | не начат |
-| CLEAN-1-review-findings.md | не начат |
-| CLEAN-2-ps1-encoding-and-backup-gate.md | не начат |
-| CONFIG-1-review-findings.md | не начат |
-| COVERAGE-1-align-backend-coverage-threshold.md | не начат |
-| COVERAGE-1-review-findings.md | не начат |
-| CSP-1-content-security-policy.md | не начат |
-| CSP-1-review-findings.md | не начат |
-| DB-POOL-1-postgres-pool-config.md | не начат |
-| DB-POOL-1-review-findings.md | не начат |
-| DEPENDABOT-25-yake-license.md | не начат |
-| DEPENDABOT-79-nltk-vulnerability.md | не начат |
-| DEPLOY-2-deploy-images-from-ci.md | не начат |
-| DEPLOY-2-review-findings.md | не начат |
-| DEPLOY-3-nlp-healthcheck-and-alpine-pin.md | не начат |
-| DEPLOY-3-review-findings.md | не начат |
-| DISK-1-everything-on-d.md | не начат |
-| DISK-1-findings.md | не начат |
-| DISK-1-review-findings.md | не начат |
-| PERF-AUDIT-1-operability-and-performance.md | не начат |
-| PERF-AUDIT-1-review-findings.md | не начат |
-| ENV-1-review-findings.md | не начат |
-| GITHUB-SECURITY-1-triage.md | не начат |
-| GORM-COMBINED-1-gorm-combined-update.md | не начат |
-| GO-TOOLCHAIN-1-go-1.26.md | не начат |
-| GO-TOOLCHAIN-1-review-findings.md | не начат |
-| LOG-1-zerolog-integration.md | не начат |
-| MONGO-1-drafts-storage-discussion.md | не начат |
-| PUB-1-anonymous-read-and-search.md | не начат |
-| PUB-1-review-findings.md | не начат |
-| PUB-3-rename-graph-endpoints.md | не начат |
-| PUB-3-review-findings.md | не начат |
-| REG-1-review-findings.md | не начат |
-| REG-1-semantic-similarity-card-regression.md | не начат |
-| REG-2-batch-similarity-integration-test.md | не начат |
-| REG-2-review-findings.md | не начат |
-| SEC-1-note-idor.md | не начат |
-| SEC-1-review-findings.md | не начат |
-| SEC-2-yandex-backup-token-rotation.md | не начат |
-| SECURITY-1-handoff.md | не начат |
+| CLEAN-1-docker-cleanup-honesty.md | разобран в группе OPS/BACKUP: cleanup honesty принят после round 2 |
+| CLEAN-1-review-findings.md | разобран в группе OPS/BACKUP: admin-rights skip и phase mutations закрыты |
+| CLEAN-2-ps1-encoding-and-backup-gate.md | разобран в группе OPS/BACKUP: PS1 encoding и KG_BACKUP_DIR isolation сделаны; сопутствующий guard оформлен BACKUP-5-PS1 |
+| CONFIG-1-review-findings.md | разобран в группе OPS/BACKUP: resolveConfig принят; документ об обязательных ключах требовал обновления |
+| COVERAGE-1-align-backend-coverage-threshold.md | разобран в группе OPS/BACKUP: порог 70 выровнен и принят |
+| COVERAGE-1-review-findings.md | разобран в группе OPS/BACKUP: mutation порога красная; найденное неверное исключение graph client — хвост RECO-1 |
+| CSP-1-content-security-policy.md | разобран в группе SEC/PUB: CSP принят, policy и csp-project в коде |
+| CSP-1-review-findings.md | разобран в группе SEC/PUB: ревью принято, оговорки nginx/visual зафиксированы |
+| DB-POOL-1-postgres-pool-config.md | разобран в группе OPS/BACKUP: pool параметризован, интеграционный тест есть |
+| DB-POOL-1-review-findings.md | разобран в группе OPS/BACKUP: первое отклонение закрыто доработкой, принято |
+| DEPENDABOT-25-yake-license.md | разобран в группе SEC/PUB: закрыто заменой YAKE на KeyBERT в NLP-2 |
+| DEPENDABOT-79-nltk-vulnerability.md | разобран в группе SEC/PUB: закрыто обновлением nltk 3.10.4 в DEPENDABOT-4 |
+| DEPLOY-2-deploy-images-from-ci.md | разобран в группе OPS/BACKUP: частично сделано; публикация подтверждена, deploy-compose/OpenAPI не доверифицирован |
+| DEPLOY-2-review-findings.md | разобран в группе OPS/BACKUP: историческое отклонение по кредам снято, остался критерий 3 |
+| DEPLOY-3-nlp-healthcheck-and-alpine-pin.md | разобран в группе OPS/BACKUP: healthcheck 180s и alpine pin на месте, принято |
+| DEPLOY-3-review-findings.md | разобран в группе OPS/BACKUP: доказательный пакет DEPLOY-3 |
+| DISK-1-everything-on-d.md | разобран в группе OPS/BACKUP: тяжёлые кэши на D: и deploy image без модели приняты |
+| DISK-1-findings.md | разобран в группе OPS/BACKUP: эмпирический вход DISK-1 |
+| DISK-1-review-findings.md | разобран в группе OPS/BACKUP: решение 59 выполнено; хвосты HF-CACHE-TRIM/DOCKER-COMPACT после 1.0 |
+| PERF-AUDIT-1-operability-and-performance.md | разобран в группе OPS/BACKUP: принят ревью №58, три изменения держатся мутациями |
+| PERF-AUDIT-1-review-findings.md | разобран в группе OPS/BACKUP: доказательный пакет ревью №58 |
+| ENV-1-review-findings.md | разобран в группе OPS/BACKUP: test env JWT исправлен и принят запуском с нуля |
+| GITHUB-SECURITY-1-triage.md | разобран в группе SEC/PUB: исторический triage закрыт последующими DEPENDABOT-2/4 |
+| GORM-COMBINED-1-gorm-combined-update.md | разобран в группе OPS/BACKUP: GORM 1.31.2/driver 1.6.3/datatypes 1.2.7 в go.mod, принято |
+| GO-TOOLCHAIN-1-go-1.26.md | разобран в группе OPS/BACKUP: Go 1.26 принят ревью №55 |
+| GO-TOOLCHAIN-1-review-findings.md | разобран в группе OPS/BACKUP: CI/mutation/images/x-бампы подтверждены |
+| LOG-1-zerolog-integration.md | разобран в группе OPS/BACKUP: отменено/замещено решением 136 — slog в VERIFY-LOG-1 |
+| MONGO-1-drafts-storage-discussion.md | разобран в группе OPS/BACKUP: MongoDB остаётся решением 99; не только drafts |
+| PUB-1-anonymous-read-and-search.md | разобран в группе SEC/PUB: анонимное чтение публичных принято на SKIP_AUTH=false |
+| PUB-1-review-findings.md | разобран в группе SEC/PUB: ревью принято, хвост PUB-FIELD-1 закрыт как ошибка постановки |
+| PUB-3-rename-graph-endpoints.md | разобран в группе SEC/PUB: rename принят, старый путь мёртв |
+| PUB-3-review-findings.md | разобран в группе SEC/PUB: ревью принято; процессная находка о правке критерия зафиксирована |
+| REG-1-review-findings.md | разобран в группе CI/REG: semantic suggestions regression принят, обе мутации красные |
+| REG-1-semantic-similarity-card-regression.md | разобран в группе CI/REG: интеграционный тест pgvector покрывает score/title |
+| REG-2-batch-similarity-integration-test.md | разобран в группе CI/REG: исходный тест принят, но позже перевёрнут LINKS-3 после найденного дефекта порядка |
+| REG-2-review-findings.md | разобран в группе CI/REG: историческое ревью принято; урок ошибки зафиксирован в LINKS-3/DOC-RULE-2 |
+| SEC-1-note-idor.md | разобран в группе SEC/PUB: IDOR закрыт, router guard test держит все /notes/:id |
+| SEC-1-review-findings.md | разобран в группе SEC/PUB: ревью принято после мутации маршрутов |
+| SEC-2-yandex-backup-token-rotation.md | разобран в группе SEC/PUB: токен ротирован владельцем, журнал 2026-09-14 |
+| SECURITY-1-handoff.md | разобран в группе CI/REG: security handoff выполнен, API-key rotation задокументирована |
+
+### SEC/PUB/AUD — безопасность, публичный периметр и зависимости
+
+Текущий прогон разбора: `go test ./cmd/server ./internal/interfaces/api/middleware ./internal/interfaces/api/graphhandler ./internal/infrastructure/db/postgres -count=1` — четыре backend-пакета зелёные. Код продукта не менялся. Живые прогоны и мутации используются как зафиксированное доказательство ревью; аудит дополнительно проверил, что ключевые механизмы не потеряны в текущем коде.
+
+| # | Требование/область | Вердикт | Доказательство |
+|---|---|---|---|
+| AUD-2.1 | Тестовая учётка создаётся сидером, дефект `Scan`/UUID закрыт | есть+тест | `AUD-2-review-findings.md`: round 2 принят; `seed_test.go` под integration tag; мутация теста красная |
+| AUD-2.2 | `SKIP_AUTH` ограничен тестовым контуром, `APP_ENV` введён | есть, проверяется конфигурацией | compose/test конфиги и принятый разбор AUD-2; текущих регрессий в проверенных пакетах нет |
+| AUD-2.3 | Приватные ответы не кэшируются публично | есть+тест | `cacheControlMiddleware` в `cmd/server/router.go`; `TestCacheControlMiddlewareHeaders` зелёный в текущем прогоне; мутация `public` была красной в ревью |
+| AUD-3.1 | Access token не принимается из query | есть | постановка содержит принятие коммита `3950677`; текущий JWT middleware использует заголовки/куки, query-token путь не найден |
+| AUD-3.2 | PKCE не `plain`, state проверяется на правильном флаге | есть | принято в AUD-3; живой разбор фиксирует зелёные критерии |
+| AUD-4.1 | Yandex OAuth route/исключения/формат ответа согласованы | есть | принято коммитом `1a6f0a9` на живом стенде; аудит не перепроверял внешний OAuth живьём |
+| AUD-5.1 | Клиентский `X-Internal-Auth`/`X-User-Id` не проходит через nginx в graph-service | есть | принято коммитом `6c371e3`; разделение периметра подтверждено запросами через живой стенд |
+| SEC-1.1 | Чужая заметка по id недоступна на чтение/запись/удаление | есть+тест | `TestNoteIDRoutesRequireAccessGuard` в `cmd/server/router_test.go` перебирает реальные `r.Routes()`; текущий прогон `cmd/server` зелёный; ревью принято после красной мутации |
+| SEC-1.2 | Новые `/notes/:id` маршруты не могут молча потерять guard | есть+тест | тест не список строк, а route enumeration с нижней границей количества; это закрывает исходный блокер ревью |
+| SEC-2.1 | Скомпрометированный Yandex backup token ротирован | есть как операция владельца | `AI_LOG` 2026-09-14: токен ротирован, значения в репозитории нет; аудит не имеет доступа к Yandex для независимой проверки отзыва |
+| ISOLATION-1.1 | Похожие заметки и автосвязи не пересекают владельца | есть+тест | `embedding_repo.go` содержит `n1.creator_id IS NOT DISTINCT FROM n2.creator_id` в обоих запросах; ревью 2026-09-30 принято, обе мутации красные, живьём 9/9 |
+| PUB-1.1 | Аноним может читать публичную заметку и искать по публичным | есть+тест | `jwt.go` GET-only skip paths; `applyNoteScope` ограничивает anonymous `is_public=true`; ревью принято на реальном `SKIP_AUTH=false` |
+| PUB-1.2 | Приватная заметка анониму скрыта как 404, публичная владельцу доступна | есть+тест | `RequireNoteAccess` и `applyNoteScope`; связанные backend-пакеты зелёные; мутации scope/access были красными в ревью |
+| PUB-1.3 | `Cache-Control` остаётся `private`, `Vary` учитывает auth | есть+тест | `cacheControlMiddleware` и `router_cache_test.go`, текущий прогон зелёный |
+| PUB-3.1 | `/graph/all` заменён на `/graph/public`, старого пути нет | есть+тест | `router.go` регистрирует `/graph/public`; `jwt.go` skip path; router/OpenAPI contract tests зелёные; PUB-3 ревью принято |
+| CSP-1.1 | CSP присутствует одним заголовком и выведена из поведения приложения | есть+тест | `frontend/vite.config.ts` задаёт `kit.csp`; `frontend/tests/csp/csp-policy.spec.ts` и отдельный playwright project `csp` без `bypassCSP`; ревью принято |
+| CSP-1.2 | Проверка падает при нарушении политики | есть+тест | мутация инлайновым `<script>` в ревью давала красные экраны; тестовая инфраструктура сохранена |
+| DEFECT-FIX-1.1–5 | Пять продуктовых дефектов уведомлений/воронки удаления исправлены | есть+тест | ревью №56 принято: unit 1712/1712, svelte-check 0/0, мутации reset/catch/focus красные |
+| DEPENDABOT-2.1 | 9 безопасных PR проверены и слиты, крупные отложены | есть | ревью №14 принято; GitHub-совпадение и локальные прогоны зафиксированы; DEPENDABOT-3 позже закрыт владельцем |
+| DEPENDABOT-4.1 | 92 открытых алерта разобраны по таблице вердиктов | есть | `DEPENDABOT-4-vulnerabilities-triage.md` содержит разбор; frontend migration и NLP/root/go остатки приняты ревью №46/№50 |
+| DEPENDABOT-4.2 | `nltk`, `otel`, root lockfile без открытых уязвимостей | есть | nltk 3.10.4, otel 1.47.0, root lockfile 0; принято ревью №50 |
+| DEPENDABOT-4.3 | `sentence-transformers` major | сделано иначе/отложено | обоснованная отсрочка после 1.0: offline cache, локальная доверенная модель, смена major меняет эмбеддинги; это записано и принято, не потеряно |
+| DEPENDABOT-25 | GPL `yake` | есть | устранено самой NLP-2: `yake` заменён на `keybert`; archive board 2026-09 фиксирует 8/8 критериев и отсутствие yake в образе |
+| DEPENDABOT-79 | уязвимость `nltk` | есть | сентябрьское «нет исправления» устарело; обновление 3.10.4 принято в DEPENDABOT-4 |
+| GITHUB-SECURITY-1 | три открытых алерта на 2026-09-14 | есть как исторический разбор | последующие DEPENDABOT-2/4 закрыли перечисленные ветки; текущая охраняющая метрика — security workflow/audit, не сам старый список |
+
+**Открытые риски группы.** Активный `DEFECT-BACKLOG-1` продолжает пополняться и требует отдельного разбора; в рабочем дереве параллельной сессии уже зафиксирован новый FB-22 о логировании тел запросов. Этот аудит не принимает и не закрывает его — он должен попасть владельцу как высокий продуктовый риск после фиксации соответствующего коммита. `ACCESS-DOC-1` остаётся отдельной документационной задачей после 1.0.
+
+Мутации для выборочного ревью группы: убрать guard с одного `/notes/:id` маршрута; вернуть `public` в `Cache-Control`; убрать owner predicate из embedding query; разрешить anonymous все заметки в `applyNoteScope`; добавить инлайновый script в CSP-проверку. Для первых четырёх путей есть либо текущие зелёные тесты, либо зафиксированные красные мутации в принятых review-пакетах.
+
+
+### OPS/BACKUP — эксплуатация, бэкапы, диск, зависимости и производительность
+
+Текущий прогон разбора: `go test ./internal/infrastructure/backup ./internal/infrastructure/db ./internal/config -count=1` — три backend-пакета зелёные. Проверка состава конфигурации выполнена чтением compose/Dockerfile/CI: NLP `start_period: 180s` есть во всех четырёх compose, backend image — `golang:1.26-alpine` → `alpine:3.19`, PS1 guard есть в `_core-checks.yml`. Код продукта не менялся.
+
+| # | Требование/область | Вердикт | Доказательство |
+|---|---|---|---|
+| BACKUP-1.1 | Облачный бэкап Personal-стека | сделано иначе | решение 31: не Yandex API, а синхронизируемая папка владельца; журнал 2026-09-14 закрывает задачу. Современная документация — Drive mirror `D:\kg-backups` |
+| BACKUP-2.1 | Один источник расположения бэкапа для скриптов и сторожа | есть, проверяется конфигурацией | `scripts/devops/backup-policy.env`, `KG_BACKUP_DIR`; `docs/operations/BACKUP.md` описывает канонический каталог; BACKUP-2 ревью принято |
+| BACKUP-2.2 | Три потребителя дают один вердикт на одних данных | есть+тест | `test_guard_personal_data.py` и проверки `.ps1/.sh` в ревью; хук отказывает в плохих состояниях |
+| BACKUP-3.1 | Изменение в Personal попадает в синхронизируемую папку без действий владельца | есть | worker-driven backup пишет `/backups`; compose монтирует `${KG_BACKUP_DIR:-D:/kg-backups}`; ревью BACKUP-3 принято |
+| BACKUP-3.2 | Mount/retention охранены и условие ревью снято | есть+тест | `check-worker-backup-mount.py` есть в `core-checks.tsv` и CI; мутации mount/retention красные в разборе |
+| BACKUP-4.1 | Пустой dump не считается бэкапом | есть+тест | `guard-personal-data.py` требует `COPY/INSERT` notes или валидный `.dump`; мутации 50 проверок красные |
+| BACKUP-4.2 | MongoDB входит в бэкап | есть+тест | каждый producer пишет `.mongo.gz`; guard требует свежие Postgres+Mongo, namespace `knowledge_personal.`; текущий `infrastructure/backup` зелёный |
+| BACKUP-4.3 | Стек из чужого каталога не считается Personal | есть+тест | `start-personal.ps1` проверяет compose project/prefix; в ревью подменный `docker.cmd` дал отказ до вызова docker |
+| BACKUP-4.4 | Инструкция restore Mongo на Windows не лжёт | есть | ревью №28 принято: MSYS path conversion воспроизведён, `sh -c`/`MSYS_NO_PATHCONV` сохраняют `/tmp`, предупреждение стоит в `BACKUP.md` |
+| BACKUP-5-PS1 | `.ps1` либо ASCII, либо UTF-8 BOM | есть+тест | `scripts/testing/check-ps1-ascii.py` подключён в `_core-checks.yml` и `core-checks.tsv`; ревью №51 принято, мутация em-dash красная |
+| BACKUP-DIR-1 | Канонический каталог одинаково понимается compose/сторожем/проверкой | есть, сделано позже иначе | первичное решение `~/Desktop/my items` принято; затем решением владельца канон стал `D:\kg-backups` через `backup-policy.env`. Это не потеря, а развитие конфигурации |
+| DEPLOY-2.1 | Push в `main` публикует 5 проверенных образов | частично сделано | Production Deployment 2026-12-12 зелёный, пять образов проверены по датированному тегу и `main`; blocker creds снят |
+| DEPLOY-2.2 | Push в `ai-agents` не публикует | есть, проверяется конфигурацией | `deploy.yml` gate `github.ref == refs/heads/main` |
+| DEPLOY-2.3 | deploy-compose с Hub и `/openapi.yaml` совпадает с репозиторием | не сделано | этот критерий остаётся открытой доверификацией; строка DEPLOY-2 после 1.0, не принята |
+| DEPLOY-3 | NLP healthcheck 180s и alpine pin | есть, проверяется конфигурацией | `start_period: 180s` в deploy/personal/dev/test compose; `backend/Dockerfile` содержит `alpine:3.19` и `golang:1.26-alpine` |
+| DISK-1.1 | Тяжёлые кэши и модели на D: | есть | решение 59 выполнено: deploy image без модели, серверный volume cache, CI Production Deployment зелёный; локальные пути описаны в BACKUP/DISK документах |
+| DISK-1.2 | Ужать общий HF cache и компактизировать Docker vhdx | не сделано | осознанные хвосты `HF-CACHE-TRIM-1` и `DOCKER-COMPACT-1` после 1.0 (решение 90), не потеря |
+| DB-POOL-1 | PostgreSQL pool параметризован | есть+тест | `config.go` читает `POSTGRES_MAX_OPEN_CONNS`/JSON с default 25; `infrastructure/db` применяет `SetMaxOpenConns`; integration mutation `25→7` красная в ревью; текущие пакеты зелёные |
+| GORM-COMBINED-1 | GORM/driver/datatypes обновлены согласованно | есть, проверяется конфигурацией | `backend/go.mod`: `gorm.io/gorm v1.31.2`, `postgres v1.6.3`, `datatypes v1.2.7`; archive board фиксирует unit/integration зелёные |
+| GO-TOOLCHAIN-1 | Go 1.26 в модулях, образах, CI и норме | есть, проверяется конфигурацией | ревью №55 принято: CI run success, mutation `GOTOOLCHAIN=go1.25.0` красная, оба Dockerfile 1.26, x/* bumps зелёные |
+| MONGO-1 | Решить место MongoDB | есть как решение | решение 99: MongoDB остаётся; сейчас используется не только drafts, но `nlp_artifacts` и `quality_log`; бэкап Mongo закрыт BACKUP-4 |
+| LOG-1 | Переход backend на zerolog | отменено/замещено | решение 136: вместо zerolog стандартный `log/slog` в VERIFY-LOG-1; сама реализация журнала — отдельная открытая VERIFY-LOG-1 |
+| CLEAN-1 | Честный cleanup Docker без ложных PASS | есть+тест | round 2 принят: без admin rights фаза `optimize-disk` становится SKIP, мутация проглатывания отказа красная, документация исправлена |
+| CLEAN-2 | PS1 encoding + изоляция backup gate | есть | em-dash дефект устранён, `KG_BACKUP_DIR` изолирует тест; позже охрана оформлена отдельным сторожем BACKUP-5-PS1 |
+| CONFIG-1 | Missing JSON keys не затирают env/defaults пустыми значениями | есть+тест | `resolveConfig` выделен; review принят, обе точки загрузки исправлены; текущий `internal/config` зелёный. Хвост — документ о mandatory keys должен быть обновлён |
+| COVERAGE-1 | Backend/frontend coverage threshold 70 выровнен | есть+тест | порог одинаков в CI/check-all/docs; mutation 75 красная; frontend ветки были 70.91 при запасе 0.9. Хвост: handwritten graph client ошибочно исключён, записан в RECO-1 |
+| PERF-AUDIT-1 | Runtime health, backend timeout/concurrency, passive canvas, graph loading measurement | есть+тест | ревью №58 принято: 5/5 мутаций красных, unit 1715/1715, svelte-check 0/0; regression health tests присутствуют |
+
+**Открытые риски группы.** DEPLOY-2 не принят до deploy-compose/OpenAPI проверки; LOG-1 не означает, что системный журнал уже есть — он в VERIFY-LOG-1; backup guard сознательно не доказывает содержательность raw volume archives и читает часть Mongo dump целиком (мелочи BACKUP-4). Эти пункты не потеряны, но не должны считаться закрытыми.
+
+Мутации для выборочного ревью группы: `backup_has_data=True`; Postgres fresh без Mongo; убрать mount `/backups`; вернуть em-dash в `.ps1`; `SetMaxOpenConns(25)` вместо configured; `GOTOOLCHAIN=go1.25.0`; поднять coverage threshold до 75; вернуть synchronous NLP executor. Перечисленные мутации либо уже красные в принятых review-пакетах, либо держатся названными текущими сторожами.
+
+
+### CI/REG/AUD — проверяемость, локальный CI, регрессии и процессные аудиты
+
+Эта группа проверена преимущественно по принятым review-пакетам и текущему наличию сторожей; продуктовый код не менялся. Точечная текущая сверка: `backend/.golangci.yml` содержит `depguard`, backend coverage gate в `core-checks.tsv` и `_core-checks.yml` — 70%, `check-all.ps1/.sh`, `core-checks.tsv` и `check-core-workflow-sync.mjs` существуют; ссылка из AUD-1 теперь ведёт в существующий `docs/assets/a1-3d-visual-regression`.
+
+| # | Область | Вердикт | Доказательство |
+|---|---|---|---|
+| AUD-6 | Разведка 125 неисполняемых BDD — задача на измерение | есть | 8 passed / 88 failed / 11 ambiguous / 18 undefined зафиксированы; коммит `cc09058` принят. Это не означает зелёный BDD — задача была измерить и дать владельцу решение |
+| AUD-7a | Границы backend/FSD и coverage gate проверяемы | есть, проверяется конфигурацией | `depguard` в `.golangci.yml`, frontend import boundaries, coverage gate; принято с оговоркой, затем criterion 1 подтверждён зелёной Backend Checks |
+| AUD-7b | Линтер на Go tests и честный знаменатель frontend coverage | есть, проверяется конфигурацией | этап 2 принят `fe0443d`: `run.tests` включён, 0 issues; `coverage.include` расширен на `src/**`, порог 70 сохранён |
+| AUD-10 | Контур handoff/kg-work без ослабления ограничений | есть | ревью принято: запреты Personal/чужих разделов/самопроверки сохранены; замечания о полноте чек-листа и авторстве журнала — не блокеры |
+| AUTO-1 | Push-trigger автозапуска Devin | отменено | владелец отменил 2026-09-08; позже рабочая модель реализована иначе через AUTOPUSH-2 |
+| AUTOPUSH-2 | Автопуш-модель агентов | есть+тест | ревью №32 принято: задачи Ready/Last Result 0, heartbeat, `test-guards.sh` end-to-end, per-mode lock; чужая ветка не трогается |
+| CI-1 | Циклический импорт frontend `shared` | есть | `applyHueShift` перенесён в leaf helper, цикл снят; журнал фиксирует принятие `e75c2f7`/`162c06c` |
+| CI-3 | Один локальный runner, зеркалящий CI | есть+тест | `check-all.ps1/.sh`, `core-checks.tsv`, sync guard; round 2 принят: coverage threshold и command drift ловятся, strict skip работает, lint не правит исходники |
+| MAIN-CI-1 review | 14 красных Playwright на main разобраны | есть, но контур изменён | ревью №49 принято: ghost-form/mass-import/UX-3 исправлены. Позже решение 134 временно сузило GitHub full tests до Partial до CLOUD-CI-1 — это отдельная открытая инфраструктурная строка, не откат принятых исправлений |
+| REG-1 | Regression semantic similarity card | есть+тест | integration pgvector test проверяет score/title/source; обе мутации alias/title красные |
+| REG-2 | Batch similarity integration test | сделано иначе/исторически опасно | первоначальный тест принят, но позже выяснилось, что он закреплял неверный UUID-order. LINKS-3 перевернул oracle и исправил SQL; текущая истина — разбор LINKS-3, а не первоначальный REG-2 |
+| SECURITY-1 | Security handoff и API-key rotation | есть | этап 4 зелёный, PR #55 влит; `rotate-api-keys` CLI и инструкция присутствуют. Это operational handoff, не отдельный текущий критерий продукта |
+| DEFECT-BACKLOG-1 | Реестр найденных дефектов | частично разобран/живой | FB-01/02/04/10/11 закрыты DEFECT-FIX-1; FB-03/06/07/09/12 и поздние FB-20/21/22 остаются открытыми или ждут решений. FB-22 высокий: `[API_LOG]` логирует тела запросов без redaction — подтверждён исполнением, не исправлен |
+
+**Главные открытые риски этапа D после этой группы:** FB-22 (секреты/контент в docker logs), deploy-compose/OpenAPI в DEPLOY-2, временно суженный live-stack CI до CLOUD-CI-1, необновлённая документация mandatory keys из CONFIG-1, открытые строки DEFECT-BACKLOG. Потерянных принятых реализаций в этой группе не найдено; REG-2 — не потеря, а задокументированный случай ошибочного теста, исправленный LINKS-3.
+
 
 ## Этап E. Процесс и инструменты
 
 | Файл | Статус разбора |
 |---|---|
-| AGMEM-1-agent-memory-in-db.md | не начат (добавлено после начала аудита) |
-| AGMEM-1-review-findings.md | не начат |
-| A-1-review-findings.md | не начат |
-| A-3-review-findings.md | не начат |
-| ARCHIVE-1-discussion-history.md | не начат |
-| AUTHOR-1-commit-authorship-guard.md | не начат |
-| AUTHOR-1-review-findings.md | не начат |
-| AUTHOR-2-hook-activation.md | не начат |
-| AUTHOR-2-review-findings.md | не начат |
-| BOARD-1-handoff-retention.md | не начат |
-| BOARD-1-review-findings.md | не начат |
-| BOARD-2-board-size-and-backlog-policy.md | не начат |
-| BOARD-2-review-findings.md | не начат |
-| BOARD-3-board-archive.md | не начат |
-| CONFIG-AUDIT-1-config-precedence.md | не начат |
+| AGMEM-1-agent-memory-in-db.md | разобран в этапе E: принято ревью №59 — SQLite memory, 16/16 тестов, мутации 6/6 |
+| AGMEM-1-review-findings.md | разобран в этапе E: доказательный пакет AGMEM-1; ограничения v1 записаны, блокеров нет |
+| A-1-review-findings.md | разобран в этапе E: round 2 принят; live stableRender и мутации 3D readiness подтверждены |
+| A-3-review-findings.md | разобран в этапе E: round 4 принят — exit-code aggregation в test cycle покрыта тремя красными мутациями |
+| ARCHIVE-1-discussion-history.md | разобран в этапе E: закрыто решениями 61/68 — архив доски и docs/tasks как история |
+| AUTHOR-1-commit-authorship-guard.md | разобран в этапе E: authorship guard принят; эксплуатационное условие закрыто AUTHOR-2 |
+| AUTHOR-1-review-findings.md | разобран в этапе E: блокеры authorship закрыты мутациями; corrections механизм действует |
+| AUTHOR-2-hook-activation.md | разобран в этапе E: принято — hooks активны во всех клонах, подписи агентов разведены |
+| AUTHOR-2-review-findings.md | разобран в этапе E: реальный коммит без трейлера красный; 43 исторических хеша признаны журналом |
+| BOARD-1-handoff-retention.md | разобран в этапе E: retention доски принят — статусы/реплики как указатели, не пересказы |
+| BOARD-1-review-findings.md | разобран в этапе E: доказательный пакет BOARD-1, хвостов нет |
+| BOARD-2-board-size-and-backlog-policy.md | разобран в этапе E: лимиты доски приняты; текущий guard зелёный (Devin 1/3, review 4/5) |
+| BOARD-2-review-findings.md | разобран в этапе E: 7 фикстур и мутации лимитов красные; .gitattributes снял шум CRLF |
+| BOARD-3-board-archive.md | разобран в этапе E: архив доски принят — строки сохранены, индекс стабилен, мутации красные |
+| CONFIG-AUDIT-1-config-precedence.md | разобран в этапе E: принято ревью №26 — реестр ключей, precedence и CodeQL-fix |
 | CONFIG-AUDIT-1-review-findings.md | разбор — реестр 189 ключей, лимит графа, 16 мёртвых ключей владельцу |
-| CHECK-ALL-1-runner-cannot-report-failure.md | не начат |
-| CHECK-ALL-2-review-findings.md | не начат |
-| CHECK-DECISIONS-2-review-findings.md | не начат |
-| DECISIONS-1-decision-index-and-guard.md | не начат |
-| DECISIONS-1-review-findings.md | не начат |
-| DOC-AUDIT-1-documentation-inspection.md | не начат |
-| DOC-AUDIT-1-review-findings.md | не начат |
-| DOC-AUDIT-2-docs-vs-code.md | не начат |
-| DOC-AUDIT-2-register.md | не начат |
-| DOC-AUDIT-2-review-findings.md | не начат |
-| DOC-REORG-1-implementation-notes.md | не начат |
-| DOC-REORG-1-review-findings.md | не начат |
-| DOCS-LINKS-1-review-findings.md | не начат |
-| FACE-1-project-face-from-interview.md | не начат |
-| I18N-1-review-findings.md | не начат |
-| P11-3-review-findings.md | не начат |
-| FREEZE-3D-1-review-findings.md | не начат |
-| GORDON-1-gordon-documents-review.md | не начат |
-| GORDON-2-deployment-package-analysis.md | не начат |
-| HOUSEKEEPING-1-review-findings.md | не начат |
-| KG-BOARD-1-board-summary-and-staleness.md | не начат |
-| KG-BOARD-1-review-findings.md | не начат |
-| BACKUP-4-review-findings.md | не начат |
-| MAIN-CI-1-red-full-suite.md | не начат |
-| MAIN-CI-1-review-findings.md | не начат |
-| CLOUD-CI-1-cloud-live-stack-ci.md | не начат |
-| OVERLAY-1-agent-skills-overlay.md | не начат |
-| OVERLAY-1-review-findings.md | не начат |
-| SKILLS-AUDIT-1-review-findings.md | не начат |
-| KG-WORK-121-review-findings.md | не начат |
-| KG-WORK-REVIEW-1-review-findings.md | не начат |
-| LICENSE-1-repository-license.md | не начат |
-| PROJECT-SKILLS-1-review-findings.md | не начат |
-| PROTO-CRITERIA-1-review-findings.md | не начат |
-| RELEASE-1-scope-1.0.md | не начат |
-| RULES-IMPORT-1-external-skill-set.md | не начат |
-| RELEASE-TEST-1-manual-run-1.0.md | не начат |
-| RELEASE-TEST-2-verify-by-spec-rework.md | не начат |
-| REVIEW-NUM-1-review-number-registry.md | не начат |
-| REVIEW-NUM-1-review-findings.md | не начат |
-| GUARD-HARNESS-1-dsh-personal-data-guard.md | не начат |
-| GUARD-HARNESS-1-review-findings.md | не начат |
-| GUARD-POLICY-1-personal-guard-policy-gaps.md | не начат |
-| GUARD-POLICY-1-review-findings.md | не начат |
-| SKILLS-AUDIT-1-skills-and-commands.md | не начат |
-| SKILLS-TEXT-1-skill-text-leftovers.md | не начат |
-| SKILLS-TEXT-1-review-findings.md | не начат |
-| SPEC-AUDIT-1-specs-vs-code.md | не начат (сама постановка) |
-| WORKTREES-2-review-findings.md | не начат |
-| VERIFY-SPEC-1-evidence-testing-pilot.md | не начат |
-| VERIFY-ANCHORS-1-requirements-anchors.md | не начат |
-| VERIFY-BACKEND-1-backend-invariant-areas.md | не начат (производная постановка этапа 0, 2026-12-13) |
-| VERIFY-ENV-1-test-environment-preflight.md | не начат (производная постановка этапа 0, 2026-12-13) |
-| VERIFY-FRONTEND-1-frontend-evidence-track.md | не начат (производная постановка этапа 0, 2026-12-13) |
-| VERIFY-HARNESS-1-evidence-harness-design.md | не начат (аналитическое приложение VERIFY-MASTER-1) |
-| VERIFY-HARNESS-1-run-harness.md | не начат (производная постановка этапа 0, 2026-12-13) |
-| VERIFY-INVENTORY-1-decision-inventory.md | не начат (производная постановка этапа 0, 2026-12-13) |
-| VERIFY-LOG-1-system-event-journal.md | не начат (производная постановка этапа 0, 2026-12-13) |
-| VERIFY-MASTER-1-evidence-testing-master.md | не начат (мастер-план направления, этап 0 закрыт) |
-| VERIFY-PLAN-1-testing-types-and-architecture.md | не начат (материал этапа 0 VERIFY-MASTER-1) |
-| VERIFY-PLAN-2-expansion-options-detail.md | не начат (материал этапа 0 VERIFY-MASTER-1) |
-| VERIFY-PLAN-3-invariant-areas.md | не начат (материал этапа 0 VERIFY-MASTER-1) |
-| VERIFY-PROFILE-1-profile-consolidation.md | не начат (производная постановка этапа 0, 2026-12-13) |
-| SPEC-AUDIT-1-review-findings.md | не начат (разбор этой задачи) |
-| SPECS-1-review-findings.md | не начат |
-| TASKS-INDEX-1-review-findings.md | не начат |
-| TASKS-INDEX-1-task-discoverability.md | не начат |
-| TEST-AUDIT-1-tests-that-matter.md | не начат |
-| TEST-PORTS-1-review-findings.md | не начат |
-| TRACE-1-decision-task-test.md | не начат |
-| VERIFY-FINDING-MIRROR-1-review-findings.md | не начат |
-| WORKTREE-1-agent-worktrees.md | не начат |
+| CHECK-ALL-1-runner-cannot-report-failure.md | разобран в этапе E: принято — runner снова ненулево краснеет, ASCII/dot-source guards есть |
+| CHECK-ALL-2-review-findings.md | разобран в этапе E: принято — skip несёт причину, код и вывод docker info; мутация красная |
+| CHECK-DECISIONS-2-review-findings.md | разобран в этапе E: принято — marker/date guard decisions краснеет на мутации |
+| DECISIONS-1-decision-index-and-guard.md | разобран в этапе E: принято — DECISIONS index + guard; текущий check-decisions зелёный |
+| DECISIONS-1-review-findings.md | разобран в этапе E: 4 мутации красные; ограничение «форма, не смысл» явно записано |
+| DOC-AUDIT-1-documentation-inspection.md | разобран в этапе E: принято — 9 исправлений документации проверены без выдуманных фактов |
+| DOC-AUDIT-1-review-findings.md | разобран в этапе E: доказательный пакет DOC-AUDIT-1; CONFIG-1 выделен отдельно |
+| DOC-AUDIT-2-docs-vs-code.md | разобран в этапе E: исторический аудит docs-vs-code принят как завершённый срез |
+| DOC-AUDIT-2-register.md | разобран в этапе E: исторический регистр учтён; не является текущим SPEC-AUDIT-1 |
+| DOC-AUDIT-2-review-findings.md | разобран в этапе E: разбор DOC-AUDIT-2 учтён |
+| DOC-REORG-1-implementation-notes.md | разобран в этапе E: реорганизация docs принята — 89 переименований, 0 чистых удалений |
+| DOC-REORG-1-review-findings.md | разобран в этапе E: все 206 docs-путей в scripts/config разрешались на момент ревью |
+| DOCS-LINKS-1-review-findings.md | разобран в этапе E: историческое отклонение historical-link logic; текущий check-docs-links зелёный |
+| FACE-1-project-face-from-interview.md | разобран в этапе E: не сделано — сознательно отложено DeepSeek до конца состава 1.0 |
+| I18N-1-review-findings.md | разобран в этапе E: принято ревью №9 — parity en/ru, мутации удаления ключей красные |
+| P11-3-review-findings.md | разобран в этапе E: принято ревью №10 — пустые keyword sets дают 0.0; недостижимая weighted-Jaccard ветка — мелочь |
+| FREEZE-3D-1-review-findings.md | разобран в этапе E: принято ревью №45 — blocker home-page закрыт, unit 1691/1691 |
+| GORDON-1-gordon-documents-review.md | разобран в этапе E: отменено решением 100 — документы остаются архивом, внедрять не нужно |
+| GORDON-2-deployment-package-analysis.md | разобран в этапе E: разбор принят; производные DEPLOY-3/DB-POOL-1 выполнены |
+| HOUSEKEEPING-1-review-findings.md | разобран в этапе E: принято — ветки не потеряны; squash-merge учтён в методе проверки |
+| JAVA-REVIEW-1-architecture-prep.md | разобран в этапе E: подготовка к ревью есть, само Java architecture review не проведено — активная строка Devin-mxt |
+| KG-BOARD-1-board-summary-and-staleness.md | разобран в этапе E: принято ревью №23 круг 2 — board-status и staleness guards |
+| KG-BOARD-1-review-findings.md | разобран в этапе E: четыре блокера сняты, test/source/config/skills проверены |
+| BACKUP-4-review-findings.md | разобран в этапе E: BACKUP-4 принят ревью №28; остаточные мелочи учтены в OPS/BACKUP |
+| MERMAID-1-overview-diagrams-markdown.md | разобран в этапе E: принято ревью №62 — тёмная drawio+markdown Mermaid sync; неблокирующий хвост подстроковых сторожей записан |
+| MAIN-CI-1-red-full-suite.md | разобран в этапе E: принято ревью №49; позже CI временно сужен решением 134 |
+| MAIN-CI-1-review-findings.md | разобран в этапе E: доказательный пакет MAIN-CI-1 учтён в CI/REG |
+| CLOUD-CI-1-cloud-live-stack-ci.md | разобран в этапе E: не сделано — ждёт сервер/доступ/секреты владельца; full live-stack CI пока сужен |
+| OVERLAY-1-agent-skills-overlay.md | разобран в этапе E: принято ревью №24 круг 3 — контуры skills/agents синхронизированы |
+| OVERLAY-1-review-findings.md | разобран в этапе E: критерии 1–8 проверены; check-skills/test-guards зелёные |
+| SKILLS-AUDIT-1-review-findings.md | разобран в этапе E: принято ревью №31 — mutation формулировки красная, check-skills 13/13 |
+| KG-WORK-121-review-findings.md | разобран в этапе E: принято/закрыто по архиву доски |
+| KG-WORK-REVIEW-1-review-findings.md | разобран в этапе E: принято — якоря kg-work проверены исполнением, блокеров нет |
+| LICENSE-1-repository-license.md | разобран в этапе E: принято — PolyForm Noncommercial 1.0.0 действует с зафиксированного коммита |
+| PROJECT-SKILLS-1-review-findings.md | разобран в этапе E: историческое отклонение навигации skills; исправление вошло в действующую систему |
+| PROTO-CRITERIA-1-review-findings.md | разобран в этапе E: принято — норма review criteria в SKILL.md и graph API уточнены |
+| RELEASE-1-scope-1.0.md | разобран в этапе E: принято решением 120 как рамка выпуска; сам выпуск не выполнен |
+| RULES-IMPORT-1-external-skill-set.md | разобран в этапе E: внешний skill set разобран; вехи внедрения зафиксированы |
+| RELEASE-TEST-1-manual-run-1.0.md | разобран в этапе E: не сделано — ручной прогон 1.0 ждёт RELEASE-TEST-2 и кандидата выпуска |
+| RELEASE-TEST-2-verify-by-spec-rework.md | разобран в этапе E: не сделано — ждёт VERIFY-инфраструктуру |
+| REVIEW-NUM-1-review-number-registry.md | разобран в этапе E: принято ревью №47 — registry+guard; текущий check-review-numbers зелёный |
+| REVIEW-NUM-1-review-findings.md | разобран в этапе E: duplicate mutations красные, sync registry/headings 57/57 |
+| GUARD-HARNESS-1-dsh-personal-data-guard.md | разобран в этапе E: принято ревью №42 — backup-policy snapshot единственный источник |
+| GUARD-HARNESS-1-review-findings.md | разобран в этапе E: live deny/allow в Harness доказаны; мутации раскладки красные |
+| GUARD-POLICY-1-personal-guard-policy-gaps.md | разобран в этапе E: принято ревью №48 — find/mv/git-clean закрыты |
+| GUARD-POLICY-1-review-findings.md | разобран в этапе E: 111 assertions + bundle 14/14, мутации красные, snapshot byte-identical |
+| SKILLS-AUDIT-1-skills-and-commands.md | разобран в этапе E: принято ревью №31 — skills/commands сведены и охраняются |
+| SKILLS-DEDUP-1-devin-doubles-and-model-triggers.md | разобран в этапе E: принято ревью №63 — config/triggers исправлены; FB-23 остаётся отдельной открытой находкой |
+| GAMMA-POOL-1-candidate-pool-margin.md | не начат (добавлено после сдачи аудита) |
+| JAVA-REVIEW-1-architecture-dossier.md | не начат (добавлено после сдачи аудита) |
+| JAVA-REVIEW-1-author-code-problems.md | не начат (добавлено после сдачи аудита) |
+| JAVA-REVIEW-1-quiz-spot-the-defect.md | не начат (добавлено после сдачи аудита) |
+| JAVA-REVIEW-1-raw-material.md | не начат (добавлено после сдачи аудита) |
+| MERMAID-1-review-findings.md | не начат (добавлено после сдачи аудита) |
+| SKILLS-DEDUP-1-review-findings.md | не начат (добавлено после сдачи аудита) |
+| VERIFY-INVENTORY-1-review-findings.md | не начат (добавлено после сдачи аудита) |
+| VERIFY-TESTS-1-review-findings.md | не начат (добавлено после сдачи аудита) |
+| GRAPH-FALLBACK-1-notes-fallback-semantics.md | не начат (добавлено после сдачи аудита) |
+| NOTE-READING-1-markdown-reading-mode.md | не начат (добавлено после сдачи аудита) |
+| SKIP-AUTH-1-reduce-to-dev-only.md | не начат (добавлено после сдачи аудита) |
+| SPEC-AUTHOR-1-spec-authorship-guard.md | не начат (добавлено после сдачи аудита) |
+| UX-4-graph-2d-live-evaluation.md | не начат (добавлено после сдачи аудита) |
+| UX-5-live-use-bugs.md | не начат (добавлено после сдачи аудита) |
+| UX-6-note-links-and-editor-bugs.md | не начат (добавлено после сдачи аудита) |
+| SKILLS-RENAME-1-kg-chat-to-kg-check-harness.md | не начат (добавлено после сдачи аудита) |
+| VERIFY-LOG-1-queue-worker-handoff.md | не начат (добавлено после сдачи аудита) |
+| VERIFY-LOG-1-durable-core-handoff.md | не начат (добавлено после сдачи аудита) |
+| VERIFY-LOG-1-remainder.md | не начат (добавлено после сдачи аудита) |
+| NLP-LENGTH-1-text-length-limit.md | не начат (добавлено после сдачи аудита) |
+| SKILLS-TEXT-1-skill-text-leftovers.md | разобран в этапе E: принято ревью №36 круг 2 |
+| SKILLS-TEXT-1-review-findings.md | разобран в этапе E: регрессии kg-backup/kg-new-chat красные end-to-end |
+| SPEC-AUDIT-1-specs-vs-code.md | разобран в этапе E: сама текущая постановка; завершение фиксируется этим реестром и будущим review |
+| WORKTREES-2-review-findings.md | разобран в этапе E: принято ревью №38 — create-заявки и ручной exact-path разведены |
+| VERIFY-SPEC-1-evidence-testing-pilot.md | разобран в этапе E: не сделано — пилот/внедрение verify-by-spec после 1.0, первая задача за владельцем |
+| VERIFY-ANCHORS-1-requirements-anchors.md | разобран в этапе E: не сделано — якоря требований после 1.0, первым этап D |
+| VERIFY-BACKEND-1-backend-invariant-areas.md | разобран в этапе E: не сделано — backend invariant areas после VERIFY-ANCHORS-1 |
+| VERIFY-ENV-1-test-environment-preflight.md | разобран в этапе E: не сделано — preflight/canary/контуры нужны до RELEASE-TEST-2 |
+| VERIFY-FRONTEND-1-frontend-evidence-track.md | разобран в этапе E: не сделано — frontend evidence track нужен к RELEASE-TEST-2 |
+| VERIFY-HARNESS-1-evidence-harness-design.md | разобран в этапе E: аналитический вход этапа 0 VERIFY; не отдельная реализация |
+| VERIFY-HARNESS-1-run-harness.md | разобран в этапе E: не сделано — writers/harvest/сухая пара нужны к RELEASE-TEST-2 |
+| VERIFY-INVENTORY-1-decision-inventory.md | разобран в этапе E: первый срез 26 точек и guard приняты ревью №65; DP-041/042 wording — неблокирующий хвост |
+| VERIFY-TESTS-1-current-test-triage.md | разобран в этапе E: постановка принята ревью №66; реализация triage ещё не начата и ждёт VERIFY-HARNESS-1 |
+| VERIFY-LOG-1-system-event-journal.md | разобран в этапе E: не сделано — ждёт приёмки inventory; высокий риск FB-22 остаётся открытым |
+| VERIFY-MASTER-1-evidence-testing-master.md | разобран в этапе E: этап 0 принят ревью №61, этап 1 записан; этап 2 не выполнен |
+| VERIFY-MASTER-1-review-findings.md | разобран в этапе E: разбор ревью №61 учтён; мелочи ссылок/шапок открыты |
+| VERIFY-PLAN-1-testing-types-and-architecture.md | разобран в этапе E: аналитический материал этапа 0, принят в составе ревью №61 |
+| VERIFY-PLAN-2-expansion-options-detail.md | разобран в этапе E: аналитический материал этапа 0, принят в составе ревью №61 |
+| VERIFY-PLAN-3-invariant-areas.md | разобран в этапе E: аналитический материал этапа 0, принят в составе ревью №61 |
+| VERIFY-PROFILE-1-profile-consolidation.md | разобран в этапе E: не сделано — канонический профиль KG нужен вместе с inventory/harvest |
+| SPEC-AUDIT-1-review-findings.md | разобран в этапе E: будущий разбор текущей задачи; не может быть принят до сдачи реестра |
+| SPECS-1-review-findings.md | разобран в этапе E: историческое ревью постановок PUB/BOARD/AUTO; PUB-1 был возвращён и затем исправлен |
+| TASKS-INDEX-1-review-findings.md | разобран в этапе E: принято — четыре мутации красные, регенерация чистая |
+| TASKS-INDEX-1-task-discoverability.md | разобран в этапе E: индекс tasks реализован и охраняется; текущий check-tasks-index зелёный |
+| TEST-AUDIT-1-tests-that-matter.md | разобран в этапе E: не сделано — после 1.0, большой аудит смысла тестов по этапам |
+| TEST-PORTS-1-review-findings.md | разобран в этапе E: принято — graph-service порты 29090/29091, резерв проверяется |
+| TRACE-1-decision-task-test.md | разобран в этапе E: не сделано — трассировка решение→задача→тест после 1.0 |
+| VERIFY-FINDING-MIRROR-1-review-findings.md | разобран в этапе E: принято — зеркала нормы Verifying a Finding сверены |
+| WORKTREE-1-agent-worktrees.md | разобран в этапе E: принято — карта worktrees, guards и делегирование протокола проверены |
 | WORKTREE-1-review-findings.md | разобран — доработка у Claude Code (ветка отцеплена → норма; сторож реестра в пост-ребейзный список) |
+
+
+### Этап E — процесс, обвязка, VERIFY и открытые управленческие работы
+
+Этап E проверен по действующим сторожам и принятым review-пакетам. Текущий повторяемый срез на этом HEAD: `check-decisions` зелёный; `check-board-limits` зелёный (Devin 1/3, review 4/5); `check-tasks-index` зелёный (286 entries); `check-skills` 13/13; `test_agent_memory.py` 16/16; `check-review-numbers` 57/57; `check-hooks-active` и `check-docs-links` зелёные. Это подтверждает, что принятая процессная обвязка не только была когда-то сдана, но и стоит в репозитории сейчас.
+
+| Группа | Вердикт | Доказательство и остаток |
+|---|---|---|
+| Память агентов AGMEM-1 | есть+тест | SQLite memory реализована; 16/16 тестов, review №59, мутации 6/6. Ограничения v1 честно открыты: большой первый импорт Devin, архивная семантика удалений, Claude gzip перечитывается целиком, `thinking` вне FTS, ChatGPT ждёт экспорт |
+| AUTHOR-1/2 | есть+тест | authorship guard активен; `check-hooks-active` зелёный. Реальный коммит без трейлера краснел, 43 исторических хеша признаны. Новые нарушения требуют corrections + AI_LOG |
+| BOARD-1/2/3 + KG-BOARD-1 | есть+тест | retention, лимиты, архив и сводка доски приняты; текущие `board-status`/`check-board-limits` зелёные. Ограничение: сторожа формы не доказывают смысл статусов |
+| DECISIONS-1/CHECK-DECISIONS-2/REVIEW-NUM-1/TASKS-INDEX-1 | есть+тест | индексы и сторожа на месте; текущие guards зелёные. Это формальные инварианты: они не читают смысл решений |
+| CHECK-ALL/A-3/CI runner | есть+тест | дефект «runner не умеет краснеть» закрыт round 4 тремя мутациями; общий runner/sync guard существует |
+| DOC-AUDIT/DOC-REORG/DOCS-LINKS | есть, проверяется конфигурацией | документационная реорганизация и аудиты приняты; текущий `check-docs-links` зелёный. Это не заменяет содержательный SPEC-AUDIT |
+| CONFIG-AUDIT-1 | есть+тест | реестр конфигурации и precedence приняты ревью №26; CodeQL escaping закрыт. Отдельный хвост CONFIG-1 про устаревший mandatory-keys документ остаётся в этапе D |
+| Skills/OVERLAY/KG-WORK/RULES/PROJECT-SKILLS | есть+тест | контуры `.devin/.agents/.claude` синхронизированы; check-skills 13/13. SKILLS-DEDUP-1 сейчас на ревью, не принят; FB-23 — новый открытый риск Devin guard |
+| Guards Personal/Harness | есть+тест | GUARD-HARNESS-1 и GUARD-POLICY-1 приняты с live deny/allow и большими mutation suites. Но FB-23 показывает разрыв именно в контуре Devin: matcher `Bash` не равен `exec`, deny-list неполон |
+| WORKTREE/WORKTREES/HOUSEKEEPING/ARCHIVE | есть | карты каталогов, архив доски и housekeeping приняты; потерь веток не найдено, squash-merge метод учтён |
+| GORDON/LICENSE/RELEASE-1 | решения/входы | GORDON разобран или отменён, license принята, RELEASE-1 — рамка выпуска, а не доказательство готовности 1.0 |
+| MERMAID-1 | на ревью | тёмная drawio тема и Mermaid markdown sync реализованы и переданы DeepSeek; независимого принятия нет |
+| JAVA-REVIEW-1 | активно | архитектурная подготовка есть; само ревью Java-сервиса не проведено, держатель Devin-mxt |
+| CLOUD-CI-1 | не сделано | ждёт сервер/доступ/секреты владельца; GitHub live-stack CI временно сужен решением 134 |
+| FACE-1/RELEASE-TEST-1/2 | не сделано | release evidence и лицо проекта впереди; RELEASE-TEST-1 ждёт RELEASE-TEST-2, RELEASE-TEST-2 ждёт VERIFY-инфраструктуру |
+| VERIFY-MASTER/PLAN | частично | этап 0 принят ревью №61, gap analysis этапа 1 записан; этап 2 не выполнен. PLAN-1/2/3 — аналитические входы, не реализация |
+| VERIFY-INVENTORY-1 | частично/на ревью | первый срез 26 точек и guard переданы DeepSeek; полный каталог и приёмка не закрыты |
+| VERIFY-LOG/HARNESS/PROFILE/ENV/FRONTEND/BACKEND/ANCHORS/SPEC | не сделано | это основной открытый стек доказательной инфраструктуры. VERIFY-LOG-1 особенно важен из-за подтверждённого FB-22 |
+| Пост-сдачные добавления №62/63/65/66, GAMMA-POOL-1, JAVA-REVIEW, GRAPH-FALLBACK/SKIP-AUTH/NOTE-READING/UX-4/SPEC-AUTHOR и VERIFY-LOG handoff | частично/вне исходного среза | Файлы появились после `0da6ec4` и стали причиной отклонений №64/№69 только по completeness. Решение 143 сужает guard до постановок/рабочих файлов: review-findings — протоколы, не требования; перечисленные здесь новые постановки остаются вне исходного содержательного среза аудита |
+| TEST-AUDIT-1/TRACE-1 | не сделано | осознанно после 1.0; это отсрочки, не потери |
+| SPEC-AUDIT-1 | активно | текущий реестр является исполнением; review-findings появится только после передачи на ревью |
+
+**Итог этапа E.** Потерянной процессной обвязки не найдено: большинство исторических задач принято и подтверждается текущими сторожами. Главный риск не в старых принятых задачах, а в новом незавершённом контуре доказательного тестирования VERIFY и в инфраструктуре выпуска: CLOUD-CI-1, RELEASE-TEST, VERIFY-LOG/ENV/HARNESS/PROFILE. Второй риск — FB-23: Personal guard в Devin фактически не срабатывает, несмотря на принятые harness/policy guards.
 
 ---
 
 ## Сводка по этапам
 
-| Этап | файлов | есть+тест | без теста | иначе | потеряно | не сделано |
-|---|---|---|---|---|---|---|
-| A | 23 | 32 | 0 | 1 | 0 | 5 |
-| B | 40 | 65 (+12 конф.) | 1 | 1 | 0 | 17 |
-| C | 48 | — | — | — | — | — |
-| D | 82 | — | — | — | — | — |
-| E | 89 | — | — | — | — | — |
-| **Σ** | **281 уникальный** | | | | | |
+Две разные размерности не надо смешивать:
 
-Счётчики этапа A — по строкам таблиц выше; «не сделано» там — осознанные отсрочки решением
-владельца (SYNC-B/C, UX-1, UI-LOAD-1 3D) и один открытый дефект VIS-1 round2 (F-1).
-«Потерь» на этапе A не найдено — все принятые постановки стоят в коде на текущем HEAD.
+- **Полнота файлов** проверяется механически по решению 143: обязательны постановки и рабочие файлы; `*-review-findings.md` являются протоколами ревью и не обязаны входить в реестр. На 2026-12-13 в `docs/tasks/` 307 содержательных `.md`: 190 обязательных не-review файлов, 117 optional review-findings. Реестр перечисляет 303 файла; четыре optional review-findings (`GAMMA-POOL-1`, `MODEL-2-CAL-1`, `SPEC-AUTHOR-1`, `VERIFY-LOG-1`) сознательно не требуются. `README.md` и сам реестр исключены. Повторяемая проверка — `node scripts/testing/check-spec-audit-1-register.mjs .`.
+- **Сводка ниже считает строки требований/групповых вердиктов в разборах**, а не файлы. Этапы A–D разобраны преимущественно по пунктам постановок; этап E — по группам процессных задач, потому что большинство его файлов являются review-findings или служебными постановками. Одна строка `KG-WORK-121-review-findings.md` сознательно учитывается в двух файловых классах.
 
-Не распределено: `README.md` (генерируемый индекс) и `SPEC-AUDIT-1-register.md` (сам реестр).
-Итого 281 уникальный файл = все постановки и разборы каталога на 2026-12-13 после добавления
-AUTHWALL-1/EXTRACT-1/REFETCH-1 и производных VERIFY-* этапа 0; сумма строк этапов — 282, потому что
-`KG-WORK-121-review-findings.md` сознательно учитывается в двух классах. В колонке «есть+тест» этапа B в скобках отдельно показаны 12 вердиктов
-«есть, проверяется конфигурацией»: у сводки исторически нет своей колонки для них. Полнота проверяется
-повторяемо: `node scripts/testing/check-spec-audit-1-register.mjs .`
+| Этап | файлов в таблице | строк вердиктов | есть+тест/принято | есть без теста | конфигурация | иначе/частично/решение | потеряно | не сделано/открыто |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| A | 23 | 47 | 29 | 3 | 9 | 1 | 0 | 5 |
+| B | 40 | 107 | 65 | 1 | 13 | 3 | 0 | 25 |
+| C | 48 | 101 | 73 | 1 | 3 | 13 | 0 | 11 |
+| D | 82 | 65 | 46 | 0 | 8 | 9 | 0 | 2 |
+| E | 107 | 21 группа | 9 | 0 | 1 | 5 | 0 | 6 |
+| **Σ** | **300 уникальных в реестре** | **341** | **222** | **5** | **34** | **31** | **0** | **49** |
+
+Главный результат: **подтверждённых потерь принятой реализации на текущем HEAD не найдено**. Исторический случай UI-LOAD-1 относится к экспериментальному непринятому коду, а не к потере принятой функциональности; ошибочный oracle REG-2 исправлен LINKS-3. При этом «потерь нет» не значит «1.0 готова»: почти все крупные открытия сосредоточены в отложенных/незавершённых требованиях и в доказательной инфраструктуре выпуска.
+
+### Что означает колонка «не сделано/открыто»
+
+Это смесь трёх разных состояний, и их нельзя читать как одинаковый дефект:
+
+1. **Сознательные отсрочки решениями владельца** — например 3D, EXTRACT-1, MATCH/RECO/DOMAIN-EVENTS/BATCH-DESIGN/SMART-CREATE, LINK-NEXT, PERF-3D, ORIGIN-1, TRACE-1, TEST-AUDIT-1, CHUNK-1-TAIL.
+2. **Открытые строки 1.0** — MODEL-2/MODEL-2-CAL-1, AUTHWALL-1, CLOUD-CI-1, JAVA-ARCH-REVIEW-1, RELEASE-TEST-1/2, VERIFY-инфраструктура, часть defect backlog.
+3. **Продуктовые пробелы, требующие решения** — массовый REFETCH, corpus-level cleanup, authwall gamma exclusion, CSP/static-file guard, FB-22, FB-23, DEPLOY-2 deploy-compose/OpenAPI verification.
+
+---
+
+## Список владельцу: открытое и требующее решения
+
+Подтверждённого класса «потеряно» нет, поэтому коммиты появления/исчезновения не требуются. Ниже — действующие «не сделано» и частичные состояния, сгруппированные для решений о составе 1.0. Детальные ссылки на код и тесты — в соответствующих разделах выше.
+
+| Тема | Состояние | Что решить |
+|---|---|---|
+| VIS-1 round2 / F-1 | `stableRender` в визуальных тестах по-прежнему мёртв из-за второго `?` в query | вернуть исправление в 1.0 или признать visual baseline ослабленным |
+| UX-2/F-2 | тестовые страницы `/test*` остаются доступной поверхностью | закрыть/ограничить перед поставкой или принять риск |
+| IMP-4/F-3 | импорт не ставит refresh recommendations напрямую; refresh зависит от gamma links | исправить в 1.0: у импортированной заметки без gamma рекомендации не пересчитываются |
+| FB-22 | backend `[API_LOG]` логирует тела запросов без redaction | высокий приоритет безопасности; нужен код-фикс отдельной задачей |
+| FB-23 | Devin `guard-personal-data` фактически не срабатывает (`Bash` ≠ `exec`), deny-list неполон | исправить Devin hook/config до операций с Personal stack |
+| AUTHWALL-1 | inventory/refetch infrastructure частична; authwall classification и gamma exclusion не сделаны | принять этапный план: inventory → exclusion → mass refetch |
+| REFETCH-1 | single-note refetch есть+тест; mass inventory/driver/dry-run/Personal operation нет | определить объём массовой операции для 1.0 |
+| EXTRACT-1 | deterministic cleanup есть, corpus-statistical domain templates нет | подтвердить перенос после 1.0 или задать минимальный словарь доменов |
+| SMART-CREATE-1 / URL-B / MODEL-2 | реализация SMART отклонена/reverted; stage B title ranking не начат; качество embedding model не выбрано | связать с MODEL-1/2 и Java-service sequencing |
+| NLP-3 | owner-level evidence на живых Personal данных отсутствует | назначить операцию на реальных данных после деплойной готовности |
+| P11-4 | audit записан, решения владельца по k/np/min-cluster нет | принять/отклонить рекомендуемые ручки |
+| MAIN-CI/CLOUD-CI | локальные исправления MAIN-CI приняты, но GitHub full live-stack временно сужен; CLOUD-CI ждёт сервер/секреты | дать сервер/доступ или сознательно принять release without cloud live CI |
+| DEPLOY-2 | Docker Hub creds сняты, images publish green; deploy-compose/OpenAPI verification не доказана | доверифицировать перед поставкой |
+| JAVA-ARCH-REVIEW-1 | подготовка есть, ревью Java architecture/contract не проведено | держатель Devin-mxt должен выполнить до 1.0 по решению 138 |
+| VERIFY stack | этап 0 принят; inventory первый срез на ревью; log/harness/profile/env/frontend/backend/release evidence не сделаны | это основной блок доказательной готовности 1.0 |
+| DEFECT-BACKLOG | часть FB закрыта; FB-03/06/07/09/12/20/21/22/23 и связанные хвосты открыты | разнести на 1.0/после 1.0 явным решением |
+| CSP-P1-1 | backend security headers есть; static frontend headers/CSP guard не доказаны | решить, входит ли в security perimeter 1.0 |
+| NOTE-HEALTH/CHUNK-PACK/IMP-1/IMP-8/ORIGIN/TRACE/TEST-AUDIT | осознанно после 1.0 | оставить после 1.0 без дополнительного действия |
 
 ---
 

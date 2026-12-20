@@ -123,7 +123,7 @@ components:
           type: string
           description: Text to extract keywords from
           minLength: 0
-          maxLength: 10000
+          maxLength: 20000
           example: "Machine learning is a subset of artificial intelligence"
         top_n:
           type: integer
@@ -186,7 +186,7 @@ components:
           type: string
           description: Text to generate embedding for
           minLength: 0
-          maxLength: 10000
+          maxLength: 20000
           example: "This is a test sentence for embedding generation."
       required:
         - text

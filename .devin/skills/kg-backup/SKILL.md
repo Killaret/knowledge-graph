@@ -10,7 +10,7 @@ triggers:
 
 Использовать перед любой операцией, способной уничтожить данные, и при разборе отказа «команда заблокирована, нет свежего бэкапа».
 
-Выведено из: `scripts/devops/backup-personal.ps1`, `scripts/devops/guard-personal-data.py`, `.claude/settings.json`, `docs/operations/BACKUP.md`. При их изменении скилл проверить.
+Выведено из: `scripts/devops/backup-personal.ps1`, `scripts/devops/guard-personal-data.py`, `.claude/settings.json`, `docs/operations/BACKUP.md`, `start-personal.ps1` и `start-personal.sh`. При их изменении скилл проверить.
 
 ## Что защищается
 
@@ -23,6 +23,25 @@ mongodbdata_personal
 ```
 
 Решение владельца: удалять их **можно**, полного запрета нет. Условие одно — существует свежий непустой бэкап.
+
+## Из worktree база выглядит пустой: проверить проект Compose
+
+Имя `pgdata_personal` в YAML — ключ, а не имя тома в Docker. Без переопределений Compose берёт имя проекта из каталога первого compose-файла. Одинаковый файл **из другого worktree** — другой проект: при `up` получатся тома `<worktree>_…`, а не данные из `knowledge-graph_…`. Фиксированные `container_name` или занятые порты могут вместо этого дать конфликт. Ни здоровый контейнер, ни знакомое имя `kg-postgres-personal` сами по себе не доказывают, что подключён нужный том.
+
+До запуска или вывода «данных нет» сравни **план** и **фактический mount**. Из каталога с проверяемым файлом, PowerShell; эти команды ничего не создают:
+
+```powershell
+$plan = docker compose -f .\docker-compose.personal.yml config --no-interpolate --format json | ConvertFrom-Json
+$plan.name
+$plan.volumes.pgdata_personal.name
+
+docker volume ls --filter 'label=com.docker.compose.volume=pgdata_personal' --format '{{.Name}}'
+$db = (docker inspect kg-postgres-personal | ConvertFrom-Json)[0]
+$db.Config.Labels.'com.docker.compose.project'
+$db.Mounts | Where-Object Destination -eq '/var/lib/postgresql/data' | Select-Object Name,Destination
+```
+
+Для Personal ожидается пара `knowledge-graph` / `knowledge-graph_pgdata_personal`. На REFETCH-1 план из агентской папки дал `kg-devin-refetch-inventory_pgdata_personal`, хотя уже работающий Postgres использовал настоящий том. Для dev проверка та же, но ключ `postgres_data`, контейнер `kg-postgres`; у test свой стек. При несовпадении **не запускать `up`, не восстанавливать дамп и не чистить тома**. Работать с проверенным контейнером; если нужен именно запуск Personal — только по просьбе владельца штатным `start-personal` из `D:\knowledge-graph`, а не подбором `-p` к чужому файлу с другими bind mounts. Предыдущий инцидент и его последствия для бэкапов: [BACKUP-4, п. 3](../../../docs/tasks/BACKUP-4-backup-gaps.md).
 
 ## Как сделать бэкап
 

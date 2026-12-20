@@ -1059,7 +1059,7 @@ PERSONAL_VITE_API_URL=http://localhost:8081
 # NLP Service Configuration
 # =============================================================================
 NLP_MODEL_NAME=paraphrase-multilingual-MiniLM-L12-v2
-#NLP_MAX_TEXT_LENGTH=10000
+#NLP_MAX_TEXT_LENGTH=20000
 
 # =============================================================================
 # Frontend Configuration

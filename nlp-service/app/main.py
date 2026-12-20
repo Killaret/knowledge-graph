@@ -1,10 +1,15 @@
 import asyncio
 import logging
+import os
+import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from functools import partial
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.encoders import jsonable_encoder
 
 from .core.chunking import ChunkingParams, chunk
 from .core.normalization import PIPELINE_VERSION, NormalizationParams, normalize
@@ -21,8 +26,12 @@ from .models import (
     SimilarityRequest,
     SimilarityResponse,
 )
+from .systemlog import emit_system_event
 from .nlp_utils import (
     EXTRACTOR_NAME,
+    HF_CACHE,
+    MODEL_NAME,
+    _hf_offline_enabled,
     _chunk_max_tokens,
     _chunk_token_counter,
     _combined_text,
@@ -56,6 +65,12 @@ async def lifespan(app: FastAPI):
     """Preload embedding model on startup so /health and endpoints respond quickly."""
     logger.info("Preloading embedding model on startup...")
     if not ensure_model_loaded():
+        emit_system_event(
+            level="error",
+            event="nlp.model.unready",
+            msg="embedding model is not ready",
+            data={"stage": "startup", "error_class": "model_load_failed", "retryable": False, "model_name": MODEL_NAME, "offline": _hf_offline_enabled(), "cache_present": os.path.isdir(HF_CACHE)},
+        )
         raise RuntimeError("Failed to preload embedding model")
     logger.info("Embedding model ready")
     yield
@@ -64,10 +79,37 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="NLP Service for Knowledge Graph", lifespan=lifespan)
 
 
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    if request.url.path == "/embed":
+        emit_system_event(
+            level="error",
+            event="nlp.embed.failed",
+            msg="embedding request failed",
+            request_id=request.headers.get("x-request-id", ""),
+            data={
+                "endpoint": "/embed",
+                "reason_class": "validation_error",
+                "text_length": 0,
+                "chunking_enabled": _embed_chunking_enabled(),
+                "duration_ms": 0,
+                "retryable": False,
+            },
+        )
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(exc.errors())})
+
+
 @app.get("/health")
-async def health():
+async def health(request: Request):
     """Health check — model is preloaded at startup."""
     if not is_model_loaded():
+        emit_system_event(
+            level="error",
+            event="nlp.model.unready",
+            msg="embedding model is not ready",
+            request_id=request.headers.get("x-request-id", ""),
+            data={"stage": "health", "error_class": "model_not_loaded", "retryable": True, "model_name": MODEL_NAME, "offline": _hf_offline_enabled(), "cache_present": os.path.isdir(HF_CACHE)},
+        )
         raise HTTPException(status_code=503, detail="Embedding model not loaded")
     return {
         "status": "healthy",
@@ -94,7 +136,9 @@ async def extract_keywords_endpoint(req: ExtractKeywordsRequest):
 
 
 @app.post("/embed", response_model=EmbedResponse, response_model_exclude_none=True)
-async def embed_endpoint(req: EmbedRequest):
+async def embed_endpoint(req: EmbedRequest, request: Request):
+    request_id = request.headers.get("x-request-id", "")
+    started_at = time.perf_counter()
     try:
         def compute_embedding():
             model = get_embedding_model()
@@ -110,8 +154,40 @@ async def embed_endpoint(req: EmbedRequest):
             return {"embedding": model.encode(_combined_text(req.text, req.title)).tolist()}
 
         payload = await _run_cpu_bound(compute_embedding)
+        data = {
+            "endpoint": "/embed",
+            "dimensions": len(payload.get("embedding") or []),
+            "text_length": len(req.text or ""),
+            "chunking_enabled": _embed_chunking_enabled(),
+            "duration_ms": int((time.perf_counter() - started_at) * 1000),
+        }
+        if "chunks" in payload:
+            data["chunks"] = payload["chunks"]
+        if "no_content" in payload:
+            data["no_content"] = payload["no_content"]
+        emit_system_event(
+            level="info",
+            event="nlp.embed.completed",
+            msg="embedding completed",
+            request_id=request_id,
+            data=data,
+        )
         return EmbedResponse(**payload)
     except Exception as e:
+        emit_system_event(
+            level="error",
+            event="nlp.embed.failed",
+            msg="embedding request failed",
+            request_id=request_id,
+            data={
+                "endpoint": "/embed",
+                "reason_class": "compute_error",
+                "text_length": len(req.text or ""),
+                "chunking_enabled": _embed_chunking_enabled(),
+                "duration_ms": int((time.perf_counter() - started_at) * 1000),
+                "retryable": True,
+            },
+        )
         logger.exception("Error computing embedding")
         raise HTTPException(status_code=500, detail=str(e))
 

@@ -1,12 +1,16 @@
 import { test, expect, type Page } from "@playwright/test";
 import { argosScreenshot } from "@argos-ci/playwright";
 import { clickViewToggle, clickFilterChip } from "../helpers/testUtils";
+import { loginAsTestUser } from "../helpers/auth";
 
 /**
  * Authenticated visual baseline — scenarios that need a real session.
  *
- * Runs in the `visual-real-auth` project: storageState comes from
- * tests/setup/auth.setup.ts and the backend runs with SKIP_AUTH=false.
+ * Runs in the `visual-real-auth` project against a backend started with
+ * SKIP_AUTH=false. Authentication is per-test: each test logs in through the
+ * API and injects the access token via window.__ACCESS_TOKEN__. This avoids the
+ * shared storageState file whose single-use refresh token is rotated on first
+ * use, dropping every other parallel context to the anonymous view.
  * Scenarios that must render for a logged-out visitor belong in
  * visual-anonymous.spec.ts.
  */
@@ -20,8 +24,9 @@ const VIEWPORTS = [
 ];
 
 test.describe("Visual Regression - authenticated @visual", { tag: "@visual" }, () => {
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page, request }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
+    await loginAsTestUser(page, request);
     await page.addInitScript(() => {
       // Disable cockpit panel slide/resize animations so the 3D scene element
       // is stable before the element-screenshot in argosScreenshot.
@@ -141,40 +146,22 @@ test.describe("Visual Regression - authenticated @visual", { tag: "@visual" }, (
     await argosScreenshot(page, "auth-empty-state", { fullPage: true });
   });
 
-  test("3D Graph - renders 3D view", async ({ page }) => {
+  // FREEZE-3D-1 (decision 82): 3D is frozen until 2D is ready. The route gate
+  // redirects /graph/3d to /graph because isGraph3DEnabled() reads
+  // frontend.graph.3d.enabled=false. This test pins that contract so the freeze
+  // is visible as a green signal instead of a silent gap; a real WebGL baseline
+  // returns when 3D is unfrozen. It asserts no screenshot — the frozen scene is
+  // not a meaningful visual baseline.
+  test("3D Graph - frozen gate redirects to 2D (FREEZE-3D-1)", async ({ page }) => {
     await page.goto("/graph/3d" + STABLE_RENDER);
 
-    // The outer wrapper mounts before the scene is ready, and the loading
-    // overlay must be fully gone before the viewer marks itself stable.
-    const viewer = page.locator('[data-testid="graph-3d-viewer"]');
-    const scene = page.locator('[data-testid="graph-3d-scene"]');
-    const errorOverlay = page.locator('[data-testid="graph-3d-error"]');
+    // The freeze gate must redirect away from the 3D route.
+    await expect(page).toHaveURL(/\/graph(\?|$)/, { timeout: 15000 });
 
-    await expect(scene, "3D scene container should mount").toBeVisible({ timeout: 15000 });
-    try {
-      await expect(
-        viewer,
-        "3D viewer should reach data-test-stable after the scene is rendered and the overlay is hidden"
-      ).toHaveAttribute("data-test-stable", "true", { timeout: 20000 });
-    } catch (e) {
-      if ((await errorOverlay.count()) > 0) {
-        throw new Error(
-          "3D scene failed to initialize: graph-3d-error overlay is shown (WebGL unavailable or init failed)",
-          { cause: e }
-        );
-      }
-      throw e;
-    }
-    // A WebGL error overlay must never produce a passing screenshot.
-    await expect(errorOverlay, "graph-3d-error overlay must not be present").toHaveCount(0);
-
-    // Keep the pointer inside the 3D canvas and disable Argos's own hover
-    // reset to (0, 0). The cockpit panel handles react to mouse enter/leave,
-    // and moving the cursor over an edge handle makes the frame insets change
-    // while the screenshot is taken, which causes Playwright's "element not
-    // stable" timeout on the WebGL element.
-    await scene.hover();
-    await argosScreenshot(page, "auth-3d-graph-view", { element: scene, disableHover: false });
+    // No 3D artifacts may mount while frozen.
+    await expect(page.locator('[data-testid="graph-3d-scene"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="graph-3d-viewer"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="graph-3d-error"]')).toHaveCount(0);
   });
 
   test("Home responsive viewports", async ({ page }) => {

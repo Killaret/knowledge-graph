@@ -451,6 +451,45 @@ def check_tasks(tasks_dir, board_text, errors, warnings, archive_text=""):
                         + ", ".join(off_board[:8]) + ("…" if len(off_board) > 8 else ""))
 
 
+def board_task_statuses(board_text):
+    """{имя файла постановки: слово статуса} по ссылкам из колонки «Где» доски."""
+    out = {}
+    for _, _, cells, header in iter_table_rows(board_text):
+        if header or len(cells) < 3:
+            continue
+        status = cells[2].split(" —")[0].strip().strip("*").strip()
+        for m in re.finditer(r"\]\(([^)]*\.md)\)", cells[1]):
+            out[os.path.basename(m.group(1))] = status
+    return out
+
+
+def check_spec_authorship(tasks_dir, board_text, errors):
+    """Решение 142 («постановка-first»): активную задачу с «Исполнитель: Devin» ставит
+    DeepSeek или владелец. «Автор: Devin» либо отсутствие автора — ошибка. Постановки без
+    полей и неактивные/закрытые задачи не трогаем (они — предупреждения из check_tasks)."""
+    if not os.path.isdir(tasks_dir):
+        return
+    statuses = board_task_statuses(board_text)
+    for name in sorted(os.listdir(tasks_dir)):
+        if not name.endswith(".md") or name == "README.md":
+            continue
+        if statuses.get(name) not in ("в работе", "на ревью"):
+            continue
+        body = open(os.path.join(tasks_dir, name), encoding="utf-8").read()
+        mi = re.search(r"\*\*Исполнитель:\*\*\s*([A-Za-zА-Яа-я]+)", body)
+        if not mi or mi.group(1).lower() != "devin":
+            continue
+        ma = re.search(r"\*\*Автор:\*\*\s*([A-Za-zА-Яа-я]+)", body)
+        if not ma:
+            errors.append(
+                f"tasks/{name}: «Исполнитель: Devin» без «Автора» постановки — постановку пишет "
+                "DeepSeek или владелец (решение 142); Devin даёт материал")
+        elif ma.group(1).lower() == "devin":
+            errors.append(
+                f"tasks/{name}: «Автор» постановки Devin — постановку пишет DeepSeek или владелец "
+                "(решение 142); Devin даёт материал")
+
+
 CHAT_OPEN_MAX_DAYS = 2   # чат дольше рабочего дня заменяется новым (протокол, «Чаты»)
 CHAT_TITLE_DATE_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})\s*·")
 
@@ -606,6 +645,7 @@ def main():
     if not args.integrity_only:
         check_board(board_text, errors, warnings)
         check_tasks(os.path.join(repo, "docs/tasks"), board_text, errors, warnings, read_board_archive(repo))
+        check_spec_authorship(os.path.join(repo, "docs/tasks"), board_text, errors)
         check_log(repo, warnings)
         check_worktrees(repo, board_text, warnings)
         check_chats(args.chats_file or os.path.join(repo, "docs/chats.md"),

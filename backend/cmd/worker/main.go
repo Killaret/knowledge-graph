@@ -32,6 +32,7 @@ import (
 	"knowledge-graph/internal/infrastructure/outbox"
 	"knowledge-graph/internal/infrastructure/queue"
 	"knowledge-graph/internal/infrastructure/queue/tasks"
+	"knowledge-graph/internal/infrastructure/systemlog"
 	"knowledge-graph/internal/infrastructure/web"
 )
 
@@ -63,6 +64,7 @@ func main() {
 
 	log.Printf("Worker config loaded: DatabaseURL=%s, RedisURL=%s, NLPServiceURL=%s",
 		maskURL(cfg.DatabaseURL), cfg.RedisURL, cfg.NLPServiceURL)
+	systemEventLogger := systemlog.NewLogger(os.Stdout, systemlog.ParseLevel(cfg.SystemLogLevel))
 	// Инициализация БД
 	database, err := db.ConnectWithPool(cfg.DatabaseURL, db.PoolConfig{
 		MaxOpenConns:           cfg.DatabasePoolMaxOpenConns,
@@ -74,6 +76,20 @@ func main() {
 		log.Fatalf("database connection failed: %v", err)
 	}
 	log.Println("Worker: Connected to PostgreSQL")
+
+	// VERIFY-LOG-1 stage A: durable=yes events (worker.task.failed and the
+	// operational set) are mirrored into event_log by the asynchronous writer.
+	// The table itself is created by the backend migrations; until they run,
+	// inserts surface as counted operational errors, never as worker failures.
+	eventLogWriter := systemlog.NewEventLogWriter(database, systemlog.WithEventLogRetentionDays(cfg.EventLogRetentionDays))
+	systemEventLogger.AttachDurableSink(eventLogWriter)
+	defer func() {
+		closeCtx, closeCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer closeCancel()
+		if err := eventLogWriter.Close(closeCtx); err != nil {
+			log.Printf("[eventlog] WARNING: writer shutdown incomplete: %v", err)
+		}
+	}()
 
 	// Redis для кэша
 	redisAddr := cfg.RedisURL
@@ -188,6 +204,7 @@ func main() {
 	worker := queue.NewWorker(noteRepo, keywordRepo, embeddingRepo, nlpClient, cacheClient, importSvc,
 		gammaGen, queueClient, taskDelay,
 		artifactsStore, cfg.NLPHistoryEnabled, cfg.NLPModelName)
+	worker.UseSystemEvents(systemEventLogger)
 
 	// MODEL-2: when the pipeline is on, embeddings are computed over the
 	// normalized nlp_artifacts text and normalize chains a re-embed.
@@ -264,14 +281,14 @@ func main() {
 	srv := queue.NewServer(redisAddr, cfg.AsynqConcurrency, queues)
 
 	mux := queue.NewServeMux()
-	mux.HandleFunc(queue.TypeExtractKeywords, worker.HandleExtractKeywords)
-	mux.HandleFunc(queue.TypeComputeEmbedding, worker.HandleComputeEmbedding)
-	mux.HandleFunc(queue.TypeRecalculateLinkWeights, queue.RecalculateLinkWeightsHandler(weightRecalc))
-	mux.HandleFunc(queue.TypeRefreshRecommendations, queue.RefreshRecommendationsHandler(refreshSvc))
+	mux.HandleFunc(queue.TypeExtractKeywords, queue.InstrumentNoteTaskHandler(queue.TypeExtractKeywords, systemEventLogger, worker.HandleExtractKeywords))
+	mux.HandleFunc(queue.TypeComputeEmbedding, queue.InstrumentNoteTaskHandler(queue.TypeComputeEmbedding, systemEventLogger, worker.HandleComputeEmbedding))
+	mux.HandleFunc(queue.TypeRecalculateLinkWeights, queue.InstrumentNoteTaskHandler(queue.TypeRecalculateLinkWeights, systemEventLogger, queue.RecalculateLinkWeightsHandler(weightRecalc)))
+	mux.HandleFunc(queue.TypeRefreshRecommendations, queue.InstrumentNoteTaskHandler(queue.TypeRefreshRecommendations, systemEventLogger, queue.RefreshRecommendationsHandler(refreshSvc)))
 	mux.HandleFunc(queue.TypeImportBookmarks, worker.HandleImportBookmarks)
-	mux.HandleFunc(queue.TypeNormalizeNote, worker.HandleNormalizeNote)
-	mux.HandleFunc(queue.TypeNlpArtifactsCleanup, worker.HandleNlpArtifactsCleanup)
-	mux.HandleFunc(queue.TypeAssessQuality, worker.HandleAssessQuality)
+	mux.HandleFunc(queue.TypeNormalizeNote, queue.InstrumentNoteTaskHandler(queue.TypeNormalizeNote, systemEventLogger, worker.HandleNormalizeNote))
+	mux.HandleFunc(queue.TypeNlpArtifactsCleanup, queue.InstrumentNoteTaskHandler(queue.TypeNlpArtifactsCleanup, systemEventLogger, worker.HandleNlpArtifactsCleanup))
+	mux.HandleFunc(queue.TypeAssessQuality, queue.InstrumentNoteTaskHandler(queue.TypeAssessQuality, systemEventLogger, worker.HandleAssessQuality))
 	// COMET-1 stage C: comet reminders. In-app delivery is unconditional;
 	// email goes only when SMTP is configured (Console sender otherwise).
 	{

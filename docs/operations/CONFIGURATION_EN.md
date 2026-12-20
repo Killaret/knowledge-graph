@@ -362,6 +362,8 @@ All other parameters can be configured via `knowledge-graph.config.json` or over
 | Variable | Component | Description | Default |
 |----------|-----------|-------------|---------|
 | `SERVER_PORT` | backend | HTTP server port (Gin) | `8080` |
+| `SYSTEM_LOG_LEVEL` | backend, worker | Minimum level for VERIFY-LOG-1 JSON decision events: `debug`, `info`, `warn`, `error`. Unknown values fall back to `info`; decision events must use the schema in `scripts/verify/event-schema.json` | `info` |
+| `EVENT_LOG_RETENTION_DAYS` | backend, worker | VERIFY-LOG-1 durable journal: purge `event_log` rows older than this many days (writer startup + every 24h); `0` disables the purge — see `docs/operations/EVENT_LOG.md` | `30` |
 | `REDIS_URL` | backend, worker | Redis address for asynq queues and recommendation cache | `localhost:6379` |
 | `NLP_SERVICE_URL` | backend, worker | Python NLP service URL | `http://localhost:5000` |
 | `IMPORT_CONTENT_MAX_RUNES` | backend | URL-HEADING-1 stage A: rune budget for the extracted page body — content is truncated by whole sections (never inside a list or a code fence); dropped sections are reported via `metadata.import_truncated.sections_dropped` | `20000` |
@@ -380,6 +382,8 @@ All other parameters can be configured via `knowledge-graph.config.json` or over
 - `/extract_keywords` — keyword extraction
 - `/embeddings` — vector embeddings generation
 - `/health` — service health check
+
+**SYSTEM_LOG_LEVEL** — VERIFY-LOG-1 decision events are JSON lines on stdout. Covered emitters now include note-task enqueue/lifecycle, worker embedding (`worker.embedding.*`), NLP embed/model readiness (`nlp.embed.*`, `nlp.model.unready`) and gamma autosync (`worker.autosync.*`). Note tasks propagate `X-Request-ID` through asynq headers, and the Go NLP client forwards it to `/embed`; task payloads, note titles/content, payload text and raw error strings are never valid `data` fields — only stable classes, identifiers, counts and durations. Events marked `durable=yes` in `docs/verify/decision-inventory.md` are additionally mirrored into the PostgreSQL `event_log` table by the asynchronous writer — see `docs/operations/EVENT_LOG.md`. Graph-service has no decision events in the current inventory; `services/graph-service/internal/systemlog` fixes the same envelope for future emitters.
 
 ---
 
@@ -620,7 +624,7 @@ The service follows the same precedence as backend and graph-service: **environm
 {
   "nlp": {
     "model_name": "paraphrase-multilingual-MiniLM-L12-v2",
-    "max_text_length": 10000,
+    "max_text_length": 20000,
     "hf_home": "/root/.cache/huggingface",
     "hf_hub_disable_telemetry": true,
     "hf_hub_offline": true,
@@ -639,11 +643,11 @@ Top-level `nlp.*` keys map to env vars: `model_name` → `NLP_MODEL_NAME`, `max_
 |----------|-------------|---------|
 | `KG_CONFIG_PATH` | Path to `knowledge-graph.config.json` for the NLP service; unset → `/app/knowledge-graph.config.json`, then repo root | - |
 | `NLP_MODEL_NAME` | HuggingFace model name | `paraphrase-multilingual-MiniLM-L12-v2` |
-| `NLP_MAX_TEXT_LENGTH` | Max accepted text length in request models (`Field(max_length=...)`) | `10000` |
+| `NLP_MAX_TEXT_LENGTH` | Max accepted text length in request models (`Field(max_length=...)`); aligned with the 20,000-character Stage A extraction budget | `20000` |
 | `EMBED_CHUNKING` | Structural chunker in `/embed` and `_doc_vector` (CHUNK-1): `0` — legacy behaviour; `1` — chunks → one batched encode → mean + L2, note title injected into every chunk, response adds `chunks`/`no_content`. On by default since MODEL-2; turn off only together with `NLP_PIPELINE_ENABLED=false` | `1` |
 | `NLP_PIPELINE_ENABLED` | Normalization pipeline (NLP-4): enqueue `nlp:normalize` on note create/update/import so workers write `nlp_artifacts` to MongoDB. On by default since MODEL-2: `compute:embedding` vectors use the artifact normalized text | `true` |
 | `NLP_HISTORY_ENABLED` | Keep superseded `nlp_artifacts` versions; `false` deletes the previous document instead of marking it `superseded` | `true` |
-| `NLP_NORMALIZATION_MIN_COSINE` | Cosine rollback guard for `/normalize`: result rolled back to source when `cos(emb(result), emb(source))` is below this value. Model-scale dependent (measured on e5-base); recalibrated in MODEL-2. Values outside `(0, 1]` fall back to the default | `0.7` |
+| `NLP_NORMALIZATION_MIN_COSINE` | Cosine rollback guard for `/normalize`: result rolled back to source when `cos(emb(result), emb(source))` is below this value. Model-scale dependent; recalibration completed (MODEL-2-CAL-1, 2026-12-13): 0.7 kept for MiniLM as a conservative rollback floor (fires only on catastrophic divergence); revise on model change (MODEL-3). Values outside `(0, 1]` fall back to the default | `0.7` |
 | `NLP_QUALITY_ENABLED` | Note quality pipeline (NOTE-QUALITY-1 stage 1): enqueues `quality:assess` after `nlp:normalize` and after note enrichment tasks; enables `GET /api/v1/notes/{id}/quality` and `POST .../quality/assess`. `false` — nothing is enqueued, the API answers `{"enabled": false}` | `false` |
 | `NLP_QUALITY_COLLECTION_PROSE_SHARE` | Signal boundary: prose share below which a note counts as a `collection` | `0.3` |
 | `NLP_QUALITY_COLLECTION_MIN_LINKS` | Signal boundary: minimum link/bullet lines for `collection` | `3` |
@@ -711,6 +715,7 @@ DATABASE_URL=postgresql://kb_user:kb_password@postgres:5432/knowledge_base?sslmo
 # Optional overrides (rest is in knowledge-graph.config.json)
 APP_ENV=development
 SERVER_PORT=8080
+SYSTEM_LOG_LEVEL=info
 REDIS_URL=redis:6379
 NLP_SERVICE_URL=http://nlp:5000
 ```
@@ -729,6 +734,7 @@ For cases where you need to override JSON values via environment:
 ```env
 # Server
 SERVER_PORT=8080
+SYSTEM_LOG_LEVEL=info
 SERVER_RATE_LIMIT_ENABLED=true
 SERVER_RATE_LIMIT_REQUESTS=100
 SERVER_RATE_LIMIT_WINDOW_SECONDS=60

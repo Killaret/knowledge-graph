@@ -71,3 +71,9 @@ ae413424cfda6105854cad5037ae4eeb77f2ee74
 
 # Devin подписан devin@cognition.ai вместо протокольной подписи (MODEL-2, всплыло при push 2026-12-13)
 1c5a004f3582a6550ac40b5af2d49f7131dc6fb7
+
+# Devin подписан devin@cognition.ai вместо протокольной подписи (MODEL-2 lost-edges, всплыло при push 2026-12-13)
+9f31e0a3ab07288346946c1d504e0d7e2097763e
+
+# Devin подписан deepseek <deepseek> из-за системной git identity worktree (VERIFY-MASTER-1 bookkeeping, всплыло после push 2026-12-13)
+e813b719c40c1e6e402e411e716bf6d887489188

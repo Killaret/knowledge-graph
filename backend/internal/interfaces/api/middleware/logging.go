@@ -2,9 +2,7 @@
 package middleware
 
 import (
-	"bytes"
 	"encoding/json"
-	"io"
 	"log"
 	"time"
 
@@ -14,21 +12,21 @@ import (
 
 // LogEntry represents a structured log entry for API requests
 type LogEntry struct {
-	Timestamp    string                 `json:"timestamp"`
-	UserID       string                 `json:"user_id,omitempty"`
-	Login        string                 `json:"login,omitempty"`
-	Role         string                 `json:"role,omitempty"`
-	Method       string                 `json:"method"`
-	Path         string                 `json:"path"`
-	ClientIP     string                 `json:"client_ip"`
-	UserAgent    string                 `json:"user_agent,omitempty"`
-	StatusCode   int                    `json:"status_code"`
-	Latency      string                 `json:"latency"`
-	DBEntity     string                 `json:"db_entity,omitempty"`
-	DBOperation  string                 `json:"db_operation,omitempty"`
-	RequestData  map[string]interface{} `json:"request_data,omitempty"`
-	ResponseData map[string]interface{} `json:"response_data,omitempty"`
-	Error        string                 `json:"error,omitempty"`
+	Timestamp        string `json:"timestamp"`
+	UserID           string `json:"user_id,omitempty"`
+	Login            string `json:"login,omitempty"`
+	Role             string `json:"role,omitempty"`
+	Method           string `json:"method"`
+	Path             string `json:"path"`
+	ClientIP         string `json:"client_ip"`
+	UserAgent        string `json:"user_agent,omitempty"`
+	StatusCode       int    `json:"status_code"`
+	Latency          string `json:"latency"`
+	DBEntity         string `json:"db_entity,omitempty"`
+	DBOperation      string `json:"db_operation,omitempty"`
+	RequestBodyBytes int64  `json:"request_body_bytes,omitempty"`
+	RequestID        string `json:"request_id"`
+	Error            string `json:"error,omitempty"`
 }
 
 // LoggingMiddleware logs API requests with token data and minimal necessary information
@@ -56,19 +54,6 @@ func LoggingMiddleware() gin.HandlerFunc {
 			}
 		}
 
-		// Read request body for logging (limited size)
-		var requestData map[string]interface{}
-		if c.Request.Body != nil && c.Request.Method != "GET" {
-			bodyBytes, err := io.ReadAll(c.Request.Body)
-			if err == nil && len(bodyBytes) > 0 {
-				// Restore body for next handlers
-				c.Request.Body = io.NopCloser(bytes.NewBuffer(bodyBytes))
-				if len(bodyBytes) < 10000 { // Limit to 10KB
-					_ = json.Unmarshal(bodyBytes, &requestData)
-				}
-			}
-		}
-
 		// Create response writer wrapper to capture response
 		w := &responseWriter{ResponseWriter: c.Writer}
 		c.Writer = w
@@ -85,17 +70,18 @@ func LoggingMiddleware() gin.HandlerFunc {
 
 		// Create log entry
 		entry := LogEntry{
-			Timestamp:   time.Now().UTC().Format(time.RFC3339),
-			UserID:      userID,
-			Login:       login,
-			Role:        role,
-			Method:      c.Request.Method,
-			Path:        c.Request.URL.Path,
-			ClientIP:    c.ClientIP(),
-			UserAgent:   c.Request.UserAgent(),
-			StatusCode:  w.status,
-			Latency:     latency.String(),
-			RequestData: requestData,
+			Timestamp:        time.Now().UTC().Format(time.RFC3339),
+			UserID:           userID,
+			Login:            login,
+			Role:             role,
+			Method:           c.Request.Method,
+			Path:             c.Request.URL.Path,
+			ClientIP:         c.ClientIP(),
+			UserAgent:        c.Request.UserAgent(),
+			StatusCode:       w.status,
+			Latency:          latency.String(),
+			RequestBodyBytes: maxInt64(c.Request.ContentLength, 0),
+			RequestID:        GetRequestID(c),
 		}
 
 		if dbEntity != nil {
@@ -140,4 +126,11 @@ func SetDBEntity(c *gin.Context, entity string) {
 // SetDBOperation sets the database operation being performed in the context
 func SetDBOperation(c *gin.Context, operation string) {
 	c.Set("db_operation", operation)
+}
+
+func maxInt64(value, floor int64) int64 {
+	if value < floor {
+		return floor
+	}
+	return value
 }

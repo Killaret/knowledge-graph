@@ -60,8 +60,24 @@
 | 58 | PERF-AUDIT-1 | 2026-12-12 | DeepSeek | [`../tasks/PERF-AUDIT-1-review-findings.md`](../tasks/PERF-AUDIT-1-review-findings.md) |
 | 59 | AGMEM-1 | 2026-12-12 | DeepSeek | [`../tasks/AGMEM-1-review-findings.md`](../tasks/AGMEM-1-review-findings.md) |
 | 60 | LINK-PAIR-1 | 2026-12-12 | DeepSeek | [`../tasks/LINK-PAIR-1-review-findings.md`](../tasks/LINK-PAIR-1-review-findings.md) |
+| 61 | VERIFY-MASTER-1 | 2026-12-13 | DeepSeek | [`../tasks/VERIFY-MASTER-1-review-findings.md`](../tasks/VERIFY-MASTER-1-review-findings.md) |
+| 62 | MERMAID-1 | 2026-12-13 | DeepSeek | [`../tasks/MERMAID-1-review-findings.md`](../tasks/MERMAID-1-review-findings.md) |
+| 63 | SKILLS-DEDUP-1 | 2026-12-13 | DeepSeek | [`../tasks/SKILLS-DEDUP-1-review-findings.md`](../tasks/SKILLS-DEDUP-1-review-findings.md) |
+| 64 | SPEC-AUDIT-1 | 2026-12-13 | DeepSeek | [`../tasks/SPEC-AUDIT-1-review-findings.md`](../tasks/SPEC-AUDIT-1-review-findings.md) |
+| 65 | VERIFY-INVENTORY-1 | 2026-12-13 | DeepSeek | [`../tasks/VERIFY-INVENTORY-1-review-findings.md`](../tasks/VERIFY-INVENTORY-1-review-findings.md) |
+| 66 | VERIFY-TESTS-1 | 2026-12-13 | DeepSeek | [`../tasks/VERIFY-TESTS-1-review-findings.md`](../tasks/VERIFY-TESTS-1-review-findings.md) |
+| 67 | MODEL-2-CAL-1 | 2026-12-13 | Devin | [`../tasks/MODEL-2-CAL-1-review-findings.md`](../tasks/MODEL-2-CAL-1-review-findings.md) |
+| 68 | GAMMA-POOL-1 | 2026-12-13 | DeepSeek | [`../tasks/GAMMA-POOL-1-review-findings.md`](../tasks/GAMMA-POOL-1-review-findings.md) |
+| 69 | SPEC-AUDIT-1 | 2026-12-13 | DeepSeek | [`../tasks/SPEC-AUDIT-1-review-findings.md`](../tasks/SPEC-AUDIT-1-review-findings.md) |
+| 70 | SPEC-AUDIT-1 | 2026-12-13 | DeepSeek | [`../tasks/SPEC-AUDIT-1-review-findings.md`](../tasks/SPEC-AUDIT-1-review-findings.md) |
+| 71 | VERIFY-LOG-1 | 2026-12-13 | DeepSeek | [`../tasks/VERIFY-LOG-1-review-findings.md`](../tasks/VERIFY-LOG-1-review-findings.md) |
+| 72 | SPEC-AUTHOR-1 | 2026-12-13 | Devin | [`../tasks/SPEC-AUTHOR-1-review-findings.md`](../tasks/SPEC-AUTHOR-1-review-findings.md) |
+| 73 | VERIFY-LOG-1 | 2026-12-20 | DeepSeek | [`../tasks/VERIFY-LOG-1-review-findings.md`](../tasks/VERIFY-LOG-1-review-findings.md) |
+| 74 | NLP-LENGTH-1 | 2026-12-20 | DeepSeek | [`../tasks/NLP-LENGTH-1-review-findings.md`](../tasks/NLP-LENGTH-1-review-findings.md) |
+| 75 | VERIFY-LOG-1 | 2026-12-20 | DeepSeek | [`../tasks/VERIFY-LOG-1-review-findings.md`](../tasks/VERIFY-LOG-1-review-findings.md) |
+| 76 | SKILLS-RENAME-1 | 2026-12-20 | DeepSeek | [`../tasks/SKILLS-RENAME-1-review-findings.md`](../tasks/SKILLS-RENAME-1-review-findings.md) |
 
-Следующий свободный номер: **61**.
+Следующий свободный номер: **77**.
 
 ## Исторические исключения
 

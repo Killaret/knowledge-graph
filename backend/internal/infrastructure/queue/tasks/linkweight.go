@@ -20,7 +20,7 @@ type RecalculateLinkWeightsPayload struct {
 }
 
 // NewRecalculateLinkWeightsTask creates a new Asynq task for recalculating link weights.
-func NewRecalculateLinkWeightsTask(noteID uuid.UUID, delay time.Duration) (*asynq.Task, error) {
+func NewRecalculateLinkWeightsTask(noteID uuid.UUID, delay time.Duration, headerMaps ...map[string]string) (*asynq.Task, error) {
 	payload, err := json.Marshal(RecalculateLinkWeightsPayload{NoteID: noteID})
 	if err != nil {
 		return nil, fmt.Errorf("failed to marshal payload: %w", err)
@@ -39,7 +39,7 @@ func NewRecalculateLinkWeightsTask(noteID uuid.UUID, delay time.Duration) (*asyn
 		opts = append(opts, asynq.ProcessIn(delay))
 	}
 
-	return asynq.NewTask(TypeRecalculateLinkWeights, payload, opts...), nil
+	return asynq.NewTaskWithHeaders(TypeRecalculateLinkWeights, payload, mergeTaskHeaders(headerMaps...), opts...), nil
 }
 
 // LinkWeightRecalculator defines the interface for the link weight recalculation service.

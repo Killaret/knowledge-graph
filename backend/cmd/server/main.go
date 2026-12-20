@@ -35,6 +35,7 @@ import (
 	oauthpkg "knowledge-graph/internal/infrastructure/oauth"
 	"knowledge-graph/internal/infrastructure/outbox"
 	"knowledge-graph/internal/infrastructure/queue"
+	"knowledge-graph/internal/infrastructure/systemlog"
 	"knowledge-graph/internal/infrastructure/web"
 	"knowledge-graph/internal/interfaces/api/graphhandler"
 	achievementhandler "knowledge-graph/internal/interfaces/api/handlers/achievement"
@@ -189,6 +190,17 @@ func run(
 	}
 
 	cacheClient := infracache.NewRedisCacheClient(redisClient)
+	systemEventLogger := systemlog.NewLogger(os.Stdout, systemlog.ParseLevel(cfg.SystemLogLevel))
+	// VERIFY-LOG-1 stage A: durable=yes events are mirrored into event_log by
+	// the asynchronous writer. It runs outside request critical paths and its
+	// failures never decide whether the server operates.
+	eventLogWriter := systemlog.NewEventLogWriter(database, systemlog.WithEventLogRetentionDays(cfg.EventLogRetentionDays))
+	systemEventLogger.AttachDurableSink(eventLogWriter)
+	if q, ok := taskQueue.(interface {
+		UseSystemEvents(common.SystemEventLogger, string)
+	}); ok {
+		q.UseSystemEvents(systemEventLogger, "backend")
+	}
 
 	// SYNC-1 A2: note/link writes go through the outbox decorators — every
 	// repository write commits its graph event in the same transaction, and
@@ -264,6 +276,7 @@ func run(
 
 	// Handlers with new parameters
 	noteHandler := notehandler.New(noteRepo, taskQueue, suggestionsHandler, affectedNotesSvc, taskDelay, recRepo, embeddingRepo, cacheClient, cfg, graphCache, achievementService, importService)
+	noteHandler.SetSystemEventLogger(systemEventLogger)
 	noteHandler.SetLinkRepository(linkRepo)
 	// NOTE-QUALITY-1 part 3: re-fetch uses the same stage-A extractor as the
 	// import preview — a user action, never the quality pipeline.
@@ -297,6 +310,7 @@ func run(
 		return oauthpkg.NewYandex(clientID, clientSecret, redirectURI)
 	}
 	authHandler := authhandler.NewHandler(userRepo, refreshTokenRepo, tokenStore, jwtManager, cfg, emailSender, oauthProviderFactory)
+	authHandler.SetSystemEventLogger(systemEventLogger)
 
 	// User handler
 	passwordConfig := &auth.PasswordConfig{
@@ -328,6 +342,7 @@ func run(
 	// Router setup with all middleware and routes
 	writeLimiter := newWriteLimiter(cfg)
 	jwtConfig := newJWTConfig(jwtManager, tokenStore)
+	jwtConfig.SystemEventLogger = systemEventLogger
 	apiKeyConfig := newAPIKeyConfig(apiKeyRepo, cfg.APIKeyEnabled, cfg.StaticAPIKey)
 	skipAuthConfig := middleware.DefaultSkipAuthConfig(cfg.SkipAuth)
 
@@ -352,6 +367,7 @@ func run(
 		skipAuthConfig,
 		noteRepo,
 		postgres.NewNotificationRepository(database),
+		systemEventLogger,
 	)
 
 	// Create HTTP server
@@ -361,6 +377,13 @@ func run(
 	}
 
 	cleanup := func() {
+		// Drain the durable journal before the database pool goes away:
+		// events buffered here are the security/audit copy of decisions.
+		closeCtx, closeCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		if err := eventLogWriter.Close(closeCtx); err != nil {
+			log.Printf("[eventlog] WARNING: writer shutdown incomplete: %v", err)
+		}
+		closeCancel()
 		if asynq, ok := taskQueue.(interface{ Close() error }); ok && asynq != nil {
 			if err := asynq.Close(); err != nil {
 				log.Printf("Error closing asynq client: %v", err)

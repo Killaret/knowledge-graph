@@ -865,3 +865,13 @@ func TestDefaultJSONConfig_ExplicitValuesWin(t *testing.T) {
 	assert.Equal(t, 50, jsonCfg.Backend.Server.RateLimit.Endpoints["links_create"],
 		"absent map entry must keep its seeded default")
 }
+
+func TestSystemLogLevelEnvVar(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://test@localhost/test")
+	t.Setenv("JWT_SECRET", "test-jwt-secret")
+	t.Setenv("SYSTEM_LOG_LEVEL", "debug")
+
+	cfg, err := Load()
+	require.NoError(t, err)
+	assert.Equal(t, "debug", cfg.SystemLogLevel)
+}

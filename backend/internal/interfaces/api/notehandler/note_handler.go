@@ -53,6 +53,8 @@ type Handler struct {
 
 	// Re-fetch (NOTE-QUALITY-1 part 3) — installed by SetRefetch.
 	refetchExtractor RefetchExtractor
+
+	systemEventLogger common.SystemEventLogger
 }
 
 // SuggestionsResponse represents the response for recommendations
@@ -336,12 +338,14 @@ func (h *Handler) Create(c *gin.Context) {
 		if len(details) == 0 {
 			details = append(details, apicommon.NewFieldError("request", apicommon.ReasonInvalidValue, errStr))
 		}
+		h.emitNoteCreateRejected(c.Request.Context(), "validation", noteValidationFields(errStr), noteContentLength(req.Content))
 		apicommon.BadRequest(c, details)
 		return
 	}
 
 	title, err := note.NewTitle(req.Title)
 	if err != nil {
+		h.emitNoteCreateRejected(c.Request.Context(), "validation", []string{"title"}, noteContentLength(req.Content))
 		apicommon.BadRequest(c, []apicommon.FieldError{
 			apicommon.NewFieldErrorWithValue("title", apicommon.ReasonInvalidValue, err.Error(), req.Title),
 		})
@@ -349,6 +353,7 @@ func (h *Handler) Create(c *gin.Context) {
 	}
 	content, err := note.NewContent(req.Content)
 	if err != nil {
+		h.emitNoteCreateRejected(c.Request.Context(), "validation", []string{"content"}, noteContentLength(req.Content))
 		apicommon.BadRequest(c, []apicommon.FieldError{
 			apicommon.NewFieldErrorWithValue("content", apicommon.ReasonInvalidValue, err.Error(), req.Content),
 		})
@@ -356,6 +361,7 @@ func (h *Handler) Create(c *gin.Context) {
 	}
 	metadata, err := note.NewMetadata(req.Metadata)
 	if err != nil {
+		h.emitNoteCreateRejected(c.Request.Context(), "validation", []string{"metadata"}, noteContentLength(req.Content))
 		apicommon.BadRequest(c, []apicommon.FieldError{
 			apicommon.NewFieldErrorWithValue("metadata", apicommon.ReasonInvalidValue, err.Error(), req.Metadata),
 		})
@@ -364,6 +370,7 @@ func (h *Handler) Create(c *gin.Context) {
 
 	noteType, fe := resolveNoteType(req.Type, req.Metadata)
 	if fe != nil {
+		h.emitNoteCreateRejected(c.Request.Context(), "validation", []string{"type"}, noteContentLength(req.Content))
 		apicommon.BadRequest(c, fe)
 		return
 	}
@@ -379,6 +386,7 @@ func (h *Handler) Create(c *gin.Context) {
 	// COMET-1: scheduling fields — validated even for non-comet types so a
 	// reminder can never exist without a date.
 	if err := newNote.SetCometFields(req.DueAt.value, req.RemindBeforeSeconds.value, req.DoneAt.value); err != nil {
+		h.emitNoteCreateRejected(c.Request.Context(), "validation", []string{"remind_before_seconds"}, noteContentLength(req.Content))
 		apicommon.BadRequest(c, []apicommon.FieldError{
 			apicommon.NewFieldErrorWithValue("remind_before_seconds", apicommon.ReasonInvalidValue, err.Error(), req.RemindBeforeSeconds.value),
 		})
@@ -386,6 +394,7 @@ func (h *Handler) Create(c *gin.Context) {
 	}
 
 	if err := h.repo.Save(c.Request.Context(), newNote); err != nil {
+		h.emitNoteCreateRejected(c.Request.Context(), "save_failed", nil, noteContentLength(req.Content))
 		apicommon.InternalErrorWithMessage(c, apicommon.MsgFailedSaveNote)
 		return
 	}
@@ -429,6 +438,7 @@ func (h *Handler) Create(c *gin.Context) {
 		}
 	}
 
+	h.emitNoteCreateAccepted(c.Request.Context(), newNote, getUserIDString(c))
 	apicommon.JSONWithMessage(c, 201, noteResponseData(newNote), apicommon.MsgResourceCreated)
 }
 
@@ -1163,6 +1173,7 @@ func (h *Handler) Update(c *gin.Context) {
 	idStr := c.Param("id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
+		h.emitNoteUpdateRejected(c.Request.Context(), "", "invalid_id", []string{"id"})
 		apicommon.BadRequest(c, []apicommon.FieldError{
 			apicommon.NewFieldErrorWithValue("id", apicommon.ReasonInvalidFormat, apicommon.MsgInvalidUUID, idStr),
 		})
@@ -1171,10 +1182,12 @@ func (h *Handler) Update(c *gin.Context) {
 
 	existing, err := h.repo.FindByID(c.Request.Context(), id)
 	if err != nil {
+		h.emitNoteUpdateRejected(c.Request.Context(), id.String(), "fetch_failed", nil)
 		apicommon.InternalErrorWithMessage(c, apicommon.MsgFailedFetchNote)
 		return
 	}
 	if existing == nil {
+		h.emitNoteUpdateRejected(c.Request.Context(), id.String(), "not_found", nil)
 		apicommon.NotFound(c, "Note")
 		return
 	}
@@ -1194,70 +1207,83 @@ func (h *Handler) Update(c *gin.Context) {
 		if len(details) == 0 {
 			details = append(details, apicommon.NewFieldError("request", apicommon.ReasonInvalidValue, errStr))
 		}
+		h.emitNoteUpdateRejected(c.Request.Context(), id.String(), "validation", noteValidationFields(errStr))
 		apicommon.BadRequest(c, details)
 		return
 	}
 
 	textChanged := false
+	changedFields := make([]string, 0, 5)
 
 	// Update title if provided
 	if req.Title != "" {
 		title, err := note.NewTitle(req.Title)
 		if err != nil {
+			h.emitNoteUpdateRejected(c.Request.Context(), id.String(), "validation", []string{"title"})
 			apicommon.BadRequest(c, []apicommon.FieldError{
 				apicommon.NewFieldErrorWithValue("title", apicommon.ReasonInvalidValue, err.Error(), req.Title),
 			})
 			return
 		}
 		if err := existing.UpdateTitle(title); err != nil {
+			h.emitNoteUpdateRejected(c.Request.Context(), id.String(), "validation", []string{"title"})
 			apicommon.BadRequest(c, []apicommon.FieldError{
 				apicommon.NewFieldErrorWithValue("title", apicommon.ReasonInvalidValue, err.Error(), req.Title),
 			})
 			return
 		}
 		textChanged = true
+		changedFields = append(changedFields, "title")
 	}
 	// Update content if provided
 	if req.Content != "" {
 		content, err := note.NewContent(req.Content)
 		if err != nil {
+			h.emitNoteUpdateRejected(c.Request.Context(), id.String(), "validation", []string{"content"})
 			apicommon.BadRequest(c, []apicommon.FieldError{
 				apicommon.NewFieldErrorWithValue("content", apicommon.ReasonInvalidValue, err.Error(), req.Content),
 			})
 			return
 		}
 		if err := existing.UpdateContent(content); err != nil {
+			h.emitNoteUpdateRejected(c.Request.Context(), id.String(), "validation", []string{"content"})
 			apicommon.BadRequest(c, []apicommon.FieldError{
 				apicommon.NewFieldErrorWithValue("content", apicommon.ReasonInvalidValue, err.Error(), req.Content),
 			})
 			return
 		}
 		textChanged = true
+		changedFields = append(changedFields, "content")
 	}
 	if req.Metadata != nil {
 		metadata, err := note.NewMetadata(req.Metadata)
 		if err != nil {
+			h.emitNoteUpdateRejected(c.Request.Context(), id.String(), "validation", []string{"metadata"})
 			apicommon.BadRequest(c, []apicommon.FieldError{
 				apicommon.NewFieldErrorWithValue("metadata", apicommon.ReasonInvalidValue, err.Error(), req.Metadata),
 			})
 			return
 		}
 		if err := existing.UpdateMetadata(metadata); err != nil {
+			h.emitNoteUpdateRejected(c.Request.Context(), id.String(), "validation", []string{"metadata"})
 			apicommon.BadRequest(c, []apicommon.FieldError{
 				apicommon.NewFieldErrorWithValue("metadata", apicommon.ReasonInvalidValue, err.Error(), req.Metadata),
 			})
 			return
 		}
+		changedFields = append(changedFields, "metadata")
 	}
 	if req.Type != "" {
 		noteType, err := note.NewType(req.Type)
 		if err != nil {
+			h.emitNoteUpdateRejected(c.Request.Context(), id.String(), "validation", []string{"type"})
 			apicommon.BadRequest(c, []apicommon.FieldError{
 				apicommon.NewFieldErrorWithValue("type", apicommon.ReasonInvalidValue, err.Error(), req.Type),
 			})
 			return
 		}
 		existing.SetType(noteType)
+		changedFields = append(changedFields, "type")
 	}
 
 	// COMET-1: merge semantics — an absent key keeps the stored value, null or
@@ -1275,14 +1301,17 @@ func (h *Handler) Update(c *gin.Context) {
 			doneAt = req.DoneAt.value
 		}
 		if err := existing.SetCometFields(dueAt, remindBefore, doneAt); err != nil {
+			h.emitNoteUpdateRejected(c.Request.Context(), id.String(), "validation", []string{"remind_before_seconds"})
 			apicommon.BadRequest(c, []apicommon.FieldError{
 				apicommon.NewFieldErrorWithValue("remind_before_seconds", apicommon.ReasonInvalidValue, err.Error(), req.RemindBeforeSeconds.value),
 			})
 			return
 		}
+		changedFields = append(changedFields, "comet_fields")
 	}
 
 	if err := h.repo.Save(c.Request.Context(), existing); err != nil {
+		h.emitNoteUpdateRejected(c.Request.Context(), id.String(), "save_failed", nil)
 		apicommon.InternalErrorWithMessage(c, apicommon.MsgFailedUpdateNote)
 		return
 	}
@@ -1306,6 +1335,7 @@ func (h *Handler) Update(c *gin.Context) {
 		}
 	}
 
+	h.emitNoteUpdateAccepted(c.Request.Context(), existing, getUserIDString(c), changedFields, textChanged)
 	apicommon.JSONWithMessage(c, 200, noteResponseData(existing), apicommon.MsgResourceUpdated)
 }
 
@@ -1508,6 +1538,7 @@ func (h *Handler) Delete(c *gin.Context) {
 	idStr := c.Param("id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
+		h.emitNoteDeleteRejected(c.Request.Context(), "", "invalid_id")
 		apicommon.BadRequest(c, []apicommon.FieldError{
 			apicommon.NewFieldErrorWithValue("id", apicommon.ReasonInvalidFormat, apicommon.MsgInvalidUUID, idStr),
 		})
@@ -1516,15 +1547,18 @@ func (h *Handler) Delete(c *gin.Context) {
 
 	existing, err := h.repo.FindByID(c.Request.Context(), id)
 	if err != nil {
+		h.emitNoteDeleteRejected(c.Request.Context(), id.String(), "fetch_failed")
 		apicommon.InternalErrorWithMessage(c, apicommon.MsgFailedFetchNote)
 		return
 	}
 	if existing == nil {
+		h.emitNoteDeleteRejected(c.Request.Context(), id.String(), "not_found")
 		apicommon.NotFound(c, "Note")
 		return
 	}
 
 	if err := h.repo.Delete(c.Request.Context(), id); err != nil {
+		h.emitNoteDeleteRejected(c.Request.Context(), id.String(), "delete_failed")
 		apicommon.InternalErrorWithMessage(c, apicommon.MsgFailedDeleteNote)
 		return
 	}
@@ -1545,6 +1579,7 @@ func (h *Handler) Delete(c *gin.Context) {
 
 	h.enqueueBackupOnNoteChange(c.Request.Context())
 
+	h.emitNoteDeleteAccepted(c.Request.Context(), id.String(), getUserIDString(c))
 	apicommon.NoContent(c)
 }
 
@@ -1629,6 +1664,7 @@ func (h *Handler) Restore(c *gin.Context) {
 	idStr := c.Param("id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
+		h.emitNoteRestoreRejected(c.Request.Context(), "", "invalid_id")
 		apicommon.BadRequest(c, []apicommon.FieldError{
 			apicommon.NewFieldErrorWithValue("id", apicommon.ReasonInvalidFormat, apicommon.MsgInvalidUUID, idStr),
 		})
@@ -1637,9 +1673,11 @@ func (h *Handler) Restore(c *gin.Context) {
 
 	if err := h.repo.Restore(c.Request.Context(), id); err != nil {
 		if errors.Is(err, note.ErrNoteNotFound) {
+			h.emitNoteRestoreRejected(c.Request.Context(), id.String(), "not_found")
 			apicommon.NotFound(c, "Note")
 			return
 		}
+		h.emitNoteRestoreRejected(c.Request.Context(), id.String(), "restore_failed")
 		apicommon.InternalErrorWithMessage(c, apicommon.MsgFailedSaveNote)
 		return
 	}
@@ -1653,6 +1691,7 @@ func (h *Handler) Restore(c *gin.Context) {
 
 	h.enqueueBackupOnNoteChange(c.Request.Context())
 
+	h.emitNoteRestoreAccepted(c.Request.Context(), id.String(), getUserIDString(c))
 	apicommon.NoContent(c)
 }
 
@@ -1732,7 +1771,7 @@ func (h *Handler) GetSuggestions(c *gin.Context) {
 				if recs[0].UpdatedAt.Before(note.UpdatedAt()) {
 					stale = true
 					// Trigger background refresh
-					h.enqueueRefreshWithDelay(noteID)
+					h.enqueueRefreshWithDelay(ctx, noteID)
 				}
 			}
 
@@ -1803,7 +1842,7 @@ func (h *Handler) GetSuggestions(c *gin.Context) {
 			c.Header("X-Recommendations-Source", "semantic")
 			c.Header("X-Recommendations-Stale", "true")
 			c.JSON(200, SuggestionsResponse{Suggestions: suggestions, GeneratedAt: time.Now()})
-			h.enqueueRefreshWithDelay(noteID)
+			h.enqueueRefreshWithDelay(ctx, noteID)
 			return
 		}
 	}
@@ -1828,27 +1867,27 @@ func (h *Handler) GetSuggestions(c *gin.Context) {
 				c.Header("X-Recommendations-Source", "redis")
 				c.Header("X-Recommendations-Stale", "true")
 				c.JSON(200, SuggestionsResponse{Suggestions: live})
-				h.enqueueRefreshWithDelay(noteID)
+				h.enqueueRefreshWithDelay(ctx, noteID)
 				return
 			}
 		}
 	}
 
 	// 4. Nothing available - trigger background calculation and return Accepted
-	h.enqueueRefreshWithDelay(noteID)
+	h.enqueueRefreshWithDelay(ctx, noteID)
 	c.Header("X-Recommendations-Source", "empty")
 	c.Header("X-Recommendations-Stale", "true")
 	c.JSON(202, SuggestionsResponse{Suggestions: []Suggestion{}})
 }
 
 // enqueueRefreshWithDelay creates and enqueues a refresh task with configured delay
-func (h *Handler) enqueueRefreshWithDelay(noteID uuid.UUID) {
+func (h *Handler) enqueueRefreshWithDelay(ctx context.Context, noteID uuid.UUID) {
 	if h.taskQueue == nil {
 		return
 	}
 
 	delay := time.Duration(h.cfg.RecommendationTaskDelaySeconds) * time.Second
-	if err := h.taskQueue.EnqueueRefreshRecommendations(context.Background(), noteID, delay); err != nil {
+	if err := h.taskQueue.EnqueueRefreshRecommendations(context.WithoutCancel(ctx), noteID, delay); err != nil {
 		log.Printf("failed to enqueue refresh task: %v", err)
 	}
 }

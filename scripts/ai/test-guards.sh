@@ -577,6 +577,38 @@ else
     echo "ok   kg-backup: сторожа назван без Claude Code/PreToolUse"
 fi
 
+echo "== SPEC-AUTHOR-1: сторож авторства постановки (решение 142) =="
+TS="$(mktemp -d)"
+mkdir -p "$TS/docs/tasks"
+sa_board() { printf '## На Devin\n\n| Что | Где | Статус | Обновлено |\n|---|---|---|---|\n| **T** | [t.md](t.md) | **в работе** — Devin | 2026-12-13 |\n'; }
+
+printf '**Автор:** Devin\n**Исполнитель:** Devin\n' > "$TS/docs/tasks/t.md"
+sa_board > "$TS/board.md"
+python scripts/ai/check-board.py --repo "$TS" --board-file "$TS/board.md" >/dev/null 2>&1
+expect 1 "spec-author: Автор=Devin — отказ" "$?"
+
+printf '**Автор:** DeepSeek\n**Исполнитель:** Devin\n' > "$TS/docs/tasks/t.md"
+sa_board > "$TS/board.md"
+python scripts/ai/check-board.py --repo "$TS" --board-file "$TS/board.md" >/dev/null 2>&1
+expect 0 "spec-author: Автор=DeepSeek — проходит" "$?"
+
+printf '**Автор:** владелец\n**Исполнитель:** Devin\n' > "$TS/docs/tasks/t.md"
+sa_board > "$TS/board.md"
+python scripts/ai/check-board.py --repo "$TS" --board-file "$TS/board.md" >/dev/null 2>&1
+expect 0 "spec-author: Автор=владелец — проходит" "$?"
+
+printf '**Исполнитель:** Devin\n' > "$TS/docs/tasks/t.md"
+sa_board > "$TS/board.md"
+python scripts/ai/check-board.py --repo "$TS" --board-file "$TS/board.md" >/dev/null 2>&1
+expect 1 "spec-author: Исполнитель=Devin без Автора — отказ" "$?"
+
+printf 'текст без полей\n' > "$TS/docs/tasks/t.md"
+sa_board > "$TS/board.md"
+python scripts/ai/check-board.py --repo "$TS" --board-file "$TS/board.md" >/dev/null 2>&1
+expect 0 "spec-author: без полей — предупреждение, не отказ" "$?"
+
+rm -rf "$TS"
+
 echo
 [ "$FAIL" = 0 ] && echo "Все проверки прошли." || echo "Есть упавшие проверки."
 exit "$FAIL"

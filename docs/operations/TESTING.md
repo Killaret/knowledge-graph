@@ -238,6 +238,8 @@ go run ./cmd/quality-recompute --dry-run        # same pattern for NOTE-QUALITY-
 
 `nlp-artifacts-recompute` skips notes whose current artifact already matches the source hash — a second run enqueues nothing. Both commands are explicit operator actions: they do not read `nlp.pipeline.enabled`, while `quality-recompute` enqueues nothing when `nlp.quality.enabled` is off. Workers on the test stack pick the enqueued tasks up.
 
+For the REFETCH-1 legacy-import batch driver (preview/apply with owner-confirmed manifest hashes), see [REFETCH_BATCH.md](REFETCH_BATCH.md). It is an operator tool for a live Personal stack, not a test-stack command.
+
 ### Local Core Checks
 
 Runs the same command-bearing checks as the five jobs in `.github/workflows/_core-checks.yml` without managing dev or personal stacks. Both scripts read the same phase manifest and report unavailable tools as `[SKIP]` with a reason.
@@ -420,7 +422,7 @@ The manual test checklist covers:
 | Frontend | Functions | **82.38%** | 70% (min 70%) | ✅ Above minimum |
 | Frontend | Lines | **84.01%** | 70% (min 70%) | ✅ Above minimum |
 
-**Backend unit-coverage denominator:** measured over packages that contain unit-testable code. CLI main entrypoints (`cmd/cli`, `cmd/embed-recompute`, `cmd/gamma-links-regenerate`, `cmd/keyword-recompute`, `cmd/nlp-artifacts-recompute`, `cmd/quality-recompute`, `cmd/rotate-api-keys`, `cmd/seed`, `cmd/checkmigrations`, `cmd/worker`), test helpers (`internal/testutil`, `internal/domain/cache/cachetest`), and `scripts` are excluded from the threshold because they are covered by integration/E2E tests or are part of the test infrastructure. `internal/infrastructure/graph` is a handwritten gRPC client and is **not** excluded — its absence from unit coverage is real, not generated code.
+**Backend unit-coverage denominator:** measured over packages that contain unit-testable code. CLI main entrypoints (`cmd/cli`, `cmd/embed-recompute`, `cmd/gamma-links-regenerate`, `cmd/keyword-recompute`, `cmd/nlp-artifacts-recompute`, `cmd/quality-recompute`, `cmd/refetch-batch`, `cmd/rotate-api-keys`, `cmd/seed`, `cmd/checkmigrations`, `cmd/worker`), test helpers (`internal/testutil`, `internal/domain/cache/cachetest`), and `scripts` are excluded from the threshold because they are covered by integration/E2E tests or are part of the test infrastructure. `internal/infrastructure/graph` is a handwritten gRPC client and is **not** excluded — its absence from unit coverage is real, not generated code.
 
 ### Backend Tests
 

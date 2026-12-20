@@ -21,6 +21,7 @@
   import CreateNoteModal from "$widgets/notes/CreateNoteModal.svelte";
   import ConfirmModal from "$widgets/confirm/ConfirmModal.svelte";
   import StateIllustration from "$components/atoms/StateIllustration.svelte";
+  import MarkdownView from "$components/molecules/MarkdownView.svelte";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
   import { formatDateTime } from "$shared/utils/date";
   import { CelestialBody, LinkType } from "$entities";
@@ -263,7 +264,11 @@
         </header>
 
         <section class="note-content" data-testid="note-detail-content">
-          {note.content || t("note.noContent")}
+          {#if note.content}
+            <MarkdownView source={note.content} />
+          {:else}
+            {t("note.noContent")}
+          {/if}
         </section>
 
         {#if getTags(note).length > 0 || getKeywords(note).length > 0}

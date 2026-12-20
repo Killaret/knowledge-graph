@@ -164,10 +164,21 @@ Cache Check → BFS Links (α=0.5) + Semantic Search (β=0.5) → Combine → Ra
 3. Для экспорта в PNG: правой кнопкой → `PlantUML: Export Current Diagram`
 4. Все изменения в документации коммитьте в Git вместе с кодом
 
-**draw.io обзор** ([`knowledge-graph-overview.drawio`](knowledge-graph-overview.drawio)):
-открывается в draw.io Desktop или на diagrams.net (File → Open). Файл содержит три страницы
+**Обзорные схемы** читаются в markdown: [`knowledge-graph-overview.md`](knowledge-graph-overview.md) —
+три Mermaid-диаграммы рендерятся прямо в предпросмотре редактора и на GitHub, отдельная программа
+не нужна. **Правки вносятся в drawio-исходник** [`knowledge-graph-overview.drawio`](knowledge-graph-overview.drawio),
+после чего изменения переносятся в markdown (текст подписей копируется дословно). Рассинхрон ловит
+`node scripts/testing/check-docs-links.mjs .` в составе core checks: сторож проверяет, что каждая
+человекочитаемая строка из drawio присутствует в markdown.
+
+Сам drawio-файл открывается в draw.io Desktop или на diagrams.net (File → Open) и содержит три страницы
 (вкладки внизу): «Обзор системы», «Жизнь заметки», «Граф — кэш и синхронизация». Зоны-свимлейны
-сворачиваются кнопкой в углу. Экспорт в PNG из командной строки:
+сворачиваются кнопкой в углу. Схема использует тёмный фон `#0F172A`; он лежит в заблокированном
+слое «Фон», потому что экспорт draw.io обрезает страницу по содержимому и не переносит фон
+`mxGraphModel` в PNG. Этот слой нельзя удалять: без него экспортированная схема снова станет белой.
+Если содержимое страницы расширяется, прямоугольник в слое «Фон» нужно растянуть за новые границы содержимого.
+Тот же сторож проверяет регрессию тёмной темы drawio.
+Экспорт в PNG из командной строки:
 `draw.io.exe -x -f png -p <номер-страницы> -o out.png knowledge-graph-overview.drawio`
 
 ---

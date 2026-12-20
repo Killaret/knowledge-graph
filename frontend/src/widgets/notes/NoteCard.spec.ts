@@ -286,4 +286,51 @@ describe("NoteCard", () => {
     expect(options.content).toContain("tag1");
     expect(options.content).toContain('data-action="view"');
   });
+
+  it("strips Markdown structure markers from the body preview", () => {
+    const note = createNote({ content: "## Заголовок\n\n**Важный** текст\n\n- пункт списка" });
+    render(NoteCard, { props: { note } });
+
+    const body = screen.getByTestId("note-content");
+    expect(body.textContent).toContain("Заголовок");
+    expect(body.textContent).toContain("Важный текст");
+    expect(body.textContent).not.toContain("##");
+    expect(body.textContent).not.toContain("**");
+    expect(body.textContent).not.toContain("- пункт");
+  });
+
+  it("never renders markup from note content or title in the card", () => {
+    const note = createNote({
+      title: '<img src=x onerror="alert(1)">',
+      content: "<script>alert(2)</script> обычный текст",
+    });
+    const { container } = render(NoteCard, { props: { note } });
+
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("script")).toBeNull();
+    expect(screen.getByTestId("note-content").textContent).toContain("обычный текст");
+  });
+
+  it("does not inject markup through the search highlight path", () => {
+    const note = createNote({ content: '<img src=x onerror="alert(1)"> needle here' });
+    const { container } = render(NoteCard, { props: { note, highlightQuery: "needle" } });
+
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getByTestId("note-content").innerHTML).toContain("<mark>needle</mark>");
+  });
+
+  it("escapes note title and content inside the tooltip HTML", async () => {
+    const note = createNote({
+      title: '<img src=x onerror="alert(1)">',
+      content: "<script>alert(2)</script>",
+    });
+    render(NoteCard, { props: { note } });
+
+    await waitFor(() => expect(tippy).toHaveBeenCalled());
+
+    const [, options] = vi.mocked(tippy).mock.calls[0] as [unknown, { content: string }];
+    expect(options.content).not.toContain("<img src=x");
+    expect(options.content).not.toContain("<script>alert(2)</script>");
+    expect(options.content).toContain("&lt;img src=x");
+  });
 });

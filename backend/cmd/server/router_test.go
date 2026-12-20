@@ -40,6 +40,7 @@ func TestSetupRouter(t *testing.T) {
 		skipAuthConfig,
 		nil,
 		nil,
+		nil,
 	)
 
 	require.NotNil(t, r)
@@ -146,6 +147,7 @@ func TestNoteIDRoutesRequireAccessGuard(t *testing.T) {
 		apiKeyConfig,
 		skipAuthConfig,
 		&accessGuardNoteRepo{note: foreignNote},
+		nil,
 		nil,
 	)
 
@@ -273,6 +275,7 @@ func TestRestoreRouteSeesTrashedNote(t *testing.T) {
 		apiKeyConfig,
 		skipAuthConfig,
 		&trashAwareNoteRepo{note: trashed},
+		nil,
 		nil,
 	)
 

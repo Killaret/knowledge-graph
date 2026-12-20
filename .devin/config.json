@@ -1,5 +1,9 @@
 {
   "_comment": "Проектные разрешения Devin. Личный оверрайд — .devin/config.local.json (не в git). Деструктивные команды запрещены здесь намеренно: удаление данных Personal-стека допускается только после проверки бэкапа, см. docs/agents/AI_PROCESS_AUDIT.md, находка B-1, и docs/AI_AGENT_PROTOCOL.md.",
+  "read_config_from": {
+    "claude": false
+  },
+  "_comment_read_config_from": "claude=false: контур .claude/skills читает DeepSeek Harness; в Devin он давал дубли команд /claude:* + /devin:* (SKILLS-DEDUP-1). CLAUDE.md — указатель на AGENTS.md, MCP в .claude/settings.json нет, permissions Devin оттуда не импортирует, хук guard-personal-data в Devin не срабатывает (matcher Bash != exec) — защита в deny-листе ниже.",
   "permissions": {
     "allow": [
       "Exec(go test)",

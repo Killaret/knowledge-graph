@@ -19,11 +19,11 @@
   },
   "devDependencies": {
     "@cucumber/cucumber": "^13.3.0",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "husky": "^9.0.0",
-    "jsdom": "^31.0.1",
-    "lint-staged": "^17.6.3",
+    "jsdom": "^31.2.0",
+    "lint-staged": "^17.7.0",
     "tsx": "^4.23.15"
   },
   "lint-staged": {
@@ -36,6 +36,6 @@
     ]
   },
   "dependencies": {
-    "thesvg": "^4.1.1"
+    "thesvg": "^4.1.2"
   }
 }

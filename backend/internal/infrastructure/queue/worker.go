@@ -14,8 +14,10 @@ import (
 	"github.com/hibiken/asynq"
 	"github.com/pgvector/pgvector-go"
 
+	"knowledge-graph/internal/application/common"
 	importer "knowledge-graph/internal/application/import"
 	appquality "knowledge-graph/internal/application/quality"
+	"knowledge-graph/internal/application/recommendation"
 	dcache "knowledge-graph/internal/domain/cache"
 	"knowledge-graph/internal/domain/link"
 	"knowledge-graph/internal/domain/note"
@@ -29,6 +31,13 @@ import (
 // an interface so the worker can be tested without the generator.
 type GammaLinkRunner interface {
 	GenerateForNote(ctx context.Context, noteID uuid.UUID) ([]*link.Link, error)
+}
+
+// GammaLinkDetailedRunner is implemented by the production generator. Narrow
+// unit-test fakes may implement only GammaLinkRunner; events then carry the
+// counters that are knowable at the worker boundary.
+type GammaLinkDetailedRunner interface {
+	GenerateForNoteDetailed(ctx context.Context, noteID uuid.UUID) (*recommendation.GammaGenerationResult, error)
 }
 
 // RecommendationsEnqueuer schedules a recommendations refresh for a note.
@@ -72,6 +81,16 @@ type Worker struct {
 	// MODEL-2: installed by UseNlpPipeline; nil = embeddings keep using raw
 	// note content and normalize does not chain a re-embed.
 	embedEnq EmbeddingEnqueuer
+
+	// VERIFY-LOG-1: installed by UseSystemEvents; nil disables decision-event
+	// emission in narrow unit-test wiring paths.
+	systemEventLogger common.SystemEventLogger
+}
+
+// UseSystemEvents installs the VERIFY-LOG-1 decision-event port for worker
+// embedding and autosync events (DP-030..DP-042).
+func (w *Worker) UseSystemEvents(logger common.SystemEventLogger) {
+	w.systemEventLogger = logger
 }
 
 // UseNlpPipeline turns on the MODEL-2 embedding source: compute:embedding
@@ -185,6 +204,27 @@ func (w *Worker) HandleExtractKeywords(ctx context.Context, t *asynq.Task) error
 	return nil
 }
 
+func (w *Worker) emitDecisionEvent(ctx context.Context, level, eventName, msg, layer string, data map[string]any) {
+	common.EmitSystemEvent(ctx, w.systemEventLogger, common.SystemEvent{
+		Level: level, Service: "worker", Event: eventName, Msg: msg, Layer: layer, Data: data,
+	})
+}
+
+func (w *Worker) emitEmbeddingFailed(ctx context.Context, noteID uuid.UUID, stage string, err error, startedAt time.Time) {
+	data := map[string]any{
+		"note_id":     noteID.String(),
+		"stage":       stage,
+		"error_class": nlp.ErrorClass(err),
+		"attempts":    nlp.ErrorAttempts(err),
+		"retryable":   nlp.ErrorRetryable(err),
+		"duration_ms": time.Since(startedAt).Milliseconds(),
+	}
+	if statusCode := nlp.ErrorStatusCode(err); statusCode != 0 {
+		data["status_code"] = statusCode
+	}
+	w.emitDecisionEvent(ctx, "error", systemEventWorkerEmbeddingFailed, "embedding computation failed", "infrastructure", data)
+}
+
 func (w *Worker) HandleComputeEmbedding(ctx context.Context, t *asynq.Task) error {
 	log.Println("HandleComputeEmbedding: received task", string(t.Payload()))
 	var p ComputeEmbeddingTaskPayload
@@ -218,19 +258,35 @@ func (w *Worker) HandleComputeEmbedding(ctx context.Context, t *asynq.Task) erro
 		return w.embeddingRepo.Delete(ctx, noteID)
 	}
 
-	embedText := w.embedTextForNote(ctx, noteID, title, content)
+	embedText, embedSource := w.embedTextAndSourceForNote(ctx, noteID, title, content)
 
-	embedding, err := w.nlpClient.Embed(ctx, embedText, title)
+	embeddingStartedAt := time.Now()
+	w.emitDecisionEvent(ctx, "info", systemEventWorkerEmbeddingRequested, "embedding computation requested", "infrastructure", map[string]any{
+		"note_id":     noteID.String(),
+		"source_kind": embedSource,
+		"text_length": len([]rune(embedText)),
+	})
+
+	embedResult, err := w.nlpClient.EmbedDetailed(ctx, embedText, title)
 	if err != nil {
+		w.emitEmbeddingFailed(ctx, noteID, "nlp_embed", err, embeddingStartedAt)
 		log.Printf("HandleComputeEmbedding: failed to compute embedding: %v", err)
 		return fmt.Errorf("failed to compute embedding: %w", err)
 	}
+	embedding := embedResult.Embedding
+	w.emitDecisionEvent(ctx, "info", systemEventWorkerEmbeddingCompleted, "embedding computation completed", "infrastructure", map[string]any{
+		"note_id":     noteID.String(),
+		"dimensions":  len(embedding),
+		"cache_hit":   embedResult.CacheHit,
+		"duration_ms": time.Since(embeddingStartedAt).Milliseconds(),
+	})
 	log.Printf("HandleComputeEmbedding: computed embedding for note %s (size=%d)", noteID, len(embedding))
 
 	// Преобразуем в pgvector.Vector
 	vec := pgvector.NewVector(embedding)
 	err = w.embeddingRepo.Upsert(ctx, noteID, vec)
 	if err != nil {
+		w.emitEmbeddingFailed(ctx, noteID, "embedding_save", err, embeddingStartedAt)
 		log.Printf("HandleComputeEmbedding: failed to upsert embedding: %v", err)
 		return err
 	}
@@ -255,10 +311,45 @@ func (w *Worker) HandleComputeEmbedding(ctx context.Context, t *asynq.Task) erro
 // incoming neighbour. LinkCreated events flow through the repository outbox
 // decorator (SYNC-1 A2), no manual publishing here.
 func (w *Worker) generateGammaLinks(ctx context.Context, n *note.Note, noteID uuid.UUID) error {
-	created, err := w.gammaGen.GenerateForNote(ctx, noteID)
+	startedAt := time.Now()
+	w.emitDecisionEvent(ctx, "info", systemEventWorkerAutosyncStarted, "gamma autosync started", "application", map[string]any{
+		"note_id": noteID.String(),
+	})
+
+	var created []*link.Link
+	stats := recommendation.GammaGenerationStats{}
+	var err error
+	if detailed, ok := w.gammaGen.(GammaLinkDetailedRunner); ok {
+		var result *recommendation.GammaGenerationResult
+		result, err = detailed.GenerateForNoteDetailed(ctx, noteID)
+		if result != nil {
+			created = result.Links
+			stats = result.Stats
+		}
+	} else {
+		created, err = w.gammaGen.GenerateForNote(ctx, noteID)
+		stats.Created = len(created)
+	}
 	if err != nil {
+		w.emitDecisionEvent(ctx, "error", systemEventWorkerAutosyncFailed, "gamma autosync failed", "application", map[string]any{
+			"note_id":     noteID.String(),
+			"stage":       "generate",
+			"error_class": "autosync_error",
+			"retryable":   true,
+			"duration_ms": time.Since(startedAt).Milliseconds(),
+		})
 		return err
 	}
+	w.emitDecisionEvent(ctx, "info", systemEventWorkerAutosyncCompleted, "gamma autosync completed", "application", map[string]any{
+		"note_id":        noteID.String(),
+		"candidates":     stats.Candidates,
+		"created":        stats.Created,
+		"suppressed":     stats.Suppressed,
+		"skipped_manual": stats.SkippedManual,
+		"degree_cap_hit": stats.DegreeCapHit,
+		"duration_ms":    time.Since(startedAt).Milliseconds(),
+		"returned_links": len(created),
+	})
 	if len(created) == 0 {
 		return nil
 	}
@@ -281,7 +372,10 @@ func (w *Worker) generateGammaLinks(ctx context.Context, n *note.Note, noteID uu
 
 // HandleImportBookmarks processes an async batch bookmark import task.
 func (w *Worker) HandleImportBookmarks(ctx context.Context, t *asynq.Task) error {
-	log.Println("HandleImportBookmarks: received task", string(t.Payload()))
+	if requestID := requestIDFromAsynqTask(t); requestID != "" {
+		ctx = common.WithRequestID(ctx, requestID)
+	}
+	log.Printf("HandleImportBookmarks: received task type=%s payload_bytes=%d", t.Type(), len(t.Payload()))
 
 	var p ImportBookmarksPayload
 	if err := json.Unmarshal(t.Payload(), &p); err != nil {
@@ -312,18 +406,25 @@ func (w *Worker) HandleImportBookmarks(ctx context.Context, t *asynq.Task) error
 // pipeline is on and the artifact matches the note's current content; the raw
 // content otherwise. A missing store or read error falls back to raw.
 func (w *Worker) embedTextForNote(ctx context.Context, noteID uuid.UUID, title, content string) string {
+	text, _ := w.embedTextAndSourceForNote(ctx, noteID, title, content)
+	return text
+}
+
+// embedTextAndSourceForNote is embedTextForNote plus the source kind required
+// by DP-030. The kind is technical metadata, never note content.
+func (w *Worker) embedTextAndSourceForNote(ctx context.Context, noteID uuid.UUID, title, content string) (string, string) {
 	if w.embedEnq == nil || w.artifactsStore == nil {
-		return content
+		return content, "raw_note"
 	}
 	artifact, err := w.artifactsStore.FindCurrent(ctx, noteID, NlpPipelineVersion)
 	if err != nil {
 		log.Printf("embedTextForNote: artifact read failed for %s, embedding raw text: %v", noteID, err)
-		return content
+		return content, "raw_fallback"
 	}
 	if artifact != nil && artifact.SourceHash == nlpArtifactsSourceHash(title, content) && artifact.NormalizedText != "" {
-		return artifact.NormalizedText
+		return artifact.NormalizedText, "normalized_artifact"
 	}
-	return content
+	return content, "raw_note"
 }
 
 // HandleNormalizeNote runs NLP-4 for one note: /normalize via the NLP

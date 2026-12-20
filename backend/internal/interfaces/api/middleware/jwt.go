@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"knowledge-graph/internal/application/common"
 	"knowledge-graph/internal/auth"
 	contextkeys "knowledge-graph/internal/shared/context"
 
@@ -33,6 +34,8 @@ type JWTConfig struct {
 	HeaderName   string
 	TokenLookup  string
 	CookieName   string
+	// SystemEventLogger receives VERIFY-LOG-1 rejection decisions. Nil disables emission in tests.
+	SystemEventLogger common.SystemEventLogger
 }
 
 // DefaultJWTConfig returns default JWT configuration
@@ -68,6 +71,16 @@ func DefaultJWTConfig(jwtManager *auth.JWTManager, tokenStore auth.TokenStore) *
 	}
 }
 
+func tokenLookupForRejection(c *gin.Context, configured string) string {
+	if c.GetHeader("Authorization") != "" {
+		return "header"
+	}
+	if configured == "cookie" || c.GetHeader("Cookie") != "" {
+		return "cookie"
+	}
+	return "none"
+}
+
 // JWTAuth middleware validates JWT tokens
 func JWTAuth(config *JWTConfig) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -101,6 +114,7 @@ func JWTAuth(config *JWTConfig) gin.HandlerFunc {
 					}
 				}
 			}
+			emitAuthTokenRejected(c, config.SystemEventLogger, "missing_or_malformed", tokenLookupForRejection(c, config.TokenLookup))
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "missing or malformed token"})
 			c.Abort()
 			return
@@ -110,11 +124,13 @@ func JWTAuth(config *JWTConfig) gin.HandlerFunc {
 		if config.TokenStore != nil {
 			blacklisted, err := config.TokenStore.IsTokenBlacklisted(c.Request.Context(), token)
 			if err != nil {
+				emitAuthTokenRejected(c, config.SystemEventLogger, "token_lookup_error", tokenLookupForRejection(c, config.TokenLookup))
 				c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to validate token"})
 				c.Abort()
 				return
 			}
 			if blacklisted {
+				emitAuthTokenRejected(c, config.SystemEventLogger, "revoked", tokenLookupForRejection(c, config.TokenLookup))
 				c.JSON(http.StatusUnauthorized, gin.H{"error": "token has been revoked"})
 				c.Abort()
 				return
@@ -124,6 +140,7 @@ func JWTAuth(config *JWTConfig) gin.HandlerFunc {
 		// Validate token
 		claims, err := config.JWTManager.ValidateToken(token, "access")
 		if err != nil {
+			emitAuthTokenRejected(c, config.SystemEventLogger, "invalid_or_expired", tokenLookupForRejection(c, config.TokenLookup))
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid or expired token"})
 			c.Abort()
 			return

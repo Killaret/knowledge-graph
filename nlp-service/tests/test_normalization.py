@@ -31,6 +31,11 @@ def _long_text(sentence: str, repeat: int = 20) -> str:
     return " ".join([sentence] * repeat)
 
 
+def _exact_length_text(length: int) -> str:
+    sentence = "This long article explains graph traversal and semantic indexing in detail. "
+    return (sentence * (length // len(sentence) + 1))[:length]
+
+
 class TestNormalizePass:
     def test_removes_boilerplate_lines(self):
         text = (
@@ -181,6 +186,29 @@ class TestNormalizeEndpoint:
             assert set(c) >= {"idx", "text", "heading_path", "char_span", "token_count", "kind"}
             s, e = c["char_span"]
             assert data["normalized_text"][s:e] == c["text"]
+
+    @pytest.mark.parametrize("size", [15000, 20000])
+    @patch("app.main.get_embedding_model")
+    def test_normalize_accepts_text_up_to_20000(self, mock_get_model, size):
+        mock_get_model.return_value = _fake_model()
+        text = _exact_length_text(size)
+
+        response = client.post("/normalize", json={"text": text, "title": "Long import"})
+
+        assert len(text) == size
+        assert response.status_code == 200
+        data = response.json()
+        assert data["normalized_text"]
+        assert data["chunks"]
+        assert data["pipeline_version"] == "norm-v1"
+
+    def test_normalize_rejects_text_above_20000(self):
+        response = client.post(
+            "/normalize",
+            json={"text": _exact_length_text(20001), "title": "Too long"},
+        )
+
+        assert response.status_code == 422
 
     @patch("app.main.get_embedding_model")
     def test_normalize_rolled_back_returns_source(self, mock_get_model):

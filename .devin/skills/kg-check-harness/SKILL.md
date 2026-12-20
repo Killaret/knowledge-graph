@@ -1,12 +1,12 @@
 ---
-name: kg-chat
+name: kg-check-harness
 description: "Проверка обвязки агентов — «проверь обвязку», «команды не видно», «скилл не находится», в начале сессии при подозрении на рассинхрон: python scripts/ai/check-harness.py — входные точки, config.yml, гитхуки, сводка доски, карта скиллов."
 triggers:
   - user
   - model
 ---
 
-# Skill: kg-chat — проверка обвязки
+# Skill: kg-check-harness — проверка обвязки
 
 Команда: `python scripts/ai/check-harness.py` — пять блоков: входные точки (AGENTS.md, .windsurfrules, протокол, доска, CLAUDE.md-указатель), пути из `.devin/config.yml`, гитхуки pre-commit/pre-push, прогон `board-status.mjs`, прогон `check-skills.py`. Код 0 — здорова; FAIL-строки — что чинить.
 

@@ -361,6 +361,8 @@ MongoDB используется для хранения черновиков з
 | Переменная | Компонент | Описание | Умолчание |
 |-----------|-----------|----------|-----------|
 | `SERVER_PORT` | backend | Порт HTTP-сервера (Gin) | `8080` |
+| `SYSTEM_LOG_LEVEL` | backend, worker | Минимальный уровень JSON-событий решений VERIFY-LOG-1: `debug`, `info`, `warn`, `error`; неизвестное значение трактуется как `info` | `info` |
+| `EVENT_LOG_RETENTION_DAYS` | backend, worker | Durable-журнал VERIFY-LOG-1: очистка строк `event_log` старше указанного числа дней (при старте писателя и далее раз в 24 часа); `0` отключает очистку — см. `docs/operations/EVENT_LOG.md` | `30` |
 | `REDIS_URL` | backend, worker | Адрес Redis для очередей asynq и кеша рекомендаций | `localhost:6379` |
 | `NLP_SERVICE_URL` | backend, worker | URL Python NLP-сервиса | `http://localhost:5000` |
 | `IMPORT_CONTENT_MAX_RUNES` | backend | URL-HEADING-1, этап A: бюджет извлечённого тела страницы в рунах — обрезка идёт по целым разделам (никогда внутри списка или кодового блока); число не вошедших разделов пишется в `metadata.import_truncated.sections_dropped` | `20000` |
@@ -379,6 +381,8 @@ MongoDB используется для хранения черновиков з
 - `/extract_keywords` — извлечение ключевых слов
 - `/embeddings` — генерация векторных эмбеддингов
 - `/health` — проверка работоспособности сервиса
+
+**SYSTEM_LOG_LEVEL** — события решений VERIFY-LOG-1 пишутся JSON-строками в stdout. Покрытые эмиттеры теперь включают постановку и жизненный цикл note-задач, worker embedding (`worker.embedding.*`), NLP embed/readiness (`nlp.embed.*`, `nlp.model.unready`) и gamma autosync (`worker.autosync.*`). `X-Request-ID` передаётся через заголовки asynq, а Go NLP client дополнительно передаёт его в `/embed`; payload задачи, заголовки/тексты заметок, пользовательский текст и сырые строки ошибок не являются допустимыми полями `data` — только стабильные классы, идентификаторы, счётчики и длительности. События с `durable=yes` в `docs/verify/decision-inventory.md` зеркалируются в PostgreSQL `event_log` асинхронным писателем — см. `docs/operations/EVENT_LOG.md`. В graph-service сейчас нет событий каталога; `services/graph-service/internal/systemlog` фиксирует тот же конверт для будущих эмиттеров.
 
 ---
 
@@ -639,7 +643,7 @@ score = α × explicit_score + β × semantic_score
 {
   "nlp": {
     "model_name": "paraphrase-multilingual-MiniLM-L12-v2",
-    "max_text_length": 10000,
+    "max_text_length": 20000,
     "hf_home": "/root/.cache/huggingface",
     "hf_hub_disable_telemetry": true,
     "hf_hub_offline": true,
@@ -658,14 +662,14 @@ score = α × explicit_score + β × semantic_score
 | Переменная | Описание | Умолчание |
 |-----------|----------|-----------|
 | `NLP_MODEL_NAME` | Название модели HuggingFace | `paraphrase-multilingual-MiniLM-L12-v2` |
-| `NLP_MAX_TEXT_LENGTH` | Максимальная длина текста для обработки | `10000` |
+| `NLP_MAX_TEXT_LENGTH` | Максимальная длина текста для обработки; выровнена с бюджетом извлечения Stage A 20 000 символов | `20000` |
 | `HF_HOME` | Путь к локальному кешу HuggingFace | `/root/.cache/huggingface` |
 | `HF_HUB_OFFLINE` | Работа в оффлайн-режиме (без интернета) | `true` |
 | `HF_HUB_DISABLE_TELEMETRY` | Отключить телеметрию HuggingFace | `true` |
 | `EMBED_CHUNKING` | Структурный чанкер в `/embed` и `_doc_vector` (CHUNK-1): `0` — прежнее поведение; `1` — чанки → один пакетный encode → среднее + L2, заголовок в каждом чанке, в ответе `chunks` и `no_content`. Включён по умолчанию с MODEL-2; выключать только вместе с `NLP_PIPELINE_ENABLED=false` | `1` |
 | `NLP_PIPELINE_ENABLED` | Конвейер нормализации (NLP-4): ставит `nlp:normalize` при создании/правке/импорте заметки — воркер пишет `nlp_artifacts` в MongoDB. Включён по умолчанию с MODEL-2: векторы `compute:embedding` строятся по нормализованному тексту артефакта | `true` |
 | `NLP_HISTORY_ENABLED` | Хранить superseded-версии `nlp_artifacts`; `false` — прежний документ удаляется вместо пометки `superseded` | `true` |
-| `NLP_NORMALIZATION_MIN_COSINE` | Предохранитель отката `/normalize` по косинусу: результат откатывается к исходнику, если `cos(emb(result), emb(source))` ниже порога. Зависит от шкалы модели (замерено на e5-base); перекалибровка — в MODEL-2. Значения вне `(0, 1]` заменяются умолчанием | `0.7` |
+| `NLP_NORMALIZATION_MIN_COSINE` | Предохранитель отката `/normalize` по косинусу: результат откатывается к исходнику, если `cos(emb(result), emb(source))` ниже порога. Зависит от шкалы модели; перекалибровка завершена (MODEL-2-CAL-1, 2026-12-13): для MiniLM 0.7 оставлен как консервативный пол отката (срабатывает только на катастрофическое расхождение); пересмотр — при смене модели (MODEL-3). Значения вне `(0, 1]` заменяются умолчанием | `0.7` |
 | `NLP_QUALITY_ENABLED` | Конвейер качества заметки (NOTE-QUALITY-1, этап 1): ставит `quality:assess` после `nlp:normalize` и после задач обогащения; включает `GET /api/v1/notes/{id}/quality` и `POST .../quality/assess`. `false` — задачи не ставятся, API отвечает `{"enabled": false}` | `false` |
 | `NLP_QUALITY_COLLECTION_PROSE_SHARE` | Граница признака: доля прозы, ниже которой заметка считается `collection` | `0.3` |
 | `NLP_QUALITY_COLLECTION_MIN_LINKS` | Граница признака: минимум строк-ссылок/пунктов для `collection` | `3` |

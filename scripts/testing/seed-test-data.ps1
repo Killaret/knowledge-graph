@@ -213,6 +213,53 @@ $report.durations.createNotesSeconds = [math]::Round(((Get-Date) - $notesStart).
 Write-Host "Created $($noteIds.Count) notes." -ForegroundColor Green
 
 # ---------------------------------------------------------------------------
+# 3.6. Deterministic Markdown reading-mode cases (NOTE-READING-1).
+#      Fixed content so a manual reviewer can check the reading surface:
+#      rendered blocks vs source Markdown, inert XSS probes, plain-text
+#      regression and graceful degradation of unsupported syntax.
+#      Content lives in UTF-8 files under scripts/testing/seed-markdown/;
+#      the files carry Cyrillic on purpose -- it proves the end-to-end
+#      encoding path that pure-ASCII seed content cannot.
+# ---------------------------------------------------------------------------
+$mdCasesDir = Join-Path $PSScriptRoot "seed-markdown"
+$mdCases = @(
+    @{ file = "all-elements.md";         title = "MDSEED All elements: headings lists table code quote links" },
+    @{ file = "xss-probe.md";            title = "MDSEED XSS probe - must stay inert text" },
+    @{ file = "plain-multiline.md";      title = "MDSEED Plain manual note without markup" },
+    @{ file = "unsupported-degrades.md"; title = "MDSEED Unsupported markdown degrades to text" }
+)
+$mdSeedCount = 0
+
+foreach ($case in $mdCases) {
+    $path = Join-Path $mdCasesDir $case.file
+    if (-not (Test-Path $path)) {
+        Add-ReportError -Context "markdown-seed" -Message "Missing seed file $path"
+        continue
+    }
+
+    $content = Get-Content -Path $path -Raw -Encoding UTF8
+    $note = @{
+        title = $case.title
+        content = $content
+        type = "star"
+    }
+
+    try {
+        $noteResponse = Invoke-RestMethod -Uri "$apiUrl/notes" -Method Post `
+            -Body ($note | ConvertTo-Json) -ContentType "application/json; charset=utf-8" -Headers $headers
+        [void]$noteIds.Add($noteResponse.data.id)
+        $mdSeedCount++
+    }
+    catch {
+        Add-ReportError -Context "markdown-seed" -Message "Failed to create markdown case $($case.file): $_"
+    }
+}
+
+$report.markdownSeedCount = $mdSeedCount
+$report.noteCount = $noteIds.Count
+Write-Host "Created $mdSeedCount markdown reading-mode case notes." -ForegroundColor Green
+
+# ---------------------------------------------------------------------------
 # 3.5. Publish a subset of notes so the anonymous/public graph view has data
 #      (previously all seeded notes stayed private, leaving the public graph
 #      empty in real-auth mode).

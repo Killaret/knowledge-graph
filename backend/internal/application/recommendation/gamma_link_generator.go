@@ -29,6 +29,45 @@ type GammaLinkGenerator struct {
 	minScore      float64
 }
 
+// GammaGenerationStats is the technical decision metadata required by
+// VERIFY-LOG-1 DP-041. Counts never contain note content.
+type GammaGenerationStats struct {
+	Candidates    int
+	Created       int
+	Suppressed    int
+	SkippedManual int
+	DegreeCapHit  bool
+}
+
+// GammaGenerationResult is GenerateForNote plus its decision metadata.
+type GammaGenerationResult struct {
+	Links []*link.Link
+	Stats GammaGenerationStats
+}
+
+type gammaSelectionStats struct {
+	candidates    int
+	created       int
+	suppressed    int
+	skippedManual int
+	degreeCapHit  bool
+}
+
+// candidatePoolMargin is how many extra similar notes are fetched beyond
+// maxOutDegree. Candidates are filtered after fetching (self-loop, existing
+// manual or gamma links, human suppressions, min score); a candidate pool cut
+// at exactly maxOutDegree means every discarded candidate kills its slot with
+// no replacement, so notes systematically end up with fewer links than the cap
+// allows. The margin makes the pool wide enough for the cap to be applied to
+// the survivors. Fetching extra rows is cheap: pgvector returns top-k in one
+// index scan either way.
+const candidatePoolMargin = 18
+
+// candidatePoolSize is the number of similar notes to fetch before filtering.
+func (g *GammaLinkGenerator) candidatePoolSize() int {
+	return g.maxOutDegree + candidatePoolMargin
+}
+
 // NewGammaLinkGenerator creates a generator with the given out-degree cap and
 // minimum similarity score. maxOutDegree must be > 0; keep it small (2) —
 // every gamma edge makes the graph denser and the closure refresh (migration
@@ -56,7 +95,18 @@ func NewGammaLinkGenerator(embeddingRepo EmbeddingRepository, linkRepo BatchLink
 // GenerateForNote creates up to maxOutDegree gamma links from noteID and
 // returns the created links so the caller can publish LinkCreated events.
 func (g *GammaLinkGenerator) GenerateForNote(ctx context.Context, noteID uuid.UUID) ([]*link.Link, error) {
-	similar, err := g.embeddingRepo.FindSimilarNotes(ctx, noteID, g.maxOutDegree)
+	result, err := g.GenerateForNoteDetailed(ctx, noteID)
+	if err != nil {
+		return nil, err
+	}
+	return result.Links, nil
+}
+
+// GenerateForNoteDetailed is GenerateForNote plus the counters emitted by
+// worker.autosync.completed. The worker consumes this method; the public
+// behaviour of GenerateForNote is unchanged.
+func (g *GammaLinkGenerator) GenerateForNoteDetailed(ctx context.Context, noteID uuid.UUID) (*GammaGenerationResult, error) {
+	similar, err := g.embeddingRepo.FindSimilarNotes(ctx, noteID, g.candidatePoolSize())
 	if err != nil {
 		return nil, fmt.Errorf("finding similar notes for %s: %w", noteID, err)
 	}
@@ -76,7 +126,20 @@ func (g *GammaLinkGenerator) GenerateForNote(ctx context.Context, noteID uuid.UU
 		return nil, fmt.Errorf("finding suppressions for %s: %w", noteID, err)
 	}
 
-	return g.saveMissingGammaLinks(ctx, noteID, similar, existing, suppressed, nil, make(map[pairKey]bool))
+	created, stats, err := g.saveMissingGammaLinks(ctx, noteID, similar, existing, suppressed, nil, make(map[pairKey]bool))
+	if err != nil {
+		return nil, err
+	}
+	return &GammaGenerationResult{
+		Links: created,
+		Stats: GammaGenerationStats{
+			Candidates:    stats.candidates,
+			Created:       stats.created,
+			Suppressed:    stats.suppressed,
+			SkippedManual: stats.skippedManual,
+			DegreeCapHit:  stats.degreeCapHit,
+		},
+	}, nil
 }
 
 // GenerateForNotes creates gamma links for multiple notes in a single batch
@@ -86,7 +149,7 @@ func (g *GammaLinkGenerator) GenerateForNotes(ctx context.Context, noteIDs []uui
 		return nil, nil
 	}
 
-	similarMap, err := g.embeddingRepo.FindSimilarNotesBatch(ctx, noteIDs, g.maxOutDegree)
+	similarMap, err := g.embeddingRepo.FindSimilarNotesBatch(ctx, noteIDs, g.candidatePoolSize())
 	if err != nil {
 		return nil, fmt.Errorf("finding similar notes in batch: %w", err)
 	}
@@ -104,7 +167,7 @@ func (g *GammaLinkGenerator) GenerateForNotes(ctx context.Context, noteIDs []uui
 	created := make(map[uuid.UUID][]*link.Link, len(noteIDs))
 	reserved := make(map[pairKey]bool)
 	for _, noteID := range noteIDs {
-		links, err := g.saveMissingGammaLinks(ctx, noteID, similarMap[noteID], existingMap[noteID], suppressed, nil, reserved)
+		links, _, err := g.saveMissingGammaLinks(ctx, noteID, similarMap[noteID], existingMap[noteID], suppressed, nil, reserved)
 		if err != nil {
 			return created, err
 		}
@@ -123,7 +186,7 @@ func (g *GammaLinkGenerator) PlanForNotes(ctx context.Context, noteIDs []uuid.UU
 		return nil, 0, nil
 	}
 
-	similarMap, err := g.embeddingRepo.FindSimilarNotesBatch(ctx, noteIDs, g.maxOutDegree)
+	similarMap, err := g.embeddingRepo.FindSimilarNotesBatch(ctx, noteIDs, g.candidatePoolSize())
 	if err != nil {
 		return nil, 0, fmt.Errorf("finding similar notes in batch: %w", err)
 	}
@@ -142,7 +205,7 @@ func (g *GammaLinkGenerator) PlanForNotes(ctx context.Context, noteIDs []uuid.UU
 	reserved := make(map[pairKey]bool)
 	suppressedCount := 0
 	for _, noteID := range noteIDs {
-		planned[noteID] = g.selectGammaLinks(noteID, similarMap[noteID], existingMap[noteID], suppressed, true, &suppressedCount, reserved)
+		planned[noteID], _ = g.selectGammaLinks(noteID, similarMap[noteID], existingMap[noteID], suppressed, true, &suppressedCount, reserved)
 	}
 	return planned, suppressedCount, nil
 }
@@ -188,8 +251,8 @@ func (g *GammaLinkGenerator) suppressedPairs(ctx context.Context, noteIDs []uuid
 	return set, nil
 }
 
-func (g *GammaLinkGenerator) saveMissingGammaLinks(ctx context.Context, sourceID uuid.UUID, similar []SimilarNote, existing []*link.Link, suppressed map[pairKey]bool, suppressedCount *int, reserved map[pairKey]bool) ([]*link.Link, error) {
-	planned := g.selectGammaLinks(sourceID, similar, existing, suppressed, false, suppressedCount, reserved)
+func (g *GammaLinkGenerator) saveMissingGammaLinks(ctx context.Context, sourceID uuid.UUID, similar []SimilarNote, existing []*link.Link, suppressed map[pairKey]bool, suppressedCount *int, reserved map[pairKey]bool) ([]*link.Link, gammaSelectionStats, error) {
+	planned, stats := g.selectGammaLinks(sourceID, similar, existing, suppressed, false, suppressedCount, reserved)
 
 	for _, l := range planned {
 		if err := g.linkRepo.Save(ctx, l); err != nil {
@@ -200,10 +263,14 @@ func (g *GammaLinkGenerator) saveMissingGammaLinks(ctx context.Context, sourceID
 			if errors.Is(err, link.ErrDuplicateLink) {
 				continue
 			}
-			return nil, fmt.Errorf("saving gamma link %s -> %s: %w", l.SourceNoteID(), l.TargetNoteID(), err)
+			return nil, stats, fmt.Errorf("saving gamma link %s -> %s: %w", l.SourceNoteID(), l.TargetNoteID(), err)
 		}
+		stats.created++
 	}
-	return planned, nil
+	// Keep the historical return contract: planned proposals are returned even
+	// when a concurrent manual row made one of them a duplicate. The accurate
+	// persistence count is exposed separately in stats.created for DP-041.
+	return planned, stats, nil
 }
 
 // selectGammaLinks picks up to maxOutDegree candidates from similar, skipping
@@ -217,13 +284,15 @@ func (g *GammaLinkGenerator) saveMissingGammaLinks(ctx context.Context, sourceID
 // For `related` the direction is presentation, not meaning. New gamma rows
 // therefore use one deterministic canonical direction — smaller UUID as
 // source, larger UUID as target — independent of database or batch ordering.
-func (g *GammaLinkGenerator) selectGammaLinks(sourceID uuid.UUID, similar []SimilarNote, existing []*link.Link, suppressed map[pairKey]bool, ignoreGammaExisting bool, suppressedCount *int, reserved map[pairKey]bool) []*link.Link {
+func (g *GammaLinkGenerator) selectGammaLinks(sourceID uuid.UUID, similar []SimilarNote, existing []*link.Link, suppressed map[pairKey]bool, ignoreGammaExisting bool, suppressedCount *int, reserved map[pairKey]bool) ([]*link.Link, gammaSelectionStats) {
+	stats := gammaSelectionStats{candidates: len(similar)}
 	relatedType, err := link.NewLinkType("related")
 	if err != nil {
-		return nil
+		return nil, stats
 	}
 
 	existingPairs := make(map[pairKey]bool)
+	manualPairs := make(map[pairKey]bool)
 	for _, l := range existing {
 		if l == nil || l.LinkType().String() != relatedType.String() {
 			continue
@@ -232,17 +301,24 @@ func (g *GammaLinkGenerator) selectGammaLinks(sourceID uuid.UUID, similar []Simi
 			continue
 		}
 		pa, pb := link.NormalizePair(l.SourceNoteID(), l.TargetNoteID())
-		existingPairs[pairKey{pa, pb}] = true
+		key := pairKey{pa, pb}
+		existingPairs[key] = true
+		if !l.SourceType().IsGamma() {
+			manualPairs[key] = true
+		}
 	}
 
 	metadata, err := link.NewMetadata(map[string]interface{}{"source": "gamma"})
 	if err != nil {
-		return nil
+		return nil, stats
 	}
 
 	var selected []*link.Link
-	for _, s := range similar {
+	for index, s := range similar {
 		if len(selected) >= g.maxOutDegree {
+			if index < len(similar) {
+				stats.degreeCapHit = true
+			}
 			break
 		}
 		if s.NoteID == sourceID {
@@ -251,9 +327,13 @@ func (g *GammaLinkGenerator) selectGammaLinks(sourceID uuid.UUID, similar []Simi
 		pa, pb := link.NormalizePair(sourceID, s.NoteID)
 		pair := pairKey{pa, pb}
 		if existingPairs[pair] || reserved[pair] {
+			if manualPairs[pair] {
+				stats.skippedManual++
+			}
 			continue
 		}
 		if suppressed[pair] {
+			stats.suppressed++
 			if suppressedCount != nil {
 				*suppressedCount++
 			}
@@ -273,5 +353,5 @@ func (g *GammaLinkGenerator) selectGammaLinks(sourceID uuid.UUID, similar []Simi
 		selected = append(selected, l)
 	}
 
-	return selected
+	return selected, stats
 }
