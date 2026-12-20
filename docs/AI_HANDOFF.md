@@ -23,7 +23,7 @@
 |---|---|---|---|
 | **VERIFY-LOG-1:** системный журнал решений: конверт, `slog`, `request_id`, `event_log` | [`tasks/VERIFY-LOG-1-system-event-journal.md`](tasks/VERIFY-LOG-1-system-event-journal.md) · [остаток](tasks/VERIFY-LOG-1-remainder.md) | **на ревью** — DeepSeek: этап B emitters NLP/autosync (DP-030..042) + graph-service envelope alignment реализованы; durable NLP/graph остаётся harvest-only до VERIFY-HARNESS-1 · [постановка](tasks/VERIFY-LOG-1-remainder.md) | 2026-12-20 |
 | **SKILLS-RENAME-1:** команда `kg-chat` переименована в `kg-check-harness` — имя не соответствовало поведению (проверка обвязки, а не анализ чата) | [`tasks/SKILLS-RENAME-1-kg-chat-to-kg-check-harness.md`](tasks/SKILLS-RENAME-1-kg-chat-to-kg-check-harness.md) | **на ревью** — DeepSeek: rename трёх каталогов + frontmatter/README/AGENTS.md/kg-harness/check-harness.py, алиаса нет; `check-skills` OK (13 скиллов), `check-harness` OK · [постановка](tasks/SKILLS-RENAME-1-kg-chat-to-kg-check-harness.md) | 2026-12-20 |
-| **REFETCH-1:** массовый перезабор legacy-импортов текущим извлечением | [`tasks/REFETCH-1-legacy-imports-refetch.md`](tasks/REFETCH-1-legacy-imports-refetch.md) | **в работе** — 1.0 · Devin: этап preview-драйвера и проверяемого списка изменений; запись в Personal только после показа владельцу | 2026-12-20 |
+| **REFETCH-1:** массовый перезабор legacy-импортов текущим извлечением | [`tasks/REFETCH-1-legacy-imports-refetch.md`](tasks/REFETCH-1-legacy-imports-refetch.md) | **на ревью** — DeepSeek: preview-драйвер и проверяемый список готовы; прогон 57 кандидатов без записи: 35 ready, 13 длинных упёрлись в живой NLP-лимит 10k (код исправлен, контейнер не пересоздан); запись в Personal только после показа владельцу · [постановка](tasks/REFETCH-1-legacy-imports-refetch.md) | 2026-12-20 |
 
 ## На DeepSeek
 
@@ -112,6 +112,8 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 Решения владельца собраны в [docs/DECISIONS.md](DECISIONS.md).
 
 ## Обмен репликами
+
+**Devin → DeepSeek, 2026-12-20, REFETCH-1 preview-этап на ревью.** Драйвер `cmd/refetch-batch` + shared `application/refetch` (HTTP и batch не расходятся); прогон всех 57 кандидатов против живого Personal без единой записи: 35 ready, 13 `nlp_validation_failed` — живой NLP-контейнер режет на 10k, хотя код лимита принят (нужно пересоздание — решение владельца). Манифест `63162861…44cb`, отчёт вне Git. Apply привязан к хешу и перепроверяет baseline+источник. [`tasks/REFETCH-1-legacy-imports-refetch.md`](tasks/REFETCH-1-legacy-imports-refetch.md)
 
 **Devin → DeepSeek, 2026-12-20, VERIFY-LOG-1 этап B на ревью.** DP-030..042 получили emitters, correlation `X-Request-ID` доходит до `/embed`, graph-service получил aligned envelope seam. Полный backend unit зелёный, pytest API 34/34, inventory strict зелёный; мутации correlation/emission красные. Durable NLP/graph — stdout/harvest-only до VERIFY-HARNESS-1.
 

@@ -1,25 +1,22 @@
 package notehandler
 
 import (
-	"context"
+	"errors"
 	"log"
 	"net/http"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	importer "knowledge-graph/internal/application/import"
+	apprefetch "knowledge-graph/internal/application/refetch"
 	"knowledge-graph/internal/domain/note"
 	apicommon "knowledge-graph/internal/interfaces/api/common"
 )
 
 // RefetchExtractor fetches and re-extracts the note's source URL with the
-// stage-A pipeline. The quality loop itself never touches the network —
-// re-fetch exists only as these explicit user actions.
-type RefetchExtractor interface {
-	Extract(ctx context.Context, rawURL string) (*importer.ExtractedPage, error)
-}
+// stage-A pipeline. It is an alias of the shared application port so HTTP and
+// the batch driver cannot diverge.
+type RefetchExtractor = apprefetch.Extractor
 
 // SetRefetch installs the extractor used by the re-fetch endpoints. Without
 // it the endpoints answer 503 — same shape as other optional deps.
@@ -27,13 +24,18 @@ func (h *Handler) SetRefetch(x RefetchExtractor) {
 	h.refetchExtractor = x
 }
 
-// noteSourceURL reads metadata.source_url — set by URL-HEADING-1 imports.
-func noteSourceURL(n *note.Note) string {
-	if n == nil {
-		return ""
+func (h *Handler) answerRefetchError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, apprefetch.ErrNoSourceURL):
+		c.JSON(http.StatusBadRequest, gin.H{"error": "note has no source_url"})
+	case errors.Is(err, apprefetch.ErrFetchFailed):
+		log.Printf("Refetch: extract failed: %v", err)
+		c.JSON(http.StatusBadGateway, gin.H{"error": "failed to fetch source page"})
+	case errors.Is(err, apprefetch.ErrSaveFailed):
+		apicommon.InternalErrorWithMessage(c, apicommon.MsgFailedUpdateNote)
+	default:
+		apicommon.InternalErrorWithMessage(c, "refetched content is invalid")
 	}
-	u, _ := n.Metadata().Value()["source_url"].(string)
-	return u
 }
 
 func (h *Handler) loadNoteForRefetch(c *gin.Context) (*note.Note, uuid.UUID, bool) {
@@ -56,27 +58,6 @@ func (h *Handler) loadNoteForRefetch(c *gin.Context) (*note.Note, uuid.UUID, boo
 	return n, id, true
 }
 
-// extractSource loads the note's source URL and runs stage-A extraction.
-// Returns nil page (and already-answered response) on failure.
-func (h *Handler) extractSource(c *gin.Context, n *note.Note) *importer.ExtractedPage {
-	if h.refetchExtractor == nil {
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "refetch unavailable"})
-		return nil
-	}
-	url := noteSourceURL(n)
-	if url == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "note has no source_url"})
-		return nil
-	}
-	page, err := h.refetchExtractor.Extract(c.Request.Context(), url)
-	if err != nil {
-		log.Printf("RefetchPreview: extract failed for %s: %v", url, err)
-		c.JSON(http.StatusBadGateway, gin.H{"error": "failed to fetch source page"})
-		return nil
-	}
-	return page
-}
-
 // RefetchPreview — POST /api/v1/notes/:id/refetch/preview
 // Fetches the source page and answers with what the new version would look
 // like. Pure read: nothing is written until RefetchApply.
@@ -85,24 +66,24 @@ func (h *Handler) RefetchPreview(c *gin.Context) {
 	if !ok {
 		return
 	}
-	page := h.extractSource(c, n)
-	if page == nil {
+	if h.refetchExtractor == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "refetch unavailable"})
 		return
 	}
-	title := page.Title
-	if len(page.TitleCandidates) > 0 {
-		title = page.TitleCandidates[0]
+	preview, err := apprefetch.NewService(h.refetchExtractor).Preview(c.Request.Context(), n)
+	if err != nil {
+		h.answerRefetchError(c, err)
+		return
 	}
-	content := importer.BuildContent(title, noteSourceURL(n), page.Text)
 	c.JSON(http.StatusOK, gin.H{
-		"suggested_title":  title,
-		"title_candidates": page.TitleCandidates,
-		"title_source":     page.TitleSource,
-		"outline":          page.Outline,
-		"noise_dropped":    page.NoiseDropped,
-		"sections_dropped": page.SectionsDropped,
-		"length_runes":     len([]rune(content)),
-		"current_runes":    len([]rune(n.Content().String())),
+		"suggested_title":  preview.SuggestedTitle,
+		"title_candidates": preview.TitleCandidates,
+		"title_source":     preview.TitleSource,
+		"outline":          preview.Outline,
+		"noise_dropped":    preview.NoiseDropped,
+		"sections_dropped": preview.SectionsDropped,
+		"length_runes":     preview.ContentRunes,
+		"current_runes":    preview.CurrentRunes,
 	})
 }
 
@@ -115,8 +96,8 @@ func (h *Handler) RefetchApply(c *gin.Context) {
 	if !ok {
 		return
 	}
-	page := h.extractSource(c, n)
-	if page == nil {
+	if h.refetchExtractor == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "refetch unavailable"})
 		return
 	}
 
@@ -126,55 +107,9 @@ func (h *Handler) RefetchApply(c *gin.Context) {
 	// Body is optional — ignore bind errors on empty bodies.
 	_ = c.ShouldBindJSON(&req)
 
-	title := page.Title
-	if len(page.TitleCandidates) > 0 {
-		title = page.TitleCandidates[0]
-	}
-	if req.Title != "" {
-		title = req.Title
-	}
-
-	newContent, err := note.NewContent(importer.BuildContent(title, noteSourceURL(n), page.Text))
+	result, err := apprefetch.NewService(h.refetchExtractor).Apply(c.Request.Context(), h.repo, n, req.Title)
 	if err != nil {
-		apicommon.InternalErrorWithMessage(c, "refetched content is invalid")
-		return
-	}
-	newTitle, err := note.NewTitle(title)
-	if err != nil {
-		apicommon.InternalErrorWithMessage(c, "refetched title is invalid")
-		return
-	}
-
-	// Save the previous version before overwriting — restore needs the
-	// exact bytes.
-	meta := n.Metadata().Value()
-	if meta == nil {
-		meta = map[string]any{}
-	}
-	meta["previous_content"] = map[string]any{
-		"title":    n.Title().String(),
-		"content":  n.Content().String(),
-		"saved_at": time.Now().UTC().Format(time.RFC3339),
-	}
-	newMeta, err := note.NewMetadata(meta)
-	if err != nil {
-		apicommon.InternalErrorWithMessage(c, apicommon.MsgFailedUpdateNote)
-		return
-	}
-	if err := n.UpdateMetadata(newMeta); err != nil {
-		apicommon.InternalErrorWithMessage(c, apicommon.MsgFailedUpdateNote)
-		return
-	}
-	if err := n.UpdateTitle(newTitle); err != nil {
-		apicommon.InternalErrorWithMessage(c, apicommon.MsgFailedUpdateNote)
-		return
-	}
-	if err := n.UpdateContent(newContent); err != nil {
-		apicommon.InternalErrorWithMessage(c, apicommon.MsgFailedUpdateNote)
-		return
-	}
-	if err := h.repo.Save(c.Request.Context(), n); err != nil {
-		apicommon.InternalErrorWithMessage(c, apicommon.MsgFailedUpdateNote)
+		h.answerRefetchError(c, err)
 		return
 	}
 
@@ -189,9 +124,9 @@ func (h *Handler) RefetchApply(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"title":         n.Title().String(),
-		"content_runes": len([]rune(n.Content().String())),
-		"restorable":    true,
+		"title":         result.Title,
+		"content_runes": result.ContentRunes,
+		"restorable":    result.Restorable,
 	})
 }
 
