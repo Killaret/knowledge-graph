@@ -18,18 +18,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-type captureQueueEventLogger struct {
-	events  []common.SystemEvent
-	onEvent func(common.SystemEvent)
-}
-
-func (l *captureQueueEventLogger) EmitSystemEvent(_ context.Context, event common.SystemEvent) {
-	l.events = append(l.events, event)
-	if l.onEvent != nil {
-		l.onEvent(event)
-	}
-}
-
 func TestAsynqClientEnqueueSuccessEmitsEventAndPropagatesRequestID(t *testing.T) {
 	mr := miniredis.RunT(t)
 	client, err := NewAsynqClient(mr.Addr(), false, false, false)
