@@ -281,6 +281,14 @@ jobs:
         working-directory: .
         run: node scripts/testing/check-board-limits.test.mjs
 
+      - name: Check event channel consistency
+        working-directory: .
+        run: node scripts/testing/check-event-channel-consistency.mjs .
+
+      - name: Run event channel consistency guard tests
+        working-directory: .
+        run: node scripts/testing/check-event-channel-consistency.test.mjs
+
       - name: Run board status summary tests
         working-directory: .
         run: node scripts/testing/board-status.test.mjs

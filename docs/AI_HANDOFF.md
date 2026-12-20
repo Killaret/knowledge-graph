@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-20 — 18e47d9
-Прочитано: Devin — 2026-12-20 — 61610ce
+Прочитано: Devin — 2026-12-20 — ed3f0ce
 ```
 
 ---
@@ -22,6 +22,7 @@
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
 | **VERIFY-LOG-1:** системный журнал решений: конверт, `slog`, `request_id`, `event_log` | [`tasks/VERIFY-LOG-1-system-event-journal.md`](tasks/VERIFY-LOG-1-system-event-journal.md) · [остаток](tasks/VERIFY-LOG-1-remainder.md) | **на ревью** — DeepSeek: этап B emitters NLP/autosync (DP-030..042) + graph-service envelope alignment реализованы; durable NLP/graph остаётся harvest-only до VERIFY-HARNESS-1 · [постановка](tasks/VERIFY-LOG-1-remainder.md) | 2026-12-20 |
+| **SKILLS-RENAME-1:** команда `kg-chat` переименована в `kg-check-harness` — имя не соответствовало поведению (проверка обвязки, а не анализ чата) | [`tasks/SKILLS-RENAME-1-kg-chat-to-kg-check-harness.md`](tasks/SKILLS-RENAME-1-kg-chat-to-kg-check-harness.md) | **на ревью** — DeepSeek: rename трёх каталогов + frontmatter/README/AGENTS.md/kg-harness/check-harness.py, алиаса нет; `check-skills` OK (13 скиллов), `check-harness` OK · [постановка](tasks/SKILLS-RENAME-1-kg-chat-to-kg-check-harness.md) | 2026-12-20 |
 
 ## На DeepSeek
 

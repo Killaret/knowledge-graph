@@ -45,3 +45,5 @@ frontend-unit	Frontend unit tests	frontend-checks	Run unit tests	frontend	npm ru
 frontend-bdd-types	BDD TypeScript	frontend-checks	Check root BDD TypeScript	frontend	npx tsc --noEmit -p ../tests/tsconfig.json	npx tsc --noEmit -p ../tests/tsconfig.json	0	npx
 nlp-unit	NLP tests	nlp-checks	Run NLP tests	nlp-service	pytest tests/ -v	pytest tests/ -v	0	pytest
 licenses	Dependency license inventory	frontend-checks	Check dependency licenses	.	node scripts/testing/check-licenses.mjs	node scripts/testing/check-licenses.mjs	0	node
+event-channel	Event channel consistency	frontend-checks	Check event channel consistency	.	node scripts/testing/check-event-channel-consistency.mjs .	node scripts/testing/check-event-channel-consistency.mjs .	0	node
+event-channel-tests	Event channel consistency guard tests	frontend-checks	Run event channel consistency guard tests	.	node scripts/testing/check-event-channel-consistency.test.mjs	node scripts/testing/check-event-channel-consistency.test.mjs	0	node
