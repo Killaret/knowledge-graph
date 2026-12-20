@@ -157,6 +157,7 @@ services:
       DATABASE_URL: ${PERSONAL_DATABASE_URL:-postgresql://${PERSONAL_POSTGRES_USER:-personal}:${PERSONAL_POSTGRES_PASSWORD:-personal_password}@postgres_personal:5432/${PERSONAL_POSTGRES_DB:-knowledge_personal}?sslmode=disable}
       REDIS_URL: ${PERSONAL_REDIS_URL:-redis_personal:6379}
       REDIS_FLUSH_ON_STARTUP: "false"
+      EVENT_CHANNEL: ${PERSONAL_EVENT_CHANNEL:-graph:events:personal}
       NLP_SERVICE_URL: http://nlp-personal:5000
       NLP_MODEL_NAME: ${NLP_MODEL_NAME:-paraphrase-multilingual-MiniLM-L12-v2}
       MONGO_URL: mongodb://mongo_personal:27017
