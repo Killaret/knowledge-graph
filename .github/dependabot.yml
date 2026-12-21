@@ -23,14 +23,11 @@ updates:
       frontend-dependencies:
         patterns:
           - "*"
-    # eslint 10 / @eslint/js 10 / typescript 7 / msw 3 заведомо несовместимы с текущим стеком
-    # (eslint-plugin-jsx-a11y, SvelteKit): дважды откачены — консолидация PR #63 и afd843f (2026-12-12).
-    # Миграция на них — отдельная осознанная задача, а не бамп Dependabot.
+    # typescript 7 заблокирован апстримом (typescript-eslint peer <6.1.0 даже в 8.77);
+    # msw 3 — подтверждённая задача-миграция слоя моков (MSW-MIGRATE-1, 77/1756 тестов
+    # красные при бампе, перехват молча не работает). Миграции — осознанные задачи, не бамп.
+    # eslint 10 и @eslint/js 10 приняты 2026-12-21 после удаления мёртвого eslint-plugin-jsx-a11y.
     ignore:
-      - dependency-name: "eslint"
-        versions: [">= 10.0.0"]
-      - dependency-name: "@eslint/js"
-        versions: [">= 10.0.0"]
       - dependency-name: "typescript"
         versions: [">= 7.0.0"]
       - dependency-name: "msw"

@@ -53,7 +53,7 @@
   "devDependencies": {
     "@argos-ci/playwright": "^8.3.0",
     "@cucumber/cucumber": "^13.3.0",
-    "@eslint/js": "^9.39.5",
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
     "@sveltejs/adapter-node": "^6.0.7",
     "@sveltejs/kit": "^3.5.3",
@@ -66,8 +66,7 @@
     "@types/three": "^0.187.0",
     "@vitest/coverage-v8": "^5.1.2",
     "cross-env": "^10.1.0",
-    "eslint": "^9.39.5",
-    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint": "^10.17.0",
     "globals": "^17.15.0",
     "happy-dom": "^21.0.4",
     "jsdom": "^31.3.0",
