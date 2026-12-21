@@ -23,7 +23,7 @@ require (
 	github.com/testcontainers/testcontainers-go/modules/mongodb v0.45.0
 	github.com/testcontainers/testcontainers-go/modules/postgres v0.45.0
 	go.mongodb.org/mongo-driver v1.17.10
-	golang.org/x/crypto v0.61.0
+	golang.org/x/crypto v0.62.0
 	golang.org/x/net v0.65.0
 	golang.org/x/text v0.45.0
 	gopkg.in/yaml.v3 v3.0.1

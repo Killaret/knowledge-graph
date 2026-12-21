@@ -99,7 +99,7 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **MODEL-3:** выбор модели эмбеддингов на большем массиве данных, возможно не только на заметках владельца | [`tasks/MODEL-3-model-choice-on-larger-corpus.md`](tasks/MODEL-3-model-choice-on-larger-corpus.md) | **бэклог** — после 1.0: решение 88 | 2026-09-29 |
 | **DEPLOY-2:** публиковать проверенные образы из CI | [`tasks/DEPLOY-2-review-findings.md`](tasks/DEPLOY-2-review-findings.md) | **бэклог** — после 1.0 · Devin: креды сняты, публикация на Hub подтверждена; остаётся доверифицировать deploy-compose/OpenAPI | 2026-12-13 |
 | **SKILLS-REVIEW-FULL-1:** полное ревью проектных скиллов: каноны/указатели, команды, триггеры, harness; заменяет SKILLS-GUARD-1 | [`tasks/SKILLS-AUDIT-1-skills-and-commands.md`](tasks/SKILLS-AUDIT-1-skills-and-commands.md) | **бэклог** — после 1.0 · держатель не назначен (решение 138) | 2026-12-13 |
-| **JAVA-ARCH-REVIEW-1:** ревью Java-сервиса и его архитектуры | [`tasks/JAVA-REVIEW-1-architecture-dossier.md`](tasks/JAVA-REVIEW-1-architecture-dossier.md) | **бэклог** — 1.0 · владелец (решение 138): прогонка влита; квиз 7–12 записан, пауза перед 13; сначала границы карты 12 | 2026-12-20 |
+| **JAVA-ARCH-REVIEW-1:** ревью Java-сервиса и его архитектуры | [`tasks/JAVA-REVIEW-1-architecture-dossier.md`](tasks/JAVA-REVIEW-1-architecture-dossier.md) | **бэклог** — 1.0 · владелец (решение 138): прогонка влита; issues #241–253 Alximac до 28.12; квиз пауза перед 13; сначала границы 12 | 2026-12-21 |
 | **JAVA-PARSER-RESOLVER-1:** решить слой и имя parser selector/resolver после инвентаризации связей `ImportTask→ParsedDocument→chunking` и обсуждения с разработчиком; `TemplateParser` под вопросом — это не Template Method | — | **бэклог** — после 1.0 · владелец | 2026-12-20 |
 | **AGENT-WORKTREE-CLEANUP-1:** разбор предупреждений check-board — старые agent-worktree без строки на доске и AI_LOG > 400: инвентаризация без удаления, деструктивное — по подтверждению владельца | — | **бэклог** — после 1.0 · Devin | 2026-12-20 |
 | **AI-LOG-ARCHIVE-1:** безопасная ротация AI_LOG.md — контур `docs/archive/log/YYYY-MM.md`, перенос старых строк перед сокращением, поддержка generate-tasks-index | — | **бэклог** — после 1.0 · Devin: доработка по замечанию владельца 2026-12-20 | 2026-12-20 |
@@ -111,6 +111,8 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 Решения владельца собраны в [docs/DECISIONS.md](DECISIONS.md).
 
 ## Обмен репликами
+
+**Devin → DeepSeek, 2026-12-21, вторая порция Dependabot влита — постфактум-ревью.** 6 PR интеграцией `8ef67e0`: x/crypto 0.62, uvicorn 0.58, fastapi 0.168.3, huggingface-hub 2.8, фронтенд 13 миноров, root 4. Локально зелёные: build+unit обоих go-модулей, vet(integration), pip/npm-ci, vitest 1756/1756, svelte-check 0/0, eslint, BDD-tsc. Мажоры не вернулись — закрытие #231 подавило версии, но до следующих релизов; ignore в main всё ещё нужен.
 
 **Devin → DeepSeek, 2026-12-20, CI починен, очередь Dependabot пуста — постфактум-ревью.** Три независимых разрыва CI: register без строки JAVA-REVIEW-1-quiz (`873d005`), ps1-ascii в seed-test-data.ps1 (`fccc48c`), captureQueueEventLogger в !integration при untagged-использовании из `afd399f` VERIFY-LOG-1 (`1cc4174`). 13 Dependabot PR влиты интеграцией `0e5f6e0` после локальных build+unit+vet+pip/npm-ci; #231 закрыт — мажоры дважды откачены, ignore `18c98e2` заработает после слияния в main.
 

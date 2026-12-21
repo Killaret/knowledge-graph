@@ -68,3 +68,25 @@
 
 - Разделение SMART/RAW, состав scoring, title generation, двухпроходный анализ, полный чанкер — зависят от открытых решений постановщика и backlog-пакета JAVA-HANDOVER-1; требования по ним придут отдельно после его решения.
 - Нейминг адаптеров, структура пакетов, внедрение архитектурных проверок и выбор Spring — архитектурный трек, решается владельцем, а не этим документом.
+
+---
+
+## Передача в GitHub issues — 2026-12-21
+
+Все пункты A1–D2 переданы исполнителю через GitHub issues репозитория `Killaret/knowledge-graph`: assignee `Alximac`, milestone `JAVA-REVIEW-1 fixes`, срок реализации — понедельник 2026-12-28. Формулировки issues задают наблюдаемые критерии приёмки и не навязывают способ исправления; архитектурные вопросы квиза 11–12 и незакрытые решения постановки в этот пакет не входили.
+
+| Пункт | Issue |
+|---|---|
+| A1 | [#241](https://github.com/Killaret/knowledge-graph/issues/241) |
+| A2 | [#242](https://github.com/Killaret/knowledge-graph/issues/242) |
+| A3 | [#243](https://github.com/Killaret/knowledge-graph/issues/243) |
+| A4 | [#244](https://github.com/Killaret/knowledge-graph/issues/244) |
+| A5 | [#245](https://github.com/Killaret/knowledge-graph/issues/245) |
+| B1 | [#246](https://github.com/Killaret/knowledge-graph/issues/246) |
+| B2 | [#247](https://github.com/Killaret/knowledge-graph/issues/247) |
+| B3 | [#248](https://github.com/Killaret/knowledge-graph/issues/248) |
+| B4 | [#249](https://github.com/Killaret/knowledge-graph/issues/249) |
+| C1 | [#250](https://github.com/Killaret/knowledge-graph/issues/250) |
+| C2 | [#251](https://github.com/Killaret/knowledge-graph/issues/251) |
+| D1 | [#252](https://github.com/Killaret/knowledge-graph/issues/252) |
+| D2 | [#253](https://github.com/Killaret/knowledge-graph/issues/253) |
