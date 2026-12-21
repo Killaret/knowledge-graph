@@ -901,6 +901,7 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | JAVA-REVIEW-1-quiz-spot-the-defect.md | не начат (добавлено после сдачи аудита) |
 | JAVA-REVIEW-1-raw-material.md | не начат (добавлено после сдачи аудита) |
 | MERMAID-1-review-findings.md | не начат (добавлено после сдачи аудита) |
+| MSW-MIGRATE-1-msw3-migration.md | не начат (добавлено после сдачи аудита) |
 | SKILLS-DEDUP-1-review-findings.md | не начат (добавлено после сдачи аудита) |
 | VERIFY-INVENTORY-1-review-findings.md | не начат (добавлено после сдачи аудита) |
 | VERIFY-TESTS-1-review-findings.md | не начат (добавлено после сдачи аудита) |
