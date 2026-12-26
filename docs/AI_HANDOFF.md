@@ -30,7 +30,7 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
 | **SPEC-AUTHOR-1:** сторож авторства постановки — принуждение решения 142 (`Исполнитель: Devin` → `Автор: DeepSeek`/`владелец`) | [`tasks/SPEC-AUTHOR-1-spec-authorship-guard.md`](tasks/SPEC-AUTHOR-1-spec-authorship-guard.md) | **на ревью** — 1.0 · Devin: белый список `DeepSeek`/`владелец` enforced, negative `Автор: Claude` красный, `test-guards.sh` зелёный · [постановка](tasks/SPEC-AUTHOR-1-spec-authorship-guard.md) · [разбор](tasks/SPEC-AUTHOR-1-review-findings.md) | 2026-12-26 |
-| **JAVA-ARCH-REVIEW-1:** продолжение квиза и обучающего архитектурного разбора | [`tasks/JAVA-REVIEW-1-deepseek-quiz-continuation.md`](tasks/JAVA-REVIEW-1-deepseek-quiz-continuation.md) | **в работе** — DeepSeek: передано владельцем 26.12; сначала границы карты 12, затем карточки 13–20, итог ревьюит владелец | 2026-12-26 |
+| **JAVA-ARCH-REVIEW-1:** продолжение квиза и обучающего архитектурного разбора | [`tasks/JAVA-REVIEW-1-deepseek-quiz-continuation.md`](tasks/JAVA-REVIEW-1-deepseek-quiz-continuation.md) | **в работе** — DeepSeek: разбор границ карты 12 записан (схема + 5 вопросов владельцу), ждём ответы; затем карточки 13–20, итог ревьюит владелец · [постановка](tasks/JAVA-REVIEW-1-deepseek-quiz-continuation.md) | 2026-12-26 |
 
 ## На человеке
 
