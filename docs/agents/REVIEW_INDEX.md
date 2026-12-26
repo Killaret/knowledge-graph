@@ -76,8 +76,9 @@
 | 74 | NLP-LENGTH-1 | 2026-12-20 | DeepSeek | [`../tasks/NLP-LENGTH-1-review-findings.md`](../tasks/NLP-LENGTH-1-review-findings.md) |
 | 75 | VERIFY-LOG-1 | 2026-12-20 | DeepSeek | [`../tasks/VERIFY-LOG-1-review-findings.md`](../tasks/VERIFY-LOG-1-review-findings.md) |
 | 76 | SKILLS-RENAME-1 | 2026-12-20 | DeepSeek | [`../tasks/SKILLS-RENAME-1-review-findings.md`](../tasks/SKILLS-RENAME-1-review-findings.md) |
+| 77 | REFETCH-1 | 2026-12-26 | DeepSeek | [`../tasks/REFETCH-1-review-findings.md`](../tasks/REFETCH-1-review-findings.md) |
 
-Следующий свободный номер: **77**.
+Следующий свободный номер: **78**.
 
 ## Исторические исключения
 
