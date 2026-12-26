@@ -587,6 +587,11 @@ sa_board > "$TS/board.md"
 python scripts/ai/check-board.py --repo "$TS" --board-file "$TS/board.md" >/dev/null 2>&1
 expect 1 "spec-author: Автор=Devin — отказ" "$?"
 
+printf '**Автор:** Claude\n**Исполнитель:** Devin\n' > "$TS/docs/tasks/t.md"
+sa_board > "$TS/board.md"
+python scripts/ai/check-board.py --repo "$TS" --board-file "$TS/board.md" >/dev/null 2>&1
+expect 1 "spec-author: Автор=Claude (не из белого списка) — отказ" "$?"
+
 printf '**Автор:** DeepSeek\n**Исполнитель:** Devin\n' > "$TS/docs/tasks/t.md"
 sa_board > "$TS/board.md"
 python scripts/ai/check-board.py --repo "$TS" --board-file "$TS/board.md" >/dev/null 2>&1

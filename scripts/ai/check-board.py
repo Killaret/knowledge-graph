@@ -58,6 +58,7 @@ STALE_DAYS = 14             # строка старше — предупрежд
 STATUS_MAX_CHARS = 250      # статус длиннее — пересказ вместо указателя (предупреждение)
 LOG_ENTRY_MAX_LINES = 4     # запись журнала: не больше 4 строк
 LOG_ENTRY_MAX_CHARS = 480   # и не больше 4 × ~120 символов — однострочный пересказ тоже длинный
+SPEC_AUTHOR_ALLOWED = ("deepseek", "владелец")  # решение 142: кого можно указать Автором постановки
 
 MARKER_RE = re.compile(r"Прочитано:\s*([^\s—]+)\s*—\s*(\d{4}-\d{2}-\d{2})\s*—\s*([0-9a-f]{7,})")
 DATE_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})")  # формат доски KG — ISO
@@ -465,8 +466,9 @@ def board_task_statuses(board_text):
 
 def check_spec_authorship(tasks_dir, board_text, errors):
     """Решение 142 («постановка-first»): активную задачу с «Исполнитель: Devin» ставит
-    DeepSeek или владелец. «Автор: Devin» либо отсутствие автора — ошибка. Постановки без
-    полей и неактивные/закрытые задачи не трогаем (они — предупреждения из check_tasks)."""
+    DeepSeek или владелец. Автор вне белого списка либо отсутствие автора — ошибка.
+    Постановки без полей и неактивные/закрытые задачи не трогаем (они — предупреждения
+    из check_tasks, как требует AC3 постановки)."""
     if not os.path.isdir(tasks_dir):
         return
     statuses = board_task_statuses(board_text)
@@ -484,10 +486,10 @@ def check_spec_authorship(tasks_dir, board_text, errors):
             errors.append(
                 f"tasks/{name}: «Исполнитель: Devin» без «Автора» постановки — постановку пишет "
                 "DeepSeek или владелец (решение 142); Devin даёт материал")
-        elif ma.group(1).lower() == "devin":
+        elif ma.group(1).lower() not in SPEC_AUTHOR_ALLOWED:
             errors.append(
-                f"tasks/{name}: «Автор» постановки Devin — постановку пишет DeepSeek или владелец "
-                "(решение 142); Devin даёт материал")
+                f"tasks/{name}: «Автор» постановки {ma.group(1)} — не из белого списка "
+                "DeepSeek/владелец (решение 142); Devin даёт материал")
 
 
 CHAT_OPEN_MAX_DAYS = 2   # чат дольше рабочего дня заменяется новым (протокол, «Чаты»)
