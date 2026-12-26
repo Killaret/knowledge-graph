@@ -610,3 +610,55 @@ Go-кэш статусов задачи (его читает фронт чере
 документа, чанкует его, делает HTTP-запросы на создание заметок и публикует
 ответ → Go читает ответ по `correlation_id`**. Карточка 14 остаётся выданной и
 ждёт вердикта владельца.
+
+## Разбор «я жму кнопку»: от UI до Redis-ответа — 2026-12-26
+
+Владелец попросил проследить подробнее: «я жму кнопку, вызов передаёт документ
+в Java-сервис, он делает заметки и к ним же отправляет конверт в Redis — где
+`raw_chunks` и т.д. со всеми данными». Проверен весь путь по коду.
+
+1. **Кнопка.** `SmartCreateModal.svelte:115,122,129` вызывает
+   `createSmartImport({type, content|file})`.
+2. **HTTP-вызов идёт в Go, не в Java.** `frontend/src/shared/api/import.ts:154-166`
+   делает `POST v1/import/document` (multipart) на Go-API. Маршрут зарегистрирован
+   в `backend/cmd/server/router.go:191-192` → `noteHandler.ImportDocument`.
+3. **Go-приём.** `document_import.go:48-99`: проверка heartbeat, JWT из запроса,
+   разбор формы, `SubmitDocument`, ответ `202 {"task_id": correlation_id}`.
+   Java в этом HTTP-вызове не участвует; её единственный HTTP — health
+   (`HealthCheckService.java:26,34,45`, порт 8081), входа документа там нет.
+4. **Go кладёт задачу.** `document.go:171-193,208`: `EventID` и `CorrelationID` —
+   новые UUID; для FILE `content` — base64 файла, `content_type`,
+   `metadata.filename`; `TaskStatus` сохраняется под `correlation_id`;
+   `json.Marshal(task)` → `document_queue.go:36` `RPUSH import:document:pending`.
+5. **Java забирает.** `AppConfig.java:96-99` подключает
+   `AsynqInboundAdapter` к `import:document:pending`: `BLPOP` (`:38`) →
+   `objectMapper.readValue(json, ImportTask.class)` (`:65`) →
+   `ImportDocumentHandler.handle(task)` (`:44`).
+6. **Java делает заметки.** `ImportDocumentHandler.java:57-77`: FILE
+   декодируется из base64 и парсится Tika, режется на чанки; на каждый чанк
+   `noteCreatorPort.createNote(chunk, task.jwt())` →
+   `NoteCreatorHttpClient.executePost` → `POST /api/v1/notes` в Go
+   (`NoteCreatorHttpClient.java:33-42,59`). В прогонке это были отдельные
+   последовательные запросы на чанк.
+7. **Ответное сообщение Java.** `ImportDocumentHandler.java:95-104` собирает
+   `ImportResult(correlationId, eventId, userId, status, noteIds, links, errors,
+   processedAt)`. `AsynqOutboundAdapter.publish` (`:24-30`) делает
+   `objectMapper.writeValueAsString(result)` и `RPUSH import:responses:pending`.
+   Это **плоский JSON-объект**, отдельного конверта вокруг него нет; имя
+   `Asynq*` не означает asynq-упаковку.
+8. **`raw_chunks` в этом сообщении отсутствует.** В `ImportResult.java:7-16`
+   ровно восемь перечисленных полей; поля `raw_chunks` (как и любого другого
+   для RAW-чанков) нет вовсе. Go-ожидание описано в `DocumentResult`
+   (`document.go:126-134`, поле `json:"raw_chunks"`), но при
+   `json.Unmarshal` отсутствующий ключ даёт `nil`, `len=0`
+   (`document.go:289`). В сыром материале прогонки это же наблюдение:
+   `JAVA-REVIEW-1-raw-material.md:600,608` — в ответе ключа `raw_chunks` нет.
+
+Итог: «Java получает документ/файл и делает заметки» — да, шаги 5–6. «Вызов
+передаёт документ в Java» — нет, HTTP-вызов принимает Go и кладёт задачу в
+очередь (шаги 2–4). «Java отправляет ответ в Redis» — да, шаг 7. «В нём
+`raw_chunks` и все данные» — нет: там нет ни `raw_chunks`, ни RAW-пути; это
+и есть дефекты карточек 3 и 16. Если владелец считает такой ответ нормой,
+это отдельное решение о сужении контракта, которого в §4 ТЗ нет.
+
+Карточка 14 остаётся выданной и ждёт вердикта владельца.
