@@ -662,3 +662,69 @@ Go-кэш статусов задачи (его читает фронт чере
 это отдельное решение о сужении контракта, которого в §4 ТЗ нет.
 
 Карточка 14 остаётся выданной и ждёт вердикта владельца.
+
+## Полная сверка с целевыми документами — 2026-12-26
+
+После возражения «ты плохо смотришь постановку, посмотри полный разбор и
+постановку целевого» перечитаны целиком: `TZ-Java-source-text-handler-2026-08-30.md`
+(481 строка), `SMART-CREATE-1-document-button-via-source-text-handler.md`
+(244 строки), целевые разделы `JAVA-REVIEW-1-architecture-dossier.md` (§§1–3,
+8–8.2), `JAVA-REVIEW-1-architecture-prep.md` и `JAVA-REVIEW-1-raw-material.md`
+(карта стыковки §8). Картина везде одна и та же; вывод не меняется.
+
+Дословные опоры целевого решения:
+
+- **ТЗ §1, «Делает» (строки 10–18):** Java «Забирает из Redis plain JSON-задачу»,
+  парсит, делит на SMART/RAW, «Для умных чанков — сам создаёт заметки в Go
+  backend по HTTP», «Возвращает в Redis plain JSON-результат». **«Go backend
+  отвечает за: приём ImportResult, обновление import_tasks, доработку
+  raw_chunks…»**. То есть производитель задачи — Go, Java — потребитель задачи
+  и производитель заметок и ответа.
+- **ТЗ §3, строки 40–86:** заголовок «Входящий контракт (Go backend → Java)»,
+  Redis list `import:document:pending`, plain JSON без `AsynqTaskEnvelope`;
+  `event_id` — уникальный ID задачи, `correlation_id` возвращается в
+  `ImportResult`; поля `jwt`, `type`, `content` (base64 для FILE), `content_type`,
+  `import_options`, `metadata`.
+- **ТЗ §4, строки 88–147:** «Исходящий контракт (Java → Go backend)», list
+  `import:responses:pending`; в JSON обязательны `note_ids`, `raw_chunks` с
+  метриками, `links: []`, `errors`, `processed_at`. Правила 141–146:
+  `COMPLETED` — все чанки smart, `raw_chunks` пуст; `PARTIAL` — есть и
+  `note_ids`, и `raw_chunks`; `FAILED` — заметок нет; `links` всегда пуст.
+- **ТЗ §17, строки 396–403:** Java «Не обновляет статусы», «Не знает про asynq,
+  outbox, SSE, polling», «Не обрабатывает raw_chunks — это зона Go backend»,
+  «Не отправляет результат напрямую на фронт».
+- **SMART-CREATE-1, строки 51–57 (решение 106):** «Контракт — по ТЗ, буквально»;
+  Java-код `919d4cb` расходится (там asynq-конверт), «его приведут к ТЗ позже.
+  Go под этот код не подстраивается». Строки 69–77: фронт шлёт
+  `POST /api/v1/import/document` в Go → Go кладёт задачу по §3 и заводит
+  `TaskStatus` → Java забирает, режет, создаёт заметки и кладёт ответ по §4 →
+  worker Go читает ответ и обновляет статус по `correlation_id` → фронт
+  опрашивает статус. Строки 96–115: `event_id`, `correlation_id` — новые UUID;
+  `task_id = correlation_id`; `raw_chunks_count` в статусе; строки 177–178:
+  UI показывает «M фрагментов не стали заметками».
+- **Досье, целевая схема §1.2 (строки 66–124):** `UI --> FE --> GOAPI`;
+  `GOAPI -->|validate auth/input; RPUSH task §3| REDIS`; `REDIS -->|BLPOP plain
+  JSON task| IN` (Java); `SPLIT -->|RAW chunks + metrics, do not create notes| OUT`;
+  `OUT -->|RPUSH result §4| REDIS`; `REDIS -->|BLPOP result| WORKER`;
+  `WORKER --> STATUS`. **§3, строки 271–304:** `U->>G: POST …`;
+  `G->>R: RPUSH import:document:pending task§3`; `J->>R: BLPOP …`;
+  `J->>B: POST /api/v1/import/batch`; `J->>R: RPUSH import:responses:pending …
+  raw_chunks`; `W->>R: BLPOP …`; `W->>W: map result by correlation_id`.
+- **Досье §8.1, строки 803–811:** действующий integration baseline —
+  «plain JSON §3/§4 без asynq-конверта», полный набор `import_options`,
+  heartbeat, «`raw_chunks` как часть ответа, даже если их дальнейшая доработка
+  на Go-стороне отложена», SMART/RAW, batch client. §8, строки 827–839:
+  входная очередь уже совпадает; `raw_chunks` — «обязательное поле §4», в
+  `ImportResult` его нет; создание заметок — batch, в реализации по одному
+  `POST /notes`. Карта стыковки `raw-material.md:573–583` — то же самое.
+
+Возможное расхождение со словами «Java создаёт задачу» в целевом решении
+отсутствует: ни ТЗ, ни SMART-CREATE-1, ни досье, ни prep/raw-материалы не
+описывают Java как автора входной задачи или её id. Единственное, что
+действительно является временным: обработка URL-импорта в Go до внедрения Java
+(ТЗ §18, строки 407, 448) и приведение Java-кода `919d4cb` к ТЗ (решение 106).
+Если владелец видит другой целевой документ, где Java принимает HTTP-вызов
+кнопки напрямую и сама создаёт `event_id`/`correlation_id`, нужно указать файл
+и строки: в перечисленных выше артефактах такого нет.
+
+Карточка 14 остаётся выданной и ждёт вердикта владельца.
