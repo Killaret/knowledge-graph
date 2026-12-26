@@ -115,3 +115,20 @@
 - AUTHWALL-1 — страницы за авторизацией при перезаборе не улучшатся (сервер не авторизован); они попадают в отчёт-пропуски и являются входом инвентаря AUTHWALL-1.
 - NOTE-QUALITY-1 — перезабор был предусмотрен её частью 3 как действие пользователя; эта задача — массовый одноразовый прогон того же пути с пакетными предохранителями.
 - MODEL-2 — разметка владельца по ключам пар переживает пересчёт; новый полный проход не требуется.
+
+## Троттлинг NLP в RefetchApply — разведка для реализации (2026-12-26, Devin)
+
+Контекст сессии исчерпан до начала реализации; разведка полная, реализация по ней в новой сессии.
+
+Факты:
+- `backend/internal/interfaces/api/notehandler/refetch.go` — RefetchApply и RefetchRestore ставят 4 задачи разом: keywords/embedding/normalize — немедленно, link weights — с `h.taskDelay`.
+- Отложенные варианты уже есть в `backend/internal/infrastructure/queue/asynq_client.go`: `EnqueueExtractKeywordsDelayed` (строка 79), `EnqueueComputeEmbeddingDelayed` (строка 106); для normalize отложенного варианта НЕТ — добавить по образцу.
+- Интерфейс `backend/internal/application/common/task_queue.go` отложенные варианты НЕ экспонирует — расширить.
+- Моки интерфейса минимум в 6 тестовых файлах (achievement/service_test.go, import/service_test.go, worker_nlp4_test.go, backup/handler_test.go, notehandler/handler_unit_test.go, note_handler_import_test.go) — потребуют новых методов.
+- `h.taskDelay` = `RECOMMENDATION_TASK_DELAY_SECONDS`, дефолт 5 с (config.go:524).
+
+План минимального изменения: keywords немедленно (лёгкая), embedding +taskDelay, normalize +2×taskDelay, link weights как есть. Плюс в драйвере волны — пауза 15–20 с между заметками (скрипт вне репо, нулевой код). Retry=0 уже снял механизм коллапса; троттлинг — защита от таймаутов под накоплением. Обязательно: тест на порядок/задержки (мок фиксирует delay-аргументы), обновление документации по норме.
+
+## start-personal.ps1 — не разведано
+
+Синтаксическая ошибка PowerShell 5.1 на строке 60 (`} else {`). Проверка: `powershell.exe -NoProfile -Command "[void][System.Management.Automation.PSParser]::Tokenize((Get-Content scripts/... -Raw),[ref]$null)"` или запуск парсера. Не начато.
