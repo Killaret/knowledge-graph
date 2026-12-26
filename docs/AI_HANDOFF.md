@@ -21,7 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **REFETCH-1:** массовый перезабор legacy-импортов текущим извлечением | [`tasks/REFETCH-1-legacy-imports-refetch.md`](tasks/REFETCH-1-legacy-imports-refetch.md) | **отклонено** — 1.0 · Devin: ревью №77 — хеш реального манифеста не сходится с `ManifestHash`, apply шёл мимо драйвера, веер задач производных без разноса; запись факта боевого прогона — в `ai-agents` · [разбор](tasks/REFETCH-1-review-findings.md) | 2026-12-26 |
+| **REFETCH-1:** массовый перезабор legacy-импортов текущим извлечением | [`tasks/REFETCH-1-legacy-imports-refetch.md`](tasks/REFETCH-1-legacy-imports-refetch.md) | **отклонено** — 1.0 · Devin: содержимое волны 1 (35/35) принято владельцем 26.12; доработка по ревью №77 — хеш манифеста, apply мимо драйвера, веер задач без разноса; разведка троттлинга записана в постановке; затем волна 13 (`nlp_validation_failed`) · [разбор](tasks/REFETCH-1-review-findings.md) | 2026-12-26 |
 
 ## На DeepSeek
 
