@@ -36,6 +36,12 @@ func (m *mockTaskQueue) EnqueueExtractKeywords(ctx context.Context, noteID strin
 	return nil
 }
 func (m *mockTaskQueue) EnqueueComputeEmbedding(ctx context.Context, noteID string) error { return nil }
+func (m *mockTaskQueue) EnqueueExtractKeywordsDelayed(ctx context.Context, noteID string, topN int, delay time.Duration) error {
+	return nil
+}
+func (m *mockTaskQueue) EnqueueComputeEmbeddingDelayed(ctx context.Context, noteID string, delay time.Duration) error {
+	return nil
+}
 func (m *mockTaskQueue) EnqueueRecalculateLinkWeights(ctx context.Context, noteID uuid.UUID, delay time.Duration) error {
 	return nil
 }
@@ -154,6 +160,10 @@ func TestMaskSensitive(t *testing.T) {
 }
 
 func (q *mockTaskQueue) EnqueueNormalizeNote(ctx context.Context, noteID string) error {
+	return nil
+}
+
+func (q *mockTaskQueue) EnqueueNormalizeNoteDelayed(ctx context.Context, noteID string, delay time.Duration) error {
 	return nil
 }
 

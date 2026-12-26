@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,7 +28,7 @@ func TestPrepareOutDirRejectsRepositoryPath(t *testing.T) {
 	root := findRepoRoot(cwd)
 	require.NotEmpty(t, root)
 	_, err = prepareOutDir(filepath.Join(root, "tmp-refetch-report"))
-	require.ErrorContains(t, err, "outside repository")
+	require.ErrorContains(t, err, ".git ancestor")
 }
 
 func TestPrepareOutDirAcceptsEmptyOutsideDirectory(t *testing.T) {
@@ -44,6 +46,87 @@ func TestPrepareOutDirRejectsNonEmptyDirectory(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(out, "old.txt"), []byte("old"), 0o600))
 	_, err := prepareOutDir(out)
 	require.ErrorContains(t, err, "must be empty")
+}
+
+// Review 77: the boundary must hold for *every* copy of the repository, not
+// just the one the binary was started from — a `.git` ancestor of the output
+// path itself is what gets checked, so a foreign worktree is caught as well.
+func TestPrepareOutDirRejectsForeignWorktreeAncestor(t *testing.T) {
+	fakeRepo := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(fakeRepo, ".git"), 0o700))
+	nested := filepath.Join(fakeRepo, "docs", "private-report")
+	_, err := prepareOutDir(nested)
+	require.ErrorContains(t, err, ".git ancestor")
+
+	// A worktree checkout carries `.git` as a file, not a directory — same rejection.
+	worktree := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(worktree, ".git"), []byte("gitdir: /elsewhere"), 0o600))
+	_, err = prepareOutDir(filepath.Join(worktree, "out"))
+	require.ErrorContains(t, err, ".git ancestor")
+}
+
+func TestPrepareOutDirAcceptsSiblingOfRepo(t *testing.T) {
+	base := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(base, "repo", ".git"), 0o700))
+	out, err := prepareOutDir(filepath.Join(base, "outside", "report"))
+	require.NoError(t, err)
+	assert.NotEmpty(t, out)
+}
+
+type recordingDerivativeEnqueuer struct {
+	calls   []recordedDerivativeCall
+	kwErr   error
+	normErr error
+}
+
+type recordedDerivativeCall struct {
+	method string
+	noteID string
+	topN   int
+	delay  time.Duration
+}
+
+func (r *recordingDerivativeEnqueuer) EnqueueExtractKeywordsDelayed(_ context.Context, noteID string, topN int, delay time.Duration) error {
+	r.calls = append(r.calls, recordedDerivativeCall{method: "extract-keywords", noteID: noteID, topN: topN, delay: delay})
+	return r.kwErr
+}
+
+func (r *recordingDerivativeEnqueuer) EnqueueNormalizeNoteDelayed(_ context.Context, noteID string, delay time.Duration) error {
+	r.calls = append(r.calls, recordedDerivativeCall{method: "normalize", noteID: noteID, delay: delay})
+	return r.normErr
+}
+
+func TestDerivativeScheduleSpreadsByIndex(t *testing.T) {
+	spacing := 18 * time.Second
+	gap := 5 * time.Second
+	kw0, norm0 := derivativeSchedule(0, spacing, gap)
+	assert.Equal(t, time.Duration(0), kw0)
+	assert.Equal(t, gap, norm0)
+	kw3, norm3 := derivativeSchedule(3, spacing, gap)
+	assert.Equal(t, 54*time.Second, kw3)
+	assert.Equal(t, 59*time.Second, norm3)
+	// Every note's normalize trails its keywords by exactly one gap, and two
+	// consecutive notes never share a firing instant.
+	kw1, _ := derivativeSchedule(1, spacing, gap)
+	assert.NotEqual(t, kw0, kw1)
+	assert.Equal(t, gap, norm3-kw3)
+}
+
+func TestEnqueueNoteDerivativesPassesScheduleAndAttemptsBoth(t *testing.T) {
+	q := &recordingDerivativeEnqueuer{}
+	err := enqueueNoteDerivatives(context.Background(), q, "note-1", 36*time.Second, 41*time.Second)
+	require.NoError(t, err)
+	require.Equal(t, []recordedDerivativeCall{
+		{method: "extract-keywords", noteID: "note-1", topN: 10, delay: 36 * time.Second},
+		{method: "normalize", noteID: "note-1", delay: 41 * time.Second},
+	}, q.calls)
+
+	// A failing keywords enqueue must not swallow the normalize attempt.
+	q = &recordingDerivativeEnqueuer{kwErr: errors.New("redis down")}
+	err = enqueueNoteDerivatives(context.Background(), q, "note-2", 0, 5*time.Second)
+	require.ErrorContains(t, err, "redis down")
+	assert.Len(t, q.calls, 2)
+	assert.Equal(t, "normalize", q.calls[1].method)
 }
 
 func TestVerifyManifestConfirmationBindsExactHash(t *testing.T) {

@@ -22,8 +22,16 @@ type TaskQueue interface {
 	// EnqueueExtractKeywords schedules keyword extraction for a note.
 	EnqueueExtractKeywords(ctx context.Context, noteID string, topN int) error
 
+	// EnqueueExtractKeywordsDelayed schedules keyword extraction after the
+	// given delay — the REFETCH-1 throttle spreads derivative NLP load.
+	EnqueueExtractKeywordsDelayed(ctx context.Context, noteID string, topN int, delay time.Duration) error
+
 	// EnqueueComputeEmbedding schedules embedding computation for a note.
 	EnqueueComputeEmbedding(ctx context.Context, noteID string) error
+
+	// EnqueueComputeEmbeddingDelayed schedules embedding computation after
+	// the given delay.
+	EnqueueComputeEmbeddingDelayed(ctx context.Context, noteID string, delay time.Duration) error
 
 	// EnqueueRecalculateLinkWeights schedules link weight recalculation for a note.
 	EnqueueRecalculateLinkWeights(ctx context.Context, noteID uuid.UUID, delay time.Duration) error
@@ -37,6 +45,10 @@ type TaskQueue interface {
 	// EnqueueNormalizeNote schedules NLP-4 normalization for a note.
 	// Implementations no-op when the nlp.pipeline.enabled flag is off.
 	EnqueueNormalizeNote(ctx context.Context, noteID string) error
+
+	// EnqueueNormalizeNoteDelayed schedules NLP-4 normalization after the
+	// given delay. Same pipeline-flag no-op semantics as EnqueueNormalizeNote.
+	EnqueueNormalizeNoteDelayed(ctx context.Context, noteID string, delay time.Duration) error
 
 	// EnqueueNlpArtifactsCleanup schedules removal of a note's nlp_artifacts.
 	EnqueueNlpArtifactsCleanup(ctx context.Context, noteID string) error

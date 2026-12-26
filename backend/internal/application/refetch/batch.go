@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
+	importer "knowledge-graph/internal/application/import"
 	"knowledge-graph/internal/domain/note"
 )
 
@@ -260,8 +261,15 @@ func sanitizeNLPValidationError(err error) string {
 }
 
 func classifyPreviewError(err error) (BatchStatus, string) {
+	// The status code is matched numerically through the typed extractor
+	// error: substring hunting for "401"/"403" inside arbitrary error text
+	// false-positives on URLs, byte counts and port numbers (review 77).
+	var statusErr *importer.HTTPStatusError
+	if errors.As(err, &statusErr) && (statusErr.Code == 401 || statusErr.Code == 403) {
+		return StatusAuthwallSuspected, "source rejected anonymous fetch"
+	}
 	lower := strings.ToLower(errorString(err))
-	if strings.Contains(lower, "401") || strings.Contains(lower, "403") || strings.Contains(lower, "unauthorized") || strings.Contains(lower, "forbidden") {
+	if strings.Contains(lower, "unauthorized") || strings.Contains(lower, "forbidden") {
 		return StatusAuthwallSuspected, "source rejected anonymous fetch"
 	}
 	switch {
@@ -420,8 +428,13 @@ func (r *BatchRunner) ApplyOne(ctx context.Context, repo NoteRepository, item Ba
 		out.Reason = "freshly fetched version differs from reviewed manifest"
 		return out
 	}
-	if preview.ExtractedRunes < stubExtractionRunes || looksLikeAuthwall(preview.SuggestedTitle, preview.ExtractedText) {
+	if looksLikeAuthwall(preview.SuggestedTitle, preview.ExtractedText) {
 		out.Status = StatusAuthwallSuspected
+		out.Reason = "freshly fetched version looks like a login/paywall stub"
+		return out
+	}
+	if preview.ExtractedRunes < stubExtractionRunes {
+		out.Status = StatusStubExtraction
 		out.Reason = "freshly fetched version no longer passes extraction guards"
 		return out
 	}

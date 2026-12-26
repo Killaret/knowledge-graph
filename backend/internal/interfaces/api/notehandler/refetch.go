@@ -1,6 +1,7 @@
 package notehandler
 
 import (
+	"context"
 	"errors"
 	"log"
 	"net/http"
@@ -87,6 +88,25 @@ func (h *Handler) RefetchPreview(c *gin.Context) {
 	})
 }
 
+// enqueueRefetchDerivatives spreads the post-write NLP fan-out instead of
+// firing four tasks in the same instant (review 77, blocker 3: a mass run of
+// 35 notes × 4 immediate tasks deadlocked the NLP service). Keywords start at
+// once — nothing downstream depends on them; embedding is delayed by one
+// taskDelay so the first heavy burst never coincides with normalize; normalize
+// waits two taskDelays because it heads the normalize → embedding → gamma
+// cascade, which then runs staggered per note. Link weights keep their
+// historical taskDelay — "as is" per the recorded reconnaissance.
+func (h *Handler) enqueueRefetchDerivatives(ctx context.Context, id uuid.UUID) {
+	if h.taskQueue == nil {
+		return
+	}
+	noteID := id.String()
+	_ = h.taskQueue.EnqueueExtractKeywordsDelayed(ctx, noteID, 10, 0)
+	_ = h.taskQueue.EnqueueComputeEmbeddingDelayed(ctx, noteID, h.taskDelay)
+	_ = h.taskQueue.EnqueueNormalizeNoteDelayed(ctx, noteID, 2*h.taskDelay)
+	_ = h.taskQueue.EnqueueRecalculateLinkWeights(ctx, id, h.taskDelay)
+}
+
 // RefetchApply — POST /api/v1/notes/:id/refetch
 // Replaces the note content with a fresh stage-A extraction. The previous
 // title+content move to metadata.previous_content — byte-for-byte for
@@ -115,13 +135,7 @@ func (h *Handler) RefetchApply(c *gin.Context) {
 
 	// Same text-changed triggers as Update: keywords, embedding, normalize,
 	// link weights — the worker then re-assesses quality itself.
-	if h.taskQueue != nil {
-		noteID := id.String()
-		_ = h.taskQueue.EnqueueExtractKeywords(c.Request.Context(), noteID, 10)
-		_ = h.taskQueue.EnqueueComputeEmbedding(c.Request.Context(), noteID)
-		_ = h.taskQueue.EnqueueNormalizeNote(c.Request.Context(), noteID)
-		_ = h.taskQueue.EnqueueRecalculateLinkWeights(c.Request.Context(), id, h.taskDelay)
-	}
+	h.enqueueRefetchDerivatives(c.Request.Context(), id)
 
 	c.JSON(http.StatusOK, gin.H{
 		"title":         result.Title,
@@ -179,13 +193,7 @@ func (h *Handler) RefetchRestore(c *gin.Context) {
 		return
 	}
 
-	if h.taskQueue != nil {
-		noteID := id.String()
-		_ = h.taskQueue.EnqueueExtractKeywords(c.Request.Context(), noteID, 10)
-		_ = h.taskQueue.EnqueueComputeEmbedding(c.Request.Context(), noteID)
-		_ = h.taskQueue.EnqueueNormalizeNote(c.Request.Context(), noteID)
-		_ = h.taskQueue.EnqueueRecalculateLinkWeights(c.Request.Context(), id, h.taskDelay)
-	}
+	h.enqueueRefetchDerivatives(c.Request.Context(), id)
 
 	c.JSON(http.StatusOK, gin.H{"restored": true})
 }

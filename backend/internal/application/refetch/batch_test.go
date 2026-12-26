@@ -88,6 +88,43 @@ func TestParsePlainIDsRejectsBadLine(t *testing.T) {
 	require.ErrorContains(t, err, "line 2")
 }
 
+type errorExtractor struct {
+	err error
+}
+
+func (e *errorExtractor) Extract(context.Context, string) (*importer.ExtractedPage, error) {
+	return nil, e.err
+}
+
+// Review 77: authwall classification follows the typed HTTP status, never a
+// digit substring inside arbitrary error text.
+func TestPreviewAuthwallClassificationUsesTypedStatus(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want BatchStatus
+	}{
+		{"typed 401", &importer.HTTPStatusError{Code: 401}, StatusAuthwallSuspected},
+		{"typed 403", &importer.HTTPStatusError{Code: 403}, StatusAuthwallSuspected},
+		{"typed 500 is not authwall", &importer.HTTPStatusError{Code: 500}, StatusFetchFailed},
+		{"digits inside unrelated text are not authwall", errors.New("read 401050 bytes from socket"), StatusFetchFailed},
+		{"word unauthorized still classifies", errors.New("upstream says unauthorized"), StatusAuthwallSuspected},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			id := uuid.New()
+			n := batchNote(t, id, "Old", "old body", "https://example.com/a")
+			runner := NewBatchRunner(
+				&mapNoteReader{notes: map[uuid.UUID]*note.Note{id: n}},
+				NewService(&errorExtractor{err: tt.err}),
+				&fakeValidator{},
+			)
+			item := runner.PreviewOne(context.Background(), id)
+			assert.Equal(t, tt.want, item.Status, item.Error)
+		})
+	}
+}
+
 func TestPreviewReadyRowBindsHashesAndRunsNLPValidation(t *testing.T) {
 	id := uuid.New()
 	n := batchNote(t, id, "Old", "old body", "https://example.com/a")
@@ -169,6 +206,22 @@ func TestManifestHashBindsDangerousURLCharacters(t *testing.T) {
 	changed := base
 	changed.SourceURL = "https://example.com/legit\ninjected-row"
 	assert.NotEqual(t, ManifestHash([]BatchItem{base}), ManifestHash([]BatchItem{changed}))
+}
+
+// TestManifestHashGoldenVector pins the exact serialized format: one JSON row
+// per item in struct field order without whitespace, Go HTML escaping of
+// '&', '<', '>' as \u0026/\u003c/\u003e, raw UTF-8 for non-ASCII, a trailing
+// '\n' after every row, all fed into one sha256 stream. The expected hex was
+// reproduced independently in Python (json.dumps ensure_ascii=False plus the
+// three HTML-entity replacements) — both implementations agree byte for byte,
+// so a future format drift in either direction reddens this test instead of
+// silently invalidating reviewed manifests (review 77, blocker 1).
+func TestManifestHashGoldenVector(t *testing.T) {
+	items := []BatchItem{
+		{NoteID: "11111111-1111-1111-1111-111111111111", Status: StatusReady, CurrentHash: "aaa", ProposedHash: "bbb", SourceURL: "https://example.com/a?x=1&y=2"},
+		{NoteID: "22222222-2222-2222-2222-222222222222", Status: StatusNLPValidationFailed, CurrentHash: "", ProposedHash: "ccc<ddd>", SourceURL: "https://example.com/кириллица"},
+	}
+	assert.Equal(t, "f333bc272772830ef2ea00f9c09b78ef7b9193913a9e32c1a4d72e92066071b8", ManifestHash(items))
 }
 
 func TestApplyBaselineMismatchDoesNotFetchOrSave(t *testing.T) {

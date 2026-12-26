@@ -282,7 +282,10 @@ Preview shows the stage-A extraction result (chosen title, outline, length) with
 mutating anything. Apply requires confirmation, accepts an optional `title` override,
 and stores the previous body in `metadata.previous_content`; restore uses that field.
 A fetch failure leaves the note unchanged. Refetch is offered for `stub`/`truncated`
-verdicts when `source_url` is present.
+verdicts when `source_url` is present. Both apply and restore spread their derivative
+tasks instead of firing them in one instant: keywords are enqueued immediately,
+embedding after one `RECOMMENDATION_TASK_DELAY_SECONDS`, normalize after two — a mass
+instant fan-out deadlocked the NLP service on 2026-12-20, so the stagger is deliberate.
 
 ## 13. Comets — task fields and the upcoming list (COMET-1 stage A)
 

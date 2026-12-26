@@ -117,7 +117,7 @@ func (s *Service) fetch(ctx context.Context, n *note.Note) (string, *importer.Ex
 	}
 	page, err := s.extractor.Extract(ctx, sourceURL)
 	if err != nil {
-		return "", nil, fmt.Errorf("%w: %v", ErrFetchFailed, err)
+		return "", nil, fmt.Errorf("%w: %w", ErrFetchFailed, err)
 	}
 	return sourceURL, page, nil
 }

@@ -1,6 +1,9 @@
 package importer
 
-import "context"
+import (
+	"context"
+	"fmt"
+)
 
 // OutlineEntry is one heading of the extracted page outline. Level is
 // normalized: the first heading of the page becomes 2 (`##` — the
@@ -36,4 +39,15 @@ type ExtractedPage struct {
 // Infrastructure implementations live outside the application layer.
 type ContentExtractor interface {
 	Extract(ctx context.Context, rawURL string) (*ExtractedPage, error)
+}
+
+// HTTPStatusError carries the exact response status of a rejected fetch, so
+// classifiers upstream can match the code numerically instead of hunting
+// digit substrings inside arbitrary error text (REFETCH-1 review 77).
+type HTTPStatusError struct {
+	Code int
+}
+
+func (e *HTTPStatusError) Error() string {
+	return fmt.Sprintf("HTTP %d", e.Code)
 }

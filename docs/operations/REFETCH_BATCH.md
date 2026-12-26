@@ -5,11 +5,11 @@
 ## Safety contract
 
 - **Preview is read-only.** It reads PostgreSQL, fetches source pages and calls NLP `/normalize` only to prove that derivatives can be computed. It does not save notes, Mongo artifacts, queue tasks or embeddings.
-- **Reports are private.** `-out` must be an absolute path to an empty directory outside the repository. `report.html` contains full current and proposed note text. `manifest.json` contains hashes, titles and operational metadata but intentionally omits full note bodies.
+- **Reports are private.** `-out` must be an absolute path to an empty directory outside every copy of the repository; the driver enforces this by walking up from the output path and refusing any `.git` ancestor, so a foreign worktree is caught as well. The directory is created only after the database connection succeeds, so a failed run never strands a non-empty directory. `report.html` contains full current and proposed note text. `manifest.json` contains hashes, titles and operational metadata but intentionally omits full note bodies.
 - **Only `ready` rows can be applied.** Skips are explicit: missing note, missing `source_url`, fetch failure, empty/stub extraction, suspected authwall, invalid extraction, unchanged content or NLP validation failure.
 - **Apply is bound to the reviewed version.** The owner copies `manifest_hash` into `-confirm-manifest-hash`. Before each write the driver reloads the note, compares the current database hash with the preview baseline, fetches the source again and compares the fresh proposed hash with the reviewed hash. Any mismatch skips that note.
 - **Existing restore points are not overwritten.** A note that already has `metadata.previous_content` is skipped; restore or consciously clear that restore point first.
-- **No hidden per-note cascade.** Batch apply does not enqueue the usual four update tasks inside every save. After the selected writes, `-enqueue-derivatives` performs one explicit operator action: `extract-keywords` plus `nlp:normalize` for each applied note. The normalize worker then re-embeds from the fresh artifact and the normal worker chain refreshes links/recommendations.
+- **No hidden per-note cascade.** Batch apply does not enqueue the usual four update tasks inside every save. With `-enqueue-derivatives` the driver performs the explicit operator action instead: right after each successful write it schedules `extract-keywords` plus `nlp:normalize` for that note on a spread timetable (never instantly), and the normalize worker then re-embeds from the fresh artifact while the normal worker chain refreshes links/recommendations. The Redis queue connection is opened before the first write, so a dead queue fails the run while every note is still untouched rather than after half the writes already landed.
 - **Mass apply requires a fresh Personal backup** under the normal Personal-data rule, even though the driver writes through repositories rather than deleting data.
 
 There is still a narrow database race between the baseline check and repository save because notes do not carry an optimistic-lock version. Do not edit selected notes while apply is running; a later owner edit makes the next run skip through `baseline_mismatch`.
@@ -58,6 +58,13 @@ go run ./cmd/refetch-batch `
 ```
 
 Add `-apply-ids <file>` to apply only an owner-selected UUID subset. Rows not in `ready` are never selected. The apply report records `applied`, `baseline_mismatch`, `source_changed`, `previous_content_exists` and ordinary preview failures per note.
+
+`-enqueue-derivatives` spreads the post-write NLP load instead of firing a storm (the 2026-12-20 incident: 35×4 instant tasks deadlocked torch and cost a Windows reboot). Two knobs control the timetable:
+
+- `-note-spacing-ms` (default **18000**) — spacing between consecutive notes' derivative batches: note *i* gets its `extract-keywords` at `i × spacing` after enqueueing starts. Measured NLP work is 8–19 s per long note, so the default keeps about one note in flight instead of 35 at once.
+- `-derivative-gap-ms` (default **5000**) — gap between a note's `extract-keywords` and its `nlp:normalize`, so keywords land before the normalize cascade (normalize → embedding → gamma links) starts.
+
+The same storm protection exists in the single-note HTTP endpoints: `POST /notes/{id}/refetch` and `/refetch/restore` schedule keywords immediately but embedding and normalize delayed by multiples of `RECOMMENDATION_TASK_DELAY_SECONDS`.
 
 After workers finish, verify the derivative chain rather than trusting enqueue success:
 

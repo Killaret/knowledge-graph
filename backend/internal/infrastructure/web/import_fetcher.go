@@ -192,7 +192,7 @@ func (f *ImportFetcher) Extract(ctx context.Context, rawURL string) (*importer.E
 	defer resp.Body.Close()
 
 	if resp.StatusCode >= 400 {
-		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+		return nil, &importer.HTTPStatusError{Code: resp.StatusCode}
 	}
 
 	// Read the (1 MiB-capped) body fully: charset detection needs to inspect

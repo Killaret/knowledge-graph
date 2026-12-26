@@ -50,15 +50,23 @@ func findRepoRoot(start string) string {
 	}
 }
 
-func pathInside(root, path string) bool {
-	if root == "" {
-		return false
+// pathHasGitAncestor walks up from path and reports whether any ancestor
+// directory — or the path itself — contains a `.git` entry (directory or
+// worktree file). Unlike the earlier cwd-root check this catches output into
+// *every* copy of the repository: a different worktree, a bare clone parent,
+// or a checkout the binary was never started from (review 77).
+func pathHasGitAncestor(path string) bool {
+	dir := path
+	for {
+		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+			return true
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return false
+		}
+		dir = parent
 	}
-	rel, err := filepath.Rel(root, path)
-	if err != nil {
-		return false
-	}
-	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))
 }
 
 // prepareOutDir is a data-safety boundary: reports contain private note text,
@@ -74,12 +82,8 @@ func prepareOutDir(raw string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	cwd, err := os.Getwd()
-	if err != nil {
-		return "", err
-	}
-	if root := findRepoRoot(cwd); root != "" && pathInside(root, out) {
-		return "", fmt.Errorf("-out must be outside repository root %s", root)
+	if pathHasGitAncestor(out) {
+		return "", fmt.Errorf("-out must be outside every repository copy: a .git ancestor exists for %s", out)
 	}
 	info, err := os.Stat(out)
 	if errors.Is(err, os.ErrNotExist) {
@@ -216,6 +220,35 @@ func connect() (*config.Config, *outbox.NoteRepository, error) {
 	return cfg, repo, nil
 }
 
+// derivativeEnqueuer is the slice of the task queue the batch apply needs.
+// *queue.AsynqClient satisfies it; tests record calls instead.
+type derivativeEnqueuer interface {
+	EnqueueExtractKeywordsDelayed(ctx context.Context, noteID string, topN int, delay time.Duration) error
+	EnqueueNormalizeNoteDelayed(ctx context.Context, noteID string, delay time.Duration) error
+}
+
+// derivativeSchedule spreads the post-apply NLP load across notes instead of
+// firing every derivative the moment all writes finish (review 77, blocker 3:
+// the unthrottled fan-out deadlocked the NLP service on 2026-12-20). Note at
+// apply index i gets extract-keywords at i×spacing and normalize at
+// i×spacing+gap, measured from the start of the apply loop. Normalize trails
+// keywords because it heads the normalize → embedding → gamma cascade — the
+// heavy part of a note's derivatives then runs one note at a time.
+func derivativeSchedule(index int, spacing, gap time.Duration) (keywordsDelay, normalizeDelay time.Duration) {
+	base := time.Duration(index) * spacing
+	return base, base + gap
+}
+
+// enqueueNoteDerivatives enqueues both derivative tasks for one applied note.
+// The tasks are attempted independently: a Redis failure on one must not
+// silently drop the other — the post-run verification checklist catches
+// partial coverage, a missing sibling would hide it.
+func enqueueNoteDerivatives(ctx context.Context, q derivativeEnqueuer, noteID string, keywordsDelay, normalizeDelay time.Duration) error {
+	kwErr := q.EnqueueExtractKeywordsDelayed(ctx, noteID, 10, keywordsDelay)
+	normErr := q.EnqueueNormalizeNoteDelayed(ctx, noteID, normalizeDelay)
+	return errors.Join(kwErr, normErr)
+}
+
 func main() {
 	mode := flag.String("mode", "preview", "preview or apply")
 	idsFile := flag.String("ids-file", "", "plain UTF-8 file with one note UUID per line")
@@ -226,15 +259,20 @@ func main() {
 	confirmation := flag.String("confirm-manifest-hash", "", "exact manifest hash confirmed by the owner (apply mode)")
 	applyIDs := flag.String("apply-ids", "", "optional plain UUID subset for apply")
 	nlpURL := flag.String("nlp-url", "", "NLP service URL used for derivative validation; defaults to NLP_SERVICE_URL")
-	enqueueDerivatives := flag.Bool("enqueue-derivatives", false, "after successful apply enqueue extract-keywords + normalize once per applied note")
+	enqueueDerivatives := flag.Bool("enqueue-derivatives", false, "after each successful apply enqueue extract-keywords + normalize on the derivative schedule")
 	fetchDelayMS := flag.Int("fetch-delay-ms", 500, "delay between source fetches")
+	noteSpacingMS := flag.Int("note-spacing-ms", 18000, "spacing between consecutive notes' derivative batches; with the measured 8-19 s of NLP work per long note this keeps about one note in flight")
+	derivativeGapMS := flag.Int("derivative-gap-ms", 5000, "gap between a note's extract-keywords and its normalize so the cascade never starts in the same second")
 	flag.Parse()
 
-	outDir, err := prepareOutDir(*outRaw)
+	// Connect before touching the filesystem: a configuration or database
+	// failure must not leave behind an empty output directory that would
+	// then block the retry ("must be empty").
+	cfg, repo, err := connect()
 	if err != nil {
 		log.Fatalf("FATAL: %v", err)
 	}
-	cfg, repo, err := connect()
+	outDir, err := prepareOutDir(*outRaw)
 	if err != nil {
 		log.Fatalf("FATAL: %v", err)
 	}
@@ -288,14 +326,41 @@ func main() {
 		if err != nil {
 			log.Fatalf("FATAL: %v", err)
 		}
-		log.Printf("REFETCH-1 apply: %d selected ready rows; output %s", len(selected), outDir)
+		// The derivative queue is opened before the first write: with
+		// -enqueue-derivatives the operator contract includes the recompute,
+		// so a dead Redis must fail the run while every note is still
+		// untouched — not after half the writes already landed.
+		var enqueuer derivativeEnqueuer
+		var taskQueue *queue.AsynqClient
+		if *enqueueDerivatives {
+			taskQueue, err = queue.NewAsynqClient(cfg.RedisURL, cfg.BackupEnabled, true, cfg.NLPQualityEnabled)
+			if err != nil {
+				log.Fatalf("FATAL: derivative queue unavailable before any write: %v", err)
+			}
+			enqueuer = taskQueue
+			defer func() {
+				if err := taskQueue.Close(); err != nil {
+					log.Printf("ERROR: close task queue: %v", err)
+				}
+			}()
+		}
+		spacing := time.Duration(*noteSpacingMS) * time.Millisecond
+		gap := time.Duration(*derivativeGapMS) * time.Millisecond
+		log.Printf("REFETCH-1 apply: %d selected ready rows; output %s; derivative spacing %s gap %s", len(selected), outDir, spacing, gap)
 		results := make([]refetch.BatchItem, 0, len(selected))
-		applied := make([]string, 0)
+		enqueued := make([]string, 0)
 		for i, item := range selected {
 			result := runner.ApplyOne(ctx, repo, item)
 			results = append(results, result)
 			if result.Status == refetch.StatusApplied {
-				applied = append(applied, result.NoteID)
+				if enqueuer != nil {
+					keywordsDelay, normalizeDelay := derivativeSchedule(i, spacing, gap)
+					if err := enqueueNoteDerivatives(ctx, enqueuer, result.NoteID, keywordsDelay, normalizeDelay); err != nil {
+						log.Printf("ERROR: enqueue derivatives %s: %v", result.NoteID, err)
+					} else {
+						enqueued = append(enqueued, result.NoteID)
+					}
+				}
 			}
 			if i+1 < len(selected) && delay > 0 {
 				time.Sleep(delay)
@@ -305,28 +370,6 @@ func main() {
 			}
 		}
 
-		enqueued := make([]string, 0)
-		if *enqueueDerivatives && len(applied) > 0 {
-			taskQueue, err := queue.NewAsynqClient(cfg.RedisURL, cfg.BackupEnabled, true, cfg.NLPQualityEnabled)
-			if err != nil {
-				log.Printf("ERROR: derivative queue unavailable after writes; run manual recompute: %v", err)
-			} else {
-				for _, noteID := range applied {
-					if err := taskQueue.EnqueueExtractKeywords(ctx, noteID, 10); err != nil {
-						log.Printf("ERROR: enqueue keywords %s: %v", noteID, err)
-						continue
-					}
-					if err := taskQueue.EnqueueNormalizeNote(ctx, noteID); err != nil {
-						log.Printf("ERROR: enqueue normalize %s: %v", noteID, err)
-						continue
-					}
-					enqueued = append(enqueued, noteID)
-				}
-				if err := taskQueue.Close(); err != nil {
-					log.Printf("ERROR: close task queue: %v", err)
-				}
-			}
-		}
 		if err := writeApplyOutputs(outDir, results, enqueued); err != nil {
 			log.Fatalf("FATAL: write apply outputs: %v", err)
 		}

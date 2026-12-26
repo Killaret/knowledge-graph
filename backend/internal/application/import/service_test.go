@@ -121,6 +121,14 @@ func (q *fakeTaskQueue) EnqueueComputeEmbedding(ctx context.Context, noteID stri
 	return nil
 }
 
+func (q *fakeTaskQueue) EnqueueExtractKeywordsDelayed(ctx context.Context, noteID string, topN int, delay time.Duration) error {
+	return nil
+}
+
+func (q *fakeTaskQueue) EnqueueComputeEmbeddingDelayed(ctx context.Context, noteID string, delay time.Duration) error {
+	return nil
+}
+
 func (q *fakeTaskQueue) EnqueueRecalculateLinkWeights(ctx context.Context, noteID uuid.UUID, delay time.Duration) error {
 	return nil
 }
@@ -467,6 +475,11 @@ func TestPreview_ExceedsBatchSize(t *testing.T) {
 }
 
 func (q *fakeTaskQueue) EnqueueNormalizeNote(ctx context.Context, noteID string) error {
+	q.normalizeCalls = append(q.normalizeCalls, noteID)
+	return nil
+}
+
+func (q *fakeTaskQueue) EnqueueNormalizeNoteDelayed(ctx context.Context, noteID string, delay time.Duration) error {
 	q.normalizeCalls = append(q.normalizeCalls, noteID)
 	return nil
 }

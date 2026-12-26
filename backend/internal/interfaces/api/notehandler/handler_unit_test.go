@@ -137,6 +137,20 @@ type taskQueueMock struct {
 	normalizeCalls   []string
 	cleanupCalls     []string
 	cometRemindCalls []cometRemindCall
+	// delayedCalls records the REFETCH-1 throttled fan-out: method name,
+	// note id and the exact delay the handler passed — the queue-schedule
+	// regression assertion lives on this slice.
+	delayedCalls []delayedQueueCall
+}
+
+type delayedQueueCall struct {
+	method string
+	noteID string
+	delay  time.Duration
+}
+
+func (m *taskQueueMock) recordDelayed(method, noteID string, delay time.Duration) {
+	m.delayedCalls = append(m.delayedCalls, delayedQueueCall{method: method, noteID: noteID, delay: delay})
 }
 
 func (m *taskQueueMock) EnqueueBackupToCloud(ctx context.Context, localPath, remoteKey, backupDate string) error {
@@ -1275,6 +1289,21 @@ func TestBookmarklet_ValidationError(t *testing.T) {
 // call sites reddens the delete/create tests below.
 func (m *taskQueueMock) EnqueueNormalizeNote(ctx context.Context, noteID string) error {
 	m.normalizeCalls = append(m.normalizeCalls, noteID)
+	return nil
+}
+
+func (m *taskQueueMock) EnqueueExtractKeywordsDelayed(ctx context.Context, noteID string, topN int, delay time.Duration) error {
+	m.recordDelayed("extract-keywords", noteID, delay)
+	return nil
+}
+
+func (m *taskQueueMock) EnqueueComputeEmbeddingDelayed(ctx context.Context, noteID string, delay time.Duration) error {
+	m.recordDelayed("compute-embedding", noteID, delay)
+	return nil
+}
+
+func (m *taskQueueMock) EnqueueNormalizeNoteDelayed(ctx context.Context, noteID string, delay time.Duration) error {
+	m.recordDelayed("normalize", noteID, delay)
 	return nil
 }
 

@@ -91,10 +91,17 @@ func (c *AsynqClient) EnqueueComputeEmbeddingDelayed(ctx context.Context, noteID
 // When the pipeline flag is off the call is a no-op — prod behaves exactly
 // as before, no task enters the queue.
 func (c *AsynqClient) EnqueueNormalizeNote(ctx context.Context, noteID string) error {
+	return c.EnqueueNormalizeNoteDelayed(ctx, noteID, 0)
+}
+
+// EnqueueNormalizeNoteDelayed schedules NLP-4 normalization after the given
+// delay. The REFETCH-1 throttle uses it to spread the normalize → embedding →
+// gamma cascade instead of firing it in the same instant as keywords/embedding.
+func (c *AsynqClient) EnqueueNormalizeNoteDelayed(ctx context.Context, noteID string, delay time.Duration) error {
 	if !c.nlpPipelineEnabled {
 		return nil
 	}
-	return c.enqueueNoteTaskPayload(ctx, TypeNormalizeNote, noteID, NormalizeNotePayload{NoteID: noteID}, 0)
+	return c.enqueueNoteTaskPayload(ctx, TypeNormalizeNote, noteID, NormalizeNotePayload{NoteID: noteID}, delay)
 }
 
 // EnqueueNlpArtifactsCleanup schedules removal of a note's nlp_artifacts.

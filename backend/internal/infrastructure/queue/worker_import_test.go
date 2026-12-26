@@ -101,6 +101,14 @@ func (q *importCaptureTaskQueue) EnqueueComputeEmbedding(ctx context.Context, _ 
 	q.record(ctx)
 	return nil
 }
+func (q *importCaptureTaskQueue) EnqueueExtractKeywordsDelayed(ctx context.Context, _ string, _ int, _ time.Duration) error {
+	q.record(ctx)
+	return nil
+}
+func (q *importCaptureTaskQueue) EnqueueComputeEmbeddingDelayed(ctx context.Context, _ string, _ time.Duration) error {
+	q.record(ctx)
+	return nil
+}
 func (q *importCaptureTaskQueue) EnqueueRecalculateLinkWeights(ctx context.Context, _ uuid.UUID, _ time.Duration) error {
 	q.record(ctx)
 	return nil
@@ -110,6 +118,10 @@ func (q *importCaptureTaskQueue) EnqueueImportBookmarks(context.Context, uuid.UU
 	return nil
 }
 func (q *importCaptureTaskQueue) EnqueueNormalizeNote(ctx context.Context, _ string) error {
+	q.record(ctx)
+	return nil
+}
+func (q *importCaptureTaskQueue) EnqueueNormalizeNoteDelayed(ctx context.Context, _ string, _ time.Duration) error {
 	q.record(ctx)
 	return nil
 }

@@ -296,6 +296,38 @@ func TestAsynqClient_NormalizeEnqueuedWhenEnabled(t *testing.T) {
 	assert.Equal(t, noteID, payload.NoteID)
 }
 
+// REFETCH-1 throttle: the delayed variant must land in the scheduled set —
+// not in pending — so the normalize cascade cannot start in the same instant
+// as the rest of the fan-out (review 77, blocker 3).
+func TestAsynqClient_NormalizeDelayedLandsInScheduled(t *testing.T) {
+	mr := miniredis.RunT(t)
+	client, err := NewAsynqClient(mr.Addr(), false, true, false)
+	require.NoError(t, err)
+	defer client.Close()
+
+	noteID := uuid.New().String()
+	require.NoError(t, client.EnqueueNormalizeNoteDelayed(context.Background(), noteID, 10*time.Second))
+
+	inspector := asynq.NewInspector(asynq.RedisClientOpt{Addr: mr.Addr()})
+	defer inspector.Close()
+	pending, err := inspector.ListPendingTasks("default")
+	require.NoError(t, err)
+	assert.Empty(t, pending, "a delayed task must not be immediately pending")
+	scheduled, err := inspector.ListScheduledTasks("default")
+	require.NoError(t, err)
+	require.Len(t, scheduled, 1)
+	assert.Equal(t, TypeNormalizeNote, scheduled[0].Type)
+	assert.Greater(t, time.Until(scheduled[0].NextProcessAt), 8*time.Second)
+
+	// The pipeline flag gates the delayed variant exactly like the immediate one.
+	gated, err := NewAsynqClient("127.0.0.1:1", false, false, false)
+	require.NoError(t, err)
+	defer gated.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	require.NoError(t, gated.EnqueueNormalizeNoteDelayed(ctx, uuid.New().String(), 10*time.Second))
+}
+
 // fakeEmbedEnqueuer records EnqueueComputeEmbedding calls.
 type fakeEmbedEnqueuer struct {
 	enqueued []string

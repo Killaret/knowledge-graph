@@ -43,6 +43,14 @@ func (q *stubTaskQueue) EnqueueComputeEmbedding(ctx context.Context, noteID stri
 	return nil
 }
 
+func (q *stubTaskQueue) EnqueueExtractKeywordsDelayed(ctx context.Context, noteID string, topN int, delay time.Duration) error {
+	return nil
+}
+
+func (q *stubTaskQueue) EnqueueComputeEmbeddingDelayed(ctx context.Context, noteID string, delay time.Duration) error {
+	return nil
+}
+
 func (q *stubTaskQueue) EnqueueRecalculateLinkWeights(ctx context.Context, noteID uuid.UUID, delay time.Duration) error {
 	return nil
 }
@@ -754,6 +762,10 @@ func TestImportBatch_MissingNoteTitle(t *testing.T) {
 }
 
 func (q *stubTaskQueue) EnqueueNormalizeNote(ctx context.Context, noteID string) error {
+	return nil
+}
+
+func (q *stubTaskQueue) EnqueueNormalizeNoteDelayed(ctx context.Context, noteID string, delay time.Duration) error {
 	return nil
 }
 

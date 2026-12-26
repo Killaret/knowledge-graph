@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -210,4 +211,46 @@ func TestRefetchApply_FetchError(t *testing.T) {
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/notes/"+n.ID().String()+"/refetch", nil))
 	assert.Equal(t, http.StatusBadGateway, rec.Code)
 	repo.AssertNotCalled(t, "Save", mock.Anything, mock.Anything)
+}
+
+// Review 77, blocker 3: the derivative fan-out must be spread in time, not
+// fired as four simultaneous tasks — a mass run of that pattern deadlocked
+// the NLP service on 2026-12-20. The pinned schedule: keywords immediately,
+// embedding after one taskDelay, normalize after two (it heads the
+// normalize → embedding → gamma cascade), link weights unchanged at one
+// taskDelay. Both write endpoints share the schedule through
+// enqueueRefetchDerivatives.
+func TestRefetchApplyAndRestore_SpaceDerivativeFanOut(t *testing.T) {
+	const taskDelay = 5 * time.Second
+	oldContent := "## [Старое](https://example.com/a)\n\nстарая версия"
+	n := refetchNote(t, oldContent, "https://example.com/a")
+	repo := &noteRepoMock{}
+	repo.On("FindByID", mock.Anything, n.ID()).Return(n, nil)
+	repo.On("Save", mock.Anything, n).Return(nil)
+	tq := &taskQueueMock{}
+	tq.On("EnqueueRecalculateLinkWeights", mock.Anything, n.ID(), taskDelay).Return(nil)
+
+	x := &fakeExtractor{page: &importer.ExtractedPage{TitleCandidates: []string{"Новое"}, Text: "новый текст"}}
+	h := New(repo, tq, nil, nil, taskDelay, nil, nil, nil, &config.Config{}, nil, nil, nil)
+	h.SetRefetch(x)
+	r := refetchRouter(h)
+
+	wantSchedule := []delayedQueueCall{
+		{method: "extract-keywords", noteID: n.ID().String(), delay: 0},
+		{method: "compute-embedding", noteID: n.ID().String(), delay: taskDelay},
+		{method: "normalize", noteID: n.ID().String(), delay: 2 * taskDelay},
+	}
+
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/notes/"+n.ID().String()+"/refetch", nil))
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.Equal(t, wantSchedule, tq.delayedCalls, "apply fan-out schedule")
+
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/notes/"+n.ID().String()+"/refetch/restore", nil))
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.Equal(t, append(append([]delayedQueueCall{}, wantSchedule...), wantSchedule...), tq.delayedCalls, "restore repeats the same spread schedule")
+	// Both rounds pass exactly one taskDelay to link weights — never zero,
+	// never a multiple.
+	tq.AssertNumberOfCalls(t, "EnqueueRecalculateLinkWeights", 2)
 }
