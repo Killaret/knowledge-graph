@@ -489,3 +489,26 @@ Go-кэш статусов задачи (его читает фронт чере
 Карточку 12 заново не начинаем: её вердикт «ошибка» уже записан и остаётся в
 силе. Перед карточкой 13 возвращаемся только к недопонятым границам; карточка 13
 остаётся выданной и ждёт вердикта владельца.
+
+**Возражение владельца: «задачу создаёт Java, он и пишет id сообщения».** В
+этой ветке это не так — проверено по входу и по обеим сторонам очереди:
+
+- HTTP-вход документа — Go: `POST /api/v1/import/document` в
+  `backend/internal/interfaces/api/notehandler/document_import.go:45-48`; handler
+  вызывает `importSvc.SubmitDocument` (`:88`) и отвечает `task_id` (`:99`);
+- `SubmitDocument` заполняет `EventID` и `CorrelationID` через `uuid.New()`
+  (`backend/internal/application/import/document.go:172-173`), сериализует
+  задачу (`:193`) и кладёт в `import:document:pending` через `RPUSH`
+  (`backend/internal/infrastructure/queue/document_queue.go:35-36`);
+- Java — потребитель: `AsynqInboundAdapter` делает `BLPOP` по этому ключу
+  (`:38`), `objectMapper.readValue(json, ImportTask.class)` (`:65`) и отдаёт
+  готовый `ImportTask` в `ImportDocumentHandler.handle` (`:44`). В main-коде
+  Java нет ни одного создания `eventId`/`correlationId`: поиск по `UUID`
+  находит только чтение `task.eventId()` / `task.correlationId()`, а комментарий
+  самого `ImportTask.java:6` говорит «входящая задача из очереди. Переносит
+  событие от Go-бэкенда».
+
+Отдельно: Java создаёт исходящее сообщение-результат и пишет его в
+`import:responses:pending`, но идентификаторы берёт из входной задачи, а не
+генерирует. Если владелец имел в виду другой поток, где Java — инициатор
+задачи, такого потока в этой ветке и в SMART-CREATE-1 нет.
