@@ -320,6 +320,13 @@ Description: Представление графа в виде сот (гекс�
 | **Mass URL import**   | Bulk processing, async deduplication, preview editing, progress | Content extraction from URL implemented (`internal/infrastructure/web.ImportFetcher`) | Shipped — CHANGELOG |
 | **Browser Extension** | Full text access, background capture, notifications             | Requires installation, needs token setup                                              | ⏳ Planned     |
 
+**Скоуп первой версии (слово владельца 2026-12-27):** лёгкое расширение — как и с мобильным
+приложением, сначала только добавление. Минимум: кнопка/действие «сохранить в Knowledge Graph»
+с текущей страницы (URL + выделенный текст или страница целиком через существующий конвейер
+извлечения). Полный доступ к тексту, фоновый захват и уведомления из таблицы выше — следующие
+этапы, не первая версия. Связано: внешние входы EXTERNAL-INGRESS-1 (`docs/tasks/`), синк внешних
+коллекций — идея Steam Wishlist Import в [IDEAS.md](IDEAS.md).
+
 **Scope:**
 
 - Bulk import/export functionality
