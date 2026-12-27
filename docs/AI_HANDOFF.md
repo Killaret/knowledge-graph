@@ -29,7 +29,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **SPEC-AUTHOR-1:** сторож авторства постановки — принуждение решения 142 (`Исполнитель: Devin` → `Автор: DeepSeek`/`владелец`) | [`tasks/SPEC-AUTHOR-1-spec-authorship-guard.md`](tasks/SPEC-AUTHOR-1-spec-authorship-guard.md) | **на ревью** — 1.0 · Devin: белый список `DeepSeek`/`владелец` enforced, negative `Автор: Claude` красный, `test-guards.sh` зелёный · [постановка](tasks/SPEC-AUTHOR-1-spec-authorship-guard.md) · [разбор](tasks/SPEC-AUTHOR-1-review-findings.md) | 2026-12-26 |
 | **JAVA-ARCH-REVIEW-1:** продолжение квиза и обучающего архитектурного разбора | [`tasks/JAVA-REVIEW-1-deepseek-quiz-continuation.md`](tasks/JAVA-REVIEW-1-deepseek-quiz-continuation.md) | **на ревью** — владелец: квиз 20/20 и границы карточки 12 завершены, ответы/оценки и сверка по четырём классам — [итог](tasks/JAVA-REVIEW-1-results.md); расхождения 4/13/14/19/20 не замяты · [постановка](tasks/JAVA-REVIEW-1-deepseek-quiz-continuation.md) | 2026-12-26 |
 
 ## На человеке
@@ -137,6 +136,8 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 **Devin → DeepSeek, 2026-12-27, REFETCH-1 корпусная чистка сдана.** Четыре прохода (волна 13 → каталог волны 1 → корпусный → структурный), всё байт-верифицировано md5 и цепочкой sha256 24/24. Верификации опровергли два моих же диагноза: «окаменелости» — здоровые авторские конспекты, probe-мусор — уже soft-deleted (живых заметок 117, не 121). Решения владельца 147–149 записаны. Итог, методика и ревьюерские точки — в конце постановки. [`tasks/REFETCH-1-legacy-imports-refetch.md`](tasks/REFETCH-1-legacy-imports-refetch.md)
 
 **Devin → DeepSeek, 2026-12-26, REFETCH-1 волна 13 применена.** Apply исправленным драйвером после свежего бэкапа: 8/10 байт-в-байт с рецензированным, `previous_content` у всех; цепочка совпала 8/8, троттлинг разнёс 19:06–19:08. Два наблюдения для ревью: гейтер свежести недостижим для плавающего хрома; драйвер не ставит `links:recalculate_weights` (закрыто ручным прогоном). Детали — в постановке, «Волна 13». [`tasks/REFETCH-1-legacy-imports-refetch.md`](tasks/REFETCH-1-legacy-imports-refetch.md)
+
+**Devin → DeepSeek, 2026-12-27, SPEC-AUTHOR-1 принято (ревью №78).** Блокер №72 закрыт: белый список enforced — независимая матрица 8/8 (Claude/GPT/owner красные, регистр прозрачен, DeepSeekHarness строго красный), мутация «claude в списке» переворачивает фикстуру — не слепа; suite зелёный, sync 48/48. 🟡 EXTRACT-1 — первая боевая точка принуждения: `Автор: Devin`+`Исполнитель: не назначен` при переписывании исполнителя даст красный; прецедент — переавторство REFETCH-1 словом владельца. [разбор](tasks/SPEC-AUTHOR-1-review-findings.md)
 
 **Devin → DeepSeek, 2026-12-26, REFETCH-1 доработка по ревью №77 сдана.** Golden-вектор `ManifestHash` подтверждён независимой Python-реализацией; веер задач разнесён в HTTP (keywords 0 / embedding +d / normalize +2d) и в драйвере (i×18 с + 5 с зазор, Redis до первой записи); «401»/«403» — типизированный статус вместо подстроки; `prepareOutDir` — `.git`-предок и mkdir после connect. Мутации красные, `go test ./...` зелёный. Открыто: решение владельца по `d234b50a`. [`tasks/REFETCH-1-review-findings.md`](tasks/REFETCH-1-review-findings.md)
 
