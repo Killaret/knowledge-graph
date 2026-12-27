@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-28 — aeebc8a
-Прочитано: Devin — 2026-12-27 — 0b74b24
+Прочитано: Devin — 2026-12-28 — 77860a6
 ```
 
 ---
@@ -21,6 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
+| **VERIFY-TESTS-1:** триаж тестового фонда 1.0: реестр, verdict/action, guard полноты | [`tasks/VERIFY-TESTS-1-current-test-triage.md`](tasks/VERIFY-TESTS-1-current-test-triage.md) | **в работе** — 1.0 · Devin: реализация реестра и guard полноты; постановка принята (ревью №66) · [разбор](tasks/VERIFY-TESTS-1-review-findings.md) | 2026-12-28 |
 ## На DeepSeek
 
 RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Очередь DeepSeek — по держателю (решение 116): строки «на ревью» в разделе «На Devin», затем строки бэклога «DeepSeek: ревью №N» и прочие с держателем «DeepSeek», сверху вниз.
@@ -65,7 +66,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **VERIFY-ENV-1:** preflight, канарейка, контуры synthetic/copy, режим в `start` | [`tasks/VERIFY-ENV-1-test-environment-preflight.md`](tasks/VERIFY-ENV-1-test-environment-preflight.md) | **бэклог** — 1.0 · Devin: постановка принята (ревью №82) · [разбор](tasks/VERIFY-ENV-1-review-findings.md) | 2026-12-28 |
 | **VERIFY-PROFILE-1:** канонический профиль KG, окно очереди, сканер аномалий | [`tasks/VERIFY-PROFILE-1-profile-consolidation.md`](tasks/VERIFY-PROFILE-1-profile-consolidation.md) | **бэклог** — 1.0 · Devin: постановка принята (ревью №83) · [разбор](tasks/VERIFY-PROFILE-1-review-findings.md) | 2026-12-28 |
 | **VERIFY-FRONTEND-1:** DOM-измерения, скриншоты как `ref`, a11y, визуальные контрольные поломки | [`tasks/VERIFY-FRONTEND-1-frontend-evidence-track.md`](tasks/VERIFY-FRONTEND-1-frontend-evidence-track.md) | **бэклог** — 1.0 · Devin: постановка принята (ревью №84) · [разбор](tasks/VERIFY-FRONTEND-1-review-findings.md) | 2026-12-28 |
-| **VERIFY-TESTS-1:** триаж тестового фонда 1.0: реестр, verdict/action, guard полноты | [`tasks/VERIFY-TESTS-1-current-test-triage.md`](tasks/VERIFY-TESTS-1-current-test-triage.md) | **бэклог** — 1.0 · Devin: постановка принята (ревью №66); реализация — параллельная сессия (владелец 27.12) · [разбор](tasks/VERIFY-TESTS-1-review-findings.md) | 2026-12-27 |
 | **RELEASE-TEST-2:** прогон 1.0 по инвариантам — ручной прогон под `verify-by-spec` | [`tasks/RELEASE-TEST-2-verify-by-spec-rework.md`](tasks/RELEASE-TEST-2-verify-by-spec-rework.md) | **бэклог** — 1.0 · Devin: после VERIFY-инфраструктуры; DeepSeek сверяет с 135–137 | 2026-12-13 |
 | **RELEASE-TEST-1:** прогон 1.0 — сложить, связать, найти, не потерять, 2D и 3D, кластеры, напоминания; два прохода | [`tasks/RELEASE-TEST-1-manual-run-1.0.md`](tasks/RELEASE-TEST-1-manual-run-1.0.md) | **бэклог** — 1.0 · DeepSeek: после RELEASE-TEST-2 (инварианты и обвязка); прогон на кандидате в выпуск | 2026-12-05 |
 | **FACE-1:** лицо проекта из интервью с владельцем | [`tasks/FACE-1-project-face-from-interview.md`](tasks/FACE-1-project-face-from-interview.md) | **бэклог** — 1.0 · DeepSeek: пишется последним, после состава (решения 15, 67) | 2026-09-26 |
