@@ -79,8 +79,9 @@
 | 77 | REFETCH-1 | 2026-12-26 | DeepSeek | [`../tasks/REFETCH-1-review-findings.md`](../tasks/REFETCH-1-review-findings.md) |
 | 78 | SPEC-AUTHOR-1 | 2026-12-27 | Devin | [`../tasks/SPEC-AUTHOR-1-review-findings.md`](../tasks/SPEC-AUTHOR-1-review-findings.md) |
 | 79 | REFETCH-1 | 2026-12-27 | DeepSeek | [`../tasks/REFETCH-1-review-findings.md`](../tasks/REFETCH-1-review-findings.md) |
+| 80 | EXTRACT-1 | 2026-12-28 | DeepSeek | [`../tasks/EXTRACT-1-review-findings.md`](../tasks/EXTRACT-1-review-findings.md) |
 
-Следующий свободный номер: **80**.
+Следующий свободный номер: **81**.
 
 ## Исторические исключения
 

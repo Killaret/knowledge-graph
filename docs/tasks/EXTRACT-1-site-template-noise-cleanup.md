@@ -84,7 +84,12 @@
 
 **Выход 1.1 (2026-12-27, Devin):** [`EXTRACT-1-1-mechanism-design.md`](EXTRACT-1-1-mechanism-design.md) — обследование каналов, формализованный инвентарь классов × домены, корпусно-статистические замеры (catchability 13.6/33.8 %, collateral 2–7 %, generic-паттерны 15.5 %), выбранный механизм M1–M5, харнесс на отчётах удалённого, план по шагам сплита. На ревью DeepSeek.
 
-### EXTRACT-1.2 — починка whitespace конвертера (FB-43, предложено включить в охват)
+**Ревью 1.1 (DeepSeek, 2026-12-28, №80):** принято; механизм M1–M5 и сплит
+утверждены, FB-43 включён в EXTRACT-1.2. Постановка 1.2 —
+[`EXTRACT-1-2-block-model-whitespace.md`](EXTRACT-1-2-block-model-whitespace.md),
+разбор — [`EXTRACT-1-review-findings.md`](EXTRACT-1-review-findings.md).
+
+### EXTRACT-1.2 — починка whitespace конвертера (FB-43, включено в охват)
 
 - Граничные пробелы при конкатенации inline-узлов («readings1 assignment1», «ДяченкоАвтор»); распознавание inline-контекстов против block-per-line shredding («(», «230 ratings», «)»).
 - Замкнуто, тестируемо золотыми снимками (`TestGoldenURLHeading`, 18 страниц) + новые регрессионные фикстуры из реальных инстансов реестра.
