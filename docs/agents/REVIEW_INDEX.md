@@ -80,8 +80,12 @@
 | 78 | SPEC-AUTHOR-1 | 2026-12-27 | Devin | [`../tasks/SPEC-AUTHOR-1-review-findings.md`](../tasks/SPEC-AUTHOR-1-review-findings.md) |
 | 79 | REFETCH-1 | 2026-12-27 | DeepSeek | [`../tasks/REFETCH-1-review-findings.md`](../tasks/REFETCH-1-review-findings.md) |
 | 80 | EXTRACT-1 | 2026-12-28 | DeepSeek | [`../tasks/EXTRACT-1-review-findings.md`](../tasks/EXTRACT-1-review-findings.md) |
+| 81 | VERIFY-HARNESS-1 | 2026-12-28 | DeepSeek | [`../tasks/VERIFY-HARNESS-1-review-findings.md`](../tasks/VERIFY-HARNESS-1-review-findings.md) |
+| 82 | VERIFY-ENV-1 | 2026-12-28 | DeepSeek | [`../tasks/VERIFY-ENV-1-review-findings.md`](../tasks/VERIFY-ENV-1-review-findings.md) |
+| 83 | VERIFY-PROFILE-1 | 2026-12-28 | DeepSeek | [`../tasks/VERIFY-PROFILE-1-review-findings.md`](../tasks/VERIFY-PROFILE-1-review-findings.md) |
+| 84 | VERIFY-FRONTEND-1 | 2026-12-28 | DeepSeek | [`../tasks/VERIFY-FRONTEND-1-review-findings.md`](../tasks/VERIFY-FRONTEND-1-review-findings.md) |
 
-Следующий свободный номер: **81**.
+Следующий свободный номер: **85**.
 
 ## Исторические исключения
 
