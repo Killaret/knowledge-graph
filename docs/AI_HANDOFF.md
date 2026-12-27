@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-28 — aeebc8a
-Прочитано: Devin — 2026-12-28 — 77860a6
+Прочитано: Devin — 2026-12-28 — 0afb5d7
 ```
 
 ---
@@ -22,6 +22,7 @@
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
 | **VERIFY-TESTS-1:** триаж тестового фонда 1.0: реестр, verdict/action, guard полноты | [`tasks/VERIFY-TESTS-1-current-test-triage.md`](tasks/VERIFY-TESTS-1-current-test-triage.md) | **в работе** — 1.0 · Devin: реализация реестра и guard полноты; постановка принята (ревью №66) · [разбор](tasks/VERIFY-TESTS-1-review-findings.md) | 2026-12-28 |
+| **EXTRACT-1:** этап 1.2 — блок-модель извлечения и границы пробелов (FB-43) | [`tasks/EXTRACT-1-2-block-model-whitespace.md`](tasks/EXTRACT-1-2-block-model-whitespace.md) | **в работе** — 1.0 · Devin: реализация M1 по постановке; дизайн 1.1 принят (ревью №80) · [разбор](tasks/EXTRACT-1-review-findings.md) | 2026-12-28 |
 ## На DeepSeek
 
 RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Очередь DeepSeek — по держателю (решение 116): строки «на ревью» в разделе «На Devin», затем строки бэклога «DeepSeek: ревью №N» и прочие с держателем «DeepSeek», сверху вниз.
@@ -55,7 +56,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
 | **MODEL-2:** конвейер на текущей модели включён, пересчёт/разметка/сверка завершены | [`tasks/MODEL-2-e5-base-migration.md`](tasks/MODEL-2-e5-base-migration.md) | **бэклог** — 1.0 · DeepSeek: калибровка после REFETCH-1; детали в `MODEL-2-final-findings.md` | 2026-12-13 |
-| **EXTRACT-1:** очистка контента от шаблона домена | [`tasks/EXTRACT-1-site-template-noise-cleanup.md`](tasks/EXTRACT-1-site-template-noise-cleanup.md), [постановка 1.2](tasks/EXTRACT-1-2-block-model-whitespace.md), [разбор 1.1](tasks/EXTRACT-1-review-findings.md) | **бэклог** — 1.0 · Devin: дизайн 1.1 принят (ревью №80), постановка 1.2 готова; 1.3–1.5 после 1.0 | 2026-12-28 |
 | **AUTHWALL-1:** страницы за авторизацией — пустые стабы: в 1.0 инвентарь, исключение стабовых векторов из gamma, минимальный статус; захват контента и полная индикация — после 1.0 | [`tasks/AUTHWALL-1-login-wall-stub-notes.md`](tasks/AUTHWALL-1-login-wall-stub-notes.md) | **бэклог** — 1.0 · без держателя (решения 133, 134) | 2026-12-12 |
 | **CLOUD-CI-1:** live-stack CI на облачном сервере: isolated test stack, graph-service/NLP/worker, статус и артефакты в GitHub | [`tasks/CLOUD-CI-1-cloud-live-stack-ci.md`](tasks/CLOUD-CI-1-cloud-live-stack-ci.md) | **бэклог** — 1.0 · владелец: сервер, доступ, секреты и refs; затем Devin (решения 126, 138) · CI временно сужен (решение 134) | 2026-12-13 |
 | **UI-UNIFY-1:** единая визуальная стилистика: панели, нижние кнопки и значки обвязки привести к виду канваса и его элементов; большая работа, нужен подбор модели-исполнителя вместе с владельцем | — | **бэклог** — после 1.0 · без держателя (слово владельца 2026-12-13) | 2026-12-13 |
