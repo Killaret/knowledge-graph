@@ -44,9 +44,10 @@ chosen ones, because they are the part that shows the reasoning. The system was
 built by the author.
 
 AI agents joined later, and they work under a written protocol: one implements,
-another reviews, never both in the same session, and neither may alter its own
-constraints. What gets built, and the criteria it is held to, are decided outside
-them.
+another reviews the same task — the author of a result never reviews it — and
+neither may alter its own constraints. Review and own work may follow one another
+in the same session once the review verdict is recorded (decision 150). What gets
+built, and the criteria it is held to, are decided outside them.
 
 ---
 
@@ -170,8 +171,9 @@ and documented commands are verified on every run.
 sixteen phases the pipeline runs, reports every unavailable tool as an explicit
 skip with a reason, and exits non-zero when anything fails.
 
-**Two AI agents, separated by role.** Implementation and review never happen in
-the same session, and neither agent may write its own constraints. The protocol
+**Two AI agents, separated by role.** The author of a result never reviews it,
+and neither agent may write its own constraints; review and own work may follow
+one another in the same session (decision 150). The protocol
 is in [`docs/AI_AGENT_PROTOCOL.md`](docs/AI_AGENT_PROTOCOL.md), the working
 board in [`docs/AI_HANDOFF.md`](docs/AI_HANDOFF.md); both are kept in Russian by
 project convention.

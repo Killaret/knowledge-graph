@@ -1,6 +1,6 @@
 ---
 name: kg-work
-description: Прочитать доску docs/AI_HANDOFF.md и сделать свою часть — ревью работы DeepSeek или свою очередь.
+description: Прочитать доску docs/AI_HANDOFF.md и сделать свою часть — ревью работы другой стороны или свою очередь.
 triggers:
   - user
   - model
