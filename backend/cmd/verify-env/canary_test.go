@@ -105,3 +105,30 @@ func TestUUIDRegex(t *testing.T) {
 		t.Error("не-uuid распознан как uuid")
 	}
 }
+
+// uuidBase64 — ловушка подтипов Binary в Mongo: worker пишет subtype 0, mongosh
+// UUID() создаёт subtype 4, и findOne по UUID() не находит существующий документ
+// (доказано живьём 2026-12-28: artifact control-заметки был FOUND по binary-0 и
+// absent по UUID()). Тест краснеет, если помощник перестанет давать базу64 байтов.
+func TestUuidBase64(t *testing.T) {
+	// d6b3b2d3-bb18-4e07-b480-f75026e9bb6d — реальный id первого живого прогона;
+	// база64 его байтов вычислена независимо (python uuid/base64).
+	got, err := uuidBase64("d6b3b2d3-bb18-4e07-b480-f75026e9bb6d")
+	if err != nil {
+		t.Fatalf("uuidBase64 вернул ошибку на валидном UUID: %v", err)
+	}
+	if want := "1rOy07sYTge0gPdQJum7bQ=="; got != want {
+		t.Errorf("uuidBase64 = %q, ожидалось %q — окно Mongo слепнет к subtype 0", got, want)
+	}
+	// регистр и дефисы не значимы
+	got2, _ := uuidBase64("D6B3B2D3-BB18-4E07-B480-F75026E9BB6D")
+	if got2 != got {
+		t.Errorf("регистр изменил результат: %q vs %q", got2, got)
+	}
+	if _, err := uuidBase64("not-a-uuid"); err == nil {
+		t.Error("мусорная строка обязана давать ошибку — иначе запрос уйдёт с пустой базой")
+	}
+	if _, err := uuidBase64("d6b3b2d3bb184e07b480f75026e9bb"); err == nil {
+		t.Error("31 hex-символ — не UUID, ошибка обязательна")
+	}
+}

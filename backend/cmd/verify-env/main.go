@@ -20,6 +20,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -29,7 +30,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"knowledge-graph/internal/testutil/verifyrun"
@@ -193,6 +196,25 @@ func createNote(backend, title, content, noteType string) (string, int, error) {
 		return "", resp.StatusCode, fmt.Errorf("POST /notes → %d без читаемого id: %s", resp.StatusCode, string(raw[:min(len(raw), 300)]))
 	}
 	return cr.Data.ID, resp.StatusCode, nil
+}
+
+// uuidBase64 — base64 байтов UUID для запросов Mongo: воркер пишет note_id как
+// Binary subtype 0, а mongosh UUID() создаёт subtype 4 — сравнение подтипов никогда
+// не совпадает (поймано живым прогоном: артефакт был, окно было слепым).
+func uuidBase64(id string) (string, error) {
+	hex := strings.ReplaceAll(id, "-", "")
+	if len(hex) != 32 {
+		return "", fmt.Errorf("не UUID: %q", id)
+	}
+	b := make([]byte, 16)
+	for i := 0; i < 16; i++ {
+		v, err := strconv.ParseUint(hex[i*2:i*2+2], 16, 8)
+		if err != nil {
+			return "", fmt.Errorf("не UUID: %q", id)
+		}
+		b[i] = byte(v)
+	}
+	return base64.StdEncoding.EncodeToString(b), nil
 }
 
 // truncate ограничивает цитату в ref: журнал остаётся читаемым, а находка проверяемой.
@@ -407,118 +429,154 @@ func runCanary(w *verifyrun.Writer, backend, preflightPath string, timeout time.
 	cb.Obsf("HTTP", "POST /api/v1/notes (control) → %d id=%s — t0 отсчёта таймингов", code, controlID)
 	cb.Ref("ЖУРНАЛ", "scripts/verify/preflight.py --out <run>/preflight", filepath.ToSlash(preflightPath), false)
 
+	// Запросы окон объявлены до горутин: они — часть доказательства (ref), а не
+	// только механизма опроса. note_id в Mongo — Binary subtype 0: worker так пишет,
+	// а mongosh UUID() создаёт subtype 4, и сравнение подтипов никогда не совпадает.
+	uuidB64, err := uuidBase64(controlID)
+	if err != nil {
+		cb.Obs("MONGO", "control id не UUID — mongo-окно неприменимо: "+err.Error())
+		uuidB64 = ""
+	}
+	mongoReq := fmt.Sprintf(`db.nlp_artifacts.findOne({note_id: Binary.createFromBase64("%s", 0), status: "current"})`, uuidB64)
+	pgReq := fmt.Sprintf("SELECT count(*) FROM note_embeddings WHERE note_id = '%s'", controlID)
+	linkReq := fmt.Sprintf(
+		"SELECT count(*) FROM links WHERE (source_note_id = '%s' AND target_note_id = '%s') OR (source_note_id = '%s' AND target_note_id = '%s')",
+		controlID, anchorID, anchorID, controlID)
+
+	// Три окна измеряются ПАРАЛЛЕЛЬНО и каждое от t0 с полным техническим timeout.
+	// Последовательный опрос с потреблением остатка бюджета инвалидирует измерение:
+	// первый же живой прогон «нашёл» связь за 120.8с не потому, что она появилась
+	// поздно, а потому что опрос ссылок стартовал после исчерпания бюджета хранилищами
+	// — инструмент был сломан, а не объект (правило «ноль — измерение»).
+	type windowResults struct {
+		logLine, logErr           string
+		okLog                     bool
+		embedSeconds              float64
+		attemptsLog               int
+		mongoCurrent, pgEmbedding bool
+		mongoDoc, pgCount         string
+		attemptsStore             int
+		linkCreated               bool
+		linkSeconds               float64
+		linkCount                 string
+		attemptsLink              int
+	}
+	var res windowResults
+	var wg sync.WaitGroup
+
 	// Окно ЛОГ: worker дошёл до embedding контрольной заметки. Опрос docker logs —
 	// без таймерных пауз, только poll с attempts.
-	var logLine string
-	totalAttempts := 0
-	attemptsLog, okLog, errLog := verifyrun.PollUntil(func() (bool, error) {
-		logs, err := dockerOut("logs", "--since", t0.Add(-time.Minute).UTC().Format(time.RFC3339), "kg-test-worker")
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		attempts, ok, err := verifyrun.PollUntil(func() (bool, error) {
+			logs, err := dockerOut("logs", "--since", t0.Add(-time.Minute).UTC().Format(time.RFC3339), "kg-test-worker")
+			if err != nil {
+				return false, err
+			}
+			line, found := scanEvent(logs, "worker.embedding.completed", controlID)
+			if found {
+				res.logLine = line
+				res.embedSeconds = time.Since(t0).Seconds()
+			}
+			return found, nil
+		}, pollInterval, timeout)
+		res.attemptsLog, res.okLog = attempts, ok
 		if err != nil {
-			return false, err
+			res.logErr = err.Error()
 		}
-		line, found := scanEvent(logs, "worker.embedding.completed", controlID)
-		if found {
-			logLine = line
-		}
-		return found, nil
-	}, pollInterval, timeout)
-	totalAttempts += attemptsLog
-	embedSeconds := time.Since(t0).Seconds()
-
-	if errLog != nil {
-		cb.Obs("ЛОГ", "docker logs kg-test-worker недоступен: "+errLog.Error())
-	} else if okLog {
-		cb.Obsf("ЛОГ", "worker.embedding.completed note_id=%s за %.1fс от t0 (attempts=%d)", controlID, embedSeconds, attemptsLog)
-		cb.Ref("ЛОГ", "docker logs kg-test-worker --since t0", logLine, false)
-	} else {
-		cb.Obsf("ЛОГ", "worker.embedding.completed для %s не появилось за %v (attempts=%d)", controlID, timeout, attemptsLog)
-	}
+	}()
 
 	// Окна хранилищ: MONGO nlp_artifacts status=current и БД note_embeddings — независимы
-	// от лога: их пишет не читатель логов, а сам конвейер. note_id в Mongo — бинарный
-	// UUID (ловушка «по памяти»: строковое сравнение не совпадает), status — строка.
-	var mongoCurrent, pgEmbedding bool
-	var mongoDoc, pgCount string
-	remaining := timeout - time.Since(t0)
-	if remaining < 0 {
-		remaining = 0
-	}
-	mongoReq := fmt.Sprintf(`db.nlp_artifacts.findOne({note_id: UUID("%s"), status: "current"})`, controlID)
-	pgReq := fmt.Sprintf("SELECT count(*) FROM note_embeddings WHERE note_id = '%s'", controlID)
-	attemptsStore, _, _ := verifyrun.PollUntil(func() (bool, error) {
-		if !mongoCurrent {
-			out, err := mongoEval("print(JSON.stringify(" + mongoReq + "))")
-			if err == nil && strings.Contains(out, controlID) {
-				mongoCurrent = true
-				mongoDoc = strings.TrimSpace(out)
+	// от лога: их пишет не читатель логов, а сам конвейер. note_id в Mongo — Binary
+	// subtype 0 (не UUID() — подтип 4 никогда не совпадёт), status — строка.
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		attempts, _, _ := verifyrun.PollUntil(func() (bool, error) {
+			if !res.mongoCurrent && uuidB64 != "" {
+				out, err := mongoEval("print(JSON.stringify(" + mongoReq + "))")
+				if err == nil && strings.Contains(out, "current") {
+					res.mongoCurrent = true
+					res.mongoDoc = strings.TrimSpace(out)
+				}
 			}
-		}
-		if !pgEmbedding {
-			out, err := pgQuery(pgReq)
+			if !res.pgEmbedding {
+				out, err := pgQuery(pgReq)
+				if err == nil {
+					v := strings.TrimSpace(out)
+					if v != "" && v != "0" {
+						res.pgEmbedding = true
+						res.pgCount = v
+					}
+				}
+			}
+			return res.mongoCurrent && res.pgEmbedding, nil
+		}, pollInterval, timeout)
+		res.attemptsStore = attempts
+	}()
+
+	// Окно БД для P-03: связи после autosync. links.source_note_id/target_note_id
+	// (проверено по миграции 002 — ловушка «source_id по памяти» отклонена до прогона).
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		attempts, _, _ := verifyrun.PollUntil(func() (bool, error) {
+			out, err := pgQuery(linkReq)
 			if err == nil {
 				v := strings.TrimSpace(out)
 				if v != "" && v != "0" {
-					pgEmbedding = true
-					pgCount = v
+					res.linkCreated = true
+					res.linkSeconds = time.Since(t0).Seconds()
+					res.linkCount = v
 				}
 			}
-		}
-		return mongoCurrent && pgEmbedding, nil
-	}, pollInterval, remaining)
-	totalAttempts += attemptsStore
+			return res.linkCreated, nil
+		}, pollInterval, timeout)
+		res.attemptsLink = attempts
+	}()
 
-	if mongoCurrent {
-		cb.Obsf("MONGO", "nlp_artifacts status=current для %s — артефакт пережил прогон (attempts=%d)", controlID, attemptsStore)
-		cb.Ref("MONGO", mongoReq, truncate(mongoDoc, 400), false)
+	wg.Wait()
+	totalAttempts := res.attemptsLog + res.attemptsStore + res.attemptsLink
+
+	// Наблюдения пишутся в журнал последовательно после сбора — CaseBuilder не
+	// потокобезопасен, а порядок obs в журнале должен быть каноническим.
+	if res.logErr != "" {
+		cb.Obs("ЛОГ", "docker logs kg-test-worker недоступен: "+res.logErr)
+	} else if res.okLog {
+		cb.Obsf("ЛОГ", "worker.embedding.completed note_id=%s за %.1fс от t0 (attempts=%d)", controlID, res.embedSeconds, res.attemptsLog)
+		cb.Ref("ЛОГ", "docker logs kg-test-worker --since t0", res.logLine, false)
 	} else {
-		cb.Obsf("MONGO", "nlp_artifacts status=current для %s не появился", controlID)
+		cb.Obsf("ЛОГ", "worker.embedding.completed для %s не появилось за %v (attempts=%d)", controlID, timeout, res.attemptsLog)
 	}
-	if pgEmbedding {
-		cb.Obsf("БД", "note_embeddings содержит вектор %s (count=%s)", controlID, pgCount)
-		cb.Ref("БД", pgReq, pgCount, false)
+
+	if res.mongoCurrent {
+		cb.Obsf("MONGO", "nlp_artifacts status=current для %s — артефакт пережил прогон (attempts=%d)", controlID, res.attemptsStore)
+		cb.Ref("MONGO", mongoReq, truncate(res.mongoDoc, 400), false)
+	} else {
+		cb.Obsf("MONGO", "nlp_artifacts status=current для %s не появился (attempts=%d)", controlID, res.attemptsStore)
+	}
+	if res.pgEmbedding {
+		cb.Obsf("БД", "note_embeddings содержит вектор %s (count=%s)", controlID, res.pgCount)
+		cb.Ref("БД", pgReq, res.pgCount, false)
 	} else {
 		cb.Obsf("БД", "note_embeddings не содержит вектора %s", controlID)
 	}
 
-	// P-03: связи после autosync. links.source_note_id/target_note_id (проверено по
-	// миграции 002 — ловушка «source_id по памяти» отклонена до прогона).
-	var linkCreated bool
-	var linkSeconds float64
-	remaining = timeout - time.Since(t0)
-	if remaining < 0 {
-		remaining = 0
-	}
-	linkReq := fmt.Sprintf(
-		"SELECT count(*) FROM links WHERE (source_note_id = '%s' AND target_note_id = '%s') OR (source_note_id = '%s' AND target_note_id = '%s')",
-		controlID, anchorID, anchorID, controlID)
-	var linkCount string
-	attemptsLink, _, _ := verifyrun.PollUntil(func() (bool, error) {
-		out, err := pgQuery(linkReq)
-		if err == nil {
-			v := strings.TrimSpace(out)
-			if v != "" && v != "0" {
-				linkCreated = true
-				linkSeconds = time.Since(t0).Seconds()
-				linkCount = v
-			}
-		}
-		return linkCreated, nil
-	}, pollInterval, remaining)
-	totalAttempts += attemptsLink
-	cb.Obs("БД", "P-03: "+evaluateP03(linkCreated, linkSeconds))
-	if linkCreated {
-		cb.Ref("БД", linkReq, fmt.Sprintf("count=%s за %.1fс от t0", linkCount, linkSeconds), false)
+	cb.Obs("БД", "P-03: "+evaluateP03(res.linkCreated, res.linkSeconds))
+	if res.linkCreated {
+		cb.Ref("БД", linkReq, fmt.Sprintf("count=%s за %.1fс от t0", res.linkCount, res.linkSeconds), false)
 	}
 
 	// Итог: чистое правило канарейки по фактам окон; нарушение P-03 краснит случай,
 	// даже когда конвейер жив — порог утверждён владельцем заранее (решение 135).
 	confirmed, reason := evaluateCanary(verdictInputs{
-		LogEmbedding:  okLog,
-		MongoCurrent:  mongoCurrent,
-		PgEmbedding:   pgEmbedding,
-		EffectVisible: okLog || mongoCurrent || pgEmbedding,
+		LogEmbedding:  res.okLog,
+		MongoCurrent:  res.mongoCurrent,
+		PgEmbedding:   res.pgEmbedding,
+		EffectVisible: res.okLog || res.mongoCurrent || res.pgEmbedding,
 	})
-	p03violated := linkCreated && linkSeconds > p03BudgetSeconds
+	p03violated := res.linkCreated && res.linkSeconds > p03BudgetSeconds
 
 	cb.Attempts(totalAttempts)
 	if confirmed && !p03violated {
