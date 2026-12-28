@@ -88,8 +88,9 @@
 | 86 | EXTRACT-1 | 2026-12-28 | DeepSeek | [`../tasks/EXTRACT-1-review-findings.md`](../tasks/EXTRACT-1-review-findings.md) |
 | 87 | VERIFY-HARNESS-1 | 2026-12-28 | DeepSeek | [`../tasks/VERIFY-HARNESS-1-review-findings.md`](../tasks/VERIFY-HARNESS-1-review-findings.md) |
 | 88 | VERIFY-HARNESS-1 | 2026-12-28 | DeepSeek | [`../tasks/VERIFY-HARNESS-1-review-findings.md`](../tasks/VERIFY-HARNESS-1-review-findings.md) |
+| 89 | VERIFY-ENV-1 | 2026-12-28 | DeepSeek | [`../tasks/VERIFY-ENV-1-review-findings.md`](../tasks/VERIFY-ENV-1-review-findings.md) |
 
-Следующий свободный номер: **89**.
+Следующий свободный номер: **90**.
 
 ## Исторические исключения
 
