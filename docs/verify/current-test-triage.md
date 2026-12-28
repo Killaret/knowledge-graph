@@ -36,20 +36,26 @@ RELEASE-TEST-2, а не триажа.
 ## Корни сканера и исключения (явно, по постановке §5)
 
 Корни: `backend`, `services/graph-service`, `nlp-service/tests`, `frontend/src`,
-`frontend/tests`, `tests`, `scripts`.
+`frontend/tests`, `tests`, `scripts`, `harness` (последний — доработка ревью №85:
+сьют guard-плагина жил вне триажа и молча падал).
 
 Что считается тестовым артефактом: `*_test.go` (backend, graph-service), `test_*.py`
 (nlp-service, scripts), `*.test.ts/js` и `*.spec.ts/js` (frontend/src), `*.spec.ts`,
 `*.feature`, шаги `step_definitions/*.ts` и `steps/*.steps.ts` (frontend/tests, tests),
-`*.test.mjs`, `test-*.ps1/sh`, `test-guards.sh`, `test-event-schema.mjs` (scripts).
+`*.test.ts` (frontend/tests — контрактные node-тесты verify-харнесса, исполняются
+`tsx --test` в CI; слой `guard`, не `e2e` — доработка ревью №85), `*.test.mjs` (scripts,
+harness), `test-*.ps1/sh`, `test-guards.sh`, `test-event-schema.mjs` (scripts).
 
-Исключения сканера (каталоги-не-тесты): `node_modules`, `.svelte-kit`, `dist`, `build`,
-`coverage`, `playwright-report`, `test-results`, `__pycache__`, `temp`, `fixtures`,
-`helpers`, `setup`, `support`. Это не молчаливое расширение: вспомогательный код тестов
-(хелперы, миры cucumber, фикстуры) не является исполняемым тестом по природе; если в этих
-каталогах появится настоящий тест — сторож это покажет красным при сличении, потому что файл
-не получит строки — это осознанный риск: появление там настоящего теста требует правки сканера
-с обоснованием, а не молчаливого переноса файла. Слои выводятся сканером: integration у backend — по тегу
+Исключения сканера — двухуровневые (доработка ревью №85). **Тяжёлые** каталоги
+(`node_modules`, `.svelte-kit`, `dist`, `build`, `coverage`, `playwright-report`,
+`test-results`, `__pycache__`) не обходятся вовсе — настоящие тесты там не живут по
+природе. **Лёгкие** служебные каталоги (`temp`, `fixtures`, `helpers`, `setup`, `support`)
+обходятся только для предупреждения: файл, выглядящий как тестовый артефакт, внутри них
+не получает строки реестра (walker не считает его тестом), но сторож печатает
+`Warnings:` с именем файла — молчаливой слепоты нет, а появление там настоящего теста
+требует правки сканера с обоснованием. Ранняя формулировка «сторож покажет красным»
+была неверна: walker никогда не заходил в эти каталоги — честная механика именно такая,
+как описано здесь. Слои выводятся сканером: integration у backend — по тегу
 `//go:build integration` (отрицание `!integration` остаётся unit — см. находку F-5),
 пути `internal/tests/integration` или имени файла.
 
@@ -302,6 +308,10 @@ RELEASE-TEST-2, а не триажа.
 | `scripts/verify/test_preflight.py` | guard | operations | supporting | useful regression | unittest зелёный 2026-12-28 (20/20 в объёме с copy_contour при написании VERIFY-ENV-1) | keep | n/a | preflight стенда: контрольные поломки (неверный контейнер, NLP без модели, нет seed, SKIP_AUTH, dev-порт) краснеют в тестах разбора |
 | `scripts/verify/test_copy_contour.py` | guard | operations | supporting | useful regression | unittest зелёный 2026-12-28 (20/20 совместно с preflight) | keep | n/a | copy-контур: скан обезличенности, изоляция имён/портов/сети, дескриптор; живое доказательство восстановления фикстуры 2026-12-28 (notes=3 после найденной и устранённой перекодировки cp1251) |
 | `scripts/verify/test_anomalies.py` | scripts | operations | supporting | useful regression | unittest зелёный 2026-12-28 (13/13 при написании VERIFY-PROFILE-1); живая валидация на первичных данных канарейки: контроль rc=0, мутация окна rc=1 | keep | n/a | сканер аномалий: panic вне/внутри случаев, контрольная поломка expected-видима, событие вне инвентаря, молчание заявленного окна; живое доказательство `docs/verify/profile-scan-live/` |
+| `frontend/tests/verify/runlog.test.ts` | guard | operations | supporting | useful regression | исполняется в CI core-checks шагом `npm run test:harness`; зелёный 2026-12-28 (25/25 сьюты) | keep | n/a | контракт TS-писателя журнала прогона: actual из obs, пути, +wt — зеркало verifyrun_test.go |
+| `frontend/tests/verify/measure.test.ts` | guard | operations | supporting | useful regression | исполняется в CI core-checks шагом `npm run test:harness`; зелёный 2026-12-28 | keep | n/a | чистая геометрия измерений VERIFY-FRONTEND-1: перекрытие подписей, вписывание, контраст WCAG, пиксельная статистика canvas |
+| `frontend/tests/verify/fixture.test.ts` | guard | operations | supporting | useful regression | исполняется в CI core-checks шагом `npm run test:harness`; зелёный 2026-12-28; живое доказательство traces на chromium — `docs/verify/harness-dry/trace-live/` | keep | n/a | исполнение помощников runlog.fixture (ревью №87): shotObs/domObs/traceObs пишут в каталог прогона и связывают ref воспроизводимыми путями |
+| `harness/kg-personal-guard/test/guard-core.test.mjs` | guard | operations | supporting | useful regression | исполняется `npm test --prefix harness/kg-personal-guard`; 14/14 зелёные 2026-12-28 после починки фикстуры | keep | n/a | сьют guard-плагина harness жил вне триажа и молча падал 2/14: Python-сторож ужесточили до BSON-namespace, а фикстура писала plain-текст; дрейф устранён при регистрации (ревью №85, Б2) |
 | `backend/cmd/verify-env/canary_test.go` | backend unit | operations | supporting | useful regression | go test зелёный 2026-12-28 | keep | n/a | чистая логика канарейки VERIFY-ENV-1: разбор конверта data, скан событий воркера, окна PG/Mongo |
 | `services/graph-service/cmd/server/shutdown_test.go` | graph-service | operations | supporting | useful regression | go test ./... зелёный 2026-12-28 (graph-service, unit-режим); чтение выборки | keep-as-regression | n/a | конфиг/завершение graph-service |
 | `services/graph-service/internal/api/auth_test.go` | graph-service | O9 | supporting | useful regression | go test ./... зелёный 2026-12-28 (graph-service, unit-режим); чтение выборки | keep-as-regression | n/a | авторизация graph-service |
@@ -327,12 +337,16 @@ RELEASE-TEST-2, а не триажа.
 
 ## Сводка решений (критерий 6 постановки)
 
-По файлам: **evidence-compatible — 12, useful regression — 423, delete candidate — 1,
+По файлам: **evidence-compatible — 13, useful regression — 431, delete candidate — 1,
 needs deep review — 23, traffic-light/mock-only — 0, duplicate — 0, obsolete/harmful — 0**,
-всего 462 файла в 265 строках реестра (40 осознанных групп с перечисленными файлами).
-Четыре строки useful regression сверх исходных 455/258 — тесты обвязки VERIFY-HARNESS-1
-(`test_harvest.py`, три файла `testutil/verifyrun`), добавленные при её реализации
-2026-12-28: guard полноты требует покрытия каждого нового тестового файла в том же коммите.
+всего 468 файлов в 271 строке реестра (40 осознанных групп с перечисленными файлами).
+Счётчики пересчитаны при доработке ревью №85 машинно: развёртка групп по greedy-скобкам
+сторожа (`[^]+` до конца ячейки — пути SvelteKit с `[id]` корректны), сверка со сканером
+без расхождений в обе стороны; источник истины — вывод самого сторожа, а не эта проза.
+Рост сверх исходных 455/258 — тесты обвязки VERIFY-HARNESS-1, измерения и фикстуры
+verify-трека (measure/fixture/runlog), граф-спек VERIFY-FRONTEND-1 и зарегистрированный
+при доработке сьют `harness/kg-personal-guard` (ревью №85, Б1/Б2): guard полноты требует
+покрытия каждого нового тестового файла в том же коммите.
 
 ### Что используется в RELEASE-TEST-2 (action=adapt, verdict evidence-compatible)
 
@@ -419,10 +433,12 @@ unit-фонд backend/frontend/graph-service/NLP, integration-репозитор
 
 ## Проверка реестра
 
-- `node scripts/testing/check-current-test-triage.mjs` — зелёный: полнота 462/462, слои
+- `node scripts/testing/check-current-test-triage.mjs` — зелёный: полнота 468/468, слои
   сверены со сканером, enum-значения валидны, delete candidate имеет replacement coverage,
   у всех evidence-compatible — исполнительное/мутационное основание.
-- `node scripts/testing/check-current-test-triage.test.mjs` — 10/10 fixture-мутаций краснеют
-  как положено: пропущенный файл, delete без replacement, недопустимый verdict,
+- `node scripts/testing/check-current-test-triage.test.mjs` — 16/16 fixture-случаев зелёные:
+  пропущенный файл, delete без replacement, недопустимый verdict,
   evidence-compatible без исполнения, layer mismatch, отрицательный и положительный build-теги,
-  группы, markdown-проза вне корней не считается тестом; реальный реестр зелёный.
+  группы, markdown-проза вне корней не считается тестом, `*.test.ts` в frontend/tests без строки —
+  красный (ревью №85, Б1), harness-сьют без строки — красный (Б2), test-подобный файл в
+  исключённом `fixtures/` — видимое предупреждение вместо молчания (Б4); реальный реестр зелёный.

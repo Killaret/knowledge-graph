@@ -333,6 +333,10 @@ jobs:
         working-directory: .
         run: node scripts/testing/check-current-test-triage.test.mjs
 
+      - name: Run personal-guard harness plugin tests
+        working-directory: harness/kg-personal-guard
+        run: npm test
+
       - name: Run test stack ownership guard tests
         working-directory: .
         run: node scripts/testing/check-test-stack-ownership.test.mjs
