@@ -603,6 +603,11 @@
       // Test hook: park the sim into the settled/idle state (isRunning=false)
       // without a rebuild — the state SYNC-1 stage B deltas must land on.
       stopSimulation: () => stopSimulation(simState),
+      // Readiness probes for evidence measurements: position stability alone
+      // cannot tell warmup-fit from post-refit end state — these expose the
+      // simulation lifecycle itself (VERIFY-FRONTEND-1).
+      isStable: () => graphStable,
+      isRevealing: () => revealing,
     };
 
     // SSR-safe: получаем контекст canvas

@@ -1,0 +1,61 @@
+{
+  "generated": "2026-12-28T11:09:02.275Z",
+  "stack": "kg-test 3002",
+  "axe": "4.14.1",
+  "pages": [
+    {
+      "id": "home-graph",
+      "url": "http://127.0.0.1:3002/",
+      "violations": [
+        {
+          "id": "document-title",
+          "impact": "serious",
+          "description": "Ensure each HTML document contains a non-empty <title> element",
+          "nodes": 1,
+          "firstTarget": "html"
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "nodes": 1,
+          "firstTarget": ".lang-switcher"
+        },
+        {
+          "id": "nested-interactive",
+          "impact": "serious",
+          "description": "Ensure interactive controls are not nested as they are not always announced by screen readers or can cause focus problem",
+          "nodes": 1,
+          "firstTarget": ".cockpit-frame"
+        },
+        {
+          "id": "page-has-heading-one",
+          "impact": "moderate",
+          "description": "Ensure that the page, or at least one of its frames contains a level-one heading",
+          "nodes": 1,
+          "firstTarget": "html"
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "description": "Ensure all page content is contained by landmarks",
+          "nodes": 1,
+          "firstTarget": ".skip-auth-badge"
+        }
+      ]
+    },
+    {
+      "id": "auth-login",
+      "url": "http://127.0.0.1:3002/auth/login",
+      "violations": [
+        {
+          "id": "document-title",
+          "impact": "serious",
+          "description": "Ensure each HTML document contains a non-empty <title> element",
+          "nodes": 1,
+          "firstTarget": "html"
+        }
+      ]
+    }
+  ]
+}

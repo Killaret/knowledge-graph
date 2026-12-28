@@ -1,0 +1,456 @@
+/**
+ * Доказательный e2e фронтенд-трека VERIFY-FRONTEND-1: измеримые инварианты графа
+ * на живом тест-стеке. Исполняется только в доказательном контексте — при
+ * установленном VERIFY_RUN_FILE; в обычных e2e-сьютах пропускается сам, не требуя
+ * исключений в конфиге.
+ *
+ * Дисциплина по ревью №84:
+ *  - измерение в obs, скриншот/трейс — приложение в ref; ни одно «подтверждено»
+ *    не стоит на одном изображении;
+ *  - ожидание только через pollUntil/pollTrue — попытки видны в журнале,
+ *    таймерных пауз нет;
+ *  - контрольные поломки — мутации живого состояния рендера (симуляция, DOM),
+ *    а не правки production-кода; крюк window.__graphCanvas существовал до задачи.
+ *
+ * Прогон:
+ *   cd frontend && VERIFY_RUN_FILE=<run-dir>/run.jsonl BACKEND_URL=http://127.0.0.1:18083 \
+ *     FRONTEND_URL=http://127.0.0.1:3002 npx playwright test tests/verify/graph-evidence.spec.ts \
+ *     --project=chromium-skip-auth
+ */
+import { test } from "@playwright/test";
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { fileURLToPath } from "node:url";
+import { RunLog, CaseBuilder } from "./runlog";
+import { pollUntil } from "./poll";
+import {
+  assessLabelOverlap,
+  assessViewportFit,
+  canvasPixelStats,
+  collectLabelBoxes,
+  collectNodeScreenPositions,
+  measureElementContrast,
+  scanUndefinedTexts,
+} from "./measure";
+import { createNote, createLink, deleteNote, getBackendUrl } from "../helpers/testData";
+import { setupSkipAuth } from "../helpers/testUtils";
+
+/** BASE_NODE_RADIUS из graph-constants — радиус типичного тела 1.0×16; типы 0.9/1.5
+ *  меняют font size в пределах cap 14, порог перекрытия 0.25 поглощает разницу. */
+const BASE_RADIUS_SIM = 16;
+
+interface Fixture {
+  noteIds: string[];
+  count: number;
+}
+
+function sha256(s: string): string {
+  return crypto.createHash("sha256").update(s, "utf8").digest("hex").slice(0, 16);
+}
+
+/** Реестр инвариантов из канонического файла — hash связывает журнал с текстом нормы. */
+function loadRegistry(): { title: string; id: string; hash: string }[] {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const file = path.resolve(here, "../../../docs/verify/frontend/invariants.md");
+  const text = fs.readFileSync(file, "utf-8");
+  const entries: { title: string; id: string; hash: string }[] = [];
+  for (const line of text.split("\n")) {
+    const m = line.match(/^-\s+\*\*(FE-1-AC\d+-I\d+)\.\*\*\s+(.*)$/);
+    if (m) entries.push({ id: m[1], title: m[2].slice(0, 80), hash: sha256(line.trim()) });
+  }
+  if (entries.length === 0) throw new Error(`инварианты не найдены в ${file} — реестр пуст`);
+  return entries;
+}
+
+function runDir(): string {
+  const f = process.env.VERIFY_RUN_FILE;
+  if (!f)
+    throw new Error("VERIFY_RUN_FILE не задан — спек исполняется только в доказательном контексте");
+  return path.dirname(f);
+}
+
+async function shot(page: import("@playwright/test").Page, name: string): Promise<string> {
+  const file = path.join(runDir(), name);
+  await page.screenshot({ path: file, fullPage: false });
+  return path.basename(file);
+}
+
+test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
+  test.skip(!process.env.VERIFY_RUN_FILE, "доказательный контекст: нужен VERIFY_RUN_FILE");
+  test.describe.configure({ mode: "serial" });
+
+  let log: RunLog;
+  const fixture: Fixture = { noteIds: [], count: 0 };
+
+  test.beforeAll(async ({ request }) => {
+    const registry = loadRegistry();
+    log = RunLog.openFromEnv({
+      run: "verify-frontend-1",
+      tests: sha256(fs.readFileSync(fileURLToPath(import.meta.url), "utf-8")),
+      build: process.env.BUILD_ID || "local",
+      order: registry.map((r) => r.id),
+      registry,
+      changes: [{ title: "VERIFY-FRONTEND-1", why: "первый доказательный фронтенд-прогон" }],
+      extra: {
+        contour: "synthetic",
+        frontend_url: process.env.FRONTEND_URL || "http://127.0.0.1:3002",
+        backend_url: getBackendUrl(),
+      },
+    });
+
+    // Контролируемая фикстура: 8 узлов с разной длиной заголовков и связями —
+    // маленький граф: все подписи включены (SMALL_GRAPH_ALL_LABELS=20), измерение
+    // перекрытия честное, а не на частично подписанном множестве.
+    const titles = [
+      "verify-fe1-alpha",
+      "verify-fe1-beta-long-title-truncated",
+      "verify-fe1-gamma",
+      "verify-fe1-delta-medium-len",
+      "verify-fe1-epsilon",
+      "verify-fe1-zeta",
+      "verify-fe1-eta",
+      "verify-fe1-theta-longer-one",
+    ];
+    for (const title of titles) {
+      const r = await createNote(request, { title, content: `content of ${title}`, type: "star" });
+      const id = r.data.id;
+      fixture.noteIds.push(id);
+      await request.post(`${getBackendUrl()}/api/v1/notes/${id}/publish`);
+    }
+    for (let i = 1; i < fixture.noteIds.length; i++) {
+      await createLink(request, fixture.noteIds[0], fixture.noteIds[i], 0.5, "related");
+    }
+    fixture.count = titles.length;
+  });
+
+  test.afterAll(async ({ request }) => {
+    try {
+      if (log) log.close();
+    } finally {
+      for (const id of fixture.noteIds) {
+        try {
+          await deleteNote(request, id);
+        } catch {
+          // очистка лучшим усилием — журнал уже закрыт, находки в нём
+        }
+      }
+    }
+  });
+
+  async function openGraph(page: import("@playwright/test").Page): Promise<number> {
+    await setupSkipAuth(page);
+    await page.goto("/");
+    // готовность — не таймер сплэша и не наличие узлов: измерение зависит от позиций,
+    // поэтому ждём того, от чего зависит измерение — стабильности самих позиций.
+    // Сравнение идёт между последовательными попытками poll: пауза живёт в poll,
+    // не в условии; 4 одинаковых пробы подряд с интервалом 400мс — ~1.6с неподвижности.
+    const present = await pollUntil(
+      async () => {
+        return page.evaluate((min: number) => {
+          const hook = (
+            window as unknown as {
+              __graphCanvas?: { getSimulationNodes: () => { title?: string }[] };
+            }
+          ).__graphCanvas;
+          if (!hook) return null;
+          const ours = (hook.getSimulationNodes() || []).filter((n) =>
+            (n.title || "").startsWith("verify-fe1-")
+          ).length;
+          return ours >= min ? ours : null;
+        }, fixture.count);
+      },
+      { timeoutMs: 30_000, intervalMs: 400 }
+    );
+    if (!present.ok)
+      throw new Error(`фикстура не появилась в графе: ${fixture.count} узлов за 30с`);
+
+    // Готовность — сигнал жизненного цикла приложения, а не прокси: autoFit
+    // считается по warmup-раскладке (300 синхронных тиков), затем симуляция
+    // перегревается до alpha=1 и раскладка эволюционирует дальше; повторный fit —
+    // refitIfUntouched при graphStable. Стабильность позиций как прокси не
+    // различает «до refit» и «после refit» — вердикт AC1 переворачивался между
+    // прогонами (run3/run4) именно поэтому. graphStable честно=false от старта
+    // симуляции до fade-завершения; revealing — до конца progressive reveal.
+    const lifecycle = await pollUntil(
+      async () => {
+        return page.evaluate(() => {
+          if (document.querySelector(".splash-screen")) return null;
+          const hook = (
+            window as unknown as {
+              __graphCanvas?: { isStable?: () => boolean; isRevealing?: () => boolean };
+            }
+          ).__graphCanvas;
+          if (!hook || !hook.isStable || !hook.isRevealing) return null;
+          return hook.isStable() && !hook.isRevealing() ? true : null;
+        });
+      },
+      { timeoutMs: 60_000, intervalMs: 400 }
+    );
+    if (!lifecycle.ok)
+      throw new Error("граф не достиг graphStable за 60с — жизненный цикл не завершился");
+
+    // Пояс поверх сигнала: две подряд пробы с неизменными позициями и transform —
+    // страховка от гонки «stable выставлен в том же кадре, что и последний refit».
+    let prevKey = "";
+    const settled = await pollUntil(
+      async () => {
+        const snap = await page.evaluate(() => {
+          const hook = (
+            window as unknown as {
+              __graphCanvas?: {
+                getSimulationNodes: () => { x?: number; y?: number }[];
+                transform: { x: number; y: number; k: number };
+              };
+            }
+          ).__graphCanvas;
+          if (!hook) return null;
+          const nodes = hook.getSimulationNodes() || [];
+          if (nodes.length === 0) return null;
+          const pos = nodes.map((n) => `${Math.round(n.x ?? 0)},${Math.round(n.y ?? 0)}`).join("|");
+          const tr = hook.transform;
+          return `${pos}#${tr.x.toFixed(1)},${tr.y.toFixed(1)},${tr.k.toFixed(3)}`;
+        });
+        if (!snap || snap !== prevKey) {
+          prevKey = snap ?? "";
+          return null;
+        }
+        return true;
+      },
+      { timeoutMs: 20_000, intervalMs: 400 }
+    );
+    if (!settled.ok)
+      throw new Error("позиции графа не замерли после graphStable — состояние гонки");
+    return present.attempts + lifecycle.attempts + settled.attempts;
+  }
+
+  test("FE-1-AC1-I1 viewport fit + FE-1-AC2-I1 overlap + FE-1-AC3-I1 contrast + FE-1-AC4-I1 рендер", async ({
+    page,
+  }) => {
+    const attempts = await openGraph(page);
+
+    // --- AC1: вписывание в viewport
+    const fit = await collectNodeScreenPositions(page, BASE_RADIUS_SIM);
+    const c1 = new CaseBuilder(log, "FE-1-AC1-I1");
+    if (!fit) {
+      c1.obs("UI", "крюк измерения недоступен — вписывание не измерено")
+        .expect("fits=true")
+        .attempts(attempts)
+        .finish(
+          "прямой",
+          "not-checked",
+          "window.__graphCanvas отсутствует — страница не в состоянии измерения"
+        );
+    } else {
+      const a = assessViewportFit(fit.nodes, fit.viewport.w, fit.viewport.h);
+      const kNow = fit.nodes.length ? fit.nodes[0].r / BASE_RADIUS_SIM : 0;
+      const shotFile = await shot(page, "fe1-ac1-fit.png");
+      c1.obs(
+        "UI",
+        `fits=${a.fits} узлов=${a.nodeCount} k=${kNow.toFixed(3)} viewport=${Math.round(fit.viewport.w)}x${Math.round(fit.viewport.h)} ` +
+          `overflow L${a.overflowPx.left.toFixed(0)} R${a.overflowPx.right.toFixed(0)} T${a.overflowPx.top.toFixed(0)} B${a.overflowPx.bottom.toFixed(0)}`
+      )
+        .expect("fits=true")
+        .ref("screenshot", "", shotFile)
+        .attempts(attempts)
+        .finish("прямой", a.fits ? "confirmed" : "refuted");
+    }
+
+    // --- AC2: перекрытие подписей
+    const boxes = await collectLabelBoxes(page, BASE_RADIUS_SIM);
+    const c2 = new CaseBuilder(log, "FE-1-AC2-I1");
+    if (!boxes) {
+      c2.obs("UI", "крюк измерения недоступен — перекрытие не измерено")
+        .expect("нет пар с ratio>0.25")
+        .attempts(attempts)
+        .finish("прямой", "not-checked", "window.__graphCanvas отсутствует");
+    } else {
+      const overlap = assessLabelOverlap(boxes);
+      const shotFile = await shot(page, "fe1-ac2-labels.png");
+      c2.obs(
+        "UI",
+        `подписей=${boxes.length} пар_перекрытий=${overlap.pairs.length} worst=${overlap.worst.toFixed(3)}` +
+          (overlap.pairs.length
+            ? ` пары=${overlap.pairs.map((p) => `${p.a}+${p.b}:${p.ratio.toFixed(2)}`).join(",")}`
+            : "")
+      )
+        .expect("нет пар с ratio>0.25")
+        .ref("screenshot", "", shotFile)
+        .attempts(attempts)
+        .finish("прямой", overlap.pairs.length === 0 ? "confirmed" : "refuted");
+    }
+
+    // --- AC3: контраст ключевых элементов
+    const targets: string[] = [];
+    for (const sel of ['[data-testid="auto-links-toggle"]', ".legend-header", ".legend-title"]) {
+      const present = await page.evaluate((s) => !!document.querySelector(s), sel);
+      if (present) targets.push(sel);
+    }
+    const c3 = new CaseBuilder(log, "FE-1-AC3-I1");
+    if (targets.length === 0) {
+      c3.obs("UI", "ни один ключевой элемент не найден на странице — контраст не измерен")
+        .expect("ratio>=4.5")
+        .attempts(attempts)
+        .finish("прямой", "not-checked", "ключевые селекторы отсутствуют — разметка изменилась");
+    } else {
+      const measurements = [];
+      for (const sel of targets) {
+        const m = await measureElementContrast(page, sel);
+        if (m) measurements.push(m);
+      }
+      const worst = measurements.reduce(
+        (acc, m) => (m.ratio < acc.ratio ? m : acc),
+        measurements[0]
+      );
+      const pass = measurements.every((m) => m.ratio >= 4.5);
+      c3.obs(
+        "UI",
+        `элементов=${measurements.length} worst=${worst.selector}:${worst.ratio.toFixed(2)} ` +
+          measurements.map((m) => `${m.selector}=${m.ratio.toFixed(2)}`).join(" ")
+      )
+        .expect("ratio>=4.5")
+        .ref(
+          "measurements",
+          "",
+          JSON.stringify(measurements.map((m) => ({ s: m.selector, r: +m.ratio.toFixed(2) })))
+        )
+        .attempts(attempts)
+        .finish("прямой", pass ? "confirmed" : "refuted");
+    }
+
+    // --- AC4: canvas не пуст + нет undefined-текстов
+    const pixels = await canvasPixelStats(page);
+    const undef = await scanUndefinedTexts(page);
+    const c4 = new CaseBuilder(log, "FE-1-AC4-I1");
+    const pixelsOk = pixels !== null && pixels.nonBlank > 0 && pixels.distinctColors > 1;
+    const undefOk = undef.length === 0;
+    c4.obs(
+      "UI",
+      `canvas nonBlank=${pixels?.nonBlank ?? -1}/${pixels?.sampled ?? -1} цветов=${pixels?.distinctColors ?? -1} ` +
+        `undefined_текстов=${undef.length}${undef.length ? " первый=" + undef[0].text.slice(0, 40) : ""}`
+    )
+      .expect("canvas непустой, undefined-текстов нет")
+      .ref("screenshot", "", await shot(page, "fe1-ac4-render.png"))
+      .attempts(attempts)
+      .finish("прямой", pixelsOk && undefOk ? "confirmed" : "refuted");
+  });
+
+  test("FE-1-AC5/6/7 контрольные поломки: инструмент обязан краснеть", async ({ page }) => {
+    const attempts = await openGraph(page);
+
+    // припарковать симуляцию — иначе силы разведут совмещённые узлы до измерения;
+    // крюк stopSimulation существовал для тестов до этой задачи (SYNC-1)
+    await page.evaluate(() => {
+      const hook = (window as unknown as { __graphCanvas?: { stopSimulation?: () => void } })
+        .__graphCanvas;
+      hook?.stopSimulation?.();
+    });
+
+    // --- AC5 контроль: совмещение двух подписанных узлов
+    const pair = await page.evaluate(() => {
+      const hook = (
+        window as unknown as {
+          __graphCanvas?: {
+            getSimulationNodes: () => {
+              id: string;
+              x?: number;
+              y?: number;
+              vx?: number;
+              vy?: number;
+              title?: string;
+            }[];
+          };
+        }
+      ).__graphCanvas;
+      const nodes = (hook?.getSimulationNodes() || []).filter((n) =>
+        (n.title || "").startsWith("verify-fe1-")
+      );
+      if (nodes.length < 2) return null;
+      nodes[1].x = nodes[0].x;
+      nodes[1].y = nodes[0].y;
+      nodes[1].vx = 0;
+      nodes[1].vy = 0;
+      nodes[0].vx = 0;
+      nodes[0].vy = 0;
+      return [nodes[0].id, nodes[1].id];
+    });
+    const boxesMut = await collectLabelBoxes(page, BASE_RADIUS_SIM);
+    const overlapMut = boxesMut ? assessLabelOverlap(boxesMut) : { pairs: [], worst: 0 };
+    new CaseBuilder(log, "FE-1-AC5-I1")
+      .obs(
+        "UI",
+        `контроль совмещения узлов ${pair ? "применён" : "не применён"}: пар=${overlapMut.pairs.length} worst=${overlapMut.worst.toFixed(3)}`
+      )
+      .expect("перекрытие обнаружено: пары непустые")
+      .ref("screenshot", "", await shot(page, "fe1-ac5-control-overlap.png"))
+      .attempts(attempts)
+      .finish("контроль", pair && overlapMut.pairs.length > 0 ? "confirmed" : "refuted");
+
+    // --- AC6 контроль: контраст ключевого элемента убит DOM-мутацией
+    // мутация ровно того элемента, который измеряется: querySelector с запятыми
+    // выбирает первый в DOM-порядке, а не первый в списке — мутация мимо цели
+    // была поймана первым прогоном (refuted-контроль), урок записан в доказательствах
+    const mutated = await page.evaluate(() => {
+      const el = document.querySelector<HTMLElement>('[data-testid="auto-links-toggle"]');
+      if (!el) return null;
+      el.style.color = "rgb(20, 20, 28)";
+      return el.tagName;
+    });
+    const sel = '[data-testid="auto-links-toggle"]';
+    // transition на color у toggle: computed style отдаёт интерполированное значение
+    // вдоль анимации — измерение мгновенного снимка читает переход, а не результат.
+    // Ждём падения ratio через poll — попытки видны в журнале, пауза только в poll.
+    const lowContrast = await pollUntil(
+      async () => {
+        const cur = await measureElementContrast(page, sel);
+        return cur && cur.ratio < 4.5 ? cur : null;
+      },
+      { timeoutMs: 5_000, intervalMs: 150 }
+    );
+    const m = lowContrast.value ?? (await measureElementContrast(page, sel));
+    new CaseBuilder(log, "FE-1-AC6-I1")
+      .obs(
+        "UI",
+        `контроль контраста: мутация ${mutated ? "применена" : "не применена"}, ratio после=${m ? m.ratio.toFixed(2) : "не измерен"} за ${lowContrast.attempts} попыток`
+      )
+      .expect("контраст после мутации < 4.5 — измерение красное")
+      .ref("screenshot", "", await shot(page, "fe1-ac6-control-contrast.png"))
+      .attempts(attempts + lowContrast.attempts)
+      .finish("контроль", mutated && lowContrast.ok ? "confirmed" : "refuted");
+    // вернуть честный цвет — иначе скриншоты остальных случаев лгут
+    await page.evaluate(() => {
+      const el = document.querySelector<HTMLElement>('[data-testid="auto-links-toggle"]');
+      if (el) el.style.color = "";
+    });
+
+    // --- AC7 контроль: узел вынесен за viewport
+    const exiled = await page.evaluate(() => {
+      const hook = (
+        window as unknown as {
+          __graphCanvas?: {
+            getSimulationNodes: () => { id: string; x?: number; y?: number; title?: string }[];
+          };
+        }
+      ).__graphCanvas;
+      const node = (hook?.getSimulationNodes() || []).find((n) =>
+        (n.title || "").startsWith("verify-fe1-")
+      );
+      if (!node) return null;
+      node.x = (node.x ?? 0) + 6000;
+      return node.id;
+    });
+    const fitMut = await collectNodeScreenPositions(page, BASE_RADIUS_SIM);
+    const aMut = fitMut
+      ? assessViewportFit(fitMut.nodes, fitMut.viewport.w, fitMut.viewport.h)
+      : null;
+    new CaseBuilder(log, "FE-1-AC7-I1")
+      .obs(
+        "UI",
+        `контроль вписывания: узел ${exiled ? "вынесен" : "не найден"}, fits=${aMut?.fits ?? "?"} overflow R${aMut?.overflowPx.right.toFixed(0) ?? "?"}`
+      )
+      .expect("fits=false — измерение красное")
+      .ref("screenshot", "", await shot(page, "fe1-ac7-control-fit.png"))
+      .attempts(attempts)
+      .finish("контроль", exiled && aMut && !aMut.fits ? "confirmed" : "refuted");
+  });
+});

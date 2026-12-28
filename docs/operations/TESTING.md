@@ -865,6 +865,60 @@ pure logic and CLI exit codes). Live validation on the confirmed canary's primar
 [docs/verify/profile-scan-live/](../verify/profile-scan-live/README.md) — healthy run scans
 clean (rc=0, 45 real events), blinding the claimed ЛОГ window goes red (rc=1, silence).
 
+## Frontend Evidence Track (VERIFY-FRONTEND-1)
+
+Измеримые инварианты интерфейса: скриншот — приложение в `ref`, «подтверждено» никогда
+не стоит на одном изображении. Измерения — `frontend/tests/verify/measure.ts`:
+
+- **геометрия canvas-графа**: подписи узлов не рендерятся в DOM — измерение воспроизводит
+  геометрию рендерера (то же усечение заголовка, тот же шрифт, `measureText` в самой
+  странице) поверх существующего отладочного крюка `window.__graphCanvas`; production
+  ради теста не правится;
+- **viewport fit / перекрытие подписей / контраст WCAG / hit-targets / пиксельная
+  статистика canvas / undefined-тексты** — чистая математика без браузера проверена
+  node-тестами (`npm run test:harness`, 21/21);
+- **готовность страницы** — стабильность позиций в последовательных пробах poll,
+  НЕ таймер сплэша: SplashScreen — косметический setTimeout без семантики готовности;
+- **transition-ловушка**: computed style вдоль CSS-перехода — интерполированное значение;
+  измерение после мутации — только через poll до стабильного значения.
+
+Доказательный спек `frontend/tests/verify/graph-evidence.spec.ts` исполняется только при
+`VERIFY_RUN_FILE` и сам пропускается в обычных сьютах. Живые прогоны и три контрольные
+поломки — [docs/verify/frontend-live/](../verify/frontend-live/README.md): инструмент
+доказан в обе стороны и поймал FB-49/FB-50 на первых же прогонах.
+
+### A11y как измерительный вид
+
+`node tests/verify/axe-baseline.mjs` — сбор baseline axe-core по ключевым страницам в
+`docs/verify/a11y-baseline.json`. Baseline — зафиксированный артефакт **до** гейта:
+старые нарушения не валят прогон; новые серьёзные, внесённые изменением, — находки;
+порог серьёзности и список страниц ревьюит DeepSeek. Инъекция требует `bypassCSP`
+(тот же приём, что у Argos в playwright.config — CSP стенда с nonce). A11y не подменяет
+ручную проверку клавиатуры/screen reader.
+
+### Visual regression / Argos — отдельный контур
+
+Argos остаётся regression-контуром визуальных изменений, не частью вывода check-run.py:
+diff — вход в ручной/review-процесс, не автоматическое «release невалиден». В доказательном
+треке `toHaveScreenshot` не дублируется. **Отложенность upload проверяема**: первый
+live-run с `ARGOS_UPLOAD_LOCAL=true` выполняется вместе с первым полноценным visual-прогоном
+release-кандидата в RELEASE-TEST-2; критерий — успешная загрузка сборки в проект Argos и
+видимость baseline в веб-интерфейсе, фиксируется строкой в журнале сверки. До этого момента
+upload считается непроверенным, а не отсутствующим.
+
+### Ручной поздний трек — не машинное доказательство
+
+Отдельный чек-лист, не претендующий на машинный итог и не смешиваемый с ним:
+
+1. субъективная читаемость графа и удобство сценариев (владелец, живые данные);
+2. нестандартные viewport/масштаб браузера (50%/200%, узкое окно, ноутбук/монитор);
+3. поведение на реальных пользовательских данных после обезличенной копии;
+4. exploratory-проход по изменённым областям релиза;
+5. клавиатурная навигация и screen reader — axe их не измеряет.
+
+Результаты — в `docs/agents/MANUAL_TEST_FEEDBACK.md` со скриншотами/логами. Отсутствие
+ручного трека не выдаётся за машинное «подтверждено» и наоборот.
+
 ## References
 
 - [Manual Test Checklist](../archive/MANUAL_TEST_CHECKLISTS_RU.md)

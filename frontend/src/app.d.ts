@@ -22,6 +22,8 @@ declare global {
       transform: { x: number; y: number; k: number };
       getBlackHole?: () => { x: number; y: number; radius: number } | undefined;
       stopSimulation?: () => void;
+      isStable?: () => boolean;
+      isRevealing?: () => boolean;
     };
   }
 
