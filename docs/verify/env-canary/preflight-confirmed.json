@@ -1,7 +1,7 @@
 {
   "type": "verify-preflight",
   "version": 1,
-  "ts": "2026-12-28T08:24:32.081380Z",
+  "ts": "2026-12-28T16:09:39.462337Z",
   "contour": "synthetic",
   "expect_skip_auth": "true",
   "ok": true,
@@ -12,26 +12,26 @@
       "ok": true,
       "detail": "9 ожидаемых контейнеров запущены и healthy",
       "evidence": [
-        "kg-verify-copy-postgres\tUp 13 minutes\t127.0.0.1:25434->5432/tcp",
-        "kg-test-nginx\tUp 25 minutes (healthy)\t127.0.0.1:18086->8080/tcp",
-        "kg-test-frontend\tUp 25 minutes (healthy)\t127.0.0.1:3002->3000/tcp",
-        "kg-test-backend\tUp 25 minutes (healthy)\t127.0.0.1:18083->8080/tcp",
-        "kg-test-worker\tUp 25 minutes (healthy)\t",
-        "kg-test-graph-service\tUp 25 minutes (healthy)\t127.0.0.1:29090->9090/tcp, 127.0.0.1:29091->9091/tcp",
-        "kg-test-nlp\tUp 25 minutes (healthy)\t127.0.0.1:15002->5000/tcp",
-        "kg-test-mongo\tUp 25 minutes (healthy)\t127.0.0.1:27019->27017/tcp",
-        "kg-test-redis\tUp 25 minutes (healthy)\t127.0.0.1:16381->6379/tcp",
-        "kg-test-postgres\tUp 25 minutes (healthy)\t127.0.0.1:15434->5432/tcp",
-        "kg-frontend-personal\tExited (255) 2 hours ago\t0.0.0.0:3001->3000/tcp",
-        "kg-backend-personal\tExited (255) 2 hours ago\t127.0.0.1:18005->8080/tcp",
-        "kg-worker-personal\tExited (255) 2 hours ago\t",
-        "kg-graph-service-personal\tExited (255) 2 hours ago\t9090/tcp, 127.0.0.1:9092->9091/tcp",
-        "kg-postgres-personal\tExited (255) 2 hours ago\t0.0.0.0:5433->5432/tcp",
-        "kg-nginx-personal\tExited (255) 2 hours ago\t80/tcp, 127.0.0.1:18002->8080/tcp",
-        "kg-backup-scheduler\tExited (255) 2 hours ago\t5432/tcp",
-        "kg-nlp-personal\tExited (255) 2 hours ago\t0.0.0.0:5001->5000/tcp",
-        "kg-mongo-personal\tExited (255) 2 hours ago\t0.0.0.0:27018->27017/tcp",
-        "kg-redis-personal\tExited (255) 2 hours ago\t127.0.0.1:16380->6379/tcp"
+        "kg-test-frontend\tUp 5 hours (healthy)\t127.0.0.1:3002->3000/tcp",
+        "kg-test-backend\tUp 5 hours (healthy)\t127.0.0.1:18083->8080/tcp",
+        "kg-test-graph-service\tUp 5 hours (healthy)\t127.0.0.1:29090->9090/tcp, 127.0.0.1:29091->9091/tcp",
+        "kg-test-nlp\tUp 5 hours (healthy)\t127.0.0.1:15002->5000/tcp",
+        "kg-verify-copy-postgres\tUp 8 hours\t127.0.0.1:25434->5432/tcp",
+        "kg-test-nginx\tUp 8 hours (healthy)\t127.0.0.1:18086->8080/tcp",
+        "kg-test-worker\tUp 8 hours (healthy)\t",
+        "kg-test-mongo\tUp 8 hours (healthy)\t127.0.0.1:27019->27017/tcp",
+        "kg-test-redis\tUp 8 hours (healthy)\t127.0.0.1:16381->6379/tcp",
+        "kg-test-postgres\tUp 8 hours (healthy)\t127.0.0.1:15434->5432/tcp",
+        "kg-frontend-personal\tExited (255) 9 hours ago\t0.0.0.0:3001->3000/tcp",
+        "kg-backend-personal\tExited (255) 9 hours ago\t127.0.0.1:18005->8080/tcp",
+        "kg-worker-personal\tExited (255) 9 hours ago\t",
+        "kg-graph-service-personal\tExited (255) 9 hours ago\t9090/tcp, 127.0.0.1:9092->9091/tcp",
+        "kg-postgres-personal\tExited (255) 9 hours ago\t0.0.0.0:5433->5432/tcp",
+        "kg-nginx-personal\tExited (255) 9 hours ago\t80/tcp, 127.0.0.1:18002->8080/tcp",
+        "kg-backup-scheduler\tExited (255) 9 hours ago\t5432/tcp",
+        "kg-nlp-personal\tExited (255) 9 hours ago\t0.0.0.0:5001->5000/tcp",
+        "kg-mongo-personal\tExited (255) 9 hours ago\t0.0.0.0:27018->27017/tcp",
+        "kg-redis-personal\tExited (255) 9 hours ago\t127.0.0.1:16380->6379/tcp"
       ]
     },
     {
@@ -114,9 +114,9 @@
       "evidence": {
         "kg-test-backend": {
           "APP_ENV": "test",
-          "REDIS_URL": "redis-test:6379",
-          "DATABASE_URL": "postgresql://kb_user:kb_password@postgres-test:5432/knowledge_test?sslmode=disable",
           "MONGO_URL": "mongodb://mongo-test:27017",
+          "DATABASE_URL": "postgresql://kb_user:kb_password@postgres-test:5432/knowledge_test?sslmode=disable",
+          "REDIS_URL": "redis-test:6379",
           "NLP_SERVICE_URL": "http://nlp-test:5000"
         },
         "kg-test-worker": {
