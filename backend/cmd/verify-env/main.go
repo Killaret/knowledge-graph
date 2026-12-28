@@ -434,7 +434,7 @@ func main() {
 		Changes: []verifyrun.ChangeEntry{
 			{Title: "ENV-1-AC1-I1 конвейер обогащения жив (канарейка)", Why: "к стенду изменений не применялось — прогон читает систему как есть"},
 		},
-		Extra: withStandMeta(startModeExtra(pf, preflightRel, *invariants, invHash), map[string]any{
+		Extra: withStandMeta(startModeExtra(pf, preflightRel, filepath.ToSlash(*invariants), invHash), map[string]any{
 			"contour":    *contour,
 			"compose":    "docker-compose.test.yml",
 			"containers": []string{"kg-test-postgres", "kg-test-redis", "kg-test-mongo", "kg-test-nlp", "kg-test-backend", "kg-test-graph-service", "kg-test-frontend", "kg-test-worker", "kg-test-nginx"},
