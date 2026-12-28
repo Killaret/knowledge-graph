@@ -291,6 +291,15 @@ func main() {
 		fmt.Fprintln(os.Stderr, "verify-env: --out обязателен")
 		os.Exit(2)
 	}
+	// repoRoot в абсолютный путь до любого chdir дочерних команд: относительный
+	// путь вида «..» после cmd.Dir=repoRoot указывает уже не туда (поймано первым
+	// живым прогоном — preflight искался в D:\scripts).
+	absRepo, err := filepath.Abs(*repoRoot)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "verify-env: --repo не разрешается:", err)
+		os.Exit(2)
+	}
+	*repoRoot = absRepo
 	if err := os.MkdirAll(*outDir, 0o755); err != nil {
 		fmt.Fprintln(os.Stderr, "verify-env:", err)
 		os.Exit(2)
