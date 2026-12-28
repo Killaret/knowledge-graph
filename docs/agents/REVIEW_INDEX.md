@@ -84,8 +84,9 @@
 | 82 | VERIFY-ENV-1 | 2026-12-28 | DeepSeek | [`../tasks/VERIFY-ENV-1-review-findings.md`](../tasks/VERIFY-ENV-1-review-findings.md) |
 | 83 | VERIFY-PROFILE-1 | 2026-12-28 | DeepSeek | [`../tasks/VERIFY-PROFILE-1-review-findings.md`](../tasks/VERIFY-PROFILE-1-review-findings.md) |
 | 84 | VERIFY-FRONTEND-1 | 2026-12-28 | DeepSeek | [`../tasks/VERIFY-FRONTEND-1-review-findings.md`](../tasks/VERIFY-FRONTEND-1-review-findings.md) |
+| 85 | VERIFY-TESTS-1 | 2026-12-28 | DeepSeek | [`../tasks/VERIFY-TESTS-1-review-findings.md`](../tasks/VERIFY-TESTS-1-review-findings.md) |
 
-Следующий свободный номер: **85**.
+Следующий свободный номер: **86**.
 
 ## Исторические исключения
 
