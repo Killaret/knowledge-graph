@@ -94,8 +94,9 @@
 | 92 | EXTRACT-1 | 2026-12-28 | DeepSeek | [`../tasks/EXTRACT-1-review-findings.md`](../tasks/EXTRACT-1-review-findings.md) |
 | 93 | VERIFY-FRONTEND-1 | 2026-12-28 | DeepSeek | [`../tasks/VERIFY-FRONTEND-1-review-findings.md`](../tasks/VERIFY-FRONTEND-1-review-findings.md) |
 | 94 | VERIFY-ENV-1 | 2026-12-28 | DeepSeek | [`../tasks/VERIFY-ENV-1-review-findings.md`](../tasks/VERIFY-ENV-1-review-findings.md) |
+| 95 | VERIFY-ENV-1 | 2026-12-28 | DeepSeek | [`../tasks/VERIFY-ENV-1-review-findings.md`](../tasks/VERIFY-ENV-1-review-findings.md) |
 
-Следующий свободный номер: **95**.
+Следующий свободный номер: **96**.
 
 ## Исторические исключения
 

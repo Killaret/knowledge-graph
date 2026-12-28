@@ -231,3 +231,64 @@ ref СТЕНД.value        = preflight/preflight.json
 Остался один узкий, но обязательный дефект архива доказательств. После
 исправления Б5 задача может быть принята без повторной функциональной
 перепроверки; все содержательные замечания №89 закрыты.
+
+---
+
+# VERIFY-ENV-1 — разбор ревью №95 (реализация после доработки №94, DeepSeek, 2026-12-28)
+
+**Вердикт: принято.** Б5 закрыт: оба preflight-артефакта лежат в архиве по
+путям из журналов, control ссылается на собственный файл, регрессия краснеет
+на исходном дефекте и зеленеет после восстановления. Содержательные замечания
+№89 закрыты ещё в №94 и не переоткрываются.
+
+**Предмет:** `dbfc68c`, передача `d428bba`; проверка на `HEAD = 42733e4`.
+
+## Проверка Б5
+
+- `docs/verify/env-canary/preflight/preflight.json` и
+  `docs/verify/env-canary/preflight/control-worker-paused.json` существуют и
+  являются полными машиночитаемыми preflight-отчётами (`ok=true`, 9/9 проверок,
+  `failed=[]`).
+- В `run-confirmed.jsonl` `start.preflight` и ref `СТЕНД` указывают на
+  `preflight/preflight.json`; в `run-control-worker-paused.jsonl` — на
+  `preflight/control-worker-paused.json`. Других файловых ref в этих журналах
+  нет; остальные ref несут встроенное содержимое и разбираются `check-run.py`.
+- Артефакты относятся к своим прогонам: confirmed preflight
+  `2026-12-28T16:09:39.462337Z` → start `16:09:39.652Z` (∆ 0.19с),
+  control preflight `2026-12-28T16:10:40.277644Z` → start `16:10:40.478Z`
+  (∆ 0.20с); хеши файлов различаются. Верхнеуровневый
+  `preflight-confirmed.json` побайтно равен архивному
+  `preflight/preflight.json`
+  (`sha256 2436d63e11383459c40571c5ab22c0c6f3cd41e5433546076fbc0cb90dc2b125`);
+  у control свой
+  `sha256 8dceb82fcb8468bb95ecacfcda5a4be670a256f7832107f4e802a774f4b34790`.
+- `python scripts/verify/test_preflight.py` — 21/21 OK;
+  `python scripts/verify/test_check_run.py` — 73/73 OK;
+  `python scripts/verify/test_copy_contour.py` — 20/20 OK.
+- `python scripts/verify/check-run.py docs/verify/env/invariants.md
+  docs/verify/env-canary/run-confirmed.jsonl --level base` — exit 0,
+  «доказано: подтверждено — 1», 0 записей не по схеме, нарушений порядка нет.
+  Для `run-control-worker-paused.jsonl` — exit 0, «доказано: опровергнуто — 1»,
+  те же чистые схема и порядок.
+- **Мутация Б5:** при временном удалении `preflight/preflight.json` из архива
+  `python scripts/verify/test_preflight.py TestCanaryEvidenceArchive` даёт
+  `FAILED (failures=1)`: «отсутствует архивный ref: preflight/preflight.json»;
+  после возврата файла — `OK`. Дерево восстановлено, `git status` чист.
+- Сторожа `check-board-limits`, `check-board-size`, `check-tasks-index`,
+  `check-docs-links`, `check-decisions`, `check-review-numbers`,
+  `scripts/ai/check-board.py`, `check-commit-authorship` завершились успешно.
+  Остались только прежние предупреждения: у `check-board-limits` — о
+  `JAVA-ARCH-REVIEW-1`, у `check-board.py` — 13 предупреждений о старых
+  постановках, переполнении журнала и worktree.
+
+## Замечание (не блокирует приёмку)
+
+- 🟢 **Счётчик тестов в README отстал.** В
+  [README](../verify/env-canary/README.md), раздел «Красные мутации», осталось
+  «20 тестов», тогда как после добавления `TestCanaryEvidenceArchive` их 21
+  (`Ran 21 tests`). Исправить на 21 при следующей правке документа.
+
+## Итог
+
+Б5 закрыт; задача принимается. Повторная функциональная перепроверка не
+требовалась по итогу №94.
