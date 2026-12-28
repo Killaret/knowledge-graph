@@ -14,10 +14,12 @@
 // Rules (spec table):
 //   1. The first bold word of a row's status must come from the status
 //      dictionary, in agent sections, "На человеке", and the backlog.
-//   2. `в работе` + `отклонено` per agent section <= 3; since KG-BOARD-1 the
+//   2. `в работе` + `отклонено` per agent section <= 6 (temporary until 1.0,
+//      owner decision 154; standing limit 3); since KG-BOARD-1 the
 //      same statuses are an error in "Бэклог" and "На человеке" - the row
 //      belongs in the holder's section (decision 112, spec п. 5).
-//   3. `на ревью` across the whole board <= 5. Exact one-off owner exceptions
+//   3. `на ревью` across the whole board <= 10 (temporary until 1.0, decision
+//      154; standing limit 5). Exact one-off owner exceptions
 //      may be listed in board-review-exceptions.txt with a decision number;
 //      they do not change the standing limit.
 //   4. `бэклог` and `решает владелец` statuses are forbidden inside agent
@@ -88,8 +90,8 @@ function loadReviewExceptions() {
 
 const BACKLOG_ONLY_STATUSES = ["бэклог", "решает владелец"];
 
-const MAX_ACTIVE_PER_AGENT = 3;
-const MAX_ON_REVIEW_TOTAL = 5;
+const MAX_ACTIVE_PER_AGENT = 6;
+const MAX_ON_REVIEW_TOTAL = 10;
 const MAX_BACKLOG_ROW_BYTES = 500;
 const OWNER_SECTION_SOFT_LIMIT = 7;
 const MAX_REPLY_CHARS = 600;

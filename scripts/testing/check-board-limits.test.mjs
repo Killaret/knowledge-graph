@@ -20,16 +20,16 @@ const cases = [
         stdoutIncludes: "Board limits OK",
     },
     {
-        name: "fourth active row in an agent section",
-        fixture: "m1-fourth-active.md",
+        name: "seventh active row in an agent section",
+        fixture: "m10-seventh-active.md",
         expectExit: 1,
-        stderrIncludes: ['На Devin: 4 rows', "limit is 3", "DEV-4"],
+        stderrIncludes: ["На Devin: 7 rows", "limit is 6", "DEV-7"],
     },
     {
-        name: "sixth row under review board-wide",
-        fixture: "m2-sixth-review.md",
+        name: "eleventh row under review board-wide",
+        fixture: "m11-eleventh-review.md",
         expectExit: 1,
-        stderrIncludes: ["6 rows in \"на ревью\"", "limit is 5"],
+        stderrIncludes: ["11 rows in \"на ревью\"", "limit is 10"],
     },
     {
         name: "sixth row under review passes only as exact owner exception",
