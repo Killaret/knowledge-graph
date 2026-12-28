@@ -17,7 +17,7 @@
  *     FRONTEND_URL=http://127.0.0.1:3002 npx playwright test tests/verify/graph-evidence.spec.ts \
  *     --project=chromium-skip-auth
  */
-import { test } from "@playwright/test";
+import { test, type APIRequestContext } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -104,12 +104,65 @@ async function shot(page: import("@playwright/test").Page, name: string): Promis
   return path.basename(file);
 }
 
+function graphServiceUrl(): string {
+  return process.env.GRAPH_SERVICE_URL || "http://127.0.0.1:29091";
+}
+
+/** Версия данных графа из graph-service. nocache=1 обязателен: ожидание мерит
+ * источник в PostgreSQL, а не прогретый layout-cache. Hash включает id/заголовки/
+ * типы узлов и id/концы/тип/вес/provenance связей — те самые поля, которые фоновые
+ * gamma/weight-update задачи меняют после создания фикстуры. */
+async function graphDataKey(request: APIRequestContext): Promise<string> {
+  const response = await request.get(`${graphServiceUrl()}/api/v1/graph/full?nocache=1`, {
+    timeout: 10_000,
+  });
+  if (!response.ok()) {
+    throw new Error(`graph-service full graph для ожидания данных: HTTP ${response.status()}`);
+  }
+  const body = await response.json();
+  const hash = body?.meta?.hash;
+  const nodes = body?.data?.nodes;
+  const links = body?.data?.links;
+  if (!hash || !Array.isArray(nodes) || !Array.isArray(links)) {
+    throw new Error("graph-service full graph без meta.hash/data — ожидание данных не измерено");
+  }
+  return `${hash}:${nodes.length}:${links.length}`;
+}
+
+/** Конец фоновых изменений фикстуры — наблюдаемая тишина версии данных, а не
+ * фиксированная пауза. Окно 5с закрывает межзадачные интервалы gamma/weight-update,
+ * увиденные на живом worker'е; если запись придёт хотя бы раз, окно начинается заново. */
+async function waitGraphDataQuiescent(request: APIRequestContext) {
+  let lastKey = "";
+  let unchangedSince = 0;
+  const quietMs = 5_000;
+  const quiet = await pollUntil(
+    async () => {
+      const key = await graphDataKey(request);
+      const now = Date.now();
+      if (key !== lastKey) {
+        lastKey = key;
+        unchangedSince = now;
+        return null;
+      }
+      return now - unchangedSince >= quietMs ? key : null;
+    },
+    { timeoutMs: 90_000, intervalMs: 500 }
+  );
+  if (!quiet.ok) {
+    throw new Error("данные графа не замерли на 5с за 90с — end-state измерение не начато");
+  }
+  return quiet;
+}
+
 test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
   test.skip(!process.env.VERIFY_RUN_FILE, "доказательный контекст: нужен VERIFY_RUN_FILE");
   test.describe.configure({ mode: "serial" });
 
   let log: RunLog;
   const fixture: Fixture = { noteIds: [], count: 0 };
+  let fixtureDataKey = "";
+  let setupAttempts = 0;
 
   test.beforeAll(async ({ request }) => {
     const registry = loadRegistry();
@@ -156,6 +209,15 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
       await createLink(request, fixture.noteIds[0], fixture.noteIds[i], 0.5, "related");
     }
     fixture.count = titles.length;
+
+    // Создание заметок запускает NLP/gamma/weight-update цепочку worker'а. Она
+    // приходит в живую страницу delta-обновлениями и перегревает симуляцию уже после
+    // graphStable — run6 показал, что позиции в таком состоянии движутся десятки
+    // секунд, хотя lifecycle-сигнал уже true. Поэтому end-state начинается с
+    // наблюдаемой тишины версии данных, а браузер открывается только после неё.
+    const quiet = await waitGraphDataQuiescent(request);
+    fixtureDataKey = quiet.value ?? "";
+    setupAttempts = quiet.attempts;
   });
 
   test.afterAll(async ({ request }) => {
@@ -172,13 +234,14 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
     }
   });
 
-  async function openGraph(page: import("@playwright/test").Page): Promise<number> {
+  async function openGraph(
+    page: import("@playwright/test").Page,
+    request: APIRequestContext
+  ): Promise<number> {
     await setupSkipAuth(page);
     await page.goto("/");
-    // готовность — не таймер сплэша и не наличие узлов: измерение зависит от позиций,
-    // поэтому ждём того, от чего зависит измерение — стабильности самих позиций.
-    // Сравнение идёт между последовательными попытками poll: пауза живёт в poll,
-    // не в условии; 4 одинаковых пробы подряд с интервалом 400мс — ~1.6с неподвижности.
+    // готовность — не таймер сплэша и не наличие узлов: сначала фикстура должна
+    // появиться в живом canvas, затем жизненный цикл раскладки обязан завершиться.
     const present = await pollUntil(
       async () => {
         return page.evaluate((min: number) => {
@@ -204,8 +267,9 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
     // перегревается до alpha=1 и раскладка эволюционирует дальше; повторный fit —
     // refitIfUntouched при graphStable. Стабильность позиций как прокси не
     // различает «до refit» и «после refit» — вердикт AC1 переворачивался между
-    // прогонами (run3/run4) именно поэтому. graphStable честно=false от старта
-    // симуляции до fade-завершения; revealing — до конца progressive reveal.
+    // прогонами (run3/run4) именно поэтому. graphStable закрывает именно начальную
+    // раскладку/reveal; он не обещает отсутствие будущих live-delta, поэтому перед
+    // открытием страницы отдельно доказана тишина версии данных графа.
     const lifecycle = await pollUntil(
       async () => {
         return page.evaluate(() => {
@@ -224,9 +288,11 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
     if (!lifecycle.ok)
       throw new Error("граф не достиг graphStable за 60с — жизненный цикл не завершился");
 
-    // Пояс поверх сигнала: две подряд пробы с неизменными позициями и transform —
+    // Пояс поверх сигнала: позиции и transform не меняются непрерывно 1.6с —
     // страховка от гонки «stable выставлен в том же кадре, что и последний refit».
+    // Округление до целых px соответствует точности самих DOM/pixel-измерений.
     let prevKey = "";
+    let unchangedSince = 0;
     const settled = await pollUntil(
       async () => {
         const snap = await page.evaluate(() => {
@@ -245,23 +311,40 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
           const tr = hook.transform;
           return `${pos}#${tr.x.toFixed(1)},${tr.y.toFixed(1)},${tr.k.toFixed(3)}`;
         });
-        if (!snap || snap !== prevKey) {
-          prevKey = snap ?? "";
+        if (!snap) {
+          prevKey = "";
+          unchangedSince = 0;
           return null;
         }
-        return true;
+        const now = Date.now();
+        if (snap !== prevKey) {
+          prevKey = snap;
+          unchangedSince = now;
+          return null;
+        }
+        return now - unchangedSince >= 1_600 ? true : null;
       },
       { timeoutMs: 20_000, intervalMs: 400 }
     );
     if (!settled.ok)
       throw new Error("позиции графа не замерли после graphStable — состояние гонки");
-    return present.attempts + lifecycle.attempts + settled.attempts;
+
+    // Последняя проверка снимка данных: тишина перед открытием не должна была быть
+    // случайным межзадачным зазором. Если версия ушла после неё, измерять нельзя.
+    const afterKey = await graphDataKey(request);
+    if (afterKey !== fixtureDataKey) {
+      throw new Error(
+        `данные графа изменились после quiescence: ${fixtureDataKey} -> ${afterKey}; end-state не доказан`
+      );
+    }
+    return setupAttempts + present.attempts + lifecycle.attempts + settled.attempts;
   }
 
   test("FE-1-AC1-I1 viewport fit + FE-1-AC2-I1 overlap + FE-1-AC3-I1 contrast + FE-1-AC4-I1 рендер", async ({
     page,
+    request,
   }) => {
-    const attempts = await openGraph(page);
+    const attempts = await openGraph(page, request);
 
     // --- AC1: вписывание в viewport
     const fit = await collectNodeScreenPositions(page, BASE_RADIUS_SIM);
@@ -411,8 +494,11 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
     }
   });
 
-  test("FE-1-AC5/6/7 контрольные поломки: инструмент обязан краснеть", async ({ page }) => {
-    const attempts = await openGraph(page);
+  test("FE-1-AC5/6/7 контрольные поломки: инструмент обязан краснеть", async ({
+    page,
+    request,
+  }) => {
+    const attempts = await openGraph(page, request);
 
     // припарковать симуляцию — иначе силы разведут совмещённые узлы до измерения;
     // крюк stopSimulation существовал для тестов до этой задачи (SYNC-1)
