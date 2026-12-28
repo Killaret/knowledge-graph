@@ -1,0 +1,2 @@
+{"ts": "2026-12-28T10:01:08.000Z", "level": "info", "service": "nlp", "event": "nlp.embed.completed", "layer": "nlp", "request_id": "req-dry-2", "msg": "embedding computed", "data": {"note_id": "dry-note-1", "dim": 1024}}
+{"ts": "2026-12-28T10:01:08.400Z", "level": "info", "service": "nlp", "event": "nlp.normalize.completed", "layer": "nlp", "request_id": "req-dry-2", "msg": "text normalized", "data": {"note_id": "dry-note-1", "keywords": 5}}

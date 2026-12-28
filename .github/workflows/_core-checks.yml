@@ -372,6 +372,21 @@ jobs:
       - name: Run unit tests
         run: npm run test:unit
 
+      - name: Run verify harness writer tests
+        run: npm run test:harness
+
+      - name: Run check-run.py tests
+        working-directory: .
+        run: python scripts/verify/test_check_run.py
+
+      - name: Run reread.py tests
+        working-directory: .
+        run: python scripts/verify/test_reread.py
+
+      - name: Run harvest.py tests
+        working-directory: .
+        run: python scripts/verify/test_harvest.py
+
       - name: Check root BDD TypeScript
         run: npx tsc --noEmit -p ../tests/tsconfig.json
 

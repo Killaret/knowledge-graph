@@ -732,6 +732,51 @@ contract (note → embedding task → gamma link → graph payload) without load
 the transformer model. Model quality and the production NLP service remain part
 of the isolated test stack and regression runs, not the PR smoke job.
 
+## Evidence-Testing Harness (VERIFY-HARNESS-1)
+
+The verify-by-spec run harness writes run journals (`run-*.jsonl` per
+`scripts/verify/run-schema.json`), harvests primary evidence windows, and proves
+itself with a dry pair before any real run.
+
+**Writers.** Go tests use `backend/internal/testutil/verifyrun` (journal writer +
+`PollUntil`); Playwright tests use `frontend/tests/verify/` (`runlog.ts` writer,
+`runlog.fixture.ts` fixture, `poll.ts` polling helper, `domObs`/`shotObs` UI
+observation helpers). Both writers derive `actual` from recorded observations —
+there is no API parameter for it — reject writes outside the run directory, treat
+a write failure as a run failure, and reject non-dry runs whose `tests` commit ends
+in `+wt`. Paths and stand access come only from the run environment, never from code:
+
+| Variable | Meaning |
+|---|---|
+| `VERIFY_RUN_FILE` | full path of the run journal (writers append) |
+| `VERIFY_RUN_DIR` | run artifacts directory (screenshots default to `<dir>/shots`) |
+| `VERIFY_RUN_CONFIG` | JSON of the run config for the Playwright fixture (`run`, `tests`, `build`, `order`, `registry`, `changes`, optional `dry`) |
+| `VERIFY_PG_CONTAINER` / `VERIFY_MONGO_CONTAINER` / `VERIFY_REDIS_CONTAINER` | storage containers harvest may read read-only |
+| `VERIFY_PG_USER` / `VERIFY_PG_DB` / `VERIFY_MONGO_DB` | storage access for harvest read-only queries |
+
+**Harvest.** `python scripts/verify/harvest.py --case <id>/<no> --since <iso> --until <iso>
+--out <dir> --containers kg-test-backend,kg-test-nlp` slices container logs into parsed
+system events (`*.events.jsonl`) and unparsed tails, reads storages read-only
+(`--store 'БД=pg:SELECT …'`, `--store 'MG=mongo:{"collection":…,"op":"find"}'`,
+`--store 'RD=redis:GET key'`) — mutating queries are rejected before touching the stand —
+and writes `index.json` with image versions, collection time, and findings. Access denied,
+an empty window, or a broken JSON line is a finding in the index (exit 1), never a silent
+"confirmed". `--fixture-logs/--fixture-stores` read fixture directories instead of docker
+for dry runs and harvest self-tests.
+
+**Dry pair.** `python scripts/verify/dry-pair.py` regenerates the harness self-proof in
+`docs/verify/harness-dry/`: both writers write two journals in different case orders with
+`"dry": true`, harvest processes fixture logs, `check-run.py` validates the pair as a
+full-level run, and five control mutations (broken JSONL line, missing `ref`, `+wt` without
+dry, substituted `actual`, missing mandatory window) must each go red. The committed output
+(`check-output.md`, `mutations-output.md`) is the evidence; rerun the driver after changing
+any harness component and commit the regenerated artifacts.
+
+**Tests.** `python scripts/verify/test_harvest.py` (16 tests, next to the existing
+`test_check_run.py`/`test_reread.py`), `cd backend && go test ./internal/testutil/verifyrun/`
+(15 tests), `cd frontend && npm run test:harness` (11 tsx tests). All four suites run in CI
+core-checks.
+
 ## References
 
 - [Manual Test Checklist](../archive/MANUAL_TEST_CHECKLISTS_RU.md)

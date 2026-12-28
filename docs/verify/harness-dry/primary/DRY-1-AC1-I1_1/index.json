@@ -1,0 +1,41 @@
+{
+ "case": "DRY-1-AC1-I1/1",
+ "since": "2026-12-28T10:00:00Z",
+ "until": "2026-12-28T10:05:00Z",
+ "collected_at": "2026-12-28T06:57:43.699026Z",
+ "fixture": true,
+ "containers": [
+  "kg-test-backend",
+  "kg-test-nlp"
+ ],
+ "images": {
+  "kg-test-backend": "fixture",
+  "kg-test-nlp": "fixture"
+ },
+ "windows": {
+  "kg-test-backend": {
+   "events": 5,
+   "unparsed": 2,
+   "broken": 0,
+   "out_of_window": 0,
+   "event_counts": {
+    "system.startup.completed": 1,
+    "note.create.rejected": 2,
+    "note.create.accepted": 1,
+    "link.auto.created": 1
+   }
+  },
+  "kg-test-nlp": {
+   "events": 2,
+   "unparsed": 1,
+   "broken": 0,
+   "out_of_window": 0,
+   "event_counts": {
+    "nlp.embed.completed": 1,
+    "nlp.normalize.completed": 1
+   }
+  }
+ },
+ "stores": {},
+ "findings": []
+}

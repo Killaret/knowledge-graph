@@ -257,6 +257,7 @@ function inferLayer(path, repoRootPath) {
             name === "test_guard_personal_data.py" ||
             name === "test_check_run.py" ||
             name === "test_reread.py" ||
+            name === "test_harvest.py" ||
             name === "board-status.test.mjs" ||
             name === "generate-config-registry.test.mjs" ||
             (name.startsWith("check-") && name.endsWith(".test.mjs"))

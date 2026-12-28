@@ -213,3 +213,9 @@ work-w1/dataset.json
 .session-*
 .run-lock
 docs/board-queue-*.md
+
+# VERIFY-HARNESS-1: копии журналов с мутациями — перегенерируются dry-pair.py
+docs/verify/harness-dry/scratch/
+# …но логи сухой пары — воспроизводимое доказательство: входные фикстуры и
+# неструктурные хвосты harvest коммитятся вопреки общему *.log
+!docs/verify/harness-dry/**/*.log

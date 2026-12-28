@@ -44,6 +44,10 @@ docker-skip-test	Docker skip reason tests	frontend-checks	Run docker skip reason
 commit-authorship	Commit authorship guard	frontend-checks	Check commit authorship	.	node scripts/testing/check-commit-authorship.mjs .	node scripts/testing/check-commit-authorship.mjs .	0	node
 hooks-active	Git hooks activation	frontend-checks	Check git hooks activation	.	node scripts/testing/check-hooks-active.mjs .	node scripts/testing/check-hooks-active.mjs .	0	node
 frontend-unit	Frontend unit tests	frontend-checks	Run unit tests	frontend	npm run test:unit	npm run test:unit	0	npm
+verify-harness-ts	Verify harness TS writer tests	frontend-checks	Run verify harness writer tests	frontend	npm run test:harness	npm run test:harness	0	npm
+verify-check-run	check-run.py tests	frontend-checks	Run check-run.py tests	.	python scripts/verify/test_check_run.py	python scripts/verify/test_check_run.py	0	python
+verify-reread	reread.py tests	frontend-checks	Run reread.py tests	.	python scripts/verify/test_reread.py	python scripts/verify/test_reread.py	0	python
+verify-harvest	harvest.py tests	frontend-checks	Run harvest.py tests	.	python scripts/verify/test_harvest.py	python scripts/verify/test_harvest.py	0	python
 frontend-bdd-types	BDD TypeScript	frontend-checks	Check root BDD TypeScript	frontend	npx tsc --noEmit -p ../tests/tsconfig.json	npx tsc --noEmit -p ../tests/tsconfig.json	0	npx
 nlp-unit	NLP tests	nlp-checks	Run NLP tests	nlp-service	pytest tests/ -v	pytest tests/ -v	0	pytest
 licenses	Dependency license inventory	frontend-checks	Check dependency licenses	.	node scripts/testing/check-licenses.mjs	node scripts/testing/check-licenses.mjs	0	node

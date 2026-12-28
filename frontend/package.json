@@ -36,7 +36,8 @@
     "test:lighthouse": "lhci autorun",
     "test:all": "npm run test:unit && npm run test:skipauth && npm run test:bdd:skipauth && npm run test:realauth",
     "test:ci:smoke": "npm run test:unit && npm run test:smoke",
-    "test:ci:full": "npm run test:unit && npm run test:skipauth && npm run test:bdd:skipauth && npm run test:realauth"
+    "test:ci:full": "npm run test:unit && npm run test:skipauth && npm run test:bdd:skipauth && npm run test:realauth",
+    "test:harness": "tsx --test tests/verify/runlog.test.ts"
   },
   "dependencies": {
     "d3-force": "^3.0.1",
