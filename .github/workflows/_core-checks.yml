@@ -387,6 +387,14 @@ jobs:
         working-directory: .
         run: python scripts/verify/test_harvest.py
 
+      - name: Run preflight.py tests
+        working-directory: .
+        run: python scripts/verify/test_preflight.py
+
+      - name: Run copy_contour.py tests
+        working-directory: .
+        run: python scripts/verify/test_copy_contour.py
+
       - name: Check root BDD TypeScript
         run: npx tsc --noEmit -p ../tests/tsconfig.json
 

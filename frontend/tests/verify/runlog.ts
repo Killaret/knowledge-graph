@@ -40,6 +40,13 @@ export interface RunConfig {
   registry: RegistryEntry[];
   changes: ChangeEntry[];
   dry?: boolean;
+  /**
+   * Дополнительные поля записи start сверх контракта run-schema.json: схема допускает
+   * поля сверх обязательных, а режим стенда обязан читаться из start без доступа к машине
+   * (VERIFY-ENV-1 §4): contour, compose-стек, контейнеры, SKIP_AUTH, версии seed/тестов.
+   * Ключи контрактных полей игнорируются — они задаются только типизированными полями.
+   */
+  extra?: Record<string, unknown>;
 }
 
 function nowISO(): string {
@@ -74,6 +81,9 @@ export class RunLog {
       };
       if (cfg.skill) start.skill = cfg.skill;
       if (cfg.dry) start.dry = true;
+      for (const [k, v] of Object.entries(cfg.extra ?? {})) {
+        if (!(k in start)) start[k] = v;
+      }
       this.writeRecord(start);
     } catch (e) {
       fs.closeSync(this.fd);

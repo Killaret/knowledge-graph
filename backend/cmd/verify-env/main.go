@@ -1,0 +1,535 @@
+// verify-env — раннер окружения доказательного прогона (VERIFY-ENV-1).
+//
+// Первый наблюдаемый объект прогона — сам стенд, поэтому раннер неотделим от preflight:
+// шаг 0 — python scripts/verify/preflight.py в каталог прогона; стенд не готов — прогон
+// не начинается, и это не «опровергнуто о системе». Дальше — канарейка: контрольная
+// заметка через API, ожидание эффекта NLP/embedding/autosync через poll без таймерных
+// пауз, доказательство минимум двумя независимыми окнами профиля (ЛОГ + БД/MONGO),
+// измерение таймингов (P-03 = 60 секунд до связей — жёсткое требование, решение 135).
+//
+//	verify-env --out <run-dir> [--backend http://127.0.0.1:18083] [--contour synthetic]
+//	           [--invariants docs/verify/env/invariants.md] [--timeout 120s] [--repo .]
+//
+// Код выхода: 0 — канарейка подтверждена; 1 — стенд или система не доказаны; 2 — ошибка раннера.
+//
+// Дисциплина хеша tests: журнал пишется только с чистого дерева — tests = git HEAD,
+// а «+wt» писатель отклоняет для не-dry сам. Поэтому --out разумно располагать вне
+// репозитория или в gitignored-каталоге: артефакты прогона попадают в репозиторий
+// отдельным коммитом после прогона, не портя хеш самого прогона.
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+
+	"knowledge-graph/internal/testutil/verifyrun"
+)
+
+const (
+	// p03BudgetSeconds — жёсткое требование владельца (решение 135): связи после
+	// autosync появляются не позже 60 секунд. 120 секунд — только технический
+	// предел опроса, а не бизнес-дедлайн.
+	p03BudgetSeconds = 60
+	pollInterval     = 500 * time.Millisecond
+)
+
+// ---------------------------------------------------------------------------
+// probes: стенд наблюдается через docker/HTTP/SQL — доступ только по env/флагам.
+// ---------------------------------------------------------------------------
+
+func dockerOut(args ...string) (string, error) {
+	cmd := exec.Command("docker", args...)
+	var out, errb bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &errb
+	if err := cmd.Run(); err != nil {
+		return "", fmt.Errorf("docker %s: %v: %s", strings.Join(args, " "), err, errb.String())
+	}
+	return out.String(), nil
+}
+
+func pgQuery(sql string) (string, error) {
+	return dockerOut("exec", "kg-test-postgres", "psql",
+		"-U", envOr("VERIFY_PG_USER", "kb_user"),
+		"-d", envOr("VERIFY_PG_DB", "knowledge_test"),
+		"-At", "-c", sql)
+}
+
+func mongoEval(js string) (string, error) {
+	return dockerOut("exec", "kg-test-mongo", "mongosh",
+		envOr("VERIFY_MONGO_DB", "knowledge_test"), "--quiet", "--eval", js)
+}
+
+func envOr(k, def string) string {
+	if v := os.Getenv(k); v != "" {
+		return v
+	}
+	return def
+}
+
+// ---------------------------------------------------------------------------
+// чистая логика наблюдений — тестируется без живого стека (canary_test.go).
+// ---------------------------------------------------------------------------
+
+// eventLine — строка системного журнала VERIFY-LOG-1 в выводе docker logs.
+type eventLine struct {
+	Event string         `json:"event"`
+	Data  map[string]any `json:"data"`
+}
+
+// scanEvent ищет в выводе docker logs событие name для заметки noteID.
+// Возвращает первую подходящую строку-сырец — она уходит в журнал как цитата.
+// Не-JSON строки и события других заметок — не доказательство.
+func scanEvent(logs, name, noteID string) (string, bool) {
+	for _, line := range strings.Split(logs, "\n") {
+		s := strings.TrimSpace(line)
+		if !strings.HasPrefix(s, "{") || !strings.Contains(s, name) {
+			continue
+		}
+		var ev eventLine
+		if json.Unmarshal([]byte(s), &ev) != nil || ev.Event != name {
+			continue
+		}
+		if id, _ := ev.Data["note_id"].(string); id == noteID {
+			return s, true
+		}
+	}
+	return "", false
+}
+
+// autosyncCreated извлекает число созданных связей из события worker.autosync.completed.
+func autosyncCreated(eventJSON string) int {
+	var ev eventLine
+	if json.Unmarshal([]byte(eventJSON), &ev) != nil {
+		return 0
+	}
+	switch v := ev.Data["created"].(type) {
+	case float64:
+		return int(v)
+	case int:
+		return v
+	}
+	return 0
+}
+
+var uuidRe = regexp.MustCompile(`^[0-9a-fA-F-]{36}$`)
+
+// verdictInputs — что должно сойтись для подтверждения канарейки: два независимых
+// окна профиля. ЛОГ (worker видел embedding) и MONGO/БД (артефакт пережил прогон)
+// независимы: одно читается из потока логов, другое — из хранилища.
+type verdictInputs struct {
+	LogEmbedding  bool // ЛОГ: worker.embedding.completed для заметки
+	MongoCurrent  bool // MONGO: nlp_artifacts status=current для заметки
+	PgEmbedding   bool // БД: строка note_embeddings для заметки
+	EffectVisible bool // хотя бы одно окно вообще увидело эффект в timeout
+}
+
+// evaluateCanary — чистое правило исхода канарейки (постановка §2, профиль «Канарейка»):
+// окно журнала (ЛОГ) плюс хотя бы одно хранилище (MONGO или БД).
+func evaluateCanary(v verdictInputs) (confirmed bool, reason string) {
+	if !v.EffectVisible {
+		return false, "эффект не проявился ни в одном окне в техническом timeout — стенд сломан или канарейка неверна"
+	}
+	if !v.LogEmbedding {
+		return false, "в ЛОГ нет worker.embedding.completed для контрольной заметки — конвейер не дошёл"
+	}
+	if !v.MongoCurrent && !v.PgEmbedding {
+		return false, "ни MONGO, ни БД не содержат артефакта — наблюдение лога не подтверждено хранилищем"
+	}
+	return true, "конвейер сохранение → очередь → NLP → вектор жив целиком"
+}
+
+// evaluateP03 — измерение P-03: порог утверждён владельцем заранее, поэтому это не
+// «записать как наблюдение», а проверка инварианта, когда связь вообще создалась.
+func evaluateP03(linkCreated bool, seconds float64) string {
+	if !linkCreated {
+		return "связь не создана — P-03 не измерим на этом прогоне (находка, не зелень)"
+	}
+	if seconds > p03BudgetSeconds {
+		return fmt.Sprintf("P-03 нарушен: связь появилась за %.1fс > %dс", seconds, p03BudgetSeconds)
+	}
+	return fmt.Sprintf("P-03 подтверждён: связь за %.1fс при бюджете %dс", seconds, p03BudgetSeconds)
+}
+
+// ---------------------------------------------------------------------------
+// API стенда.
+// ---------------------------------------------------------------------------
+
+type noteCreated struct {
+	ID string `json:"id"`
+}
+
+// createResponse — конверт API бэкенда: заметка в поле data, не в корне ответа
+// (проверено живым POST 2026-12-28 — разбор по памяти «id в корне» неверен).
+type createResponse struct {
+	Data noteCreated `json:"data"`
+}
+
+func createNote(backend, title, content, noteType string) (string, int, error) {
+	body, _ := json.Marshal(map[string]any{
+		"title": title, "content": content, "type": noteType,
+	})
+	resp, err := http.Post(backend+"/api/v1/notes", "application/json", bytes.NewReader(body))
+	if err != nil {
+		return "", 0, err
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
+		return "", resp.StatusCode, fmt.Errorf("POST /notes → %d: %s", resp.StatusCode, string(raw[:min(len(raw), 300)]))
+	}
+	var cr createResponse
+	if err := json.Unmarshal(raw, &cr); err != nil || !uuidRe.MatchString(cr.Data.ID) {
+		return "", resp.StatusCode, fmt.Errorf("POST /notes → %d без читаемого id: %s", resp.StatusCode, string(raw[:min(len(raw), 300)]))
+	}
+	return cr.Data.ID, resp.StatusCode, nil
+}
+
+// truncate ограничивает цитату в ref: журнал остаётся читаемым, а находка проверяемой.
+func truncate(v string, n int) string {
+	if len(v) <= n {
+		return v
+	}
+	return v[:n] + "…"
+}
+
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}
+
+// ---------------------------------------------------------------------------
+// preflight как шаг 0 прогона.
+// ---------------------------------------------------------------------------
+
+type preflightDoc struct {
+	OK      bool     `json:"ok"`
+	Contour string   `json:"contour"`
+	Failed  []string `json:"failed"`
+	TS      string   `json:"ts"`
+}
+
+func runPreflight(repoRoot, outDir, contour string) (string, error) {
+	pfDir := filepath.Join(outDir, "preflight")
+	if err := os.MkdirAll(pfDir, 0o755); err != nil {
+		return "", err
+	}
+	script := filepath.Join(repoRoot, "scripts", "verify", "preflight.py")
+	args := []string{script, "--out", pfDir, "--contour", contour}
+	if contour == "synthetic" {
+		args = append(args, "--expect-skip-auth", "true")
+	}
+	cmd := exec.Command("python", args...)
+	cmd.Dir = repoRoot
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &out
+	err := cmd.Run()
+	fmt.Print(out.String())
+	if err != nil {
+		return "", fmt.Errorf("preflight не пройден — прогон не начинается: %v", err)
+	}
+	return filepath.Join(pfDir, "preflight.json"), nil
+}
+
+func readPreflight(path string) (*preflightDoc, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var doc preflightDoc
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return nil, fmt.Errorf("preflight.json битый: %w", err)
+	}
+	return &doc, nil
+}
+
+// ---------------------------------------------------------------------------
+// раннер.
+// ---------------------------------------------------------------------------
+
+func gitHead(repoRoot string) (sha string, dirty bool) {
+	cmd := exec.Command("git", "rev-parse", "HEAD")
+	cmd.Dir = repoRoot
+	out, err := cmd.Output()
+	if err != nil {
+		return "unknown", true
+	}
+	sha = strings.TrimSpace(string(out))
+	cmd = exec.Command("git", "status", "--porcelain")
+	cmd.Dir = repoRoot
+	out, err = cmd.Output()
+	if err != nil {
+		return sha, true
+	}
+	return sha, len(strings.TrimSpace(string(out))) > 0
+}
+
+func main() {
+	var (
+		outDir     = flag.String("out", "", "каталог прогона (журнал, preflight, окна)")
+		backend    = flag.String("backend", "http://127.0.0.1:18083", "API тестового бэкенда (127.0.0.1 — ловушка ::1)")
+		contour    = flag.String("contour", "synthetic", "контур данных: synthetic|copy")
+		invariants = flag.String("invariants", filepath.Join("docs", "verify", "env", "invariants.md"), "файл инвариантов прогона")
+		timeout    = flag.Duration("timeout", 120*time.Second, "технический timeout ожидания канарейки (не бизнес-дедлайн)")
+		repoRoot   = flag.String("repo", ".", "корень репозитория")
+	)
+	flag.Parse()
+	if *outDir == "" {
+		fmt.Fprintln(os.Stderr, "verify-env: --out обязателен")
+		os.Exit(2)
+	}
+	if err := os.MkdirAll(*outDir, 0o755); err != nil {
+		fmt.Fprintln(os.Stderr, "verify-env:", err)
+		os.Exit(2)
+	}
+
+	// Шаг 0: preflight — первый наблюдаемый объект прогона. Стенд не готов — прогон
+	// не начинается; журнал при этом даже не открывается: случаи против чужого стенда
+	// ничего не доказывают о системе.
+	preflightPath, err := runPreflight(*repoRoot, *outDir, *contour)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "verify-env:", err)
+		os.Exit(1)
+	}
+	pf, err := readPreflight(preflightPath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "verify-env:", err)
+		os.Exit(2)
+	}
+	if !pf.OK {
+		fmt.Fprintf(os.Stderr, "verify-env: preflight красный (%s) — прогон не начинается\n", strings.Join(pf.Failed, ", "))
+		os.Exit(1)
+	}
+
+	// Дисциплина хеша tests: чистое дерево — честный хеш; грязное — только dry,
+	// а эта канарейка — боевой прогон, поэтому грязное дерево здесь отказ.
+	sha, dirty := gitHead(*repoRoot)
+	if dirty {
+		fmt.Fprintln(os.Stderr, "verify-env: рабочее дерево не чистое — боевой прогон пишется только с закоммиченных тестов (tests+wt для не-dry запрещён)")
+		os.Exit(2)
+	}
+
+	invHash := hashFileShort(filepath.Join(*repoRoot, *invariants))
+	runID := "env-canary-" + time.Now().UTC().Format("20060102-150405")
+	w, err := verifyrun.Open(*outDir, "run.jsonl", verifyrun.Config{
+		Run:   runID,
+		Tests: sha,
+		Build: "docker-compose.test.yml @ " + sha[:12],
+		Order: []string{"ENV-1-AC1-I1"},
+		Skill: "verify-by-spec",
+		Registry: []verifyrun.RegistryEntry{
+			{Title: "ENV-1-AC1-I1 конвейер обогащения жив (канарейка)", ID: "ENV-1-AC1-I1", Hash: invHash},
+		},
+		Changes: []verifyrun.ChangeEntry{
+			{Title: "ENV-1-AC1-I1 конвейер обогащения жив (канарейка)", Why: "к стенду изменений не применялось — прогон читает систему как есть"},
+		},
+		Extra: map[string]any{
+			"contour":    *contour,
+			"compose":    "docker-compose.test.yml",
+			"containers": []string{"kg-test-postgres", "kg-test-redis", "kg-test-mongo", "kg-test-nlp", "kg-test-backend", "kg-test-graph-service", "kg-test-frontend", "kg-test-worker", "kg-test-nginx"},
+			"preflight":  filepath.ToSlash(preflightPath),
+			"backend":    *backend,
+		},
+	})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "verify-env: журнал не открывается:", err)
+		os.Exit(2)
+	}
+	defer w.Close()
+
+	exitCode := runCanary(w, *backend, preflightPath, *timeout)
+	fmt.Printf("verify-env: журнал %s\n", filepath.Join(*outDir, "run.jsonl"))
+	os.Exit(exitCode)
+}
+
+func hashFileShort(path string) string {
+	cmd := exec.Command("git", "hash-object", path)
+	out, err := cmd.Output()
+	if err != nil {
+		return "uncommitted"
+	}
+	h := strings.TrimSpace(string(out))
+	if len(h) > 12 {
+		return h[:12]
+	}
+	return h
+}
+
+// runCanary — сам случай канарейки. Отделён от main для читаемости пайплайна.
+func runCanary(w *verifyrun.Writer, backend, preflightPath string, timeout time.Duration) int {
+	cb := w.Case("ENV-1-AC1-I1")
+	cb.Expect("контрольная заметка получает embedding и current-артефакт; эффект виден минимум в двух независимых окнах (ЛОГ + БД/MONGO) в техническом timeout; время до связи измерено против P-03=60с")
+	cb.Canary("стенд изменений не получал — канарейка доказывает сам конвейер: контрольная заметка через POST API, вступление эффекта замеряется poll-ожиданием с attempts")
+
+	// Вход: якорная заметка — кандидат для autosync; контрольная — объект канарейки.
+	// Тексты намеренно близкие, но не идентичные: полное совпадение дало бы cache hit
+	// и не доказывало вычисление вектора.
+	anchorText := "Канарейка доказательного стенда: заметка о графе знаний, связях и embedding-конвейере проверки."
+	controlText := "Канарейка доказательного стенда: заметка о графе знаний, связях и embedding-конвейере — контрольная."
+
+	anchorID, code, err := createNote(backend, "verify-canary-anchor", anchorText, "technical")
+	if err != nil {
+		cb.Obsf("HTTP", "POST /api/v1/notes (anchor) → %d: %v — вход не состоялся", code, err)
+		finishRefuted(cb, "вход канарейки не состоялся: якорная заметка не создана — конвейер не начинается уже на POST")
+		return 1
+	}
+	cb.Obsf("HTTP", "POST /api/v1/notes (anchor) → %d id=%s", code, anchorID)
+
+	controlID, code, err := createNote(backend, "verify-canary-control", controlText, "technical")
+	if err != nil {
+		cb.Obsf("HTTP", "POST /api/v1/notes (control) → %d: %v — вход не состоялся", code, err)
+		finishRefuted(cb, "вход канарейки не состоялся: контрольная заметка не создана")
+		return 1
+	}
+	t0 := time.Now()
+	cb.Obsf("HTTP", "POST /api/v1/notes (control) → %d id=%s — t0 отсчёта таймингов", code, controlID)
+	cb.Ref("ЖУРНАЛ", "scripts/verify/preflight.py --out <run>/preflight", filepath.ToSlash(preflightPath), false)
+
+	// Окно ЛОГ: worker дошёл до embedding контрольной заметки. Опрос docker logs —
+	// без таймерных пауз, только poll с attempts.
+	var logLine string
+	totalAttempts := 0
+	attemptsLog, okLog, errLog := verifyrun.PollUntil(func() (bool, error) {
+		logs, err := dockerOut("logs", "--since", t0.Add(-time.Minute).UTC().Format(time.RFC3339), "kg-test-worker")
+		if err != nil {
+			return false, err
+		}
+		line, found := scanEvent(logs, "worker.embedding.completed", controlID)
+		if found {
+			logLine = line
+		}
+		return found, nil
+	}, pollInterval, timeout)
+	totalAttempts += attemptsLog
+	embedSeconds := time.Since(t0).Seconds()
+
+	if errLog != nil {
+		cb.Obs("ЛОГ", "docker logs kg-test-worker недоступен: "+errLog.Error())
+	} else if okLog {
+		cb.Obsf("ЛОГ", "worker.embedding.completed note_id=%s за %.1fс от t0 (attempts=%d)", controlID, embedSeconds, attemptsLog)
+		cb.Ref("ЛОГ", "docker logs kg-test-worker --since t0", logLine, false)
+	} else {
+		cb.Obsf("ЛОГ", "worker.embedding.completed для %s не появилось за %v (attempts=%d)", controlID, timeout, attemptsLog)
+	}
+
+	// Окна хранилищ: MONGO nlp_artifacts status=current и БД note_embeddings — независимы
+	// от лога: их пишет не читатель логов, а сам конвейер. note_id в Mongo — бинарный
+	// UUID (ловушка «по памяти»: строковое сравнение не совпадает), status — строка.
+	var mongoCurrent, pgEmbedding bool
+	var mongoDoc, pgCount string
+	remaining := timeout - time.Since(t0)
+	if remaining < 0 {
+		remaining = 0
+	}
+	mongoReq := fmt.Sprintf(`db.nlp_artifacts.findOne({note_id: UUID("%s"), status: "current"})`, controlID)
+	pgReq := fmt.Sprintf("SELECT count(*) FROM note_embeddings WHERE note_id = '%s'", controlID)
+	attemptsStore, _, _ := verifyrun.PollUntil(func() (bool, error) {
+		if !mongoCurrent {
+			out, err := mongoEval("print(JSON.stringify(" + mongoReq + "))")
+			if err == nil && strings.Contains(out, controlID) {
+				mongoCurrent = true
+				mongoDoc = strings.TrimSpace(out)
+			}
+		}
+		if !pgEmbedding {
+			out, err := pgQuery(pgReq)
+			if err == nil {
+				v := strings.TrimSpace(out)
+				if v != "" && v != "0" {
+					pgEmbedding = true
+					pgCount = v
+				}
+			}
+		}
+		return mongoCurrent && pgEmbedding, nil
+	}, pollInterval, remaining)
+	totalAttempts += attemptsStore
+
+	if mongoCurrent {
+		cb.Obsf("MONGO", "nlp_artifacts status=current для %s — артефакт пережил прогон (attempts=%d)", controlID, attemptsStore)
+		cb.Ref("MONGO", mongoReq, truncate(mongoDoc, 400), false)
+	} else {
+		cb.Obsf("MONGO", "nlp_artifacts status=current для %s не появился", controlID)
+	}
+	if pgEmbedding {
+		cb.Obsf("БД", "note_embeddings содержит вектор %s (count=%s)", controlID, pgCount)
+		cb.Ref("БД", pgReq, pgCount, false)
+	} else {
+		cb.Obsf("БД", "note_embeddings не содержит вектора %s", controlID)
+	}
+
+	// P-03: связи после autosync. links.source_note_id/target_note_id (проверено по
+	// миграции 002 — ловушка «source_id по памяти» отклонена до прогона).
+	var linkCreated bool
+	var linkSeconds float64
+	remaining = timeout - time.Since(t0)
+	if remaining < 0 {
+		remaining = 0
+	}
+	linkReq := fmt.Sprintf(
+		"SELECT count(*) FROM links WHERE (source_note_id = '%s' AND target_note_id = '%s') OR (source_note_id = '%s' AND target_note_id = '%s')",
+		controlID, anchorID, anchorID, controlID)
+	var linkCount string
+	attemptsLink, _, _ := verifyrun.PollUntil(func() (bool, error) {
+		out, err := pgQuery(linkReq)
+		if err == nil {
+			v := strings.TrimSpace(out)
+			if v != "" && v != "0" {
+				linkCreated = true
+				linkSeconds = time.Since(t0).Seconds()
+				linkCount = v
+			}
+		}
+		return linkCreated, nil
+	}, pollInterval, remaining)
+	totalAttempts += attemptsLink
+	cb.Obs("БД", "P-03: "+evaluateP03(linkCreated, linkSeconds))
+	if linkCreated {
+		cb.Ref("БД", linkReq, fmt.Sprintf("count=%s за %.1fс от t0", linkCount, linkSeconds), false)
+	}
+
+	// Итог: чистое правило канарейки по фактам окон; нарушение P-03 краснит случай,
+	// даже когда конвейер жив — порог утверждён владельцем заранее (решение 135).
+	confirmed, reason := evaluateCanary(verdictInputs{
+		LogEmbedding:  okLog,
+		MongoCurrent:  mongoCurrent,
+		PgEmbedding:   pgEmbedding,
+		EffectVisible: okLog || mongoCurrent || pgEmbedding,
+	})
+	p03violated := linkCreated && linkSeconds > p03BudgetSeconds
+
+	cb.Attempts(totalAttempts)
+	if confirmed && !p03violated {
+		if err := cb.Finish(verifyrun.Direct, verifyrun.Confirmed, reason); err != nil {
+			fmt.Fprintln(os.Stderr, "verify-env: finish:", err)
+			return 2
+		}
+		fmt.Println("verify-env: канарейка ПОДТВЕРЖДЕНА —", reason)
+		return 0
+	}
+	if p03violated && confirmed {
+		reason = reason + "; но P-03 нарушен"
+	}
+	finishRefuted(cb, reason)
+	fmt.Println("verify-env: канарейка НЕ подтверждена —", reason)
+	return 1
+}
+
+func finishRefuted(cb *verifyrun.CaseBuilder, reason string) {
+	if err := cb.Finish(verifyrun.Direct, verifyrun.Refuted, reason); err != nil {
+		fmt.Fprintln(os.Stderr, "verify-env: finish:", err)
+	}
+}

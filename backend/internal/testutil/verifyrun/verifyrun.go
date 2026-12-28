@@ -74,6 +74,13 @@ type Config struct {
 	Registry []RegistryEntry
 	Changes  []ChangeEntry
 	Dry      bool
+	// Extra — дополнительные поля записи start сверх контракта run-schema.json:
+	// схема допускает поля сверх обязательных, а режим стенда обязан читаться из start
+	// без доступа к машине исполнителя (VERIFY-ENV-1 §4): contour, compose stack,
+	// контейнеры, SKIP_AUTH, версии seed/тестов, ref на preflight. Ключи, совпадающие
+	// с контрактными (run/tests/build/order/registry/changes/ts/skill/dry), не пишутся —
+	// контрактные поля задаются только типизированными полями Config.
+	Extra map[string]any
 }
 
 // Writer — писатель журнала прогона. Создаётся Open или OpenFromEnv.
@@ -130,6 +137,12 @@ func Open(dir, file string, cfg Config) (*Writer, error) {
 	}
 	if cfg.Dry {
 		start["dry"] = true
+	}
+	for k, v := range cfg.Extra {
+		if _, taken := start[k]; taken {
+			continue
+		}
+		start[k] = v
 	}
 	if err := w.write(start); err != nil {
 		_ = f.Close()

@@ -777,6 +777,59 @@ any harness component and commit the regenerated artifacts.
 (15 tests), `cd frontend && npm run test:harness` (11 tsx tests). All four suites run in CI
 core-checks.
 
+## Evidence-Run Environment (VERIFY-ENV-1)
+
+The evidence-run environment proves the stand itself before any system run: the
+first observed object of a run is the stand, and a run against an unproven stand
+proves nothing about the system.
+
+**Preflight.** `python scripts/verify/preflight.py --out <dir> [--contour synthetic|copy]
+[--expect-skip-auth true]` checks the test stand before the run starts: all nine
+`kg-test-*` containers healthy and no personal/dev containers running, host ports
+listening, health endpoints of backend/NLP/graph-service answering, the NLP control
+embedding (384 dimensions), the seeded `testuser`, version hashes of seed/compose/init
+scripts, `SKIP_AUTH=true` on backend+worker, and isolation (`*-test` hosts only,
+`APP_ENV=test`). The machine-readable result (`preflight.json`) is a reproducible ref
+of the run journal. A red preflight means the run does not start — exit 1, not a
+refutation of the system.
+
+**Canary.** `cd backend && go run ./cmd/verify-env --out <run-dir> [--contour synthetic]`
+runs preflight as step 0, then proves the enrichment pipeline end-to-end with a control
+note: POST via the real API, poll waiting (no timer sleeps — `poll` with `attempts` in
+the journal), evidence in at least two independent windows of the profile — ЛОГ
+(`worker.embedding.completed` in worker logs) plus MONGO (`nlp_artifacts` with
+`status:"current"`) and/or БД (`note_embeddings` row). P-03 timing is measured against
+the owner-approved hard invariant: a link after autosync within 60 seconds of note
+creation (120 s is only the technical poll ceiling, not the business deadline). The
+journal records the contour, compose file, container list, and preflight ref as extra
+fields of `start` (the schema permits extras — `check-run.py` is not modified).
+The runner refuses a dirty working tree: a non-dry journal must carry a committed
+`tests` hash. Invariants live in `docs/verify/env/invariants.md`.
+
+**Copy contour.** `python scripts/verify/copy_contour.py prepare --source <dump.sql>
+--out <dir>` restores an anonymized copy into strictly isolated objects
+(`kg-verify-copy-*` container/volume/network, host port 25434) — never into the test
+or personal contours. Before restoring, the dump is scanned for personal-data markers;
+isolation is verified by `docker inspect` after creation, not by intent. `verify`
+re-checks isolation of an existing contour, `scan` scans a dump without restoring,
+`teardown` removes only objects with the `kg-verify-copy` prefix. The first proof is
+the small anonymized fixture `docs/verify/env/copy-fixture.sql`; never claim a full
+copy without the owner's separate word.
+
+Traps caught by live verification (do not re-derive "from memory"): the notes API
+answer is wrapped in a `data` envelope (no `id` at the root); in Mongo `note_id` is a
+binary UUID and `status` is the string `"current"`, not a boolean; piping a UTF-8 dump
+through `subprocess` with `text=True` re-encodes to cp1251 on Windows and silently
+corrupts Cyrillic — restore pipes bytes and runs psql with `ON_ERROR_STOP=1` in a
+single transaction, because psql otherwise exits 0 after failed statements and a
+partial restore reads green.
+
+**Tests.** `python scripts/verify/test_preflight.py` and
+`python scripts/verify/test_copy_contour.py` (20 tests together — control failures for
+wrong container, unprepared NLP, missing seed, wrong SKIP_AUTH, dev-port detection),
+`cd backend && go test ./cmd/verify-env/` (pure canary logic: envelope parsing, event
+scanning, verdict rules). All run in CI core-checks.
+
 ## References
 
 - [Manual Test Checklist](../archive/MANUAL_TEST_CHECKLISTS_RU.md)

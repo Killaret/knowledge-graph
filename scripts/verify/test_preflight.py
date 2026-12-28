@@ -1,0 +1,273 @@
+#!/usr/bin/env python3
+"""Тесты preflight.py — зелёный стенд и контрольные поломки критерия 1 постановки.
+
+Каждая поломка из критерия 1 обязана краснеть до начала прогона: не тот контейнер,
+NLP не готов, seed отсутствует, SKIP_AUTH не тот, порт указывает на dev/personal.
+Фикстуры — probe.json во временных каталогах; живой docker в тестах не нужен.
+"""
+import copy, json, os, sys, tempfile, unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+import preflight  # noqa: E402
+
+
+def ps_row(name, status="Up 5 minutes (healthy)", ports=""):
+    return {"name": name, "status": status, "ports": ports,
+            "raw": f"{name}\t{status}\t{ports}"}
+
+
+def healthy_probe():
+    """Полностью зелёный стенд: 9 контейнеров, порты, health, модель, seed, изоляция."""
+    rows = [
+        ps_row("kg-test-postgres", ports="127.0.0.1:15434->5432/tcp"),
+        ps_row("kg-test-redis", ports="127.0.0.1:16381->6379/tcp"),
+        ps_row("kg-test-mongo", ports="127.0.0.1:27019->27017/tcp"),
+        ps_row("kg-test-nlp", ports="127.0.0.1:15002->5000/tcp"),
+        ps_row("kg-test-backend", ports="127.0.0.1:18083->8080/tcp"),
+        ps_row("kg-test-graph-service", ports="127.0.0.1:29090->9090/tcp, 127.0.0.1:29091->9091/tcp"),
+        ps_row("kg-test-frontend", ports="127.0.0.1:3002->3000/tcp"),
+        ps_row("kg-test-worker", ports=""),
+        ps_row("kg-test-nginx", ports="127.0.0.1:18086->8080/tcp"),
+    ]
+    env_backend = {
+        "DATABASE_URL": "postgresql://kb_user:kb_password@postgres-test:5432/knowledge_test?sslmode=disable",
+        "REDIS_URL": "redis-test:6379",
+        "MONGO_URL": "mongodb://mongo-test:27017",
+        "NLP_SERVICE_URL": "http://nlp-test:5000",
+        "APP_ENV": "test",
+        "SKIP_AUTH": "true",
+    }
+    embed_body = json.dumps({"embedding": [0.1] * preflight.NLP_EXPECTED_DIMS, "chunks": 1})
+    return {
+        "docker_ps": {"ok": True, "rows": rows},
+        "container_env": {
+            "kg-test-backend": dict(env_backend),
+            "kg-test-worker": dict(env_backend),
+        },
+        "http_get": {
+            preflight.HEALTH_ENDPOINTS["backend"]: {"status": 200, "body": '{"status":"ok"}'},
+            preflight.HEALTH_ENDPOINTS["nlp"]: {"status": 200, "body": '{"status":"ok","model_loaded":true}'},
+            preflight.HEALTH_ENDPOINTS["graph-service"]: {"status": 200, "body": '{"status":"ok"}'},
+            preflight.HEALTH_ENDPOINTS["frontend"]: {"status": 200, "body": "<html></html>"},
+        },
+        "http_post": {
+            preflight.NLP_EMBED_URL: {"status": 200, "body": embed_body},
+        },
+        "pg_query": {
+            preflight.SEED_USER_QUERY: {"rows": ["testuser"]},
+        },
+    }
+
+
+def run_with_probe(probe_dict, expect_skip_auth=None):
+    """Прогон preflight на фикстуре → (rc, doc)."""
+    with tempfile.TemporaryDirectory() as fx, tempfile.TemporaryDirectory() as out:
+        with open(os.path.join(fx, "probe.json"), "w", encoding="utf-8") as f:
+            json.dump(probe_dict, f)
+        argv = ["--out", out, "--fixture", fx]
+        if expect_skip_auth:
+            argv += ["--expect-skip-auth", expect_skip_auth]
+        rc = preflight.main(argv)
+        with open(os.path.join(out, "preflight.json"), encoding="utf-8") as f:
+            doc = json.load(f)
+    return rc, doc
+
+
+def check_by_id(doc, cid):
+    for c in doc["checks"]:
+        if c["id"] == cid:
+            return c
+    raise AssertionError(f"проверка {cid} отсутствует в результате")
+
+
+class TestHealthyStand(unittest.TestCase):
+    def test_healthy_stand_is_green(self):
+        rc, doc = run_with_probe(healthy_probe(), expect_skip_auth="true")
+        self.assertEqual(rc, 0, f"зелёный стенд обязан проходить: {doc['failed']}")
+        self.assertTrue(doc["ok"])
+        self.assertEqual(len(doc["checks"]), len(preflight.CHECKS))
+        self.assertEqual(doc["contour"], "synthetic")
+
+    def test_healthy_without_skip_expectation(self):
+        rc, doc = run_with_probe(healthy_probe())
+        self.assertEqual(rc, 0)
+        # режим зафиксирован в evidence, даже когда ожидание не заявлено
+        self.assertEqual(check_by_id(doc, "skip-auth")["evidence"]["kg-test-backend"], "true")
+
+    def test_output_machine_readable(self):
+        rc, doc = run_with_probe(healthy_probe())
+        self.assertEqual(doc["type"], "verify-preflight")
+        self.assertIn("ts", doc)
+        for c in doc["checks"]:
+            self.assertIn("ok", c)
+            self.assertIn("detail", c)
+            self.assertIn("evidence", c)
+        # версии seed/compose реально посчитаны по файлам репозитория
+        ev = check_by_id(doc, "seed-version")["evidence"]
+        self.assertIsNotNone(ev["compose_test_sha256"])
+        self.assertEqual(len(ev["compose_test_sha256"]), 64)
+
+
+def broken(mutate, expect_skip_auth="true"):
+    probe = copy.deepcopy(healthy_probe())
+    mutate(probe)
+    return run_with_probe(probe, expect_skip_auth=expect_skip_auth)
+
+
+class TestControlBreakages(unittest.TestCase):
+    """Критерий 1: preflight падает до начала прогона на контрольных поломках."""
+
+    def broken(self, mutate, expect_skip_auth="true"):
+        return broken(mutate, expect_skip_auth)
+
+    def test_missing_container_is_red(self):
+        def m(p):
+            p["docker_ps"]["rows"] = [r for r in p["docker_ps"]["rows"]
+                                      if r["name"] != "kg-test-nlp"]
+        rc, doc = self.broken(m)
+        self.assertEqual(rc, 1)
+        self.assertIn("containers", doc["failed"])
+        self.assertIn("kg-test-nlp", check_by_id(doc, "containers")["detail"])
+
+    def test_unhealthy_container_is_red(self):
+        def m(p):
+            for r in p["docker_ps"]["rows"]:
+                if r["name"] == "kg-test-backend":
+                    r["status"] = "Up 2 minutes (unhealthy)"
+        rc, doc = self.broken(m)
+        self.assertEqual(rc, 1)
+        self.assertIn("containers", doc["failed"])
+
+    def test_extra_test_container_is_red(self):
+        def m(p):
+            p["docker_ps"]["rows"].append(ps_row("kg-test-intruder"))
+        rc, doc = self.broken(m)
+        self.assertEqual(rc, 1)
+        self.assertIn("kg-test-intruder", check_by_id(doc, "containers")["detail"])
+
+    def test_foreign_stack_running_is_red(self):
+        def m(p):
+            p["docker_ps"]["rows"].append(
+                ps_row("kg-personal-postgres", ports="127.0.0.1:5433->5432/tcp"))
+        rc, doc = self.broken(m)
+        self.assertEqual(rc, 1)
+        self.assertIn("no-foreign-stack", doc["failed"])
+        self.assertIn("kg-personal-postgres", check_by_id(doc, "no-foreign-stack")["detail"])
+
+    def test_test_port_held_by_foreign_container_is_red(self):
+        """Порт backend отвечает — но его держит не тестовый контейнер: зелень health
+        без этой проверки доказывала бы чужой стенд."""
+        def m(p):
+            rows = p["docker_ps"]["rows"]
+            for r in rows:
+                if r["name"] == "kg-test-backend":
+                    r["ports"] = ""
+            rows.append(ps_row("kg-dev-backend", ports="127.0.0.1:18083->8080/tcp"))
+        rc, doc = self.broken(m)
+        self.assertEqual(rc, 1)
+        self.assertIn("ports", doc["failed"])
+        self.assertIn("kg-dev-backend", check_by_id(doc, "ports")["detail"])
+
+    def test_backend_health_down_is_red(self):
+        def m(p):
+            p["http_get"][preflight.HEALTH_ENDPOINTS["backend"]] = {"status": 500, "body": ""}
+        rc, doc = self.broken(m)
+        self.assertEqual(rc, 1)
+        self.assertIn("health", doc["failed"])
+
+    def test_nlp_up_but_model_not_ready_is_red(self):
+        """Ловушка профиля: контейнер up и /health 200 — но /embed пуст/503.
+        Именно поэтому проверка идёт контрольным embedding, а не статусом контейнера."""
+        def m(p):
+            p["http_post"][preflight.NLP_EMBED_URL] = {"status": 503, "body": "model loading"}
+        rc, doc = self.broken(m)
+        self.assertEqual(rc, 1)
+        self.assertIn("nlp-model", doc["failed"])
+
+    def test_nlp_wrong_dimensions_is_red(self):
+        """Заглушка, отвечающая вектором не той размерности, — не боевая модель."""
+        def m(p):
+            p["http_post"][preflight.NLP_EMBED_URL] = {
+                "status": 200, "body": json.dumps({"embedding": [0.1] * 10})}
+        rc, doc = self.broken(m)
+        self.assertEqual(rc, 1)
+        self.assertIn("nlp-model", doc["failed"])
+        self.assertIn("384", check_by_id(doc, "nlp-model")["detail"])
+
+    def test_seed_user_missing_is_red(self):
+        def m(p):
+            p["pg_query"][preflight.SEED_USER_QUERY] = {"rows": []}
+        rc, doc = self.broken(m)
+        self.assertEqual(rc, 1)
+        self.assertIn("seed", doc["failed"])
+
+    def test_skip_auth_mismatch_is_red(self):
+        def m(p):
+            p["container_env"]["kg-test-backend"]["SKIP_AUTH"] = "false"
+        rc, doc = self.broken(m, expect_skip_auth="true")
+        self.assertEqual(rc, 1)
+        self.assertIn("skip-auth", doc["failed"])
+
+    def test_skip_auth_false_green_when_expected(self):
+        """Релизный контур с SKIP_AUTH=false — тоже честный режим, если заявлен."""
+        def m(p):
+            p["container_env"]["kg-test-backend"]["SKIP_AUTH"] = "false"
+            p["container_env"]["kg-test-worker"]["SKIP_AUTH"] = "false"
+        rc, doc = self.broken(m, expect_skip_auth="false")
+        self.assertEqual(rc, 0, f"заявленный false обязан проходить: {doc['failed']}")
+
+    def test_database_url_points_to_dev_is_red(self):
+        """Порт указывает на dev: DATABASE_URL мимо тестового postgres."""
+        def m(p):
+            p["container_env"]["kg-test-backend"]["DATABASE_URL"] = \
+                "postgresql://kb_user:x@localhost:5432/knowledge_dev?sslmode=disable"
+        rc, doc = self.broken(m)
+        self.assertEqual(rc, 1)
+        self.assertIn("isolation", doc["failed"])
+
+    def test_database_url_personal_is_red(self):
+        def m(p):
+            p["container_env"]["kg-test-worker"]["DATABASE_URL"] = \
+                "postgresql://kb_user:x@postgres-personal:5432/knowledge_personal"
+        rc, doc = self.broken(m)
+        self.assertEqual(rc, 1)
+        self.assertIn("isolation", doc["failed"])
+        self.assertIn("personal", check_by_id(doc, "isolation")["detail"])
+
+    def test_app_env_not_test_is_red(self):
+        def m(p):
+            p["container_env"]["kg-test-backend"]["APP_ENV"] = "development"
+        rc, doc = self.broken(m)
+        self.assertEqual(rc, 1)
+        self.assertIn("isolation", doc["failed"])
+
+    def test_red_report_names_every_failure(self):
+        """Несколько поломок — все названы в failed, а не только первая."""
+        def m(p):
+            p["docker_ps"]["rows"] = [r for r in p["docker_ps"]["rows"]
+                                      if r["name"] != "kg-test-nlp"]
+            p["pg_query"][preflight.SEED_USER_QUERY] = {"rows": []}
+        rc, doc = self.broken(m)
+        self.assertEqual(rc, 1)
+        self.assertIn("containers", doc["failed"])
+        self.assertIn("seed", doc["failed"])
+
+
+class TestFixtureMechanics(unittest.TestCase):
+    def test_broken_fixture_file_is_usage_error(self):
+        with tempfile.TemporaryDirectory() as fx, tempfile.TemporaryDirectory() as out:
+            rc = preflight.main(["--out", out, "--fixture", fx])
+            self.assertEqual(rc, 2)  # probe.json отсутствует — ошибка использования
+
+    def test_docker_unavailable_is_red_not_crash(self):
+        def m(p):
+            p["docker_ps"] = {"ok": False, "rows": {"error": "cannot connect to daemon"}}
+        rc, doc = broken(m)
+        self.assertEqual(rc, 1)
+        self.assertIn("containers", doc["failed"])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

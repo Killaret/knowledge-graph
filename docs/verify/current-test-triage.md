@@ -299,6 +299,9 @@ RELEASE-TEST-2, а не триажа.
 | `backend/internal/testutil/verifyrun/verifyrun_test.go` | backend unit | operations | supporting | useful regression | go test зелёный 2026-12-28 (12/12 при написании VERIFY-HARNESS-1) | keep | n/a | контракт писателя журнала прогона: actual из obs, пути, +wt, липкая ошибка, параллельность |
 | `backend/internal/testutil/verifyrun/poll_test.go` | backend unit | operations | supporting | useful regression | go test зелёный 2026-12-28 (3/3) | keep | n/a | poll-помощник ожидания: попытки, таймаут, прерывание по ошибке |
 | `backend/internal/testutil/verifyrun/drygen_test.go` | backend unit | operations | supporting | useful regression | исполняется драйвером dry-пары 2026-12-28; пропускается без VERIFY_DRY_* | keep | n/a | генератор случаев сухой пары — не тест продукта; пишет журналы через настоящий писатель |
+| `scripts/verify/test_preflight.py` | guard | operations | supporting | useful regression | unittest зелёный 2026-12-28 (20/20 в объёме с copy_contour при написании VERIFY-ENV-1) | keep | n/a | preflight стенда: контрольные поломки (неверный контейнер, NLP без модели, нет seed, SKIP_AUTH, dev-порт) краснеют в тестах разбора |
+| `scripts/verify/test_copy_contour.py` | guard | operations | supporting | useful regression | unittest зелёный 2026-12-28 (20/20 совместно с preflight) | keep | n/a | copy-контур: скан обезличенности, изоляция имён/портов/сети, дескриптор; живое доказательство восстановления фикстуры 2026-12-28 (notes=3 после найденной и устранённой перекодировки cp1251) |
+| `backend/cmd/verify-env/canary_test.go` | backend unit | operations | supporting | useful regression | go test зелёный 2026-12-28 | keep | n/a | чистая логика канарейки VERIFY-ENV-1: разбор конверта data, скан событий воркера, окна PG/Mongo |
 | `services/graph-service/cmd/server/shutdown_test.go` | graph-service | operations | supporting | useful regression | go test ./... зелёный 2026-12-28 (graph-service, unit-режим); чтение выборки | keep-as-regression | n/a | конфиг/завершение graph-service |
 | `services/graph-service/internal/api/auth_test.go` | graph-service | O9 | supporting | useful regression | go test ./... зелёный 2026-12-28 (graph-service, unit-режим); чтение выборки | keep-as-regression | n/a | авторизация graph-service |
 | `services/graph-service/internal/api/grpc_integration_test.go` | graph-service | O6 | direct | useful regression | не запускался в этой задаче; integration-контур CI graph-service; чтение кода 2026-12-28 | keep-as-regression | n/a | grpc API на живых зависимостях |
@@ -324,7 +327,7 @@ RELEASE-TEST-2, а не триажа.
 
 По файлам: **evidence-compatible — 12, useful regression — 423, delete candidate — 1,
 needs deep review — 23, traffic-light/mock-only — 0, duplicate — 0, obsolete/harmful — 0**,
-всего 459 файлов в 262 строках реестра (40 осознанных групп с перечисленными файлами).
+всего 462 файла в 265 строках реестра (40 осознанных групп с перечисленными файлами).
 Четыре строки useful regression сверх исходных 455/258 — тесты обвязки VERIFY-HARNESS-1
 (`test_harvest.py`, три файла `testutil/verifyrun`), добавленные при её реализации
 2026-12-28: guard полноты требует покрытия каждого нового тестового файла в том же коммите.
@@ -414,7 +417,7 @@ unit-фонд backend/frontend/graph-service/NLP, integration-репозитор
 
 ## Проверка реестра
 
-- `node scripts/testing/check-current-test-triage.mjs` — зелёный: полнота 459/459, слои
+- `node scripts/testing/check-current-test-triage.mjs` — зелёный: полнота 462/462, слои
   сверены со сканером, enum-значения валидны, delete candidate имеет replacement coverage,
   у всех evidence-compatible — исполнительное/мутационное основание.
 - `node scripts/testing/check-current-test-triage.test.mjs` — 10/10 fixture-мутаций краснеют
