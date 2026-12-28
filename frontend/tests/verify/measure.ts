@@ -438,6 +438,11 @@ export async function canvasPixelStats(
   return out as CanvasPixelStats | null;
 }
 
+/** Граница минимального hit-target по WCAG 2.5.8: 24×24 CSS px, включительно. */
+export function hitTargetOk(width: number, height: number, min = 24): boolean {
+  return width >= min && height >= min;
+}
+
 /** Минимальный hit-target по WCAG 2.5.8 — 24px; критичные контролы проверяем на 24. */
 export async function measureHitTargets(
   page: { evaluate: (fn: (sel: string) => unknown, arg: string) => Promise<unknown> },
@@ -453,6 +458,6 @@ export async function measureHitTargets(
     selector,
     width: r.width,
     height: r.height,
-    ok: r.width >= 24 && r.height >= 24,
+    ok: hitTargetOk(r.width, r.height),
   }));
 }

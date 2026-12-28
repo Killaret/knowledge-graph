@@ -14,6 +14,7 @@
  * раздельный запуск Go- и TS-писателей в один файл — последовательно, не одновременно
  * (пара прогонов собирается драйвером dry-пары и командами прогона, не параллельными писателями).
  */
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -47,6 +48,18 @@ export interface RunConfig {
    * Ключи контрактных полей игнорируются — они задаются только типизированными полями.
    */
   extra?: Record<string, unknown>;
+}
+
+/**
+ * Хеш коммита тестов до прогона. Чистое рабочее дерево — полный SHA HEAD;
+ * любая незакоммиченная правка — суффикс «+wt», который не-dry writer отклонит.
+ * Ошибка git наружу: прогон без проверяемой идентичности тестов не начинается.
+ */
+export function testsCommitFromGit(repoRoot: string): string {
+  const git = (args: string[]) => execFileSync("git", args, { cwd: repoRoot, encoding: "utf8" });
+  const sha = git(["rev-parse", "HEAD"]).trim();
+  const dirty = git(["status", "--porcelain"]).trim().length > 0;
+  return dirty ? `${sha}+wt` : sha;
 }
 
 function nowISO(): string {

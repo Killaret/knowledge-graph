@@ -21,8 +21,9 @@ import { test } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { RunLog, CaseBuilder } from "./runlog";
+import { RunLog, CaseBuilder, testsCommitFromGit } from "./runlog";
 import { pollUntil } from "./poll";
 import {
   assessLabelOverlap,
@@ -31,6 +32,7 @@ import {
   collectLabelBoxes,
   collectNodeScreenPositions,
   measureElementContrast,
+  measureHitTargets,
   scanUndefinedTexts,
 } from "./measure";
 import { createNote, createLink, deleteNote, getBackendUrl } from "../helpers/testData";
@@ -63,6 +65,32 @@ function loadRegistry(): { title: string; id: string; hash: string }[] {
   return entries;
 }
 
+function repoRoot(): string {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  return path.resolve(here, "../../..");
+}
+
+/** Сборка, которая реально отвечает на 3002: content-addressed image id контейнера. */
+function frontendBuildId(): string {
+  if (process.env.BUILD_ID) return process.env.BUILD_ID;
+  try {
+    const image = execFileSync(
+      "docker",
+      ["inspect", "kg-test-frontend", "--format", "{{.Image}}"],
+      {
+        encoding: "utf8",
+      }
+    ).trim();
+    if (!image) throw new Error("empty image id");
+    return `kg-test-frontend@${image}`;
+  } catch (e) {
+    throw new Error(
+      `BUILD_ID не задан, а image kg-test-frontend не читается — воспроизводимая сборка неизвестна: ${(e as Error).message}`,
+      { cause: e }
+    );
+  }
+}
+
 function runDir(): string {
   const f = process.env.VERIFY_RUN_FILE;
   if (!f)
@@ -87,11 +115,16 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
     const registry = loadRegistry();
     log = RunLog.openFromEnv({
       run: "verify-frontend-1",
-      tests: sha256(fs.readFileSync(fileURLToPath(import.meta.url), "utf-8")),
-      build: process.env.BUILD_ID || "local",
+      tests: testsCommitFromGit(repoRoot()),
+      build: frontendBuildId(),
       order: registry.map((r) => r.id),
       registry,
-      changes: [{ title: "VERIFY-FRONTEND-1", why: "первый доказательный фронтенд-прогон" }],
+      changes: [
+        {
+          title: "VERIFY-FRONTEND-1 review93",
+          why: "hit-target инвариант, a11y comparator и воспроизводимые tests/build после ревью №93",
+        },
+      ],
       extra: {
         contour: "synthetic",
         frontend_url: process.env.FRONTEND_URL || "http://127.0.0.1:3002",
@@ -333,6 +366,48 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
       .ref("screenshot", "", await shot(page, "fe1-ac4-render.png"))
       .attempts(attempts)
       .finish("прямой", pixelsOk && undefOk ? "confirmed" : "refuted");
+
+    // --- AC8: hit-target ключевых контролов по WCAG 2.5.8
+    const hitSelectors = ['[data-testid="auto-links-toggle"]', ".legend-header"];
+    const hits = [];
+    for (const sel of hitSelectors) {
+      const present = await page.evaluate((s) => !!document.querySelector(s), sel);
+      if (present) hits.push(...(await measureHitTargets(page, sel)));
+    }
+    const badHits = hits.filter((h) => !h.ok);
+    const c8 = new CaseBuilder(log, "FE-1-AC8-I1");
+    if (hits.length === 0) {
+      c8.obs("UI", "ключевые контролы не найдены — hit-target не измерен")
+        .expect("каждый ключевой контрол >=24x24 CSS px")
+        .attempts(attempts)
+        .finish(
+          "прямой",
+          "not-checked",
+          "селекторы ключевых контролов отсутствуют — разметка изменилась"
+        );
+    } else {
+      c8.obs(
+        "UI",
+        `контролов=${hits.length} ниже24=${badHits.length} ` +
+          hits.map((h) => `${h.selector}:${h.width.toFixed(1)}x${h.height.toFixed(1)}`).join(" ")
+      )
+        .expect("каждый ключевой контрол >=24x24 CSS px")
+        .ref(
+          "measurements",
+          "",
+          JSON.stringify(
+            hits.map((h) => ({
+              s: h.selector,
+              w: +h.width.toFixed(2),
+              h: +h.height.toFixed(2),
+              ok: h.ok,
+            }))
+          )
+        )
+        .ref("screenshot", "", await shot(page, "fe1-ac8-hit-targets.png"))
+        .attempts(attempts)
+        .finish("прямой", badHits.length === 0 ? "confirmed" : "refuted");
+    }
   });
 
   test("FE-1-AC5/6/7 контрольные поломки: инструмент обязан краснеть", async ({ page }) => {

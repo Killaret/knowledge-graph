@@ -883,7 +883,7 @@ clean (rc=0, 45 real events), blinding the claimed ЛОГ window goes red (rc=1,
   ради теста не правится;
 - **viewport fit / перекрытие подписей / контраст WCAG / hit-targets / пиксельная
   статистика canvas / undefined-тексты** — чистая математика без браузера проверена
-  node-тестами (`npm run test:harness`, 21/21);
+  node-тестами (`npm run test:harness`, 33/33);
 - **готовность страницы** — стабильность позиций в последовательных пробах poll,
   НЕ таймер сплэша: SplashScreen — косметический setTimeout без семантики готовности;
 - **transition-ловушка**: computed style вдоль CSS-перехода — интерполированное значение;
@@ -898,10 +898,22 @@ clean (rc=0, 45 real events), blinding the claimed ЛОГ window goes red (rc=1,
 
 `node tests/verify/axe-baseline.mjs` — сбор baseline axe-core по ключевым страницам в
 `docs/verify/a11y-baseline.json`. Baseline — зафиксированный артефакт **до** гейта:
-старые нарушения не валят прогон; новые серьёзные, внесённые изменением, — находки;
-порог серьёзности и список страниц ревьюит DeepSeek. Инъекция требует `bypassCSP`
-(тот же приём, что у Argos в playwright.config — CSP стенда с nonce). A11y не подменяет
-ручную проверку клавиатуры/screen reader.
+старые нарушения не валят прогон; новые серьёзные, внесённые изменением, — находки.
+Инъекция требует `bypassCSP` (тот же приём, что у Argos в playwright.config — CSP стенда
+с nonce). A11y не подменяет ручную проверку клавиатуры/screen reader.
+
+Гейт новых нарушений — `cd frontend && npm run test:a11y` (то же, что
+`node tests/verify/axe-check.mjs --out <result.json>`). Сканер и сборщик baseline делят
+`tests/verify/a11y-scan.mjs`, поэтому измеряют одинаковое состояние; таймаут готовности —
+ошибка скана, а не молчаливый частичный результат. Предлагаемый на ревью DeepSeek контур:
+страницы `home-graph` (`/`) и `auth-login` (`/auth/login`), порог — новые нарушения
+`serious`/`critical`. Компаратор `tests/verify/a11y-compare.mjs` разрешает только точные
+старые triples `(page, rule, target)` из baseline; то же правило на другом узле — новое
+нарушение, новый target того же правила — новое нарушение, отсутствующая страница —
+сломанное измерение, а не зелёный ноль. Результат машиночитаемый: counts, список
+newViolations/missingPages, версия axe и идентификатор baseline. Команда требует поднятый
+kg-test на 3002, поэтому не включена в unconditional CI core-checks; её юнит-контракт
+исполняется в CI внутри `npm run test:harness`.
 
 ### Visual regression / Argos — отдельный контур
 

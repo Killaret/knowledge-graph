@@ -7,7 +7,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { RunLog, RunLogError } from "./runlog";
+import { execFileSync } from "node:child_process";
+import { RunLog, RunLogError, testsCommitFromGit } from "./runlog";
 import { pollUntil, pollTrue } from "./poll";
 
 function tmpdir(): string {
@@ -218,4 +219,25 @@ test("refHook обогащает ссылки — точка расширени�
   const refs = readRecords(path.join(dir, "run.jsonl"))[1].ref as Record<string, unknown>[];
   assert.equal(refs[0].contract, "ok");
   assert.equal(refs[1].contract, undefined);
+});
+
+test("testsCommitFromGit: чистое дерево — хеш коммита, грязное — суффикс +wt", () => {
+  const dir = tmpdir();
+  const git = (args: string[]) => execFileSync("git", args, { cwd: dir, stdio: "ignore" });
+  git(["init"]);
+  fs.writeFileSync(path.join(dir, "spec.ts"), "test('x', () => {})\n");
+  git(["add", "spec.ts"]);
+  git([
+    "-c",
+    "user.name=Verify Test",
+    "-c",
+    "user.email=verify@example.test",
+    "commit",
+    "-m",
+    "initial tests",
+  ]);
+  const clean = testsCommitFromGit(dir);
+  assert.match(clean, /^[0-9a-f]{40}$/);
+  fs.appendFileSync(path.join(dir, "spec.ts"), "// working-tree change\n");
+  assert.equal(testsCommitFromGit(dir), `${clean}+wt`);
 });

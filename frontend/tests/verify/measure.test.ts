@@ -11,6 +11,7 @@ import {
   assessLabelOverlap,
   assessViewportFit,
   contrastRatio,
+  hitTargetOk,
   labelFontSize,
   labelRectScreen,
   parseCssColor,
@@ -107,4 +108,13 @@ test("parseCssColor: rgb, rgba, прозрачность, мусор — null", 
   assert.deepEqual(parseCssColor("rgba(10, 20, 30, 0.5)"), [10, 20, 30, 0.5]);
   assert.equal(parseCssColor("transparent"), null);
   assert.equal(parseCssColor("not-a-color"), null);
+});
+
+test("hitTargetOk: WCAG 24px — граница включительно, любая меньшая сторона красная", () => {
+  assert.equal(hitTargetOk(24, 24), true);
+  assert.equal(hitTargetOk(100, 24), true);
+  assert.equal(hitTargetOk(24, 100), true);
+  assert.equal(hitTargetOk(23.999, 100), false);
+  assert.equal(hitTargetOk(100, 23.999), false);
+  assert.equal(hitTargetOk(0, 100), false);
 });
