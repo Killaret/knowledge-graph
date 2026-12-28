@@ -23,7 +23,7 @@
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "husky": "^9.0.0",
     "jsdom": "^31.3.0",
-    "lint-staged": "^17.7.0",
+    "lint-staged": "^17.7.1",
     "tsx": "^4.23.16"
   },
   "lint-staged": {
@@ -36,6 +36,6 @@
     ]
   },
   "dependencies": {
-    "thesvg": "^4.1.5"
+    "thesvg": "^4.1.9"
   }
 }
