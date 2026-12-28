@@ -4,7 +4,7 @@
 Инварианты: [../env/invariants.md](../env/invariants.md). Раннер: `backend/cmd/verify-env`,
 preflight: `scripts/verify/preflight.py`, copy-контур: `scripts/verify/copy_contour.py`.
 
-## Подтверждённый прогон — run-confirmed.jsonl + preflight-confirmed.json
+## Подтверждённый прогон — run-confirmed.jsonl + preflight/preflight.json
 
 Канарейка **подтверждена**: конвейер «сохранение → очередь → NLP → вектор» жив
 целиком. Факты журнала (commit тестов `416c299`, чистое дерево; журнал
@@ -28,8 +28,9 @@ Mongo (note_id — base64 бинарного UUID), счётчики PG. Реж�
 `start` без доступа к машине исполнителя (ревью №89, Б1): contour, compose,
 контейнеры, `skip_auth` по backend/worker из свидетельств preflight, `seed_version`
 (sha256 seed-скриптов/compose/init-db), путь и хеш инвариантов, а `preflight` —
-относительный воспроизводимый путь `preflight/preflight.json` внутри каталога
-прогона, не абсолютный Temp.
+относительный воспроизводимый путь `preflight/preflight.json` внутри архива,
+не абсолютный Temp. Верхнеуровневый `preflight-confirmed.json` — побайтная копия
+того же первичного файла для чтения без разбора журнала.
 
 ## Урок инструмента — run-instrument-lesson.jsonl
 
@@ -54,7 +55,7 @@ timeout. Повторный прогон измерил истинные 1.8с. 
 | Очередь отключена: `docker pause kg-test-worker` | preflight не может printenv на паузе | красный прогон | **preflight красный на воротах (skip-auth, isolation), прогон не начинается, exit 1** — мутация поймана раньше и дешевле, чем планировалось |
 | Неверное ожидание режима: `--expect-skip-auth false` при фактическом true | расхождение режима стенда | preflight красный | **rc=1, проверка skip-auth красная**; контроль с верным ожиданием — rc=0 (preflight-mutation-skipauth.json) |
 | Бэкенд недоступен: `--backend` на мёртвый порт | вход не состоялся при живом стенде | случай refuted | **preflight зелёный 9/9, случай опровергнут в журнале** (run-mutation-wrong-port.jsonl): «вход канарейки не состоялся — конвейер не начинается уже на POST», exit 1 |
-| Очередь отключена ПОСЛЕ зелёного preflight: `docker pause kg-test-worker` в окне между preflight и опросом (control-worker-pause.py) | embedding не вычисляется, все окна слепы | красный журнал канарейки | **доказано живьём** (run-control-worker-paused.jsonl, ревью №89 Б4): preflight 9/9 зелёный, пауза легла до опроса, все три окна не увидели эффект за 45с, verdict refuted, exit 1; check-run по этому журналу — «доказано: опровергнуто 1». Worker после прогона unpaused и вернулся в healthy без рестартов |
+| Очередь отключена ПОСЛЕ зелёного preflight: `docker pause kg-test-worker` в окне между preflight и опросом (control-worker-pause.py) | embedding не вычисляется, все окна слепы | красный журнал канарейки | **доказано живьём** (run-control-worker-paused.jsonl, ревью №89 Б4): preflight 9/9 зелёный (`preflight/control-worker-paused.json`), пауза легла до опроса, все три окна не увидели эффект за 45с, verdict refuted, exit 1; check-run по этому журналу — «доказано: опровергнуто 1». Worker после прогона unpaused и вернулся в healthy без рестартов |
 
 Мутации preflight на уровне разбора — в `scripts/verify/test_preflight.py` (20 тестов:
 неверный контейнер, NLP без модели, отсутствие seed, чужой стек на портах dev/personal).
@@ -74,6 +75,13 @@ timeout. Повторный прогон измерил истинные 1.8с. 
 канарейки стоит на правиле двух независимых окон и живых красных мутациях выше,
 а не на пермутации порядка. Это честное ограничение записано здесь, а не замаскировано
 зеленью базового уровня.
+
+Целостность архивных preflight-refs закрыта регрессионным
+`TestCanaryEvidenceArchive` в `scripts/verify/test_preflight.py`: тест требует,
+чтобы путь из `start` и ref `СТЕНД` разрешался в файл внутри этого каталога, а
+время preflight совпадало с собственным `start` каждого прогона. Поэтому
+control-прогон ссылается на свой `preflight/control-worker-paused.json`, а не на
+файл confirmed-прогона.
 
 ## Доработка ревью №89 — урок контаминации векторного пространства
 

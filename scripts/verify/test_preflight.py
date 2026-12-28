@@ -269,5 +269,46 @@ class TestFixtureMechanics(unittest.TestCase):
         self.assertIn("containers", doc["failed"])
 
 
+class TestCanaryEvidenceArchive(unittest.TestCase):
+    """Архив ENV-1 обязан хранить первичный preflight по пути из журнала.
+
+    Ревью №94 поймало битый ref: журнал ссылался на preflight/preflight.json,
+    а в git был только производный preflight-confirmed.json. Контрольный прогон
+    не может ссылаться на preflight подтверждённого прогона — время должно
+    совпадать с его собственным start.
+    """
+
+    def test_final_canary_preflight_refs_resolve_to_their_own_artifacts(self):
+        import datetime
+
+        repo = os.path.dirname(os.path.dirname(HERE))
+        archive = os.path.join(repo, "docs", "verify", "env-canary")
+        expected = {
+            "run-confirmed.jsonl": "preflight/preflight.json",
+            "run-control-worker-paused.jsonl": "preflight/control-worker-paused.json",
+        }
+        for journal_name, relpath in expected.items():
+            with self.subTest(journal=journal_name):
+                journal_path = os.path.join(archive, journal_name)
+                with open(journal_path, encoding="utf-8") as f:
+                    records = [json.loads(line) for line in f if line.strip()]
+                start = next(r for r in records if r.get("type") == "start")
+                self.assertEqual(start.get("preflight"), relpath)
+                case = next(r for r in records if r.get("type") == "case")
+                stand_refs = [r for r in case.get("ref", [])
+                              if r.get("src") == "СТЕНД" and r.get("value") == relpath]
+                self.assertTrue(stand_refs, f"{journal_name}: case не ссылается на {relpath}")
+
+                artifact = os.path.join(archive, relpath)
+                self.assertTrue(os.path.isfile(artifact), f"отсутствует архивный ref: {relpath}")
+                with open(artifact, encoding="utf-8") as f:
+                    pf = json.load(f)
+                pf_ts = datetime.datetime.fromisoformat(pf["ts"].replace("Z", "+00:00"))
+                start_ts = datetime.datetime.fromisoformat(start["ts"].replace("Z", "+00:00"))
+                delta = (start_ts - pf_ts).total_seconds()
+                self.assertGreaterEqual(delta, 0)
+                self.assertLess(delta, 5, f"{journal_name}: preflight не от этого прогона")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
