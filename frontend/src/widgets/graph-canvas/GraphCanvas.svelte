@@ -605,9 +605,13 @@
       stopSimulation: () => stopSimulation(simState),
       // Readiness probes for evidence measurements: position stability alone
       // cannot tell warmup-fit from post-refit end state — these expose the
-      // simulation lifecycle itself (VERIFY-FRONTEND-1).
+      // simulation lifecycle itself (VERIFY-FRONTEND-1). Alpha/isRunning are
+      // observational too: graphStable is a fade callback, while measurement
+      // readiness needs the physical state of the d3 timer as well.
       isStable: () => graphStable,
       isRevealing: () => revealing,
+      isSimulationRunning: () => simState.isRunning,
+      simulationAlpha: () => simState.simulation?.alpha() ?? 0,
     };
 
     // SSR-safe: получаем контекст canvas

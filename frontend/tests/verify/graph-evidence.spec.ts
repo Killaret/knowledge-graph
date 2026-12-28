@@ -262,31 +262,60 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
     if (!present.ok)
       throw new Error(`фикстура не появилась в графе: ${fixture.count} узлов за 30с`);
 
-    // Готовность — сигнал жизненного цикла приложения, а не прокси: autoFit
-    // считается по warmup-раскладке (300 синхронных тиков), затем симуляция
-    // перегревается до alpha=1 и раскладка эволюционирует дальше; повторный fit —
-    // refitIfUntouched при graphStable. Стабильность позиций как прокси не
-    // различает «до refit» и «после refit» — вердикт AC1 переворачивался между
-    // прогонами (run3/run4) именно поэтому. graphStable закрывает именно начальную
-    // раскладку/reveal; он не обещает отсутствие будущих live-delta, поэтому перед
-    // открытием страницы отдельно доказана тишина версии данных графа.
-    const lifecycle = await pollUntil(
+    // Готовность — физическое состояние раскладки, а не один внутренний callback.
+    // graphStable выставляется только fade-анимацией; run7 показал, что опираться на
+    // него как на единственный gate нельзя. Измерению нужно другое: d3-таймер либо
+    // остановлен, либо остыл до alphaMin, reveal завершён, сплэш ушёл. После этого
+    // ниже ещё проверяются сами позиции и transform.
+    const probes = await page.evaluate(() => {
+      const hook = (
+        window as unknown as {
+          __graphCanvas?: {
+            isRevealing?: () => boolean;
+            isSimulationRunning?: () => boolean;
+            simulationAlpha?: () => number;
+          };
+        }
+      ).__graphCanvas;
+      return {
+        hook: !!hook,
+        revealing: !!hook?.isRevealing,
+        running: !!hook?.isSimulationRunning,
+        alpha: !!hook?.simulationAlpha,
+      };
+    });
+    if (!probes.hook || !probes.revealing || !probes.running || !probes.alpha) {
+      throw new Error(
+        "собранный frontend не содержит physical readiness probes — пересоберите kg-test-frontend"
+      );
+    }
+    const physics = await pollUntil(
       async () => {
         return page.evaluate(() => {
           if (document.querySelector(".splash-screen")) return null;
           const hook = (
             window as unknown as {
-              __graphCanvas?: { isStable?: () => boolean; isRevealing?: () => boolean };
+              __graphCanvas?: {
+                isRevealing?: () => boolean;
+                isSimulationRunning?: () => boolean;
+                simulationAlpha?: () => number;
+              };
             }
           ).__graphCanvas;
-          if (!hook || !hook.isStable || !hook.isRevealing) return null;
-          return hook.isStable() && !hook.isRevealing() ? true : null;
+          if (!hook || !hook.isRevealing || !hook.isSimulationRunning || !hook.simulationAlpha) {
+            return null;
+          }
+          // d3 не обнуляет isRunning на естественном событии end, поэтому условие
+          // раздельное: ручная/начальная остановка — isRunning=false, естественная —
+          // alpha не выше alphaMin (0.001 у d3-force по умолчанию).
+          const cooled = hook.simulationAlpha() <= 0.0015;
+          return !hook.isRevealing() && (!hook.isSimulationRunning() || cooled) ? true : null;
         });
       },
       { timeoutMs: 60_000, intervalMs: 400 }
     );
-    if (!lifecycle.ok)
-      throw new Error("граф не достиг graphStable за 60с — жизненный цикл не завершился");
+    if (!physics.ok)
+      throw new Error("симуляция не остановилась и не остыла за 60с — end-state не наступил");
 
     // Пояс поверх сигнала: позиции и transform не меняются непрерывно 1.6с —
     // страховка от гонки «stable выставлен в том же кадре, что и последний refit».
@@ -337,7 +366,7 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
         `данные графа изменились после quiescence: ${fixtureDataKey} -> ${afterKey}; end-state не доказан`
       );
     }
-    return setupAttempts + present.attempts + lifecycle.attempts + settled.attempts;
+    return setupAttempts + present.attempts + physics.attempts + settled.attempts;
   }
 
   test("FE-1-AC1-I1 viewport fit + FE-1-AC2-I1 overlap + FE-1-AC3-I1 contrast + FE-1-AC4-I1 рендер", async ({

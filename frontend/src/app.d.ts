@@ -24,6 +24,8 @@ declare global {
       stopSimulation?: () => void;
       isStable?: () => boolean;
       isRevealing?: () => boolean;
+      isSimulationRunning?: () => boolean;
+      simulationAlpha?: () => number;
     };
   }
 

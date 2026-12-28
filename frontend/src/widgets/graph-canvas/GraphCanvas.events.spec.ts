@@ -55,7 +55,11 @@ vi.mock("d3-force", () => {
         if (event === "end") mockState.endCallback = cb;
         return sim;
       }),
-      alpha: vi.fn(() => sim),
+      alpha: vi.fn((value?: number) => {
+        if (value === undefined) return sim.alphaValue ?? 1;
+        sim.alphaValue = value;
+        return sim;
+      }),
       restart: vi.fn(() => {
         if (mockState.tickCallback) mockState.tickCallback();
         return sim;
@@ -297,6 +301,8 @@ describe("GraphCanvas events", () => {
   it("initializes simulation and exposes debug helpers", () => {
     expect(window.__graphCanvas).toBeDefined();
     expect(window.__graphCanvas!.getSimulationNodes().length).toBe(4);
+    expect(window.__graphCanvas!.isSimulationRunning!()).toBe(true);
+    expect(window.__graphCanvas!.simulationAlpha!()).toBe(1);
   });
 
   it("renders the canvas and overlay, without legacy top bar", () => {
