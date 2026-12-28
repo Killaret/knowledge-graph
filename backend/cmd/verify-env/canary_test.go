@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -130,5 +131,70 @@ func TestUuidBase64(t *testing.T) {
 	}
 	if _, err := uuidBase64("d6b3b2d3bb184e07b480f75026e9bb"); err == nil {
 		t.Error("31 hex-символ — не UUID, ошибка обязательна")
+	}
+}
+
+// --- ревью №89, Б1: режим стенда обязан восстанавливаться из start без Temp-путей ---
+
+func TestStartModeExtraSurfacesStandMode(t *testing.T) {
+	pf := &preflightDoc{
+		OK:      true,
+		Contour: "synthetic",
+		Checks: []preflightCheck{
+			{ID: "skip-auth", OK: true, Evidence: json.RawMessage(`{"kg-test-backend":"true","kg-test-worker":"true"}`)},
+			{ID: "seed-version", OK: true, Evidence: json.RawMessage(`{"compose_test_sha256":"aaa","seed_ps1_sha256":"bbb"}`)},
+		},
+	}
+	extra := startModeExtra(pf, "preflight/preflight.json", "docs/verify/env/invariants.md", "abc123def456")
+
+	skipAuth, ok := extra["skip_auth"].(map[string]string)
+	if !ok || skipAuth["kg-test-backend"] != "true" {
+		t.Errorf("skip_auth не восстановим из start: %v", extra["skip_auth"])
+	}
+	seed, ok := extra["seed_version"].(map[string]string)
+	if !ok || seed["compose_test_sha256"] != "aaa" {
+		t.Errorf("seed_version не восстановим из start: %v", extra["seed_version"])
+	}
+	inv, ok := extra["invariants"].(map[string]string)
+	if !ok || inv["hash"] != "abc123def456" || inv["path"] != "docs/verify/env/invariants.md" {
+		t.Errorf("версия инвариантов не восстановима из start: %v", extra["invariants"])
+	}
+	if extra["preflight"] != "preflight/preflight.json" {
+		t.Errorf("preflight ref обязан быть относительным путём внутри каталога прогона, не Temp/absolute: %v", extra["preflight"])
+	}
+}
+
+// --- ревью №89, Б2: отсутствие связи в окне — отрицательный исход, не зелень ---
+
+func TestFinalVerdictMissingLinkIsRefuted(t *testing.T) {
+	// Конвейер доказан, но связь так и не появилась: autosync/очередь связей мертвы —
+	// канарейка обязана краснеть, даже когда embedding/harvest зелёные.
+	confirmed, reason := finalVerdict(true, "конвейер жив", false, 0)
+	if confirmed {
+		t.Errorf("зелень без связи — ложная: %s", reason)
+	}
+	if !strings.Contains(reason, "связь") {
+		t.Errorf("причина обязана называть отсутствие связи: %s", reason)
+	}
+}
+
+func TestFinalVerdictSlowLinkIsRefuted(t *testing.T) {
+	confirmed, reason := finalVerdict(true, "конвейер жив", true, 61.5)
+	if confirmed {
+		t.Errorf("зелень при превышении бюджета P-03: %s", reason)
+	}
+}
+
+func TestFinalVerdictFastLinkIsConfirmed(t *testing.T) {
+	confirmed, _ := finalVerdict(true, "конвейер жив", true, 1.8)
+	if !confirmed {
+		t.Error("здоровый прогон обязан подтверждаться")
+	}
+}
+
+func TestFinalVerdictBrokenConveyorStaysRefuted(t *testing.T) {
+	confirmed, _ := finalVerdict(false, "конвейер не дошёл", true, 1.8)
+	if confirmed {
+		t.Error("сломанный конвейер не зеленеет от наличия связи")
 	}
 }

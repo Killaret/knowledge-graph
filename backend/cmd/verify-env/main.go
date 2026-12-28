@@ -236,11 +236,69 @@ func min(a, b int) int {
 // preflight как шаг 0 прогона.
 // ---------------------------------------------------------------------------
 
+type preflightCheck struct {
+	ID       string          `json:"id"`
+	OK       bool            `json:"ok"`
+	Detail   string          `json:"detail"`
+	Evidence json.RawMessage `json:"evidence"`
+}
+
 type preflightDoc struct {
-	OK      bool     `json:"ok"`
-	Contour string   `json:"contour"`
-	Failed  []string `json:"failed"`
-	TS      string   `json:"ts"`
+	OK      bool             `json:"ok"`
+	Contour string           `json:"contour"`
+	Failed  []string         `json:"failed"`
+	TS      string           `json:"ts"`
+	Checks  []preflightCheck `json:"checks"`
+}
+
+func (pf *preflightDoc) check(id string) *preflightCheck {
+	for i := range pf.Checks {
+		if pf.Checks[i].ID == id {
+			return &pf.Checks[i]
+		}
+	}
+	return nil
+}
+
+// startModeExtra собирает режим стенда в start журнала (ревью №89, Б1): владелец
+// обязан восстановить contour/compose/skip_auth/seed/инварианты без доступа к машине
+// исполнителя. Значения берутся из свидетельств preflight, а preflight-ref —
+// относительный путь внутри каталога прогона, никогда не абсолютный Temp.
+func startModeExtra(pf *preflightDoc, preflightRel, invPath, invHash string) map[string]any {
+	extra := map[string]any{
+		"preflight":  preflightRel,
+		"invariants": map[string]string{"path": invPath, "hash": invHash},
+	}
+	if c := pf.check("skip-auth"); c != nil && len(c.Evidence) > 0 {
+		var ev map[string]string
+		if json.Unmarshal(c.Evidence, &ev) == nil {
+			extra["skip_auth"] = ev
+		}
+	}
+	if c := pf.check("seed-version"); c != nil && len(c.Evidence) > 0 {
+		var ev map[string]string
+		if json.Unmarshal(c.Evidence, &ev) == nil {
+			extra["seed_version"] = ev
+		}
+	}
+	return extra
+}
+
+// finalVerdict — итоговая раскладка канарейки (ревью №89, Б2): отсутствие связи
+// в пределах окна — отрицательный исход, а не отсутствие нарушения. Якорь канарейки
+// намеренно близок контрольной заметке, поэтому здоровый autosync обязан создать
+// связь; нет связи — мертва очередь связей, и это красное даже при живом embedding.
+func finalVerdict(confirmed bool, reason string, linkCreated bool, linkSeconds float64) (bool, string) {
+	if !confirmed {
+		return false, reason
+	}
+	if !linkCreated {
+		return false, reason + "; но связь anchor↔control не появилась в пределах окна — autosync/очередь связей не доказана (находка, не зелень)"
+	}
+	if linkSeconds > p03BudgetSeconds {
+		return false, reason + "; но P-03 нарушен"
+	}
+	return true, reason
 }
 
 func runPreflight(repoRoot, outDir, contour string) (string, error) {
@@ -354,6 +412,15 @@ func main() {
 	}
 
 	invHash := hashFileShort(filepath.Join(*repoRoot, *invariants))
+	// preflight живёт внутри каталога прогона — ref обязан быть воспроизводимым
+	// относительным путём: архив журнала переносится без машины исполнителя,
+	// абсолютный Temp-путь ничего не доказывает ревьюеру (ревью №89, Б1).
+	preflightRel, relErr := filepath.Rel(*outDir, preflightPath)
+	if relErr != nil || strings.HasPrefix(preflightRel, "..") {
+		fmt.Fprintln(os.Stderr, "verify-env: preflight вне каталога прогона — ref не воспроизводим")
+		os.Exit(2)
+	}
+	preflightRel = filepath.ToSlash(preflightRel)
 	runID := "env-canary-" + time.Now().UTC().Format("20060102-150405")
 	w, err := verifyrun.Open(*outDir, "run.jsonl", verifyrun.Config{
 		Run:   runID,
@@ -367,13 +434,12 @@ func main() {
 		Changes: []verifyrun.ChangeEntry{
 			{Title: "ENV-1-AC1-I1 конвейер обогащения жив (канарейка)", Why: "к стенду изменений не применялось — прогон читает систему как есть"},
 		},
-		Extra: map[string]any{
+		Extra: withStandMeta(startModeExtra(pf, preflightRel, *invariants, invHash), map[string]any{
 			"contour":    *contour,
 			"compose":    "docker-compose.test.yml",
 			"containers": []string{"kg-test-postgres", "kg-test-redis", "kg-test-mongo", "kg-test-nlp", "kg-test-backend", "kg-test-graph-service", "kg-test-frontend", "kg-test-worker", "kg-test-nginx"},
-			"preflight":  filepath.ToSlash(preflightPath),
 			"backend":    *backend,
-		},
+		}),
 	})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "verify-env: журнал не открывается:", err)
@@ -381,9 +447,16 @@ func main() {
 	}
 	defer w.Close()
 
-	exitCode := runCanary(w, *backend, preflightPath, *timeout)
+	exitCode := runCanary(w, *backend, preflightRel, *timeout)
 	fmt.Printf("verify-env: журнал %s\n", filepath.Join(*outDir, "run.jsonl"))
 	os.Exit(exitCode)
+}
+
+func withStandMeta(mode, meta map[string]any) map[string]any {
+	for k, v := range meta {
+		mode[k] = v
+	}
+	return mode
 }
 
 func hashFileShort(path string) string {
@@ -400,9 +473,9 @@ func hashFileShort(path string) string {
 }
 
 // runCanary — сам случай канарейки. Отделён от main для читаемости пайплайна.
-func runCanary(w *verifyrun.Writer, backend, preflightPath string, timeout time.Duration) int {
+func runCanary(w *verifyrun.Writer, backend, preflightRel string, timeout time.Duration) int {
 	cb := w.Case("ENV-1-AC1-I1")
-	cb.Expect("контрольная заметка получает embedding и current-артефакт; эффект виден минимум в двух независимых окнах (ЛОГ + БД/MONGO) в техническом timeout; время до связи измерено против P-03=60с")
+	cb.Expect("контрольная заметка получает embedding и current-артефакт; эффект виден минимум в двух независимых окнах (ОЧЕРЕДЬ + БД/MG) в техническом timeout; время до связи измерено против P-03=60с")
 	cb.Canary("стенд изменений не получал — канарейка доказывает сам конвейер: контрольная заметка через POST API, вступление эффекта замеряется poll-ожиданием с attempts")
 
 	// Вход: якорная заметка — кандидат для autosync; контрольная — объект канарейки.
@@ -427,7 +500,7 @@ func runCanary(w *verifyrun.Writer, backend, preflightPath string, timeout time.
 	}
 	t0 := time.Now()
 	cb.Obsf("HTTP", "POST /api/v1/notes (control) → %d id=%s — t0 отсчёта таймингов", code, controlID)
-	cb.Ref("СТЕНД", "scripts/verify/preflight.py --out <run>/preflight", filepath.ToSlash(preflightPath), false)
+	cb.Ref("СТЕНД", "scripts/verify/preflight.py --out <run>/preflight", preflightRel, false)
 
 	// Запросы окон объявлены до горутин: они — часть доказательства (ref), а не
 	// только механизма опроса. note_id в Mongo — Binary subtype 0: worker так пишет,
@@ -576,22 +649,18 @@ func runCanary(w *verifyrun.Writer, backend, preflightPath string, timeout time.
 		PgEmbedding:   res.pgEmbedding,
 		EffectVisible: res.okLog || res.mongoCurrent || res.pgEmbedding,
 	})
-	p03violated := res.linkCreated && res.linkSeconds > p03BudgetSeconds
-
 	cb.Attempts(totalAttempts)
-	if confirmed && !p03violated {
-		if err := cb.Finish(verifyrun.Direct, verifyrun.Confirmed, reason); err != nil {
+	finalOK, finalReason := finalVerdict(confirmed, reason, res.linkCreated, res.linkSeconds)
+	if finalOK {
+		if err := cb.Finish(verifyrun.Direct, verifyrun.Confirmed, finalReason); err != nil {
 			fmt.Fprintln(os.Stderr, "verify-env: finish:", err)
 			return 2
 		}
-		fmt.Println("verify-env: канарейка ПОДТВЕРЖДЕНА —", reason)
+		fmt.Println("verify-env: канарейка ПОДТВЕРЖДЕНА —", finalReason)
 		return 0
 	}
-	if p03violated && confirmed {
-		reason = reason + "; но P-03 нарушен"
-	}
-	finishRefuted(cb, reason)
-	fmt.Println("verify-env: канарейка НЕ подтверждена —", reason)
+	finishRefuted(cb, finalReason)
+	fmt.Println("verify-env: канарейка НЕ подтверждена —", finalReason)
 	return 1
 }
 
