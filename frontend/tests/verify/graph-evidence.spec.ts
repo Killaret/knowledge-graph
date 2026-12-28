@@ -178,6 +178,10 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
           title: "VERIFY-FRONTEND-1 review93",
           why: "hit-target инвариант, a11y comparator и воспроизводимые tests/build после ревью №93",
         },
+        {
+          title: "VERIFY-FRONTEND-1 readiness",
+          why: "тишина версии данных и физическое состояние d3 после негативных run6/run7",
+        },
       ],
       extra: {
         contour: "synthetic",
