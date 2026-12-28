@@ -167,4 +167,123 @@ per-блок: виджет рассыпан на строки-осколки, а
 
 ## Итог (заполняет исполнитель)
 
-_Ожидает реализации._
+**Статус:** реализовано Devin 2026-12-28 и подготовлено к ревью DeepSeek. Шумовые правила A2,
+выбор контейнера A1, заголовочное правило A5, `BuildContent` и поведение существующих заметок
+не менялись; новая модель действует только на новых извлечениях и будущем перезаборе EXTRACT-1.4.
+
+### Что реализовано
+
+- **R1.** `buildSections` больше не делает блок из каждого `TextNode`: введены типы блоков
+  `paragraph`, `list`, `code`, `table`, `quote`, `widget-cluster`. Inline-only поток накапливается
+  во фрагментах и сбрасывается одним widget-cluster перед заголовком или настоящим блочным
+  элементом. Generic-обёртка без блочных потомков рендерится как один inline-кластер; если внутри
+  есть `p`, список, `pre`, таблица, `blockquote` или заголовок на любой глубине, обход раскрывает
+  обёртку и не склеивает текст через такую границу.
+- **R2.** Inline-рендер собирает фрагменты с метаданными первого/последнего видимого символа,
+  whitespace на краях и вида фрагмента (текст/прозрачная обёртка/форматирование/code). На границе
+  вставляется ровно один U+0020 только по матрице: слово/число ↔ слово/число, слово перед `(`/`[`,
+  после `,`/`.`/`)`/`]` перед словом. Не вставляется перед закрывающей и после открывающей
+  пунктуацией, при существующем whitespace, внутри слова, разорванного `strong`/`em`/inline `code`.
+  Отдельно найден и закрыт числовой край: `1` + `.`/`,` + `5` остаётся `1.5`/`1,5`, а не `1. 5`.
+- **Код и whitespace.** Содержимое inline `code` берётся через `extractText` без нормализации;
+  code-aware cleaner не схлопывает пробелы/переводы строк между обратными кавычками. Blockquote
+  сохраняет внутренние переводы строк и получает `> ` на каждой строке.
+- **R3/A4.** Для golden-инварианта сохранена pre-M1 цена обрезки: каждый блок несёт
+  `legacyUnits`, а widget-cluster тарифицируется по тем атомарным текстовым единицам, которые
+  существовали до M1. Если кластер входит в бюджет целиком, эмитится собранный текст; если частично —
+  только pre-M1 хвост, поэтому 20k-бюджет не получает и не теряет content runes от изменения
+  фрагментации разметки.
+
+### Фикстуры и тестовое покрытие
+
+- `testdata/fb43/inline-glue.html` — минимальный репрезентативный фрагмент Coursera:
+  `9 videos`/`8 readings`/`1 assignment`/`2 peer reviews` в соседних span.
+- `testdata/fb43/widget-cluster.html` — минимальный instructor-card Coursera:
+  `Instructor ratings`, `(`, `230 ratings`, `)` вложены в sibling-обёртки.
+- `TestInlineWhitespaceBoundaries` — 16 кейсов: оба инстанса Coursera, englex, оба manning,
+  punctuation matrix, существующий перевод строки, вложенные `span/a/strong/em/code`, слово вокруг
+  форматирования, inline-code, числа и десятичные разделители.
+- Блочная сборка: один и соседние widget-cluster, запрет склейки через direct/nested real blocks,
+  запрет поглощения заголовка, границы внутри list/table/blockquote.
+- Бюджет: `TestBudgetCutKeepsFittingWidgetClusterAssembled` и существующий
+  `TestCodeFenceParityOnBudgetCut`.
+
+### Golden-инвариант R3
+
+`testdata/urlheading/extraction_invariant.json` снят с pre-M1 реализации в отдельном detached
+worktree (код состояния `0afb5d7`; стартовый board-коммит `e069200` код не менял). Для 18 non-404
+снимков зафиксированы `Title`, `TitleCandidates`, `Outline`, `NoiseDropped`, `SectionsDropped`,
+число и SHA-256 последовательности не-пробельных рун `Text`.
+
+`TestGoldenExtractionInvariant` зелёный на всех 18/18: diff не-пробельного содержимого нулевой,
+метаданные не изменились. Ожидания существующих unit-тестов этапа A не правились.
+
+### Мутации на реальном пути
+
+| Мутация | Результат |
+|---|---|
+| Отключить вставку разделителя (`needsInlineSpace` всегда `false`) | **RED**: `TestInlineWhitespaceBoundaries`, обе FB-43 фикстуры |
+| Наивно отключить сборку, эмитя каждый накопленный `inlinePart` отдельно | **GREEN, мутация не засчитана**: outer generic-обёртка уже была собрана глубже, поэтому сломан не реальный уровень сборки |
+| Отключить сборку детей widget-кластера в `renderWidgetInlineChildren` | **RED**: `TestInlineOnlyWidgetFormsOneCluster`, обе FB-43 фикстуры |
+| Всегда вставлять пробел на inline-границе | **RED**: punctuation/code/formatting/decimal-кейсы |
+| Убрать проверку закрывающей пунктуации из первого условия | **GREEN**; разбор ниже — это была мёртвая ветка, она удалена из кода |
+| Нормализовать whitespace внутри inline `code` | **RED**: inline-code matrix и blockquote-code |
+| Убрать decimal-context правило | **RED**: `1.5` и `1,5` превращаются в `1. 5`/`1, 5` |
+| Игнорировать nested flow-block при классификации generic-обёртки | **RED**: `TestWidgetClusterDoesNotCrossNestedRealBlocks` |
+| Отключить legacy budget units | **RED**: `TestGoldenExtractionInvariant` |
+| Не сбрасывать inline-накопитель перед `p` | **RED**: `TestWidgetClusterDoesNotCrossRealBlocks` |
+
+После каждой мутации файл восстанавливался; финальный контрольный прогон затронутых тестов зелёный.
+
+### Что нашла adversarial-фаза
+
+1. **Дефект:** десятичное число, разорванное на три inline-фрагмента, получало пробел после
+   разделителя (`1. 5`). Исправлено контекстом предпоследнего видимого символа; мутация удаления
+   правила красная.
+2. **Дефект совместимости бюджета:** крупный widget-cluster мог целиком не войти в A4 там, где
+   pre-M1 входил частично, либо частичный хвост shredding'ом возвращался в вывод. Исправлено
+   `legacyUnits`; мутация их отключения красная на golden.
+3. **Дефект:** форматирующий тег внутри widget-cluster мог разорвать слово вставкой пробела.
+   Исправлено типами фрагментов; матрица `un<strong>believ</strong>able` зелёная.
+4. **Дефект:** whitespace внутри inline `code` в blockquote схлопывался, а многострочная цитата
+   теряла префиксы `> `. Исправлено code-aware cleaner с режимом строк; мутация нормализации
+   красная.
+5. **Мёртвый код:** зелёная мутация показала, что отдельная проверка закрывающей пунктуации
+   текущего фрагмента не влияет на результат — такая пунктуация никогда не проходит позитивные
+   ветви вставки. Проверка удалена; поведение осталось закреплено punctuation matrix.
+6. **Граница спецификации:** попытка переклассифицировать direct generic `<code>` из legacy
+   block-path в inline-path изменила non-whitespace markdown-руны golden 05 (5202→5196) и 10
+   (10937→10859). По R3 это блокер, поэтому legacy-классификация сохранена.
+
+### Границы, которые важно проверить ревьюером
+
+- `headingText`/`extractText` для заголовков сознательно не изменён: R3 требует byte-for-byte тот же
+  `Outline`, а golden 03/19 уже содержат составные заголовки. Любая вставка пробела там изменит
+  outline и нарушит R3. Если whitespace внутри заголовков тоже нужно чинить, постановке нужно
+  явное исключение из R3 или отдельное решение.
+- `<code>` внутри семантических `p`/list/table/blockquote теперь участвует в inline-границах и
+  сохраняет внутренний whitespace. Direct generic `<code>` остаётся legacy block-code, потому что
+  иная трактовка ломает строгий R3 (см. выше). Это столкновение родительского упоминания `code` в
+  R1 с инвариантом R3; выбран R3 как явный блокер постановки.
+
+### Проверки
+
+В `backend`:
+
+- `go test ./internal/infrastructure/web/... ./internal/application/import/...` — PASS;
+- `go test ./...` — PASS, exit 0;
+- `go vet ./internal/infrastructure/web/... ./internal/application/import/...` — PASS;
+- `gofmt -l internal/infrastructure/web/page_extract.go internal/infrastructure/web/page_extract_test.go` — пусто.
+
+Полный `check-all` не запускался: постановка разрешает его только по запросу (решение 121).
+
+### Изменённые файлы
+
+- `backend/internal/infrastructure/web/page_extract.go`
+- `backend/internal/infrastructure/web/page_extract_test.go`
+- `backend/internal/infrastructure/web/testdata/fb43/inline-glue.html`
+- `backend/internal/infrastructure/web/testdata/fb43/widget-cluster.html`
+- `backend/internal/infrastructure/web/testdata/urlheading/extraction_invariant.json`
+- `docs/tasks/URL-HEADING-1-heading-extraction.md`
+- `docs/tasks/DEFECT-BACKLOG-1-found-defects-and-risks.md`
+- `docs/tasks/EXTRACT-1-2-block-model-whitespace.md`

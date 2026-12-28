@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	importer "knowledge-graph/internal/application/import"
@@ -60,10 +61,28 @@ var headingTags = map[string]int{
 
 const maxRelatedLinks = 20
 
+type blockKind string
+
+const (
+	blockKindParagraph     blockKind = "paragraph"
+	blockKindList          blockKind = "list"
+	blockKindCode          blockKind = "code"
+	blockKindTable         blockKind = "table"
+	blockKindQuote         blockKind = "quote"
+	blockKindWidgetCluster blockKind = "widget-cluster"
+)
+
 // block is one Markdown-renderable unit inside a section. Cutting a section
 // happens only at a block boundary — never inside a list or a code fence.
+// kind is the M1 block-model type used by the extraction diagnostics now and
+// by the chrome/content classifiers in EXTRACT-1.3.
 type block struct {
+	kind blockKind
 	text string
+	// legacyUnits are the pre-M1 atomic budget units inside this block. M1
+	// joins them for rendering, but A4 keeps their original cost and cut
+	// boundaries so the 20k budget does not gain or lose content runes.
+	legacyUnits []string
 }
 
 type section struct {
@@ -291,23 +310,58 @@ func isDescendantOf(n, ancestor *html.Node) bool {
 // buildSections walks the cleaned container and splits it into sections at
 // every h1–h6. Outline levels are normalized: the first heading becomes level
 // 2 (`##` — the `## [title](url)` first line is added later by BuildContent),
-// the rest shift relative to it, clamped to [2, 6].
+// the rest shift relative to it, clamped to [2, 6]. Inline-only flow between
+// real block elements is collected into one widget-cluster block instead of
+// emitting every text node as a block (EXTRACT-1.2 M1).
 func buildSections(container *html.Node) ([]*section, []importer.OutlineEntry) {
 	var sections []*section
 	var outline []importer.OutlineEntry
 	cur := &section{}
 	firstLevel := 0
-
-	pushBlock := func(text string) {
-		if strings.TrimSpace(text) != "" {
-			cur.blocks = append(cur.blocks, block{text: text})
+	var inlineParts []inlineFragment
+	var inlineUnits []string
+	flowCache := make(map[*html.Node]bool)
+	var containsFlowBlock func(n *html.Node) bool
+	containsFlowBlock = func(n *html.Node) bool {
+		if cached, ok := flowCache[n]; ok {
+			return cached
 		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			if c.Type != html.ElementNode {
+				continue
+			}
+			if isFlowBlockElement(c) || containsFlowBlock(c) {
+				flowCache[n] = true
+				return true
+			}
+		}
+		flowCache[n] = false
+		return false
+	}
+
+	pushBlock := func(kind blockKind, text string, legacyUnits []string) {
+		if strings.TrimSpace(text) != "" {
+			cur.blocks = append(cur.blocks, block{kind: kind, text: text, legacyUnits: legacyUnits})
+		}
+	}
+	flushInline := func() {
+		if len(inlineParts) == 0 {
+			return
+		}
+		joined := joinInlineFragments(inlineParts)
+		units := inlineUnits
+		inlineParts = nil
+		inlineUnits = nil
+		pushBlock(blockKindWidgetCluster, cleanInlineMarkdown(joined.text), units)
 	}
 
 	var walk func(n *html.Node)
 	walk = func(n *html.Node) {
 		if n.Type == html.TextNode {
-			pushBlock(n.Data)
+			if frag, ok := renderWidgetInlineNode(n); ok {
+				inlineParts = append(inlineParts, frag)
+				inlineUnits = appendLegacyInlineUnits(inlineUnits, n)
+			}
 			return
 		}
 		if n.Type != html.ElementNode {
@@ -317,6 +371,7 @@ func buildSections(container *html.Node) ([]*section, []importer.OutlineEntry) {
 			// Heading text is taken plainly: emphasis markers are redundant
 			// inside a `###` line and corrupt outline entries (Skillbox wraps
 			// h2s in <strong>).
+			flushInline()
 			if text := headingText(n); text != "" {
 				if firstLevel == 0 {
 					firstLevel = lvl
@@ -339,32 +394,57 @@ func buildSections(container *html.Node) ([]*section, []importer.OutlineEntry) {
 		}
 		switch n.Data {
 		case "p":
-			pushBlock(cleanText(renderInline(n)))
+			flushInline()
+			pushBlock(blockKindParagraph, cleanInlineMarkdown(renderInline(n)), legacyBlockUnits(cleanText(renderInlineLegacy(n))))
 		case "ul", "ol":
-			pushBlock(renderList(n, 0))
+			flushInline()
+			pushBlock(blockKindList, renderList(n, 0), legacyBlockUnits(renderListLegacy(n, 0)))
 		case "pre", "code":
-			pushBlock(renderCodeBlock(n))
+			flushInline()
+			pushBlock(blockKindCode, renderCodeBlock(n), legacyBlockUnits(renderCodeBlock(n)))
 		case "table":
-			pushBlock(renderTable(n))
+			flushInline()
+			pushBlock(blockKindTable, renderTable(n), legacyBlockUnits(renderTableLegacy(n)))
 		case "blockquote":
-			pushBlock(renderBlockquote(n))
+			flushInline()
+			pushBlock(blockKindQuote, renderBlockquote(n), legacyBlockUnits(renderBlockquoteLegacy(n)))
 		case "img", "video", "figure", "picture", "hr", "br":
 			// skipped entirely (A3)
 		case "a":
-			// Links keep only their text (A3): the source URL is already the
-			// note's first line.
-			pushBlock(cleanText(renderInline(n)))
+			if frag, ok := renderWidgetInlineNode(n); ok {
+				inlineParts = append(inlineParts, frag)
+				inlineUnits = appendLegacyInlineUnits(inlineUnits, n)
+			}
 		default:
-			for c := n.FirstChild; c != nil; c = c.NextSibling {
-				walk(c)
+			if containsFlowBlock(n) {
+				for c := n.FirstChild; c != nil; c = c.NextSibling {
+					walk(c)
+				}
+				return
+			}
+			if frag, ok := renderWidgetInlineNode(n); ok {
+				inlineParts = append(inlineParts, frag)
+				inlineUnits = appendLegacyInlineUnits(inlineUnits, n)
 			}
 		}
 	}
 	walk(container)
+	flushInline()
 	if len(cur.blocks) > 0 || cur.heading != nil {
 		sections = append(sections, cur)
 	}
 	return sections, outline
+}
+
+func isFlowBlockElement(n *html.Node) bool {
+	if _, ok := headingTags[n.Data]; ok {
+		return true
+	}
+	switch n.Data {
+	case "p", "ul", "ol", "pre", "code", "table", "blockquote":
+		return true
+	}
+	return false
 }
 
 // headingText returns the heading's text on a single line with collapsed
@@ -373,9 +453,357 @@ func headingText(n *html.Node) string {
 	return strings.Join(strings.Fields(extractText(n)), " ")
 }
 
+type inlineFragmentKind int
+
+const (
+	inlineFragmentText inlineFragmentKind = iota
+	inlineFragmentTransparent
+	inlineFragmentFormat
+	inlineFragmentCode
+)
+
+type inlineFragment struct {
+	text                 string
+	kind                 inlineFragmentKind
+	firstVisible         rune
+	lastVisible          rune
+	beforeLastVisible    rune
+	hasVisible           bool
+	hasBeforeLastVisible bool
+	visibleCount         int
+	startsWhitespace     bool
+	endsWhitespace       bool
+}
+
+func makeInlineFragment(text string, kind inlineFragmentKind) inlineFragment {
+	first, last, beforeLast, count, starts, ends := analyzeInlineContent(text)
+	return inlineFragment{
+		text:                 text,
+		kind:                 kind,
+		firstVisible:         first,
+		lastVisible:          last,
+		beforeLastVisible:    beforeLast,
+		hasVisible:           count > 0,
+		hasBeforeLastVisible: count > 1,
+		visibleCount:         count,
+		startsWhitespace:     starts,
+		endsWhitespace:       ends,
+	}
+}
+
+func analyzeInlineContent(text string) (first, last, beforeLast rune, visibleCount int, startsWhitespace, endsWhitespace bool) {
+	seen := false
+	for _, r := range text {
+		if !seen {
+			startsWhitespace = unicode.IsSpace(r)
+			seen = true
+		}
+		endsWhitespace = unicode.IsSpace(r)
+		if !unicode.IsSpace(r) {
+			if visibleCount == 0 {
+				first = r
+			}
+			beforeLast = last
+			last = r
+			if visibleCount < 2 {
+				visibleCount++
+			}
+		}
+	}
+	return first, last, beforeLast, visibleCount, startsWhitespace, endsWhitespace
+}
+
 // renderInline renders a node's inline content preserving the typographic
 // marks the owner asked for (strong/em/code), with links flattened to text.
 func renderInline(n *html.Node) string {
+	if frag, ok := renderInlineNode(n); ok {
+		return frag.text
+	}
+	return ""
+}
+
+func renderInlineChildren(n *html.Node) inlineFragment {
+	var parts []inlineFragment
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if frag, ok := renderInlineNode(c); ok {
+			parts = append(parts, frag)
+		}
+	}
+	return joinInlineFragments(parts)
+}
+
+func renderInlineNode(n *html.Node) (inlineFragment, bool) {
+	if n.Type == html.TextNode {
+		if n.Data == "" {
+			return inlineFragment{}, false
+		}
+		return makeInlineFragment(n.Data, inlineFragmentText), true
+	}
+	if n.Type != html.ElementNode {
+		return inlineFragment{}, false
+	}
+	switch n.Data {
+	case "strong", "b":
+		return renderFormattedInline(n, "**")
+	case "em", "i":
+		return renderFormattedInline(n, "*")
+	case "code":
+		code := extractText(n)
+		frag := makeInlineFragment(code, inlineFragmentCode)
+		frag.text = "`" + code + "`"
+		return frag, true
+	case "script", "style", "noscript", "template", "img", "svg":
+		return inlineFragment{}, false
+	default:
+		inner := renderInlineChildren(n)
+		if inner.text == "" {
+			return inlineFragment{}, false
+		}
+		inner.kind = inlineFragmentTransparent
+		return inner, true
+	}
+}
+
+func renderFormattedInline(n *html.Node, marker string) (inlineFragment, bool) {
+	inner := renderInlineChildren(n)
+	inner.text = marker + inner.text + marker
+	inner.kind = inlineFragmentFormat
+	return inner, true
+}
+
+func joinInlineFragments(parts []inlineFragment) inlineFragment {
+	enrichInlineFragmentContext(parts)
+	var b strings.Builder
+	var prev *inlineFragment
+	out := inlineFragment{kind: inlineFragmentTransparent}
+	firstPart := true
+	for i := range parts {
+		part := parts[i]
+		if part.text == "" {
+			continue
+		}
+		if prev != nil && needsInlineSpace(*prev, part) {
+			b.WriteByte(' ')
+		}
+		b.WriteString(part.text)
+		if firstPart {
+			out.startsWhitespace = part.startsWhitespace
+			firstPart = false
+		}
+		out.endsWhitespace = part.endsWhitespace
+		if part.hasVisible {
+			if !out.hasVisible {
+				out.firstVisible = part.firstVisible
+			}
+			out.lastVisible = part.lastVisible
+			out.beforeLastVisible = part.beforeLastVisible
+			out.hasBeforeLastVisible = part.hasBeforeLastVisible
+			out.visibleCount += part.visibleCount
+			if out.visibleCount > 2 {
+				out.visibleCount = 2
+			}
+			out.hasVisible = true
+		}
+		prev = &parts[i]
+	}
+	out.text = b.String()
+	return out
+}
+
+func enrichInlineFragmentContext(parts []inlineFragment) {
+	var previousVisible rune
+	hasPreviousVisible := false
+	for i := range parts {
+		if !parts[i].hasVisible {
+			continue
+		}
+		if parts[i].visibleCount == 1 && hasPreviousVisible {
+			parts[i].beforeLastVisible = previousVisible
+			parts[i].hasBeforeLastVisible = true
+		}
+		previousVisible = parts[i].lastVisible
+		hasPreviousVisible = true
+	}
+}
+
+func needsInlineSpace(prev, curr inlineFragment) bool {
+	if prev.endsWhitespace || curr.startsWhitespace {
+		return false
+	}
+	if !prev.hasVisible || !curr.hasVisible {
+		return false
+	}
+	if isOpeningInlinePunctuation(prev.lastVisible) {
+		return false
+	}
+	if isInlineWordRune(prev.lastVisible) && isInlineWordRune(curr.firstVisible) {
+		return !isIntraWordFormatBoundary(prev, curr)
+	}
+	if isDecimalSeparator(prev.lastVisible) && prev.hasBeforeLastVisible &&
+		unicode.IsDigit(prev.beforeLastVisible) && unicode.IsDigit(curr.firstVisible) {
+		return false
+	}
+	if isInlineWordRune(prev.lastVisible) && isOpeningInlinePunctuation(curr.firstVisible) {
+		return true
+	}
+	if isClosingInlinePunctuation(prev.lastVisible) && isInlineWordRune(curr.firstVisible) {
+		return true
+	}
+	return false
+}
+
+func isIntraWordFormatBoundary(prev, curr inlineFragment) bool {
+	return (prev.kind == inlineFragmentText && isInlineFormattingKind(curr.kind)) ||
+		(isInlineFormattingKind(prev.kind) && curr.kind == inlineFragmentText)
+}
+
+func isInlineFormattingKind(kind inlineFragmentKind) bool {
+	return kind == inlineFragmentFormat || kind == inlineFragmentCode
+}
+
+func isInlineWordRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_'
+}
+
+func isOpeningInlinePunctuation(r rune) bool {
+	return r == '(' || r == '['
+}
+
+func isClosingInlinePunctuation(r rune) bool {
+	return r == ',' || r == '.' || r == ')' || r == ']'
+}
+
+func isDecimalSeparator(r rune) bool {
+	return r == ',' || r == '.'
+}
+
+func renderWidgetInlineChildren(n *html.Node) inlineFragment {
+	var parts []inlineFragment
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if frag, ok := renderWidgetInlineNode(c); ok {
+			parts = append(parts, frag)
+		}
+	}
+	return joinInlineFragments(parts)
+}
+
+func renderWidgetInlineNode(n *html.Node) (inlineFragment, bool) {
+	if n.Type == html.TextNode {
+		if n.Data == "" {
+			return inlineFragment{}, false
+		}
+		return makeInlineFragment(n.Data, inlineFragmentText), true
+	}
+	if n.Type != html.ElementNode {
+		return inlineFragment{}, false
+	}
+	switch n.Data {
+	case "a":
+		return renderInlineNode(n)
+	case "strong", "b", "em", "i":
+		inner := renderWidgetInlineChildren(n)
+		if inner.text == "" {
+			return inlineFragment{}, false
+		}
+		inner.kind = inlineFragmentFormat
+		return inner, true
+	case "code":
+		code := extractText(n)
+		return makeInlineFragment(code, inlineFragmentCode), true
+	default:
+		inner := renderWidgetInlineChildren(n)
+		if inner.text == "" {
+			return inlineFragment{}, false
+		}
+		inner.kind = inlineFragmentTransparent
+		return inner, true
+	}
+}
+
+func cleanInlineMarkdown(s string) string {
+	return cleanInlineMarkdownMode(s, false)
+}
+
+func cleanInlineMarkdownLines(s string) string {
+	return cleanInlineMarkdownMode(s, true)
+}
+
+func cleanInlineMarkdownMode(s string, preserveLines bool) string {
+	var b strings.Builder
+	inCode := false
+	pendingSpace := false
+	pendingNewline := false
+	flushPending := func() {
+		if b.Len() == 0 {
+			pendingSpace = false
+			pendingNewline = false
+			return
+		}
+		if pendingNewline && preserveLines {
+			b.WriteByte('\n')
+		} else if pendingSpace || pendingNewline {
+			b.WriteByte(' ')
+		}
+		pendingSpace = false
+		pendingNewline = false
+	}
+	for _, r := range s {
+		if r == '`' {
+			flushPending()
+			inCode = !inCode
+			b.WriteRune(r)
+			continue
+		}
+		if inCode {
+			b.WriteRune(r)
+			continue
+		}
+		if unicode.IsSpace(r) {
+			if preserveLines && (r == '\n' || r == '\r') {
+				pendingNewline = true
+			} else {
+				pendingSpace = true
+			}
+			continue
+		}
+		flushPending()
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+func legacyBlockUnits(text string) []string {
+	if strings.TrimSpace(text) == "" {
+		return nil
+	}
+	return []string{text}
+}
+
+func appendLegacyInlineUnits(units []string, n *html.Node) []string {
+	if n.Type == html.TextNode {
+		if strings.TrimSpace(n.Data) != "" {
+			units = append(units, n.Data)
+		}
+		return units
+	}
+	if n.Type != html.ElementNode {
+		return units
+	}
+	if n.Data == "a" {
+		if text := cleanText(renderInlineLegacy(n)); text != "" {
+			units = append(units, text)
+		}
+		return units
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		units = appendLegacyInlineUnits(units, c)
+	}
+	return units
+}
+
+// renderInlineLegacy is the pre-M1 inline renderer. It is not used for the
+// new output; it prices compatibility units so A4 keeps the same cut points.
+func renderInlineLegacy(n *html.Node) string {
 	var b strings.Builder
 	var walk func(*html.Node)
 	walk = func(x *html.Node) {
@@ -409,6 +837,106 @@ func renderInline(n *html.Node) string {
 	return b.String()
 }
 
+func renderListLegacy(n *html.Node, depth int) string {
+	var lines []string
+	idx := 0
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type != html.ElementNode {
+			continue
+		}
+		switch c.Data {
+		case "ul", "ol":
+			lines = append(lines, renderListLegacy(c, depth+1))
+		case "li":
+			idx++
+			marker := "- "
+			if n.Data == "ol" {
+				marker = strconv.Itoa(idx) + ". "
+			}
+			var inline strings.Builder
+			for cc := c.FirstChild; cc != nil; cc = cc.NextSibling {
+				if cc.Type == html.ElementNode && (cc.Data == "ul" || cc.Data == "ol") {
+					continue
+				}
+				inline.WriteString(renderInlineLegacy(cc))
+			}
+			if text := strings.Join(strings.Fields(inline.String()), " "); text != "" {
+				lines = append(lines, strings.Repeat("  ", depth)+marker+text)
+			}
+			for cc := c.FirstChild; cc != nil; cc = cc.NextSibling {
+				if cc.Type == html.ElementNode && (cc.Data == "ul" || cc.Data == "ol") {
+					lines = append(lines, renderListLegacy(cc, depth+1))
+				}
+			}
+		}
+	}
+	return strings.Join(nonEmpty(lines), "\n")
+}
+
+func renderTableLegacy(n *html.Node) string {
+	var rows [][]string
+	var walk func(*html.Node)
+	walk = func(x *html.Node) {
+		if x.Type == html.ElementNode && x.Data == "tr" {
+			var cells []string
+			for c := x.FirstChild; c != nil; c = c.NextSibling {
+				if c.Type == html.ElementNode && (c.Data == "td" || c.Data == "th") {
+					cells = append(cells, strings.Join(strings.Fields(cleanText(renderInlineLegacy(c))), " "))
+				}
+			}
+			if len(cells) > 0 {
+				rows = append(rows, cells)
+			}
+			return
+		}
+		for c := x.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(n)
+	if len(rows) == 0 {
+		return ""
+	}
+	width := 0
+	for _, r := range rows {
+		if len(r) > width {
+			width = len(r)
+		}
+	}
+	if width > 6 {
+		var paras []string
+		for _, r := range rows {
+			paras = append(paras, strings.Join(nonEmpty(r), " "))
+		}
+		return strings.Join(paras, "\n\n")
+	}
+	var lines []string
+	for i, r := range rows {
+		for len(r) < width {
+			r = append(r, "")
+		}
+		lines = append(lines, "| "+strings.Join(r, " | ")+" |")
+		if i == 0 {
+			lines = append(lines, "|"+strings.Repeat(" --- |", width))
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+func renderBlockquoteLegacy(n *html.Node) string {
+	text := cleanText(renderInlineLegacy(n))
+	if text == "" {
+		return ""
+	}
+	var lines []string
+	for _, l := range strings.Split(text, "\n") {
+		if strings.TrimSpace(l) != "" {
+			lines = append(lines, "> "+l)
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
 func walkChildren(n *html.Node, walk *func(*html.Node)) {
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
 		(*walk)(c)
@@ -432,14 +960,16 @@ func renderList(n *html.Node, depth int) string {
 			if n.Data == "ol" {
 				marker = strconv.Itoa(idx) + ". "
 			}
-			var inline strings.Builder
+			var parts []inlineFragment
 			for cc := c.FirstChild; cc != nil; cc = cc.NextSibling {
 				if cc.Type == html.ElementNode && (cc.Data == "ul" || cc.Data == "ol") {
 					continue
 				}
-				inline.WriteString(renderInline(cc))
+				if frag, ok := renderInlineNode(cc); ok {
+					parts = append(parts, frag)
+				}
 			}
-			if text := strings.Join(strings.Fields(inline.String()), " "); text != "" {
+			if text := cleanInlineMarkdown(joinInlineFragments(parts).text); text != "" {
 				lines = append(lines, strings.Repeat("  ", depth)+marker+text)
 			}
 			for cc := c.FirstChild; cc != nil; cc = cc.NextSibling {
@@ -472,7 +1002,7 @@ func renderTable(n *html.Node) string {
 			var cells []string
 			for c := x.FirstChild; c != nil; c = c.NextSibling {
 				if c.Type == html.ElementNode && (c.Data == "td" || c.Data == "th") {
-					cells = append(cells, strings.Join(strings.Fields(cleanText(renderInline(c))), " "))
+					cells = append(cells, cleanInlineMarkdown(renderInline(c)))
 				}
 			}
 			if len(cells) > 0 {
@@ -515,7 +1045,7 @@ func renderTable(n *html.Node) string {
 }
 
 func renderBlockquote(n *html.Node) string {
-	text := cleanText(renderInline(n))
+	text := cleanInlineMarkdownLines(renderInline(n))
 	if text == "" {
 		return ""
 	}
@@ -529,19 +1059,40 @@ func renderBlockquote(n *html.Node) string {
 }
 
 // renderWithBudget renders sections under a rune budget (A4): a section is
-// added whole when it fits; when it does not, the cut lands on a block
-// boundary — never inside a list or a code fence — and the section together
-// with every following one counts as dropped. The trailer line reports the
-// count and feeds metadata.import_truncated.sections_dropped.
+// added whole when it fits; when it does not, the cut lands on a semantic
+// block boundary — never inside a list or a code fence. Widget clusters keep
+// their pre-M1 inline units as budget boundaries: M1 may join them visually,
+// but the 20k budget must not gain or lose content runes because fragmentation
+// changed. The trailer line reports the count and feeds
+// metadata.import_truncated.sections_dropped.
 func renderWithBudget(sections []*section, maxRunes int) (string, int) {
 	var parts []string
 	used := 0
 	dropped := 0
 	stop := false
 
-	emit := func(text string) {
+	unitCost := func(text string) int {
+		return utf8.RuneCountInString(text) + 2 // blank-line separator
+	}
+	unitsOf := func(b block) []string {
+		if len(b.legacyUnits) > 0 {
+			return b.legacyUnits
+		}
+		if strings.TrimSpace(b.text) == "" {
+			return nil
+		}
+		return []string{b.text}
+	}
+	blockCost := func(b block) int {
+		total := 0
+		for _, unit := range unitsOf(b) {
+			total += unitCost(unit)
+		}
+		return total
+	}
+	emit := func(text string, cost int) {
 		parts = append(parts, text)
-		used += utf8.RuneCountInString(text) + 2 // blank-line separator
+		used += cost
 	}
 
 	for _, s := range sections {
@@ -550,35 +1101,60 @@ func renderWithBudget(sections []*section, maxRunes int) (string, int) {
 			continue
 		}
 		head := ""
+		headCost := 0
 		if s.heading != nil {
 			head = strings.Repeat("#", s.heading.Level) + " " + s.heading.Text
+			headCost = unitCost(head)
 		}
-		// Whole-section fit check.
-		size := 0
-		if head != "" {
-			size += utf8.RuneCountInString(head) + 2
-		}
+		// Whole-section fit check, priced on the pre-M1 atomic units.
+		size := headCost
 		for _, b := range s.blocks {
-			size += utf8.RuneCountInString(b.text) + 2
+			size += blockCost(b)
 		}
 		if used+size <= maxRunes {
 			if head != "" {
-				emit(head)
+				emit(head, headCost)
 			}
 			for _, b := range s.blocks {
-				emit(b.text)
+				emit(b.text, blockCost(b))
 			}
 			continue
 		}
-		// Partial: heading first, then complete blocks while they fit.
-		if head != "" && used+utf8.RuneCountInString(head)+2 <= maxRunes {
-			emit(head)
+		// Partial: heading first, then complete semantic blocks while they fit.
+		// A widget cluster may contribute only the legacy inline units that fit.
+		if head != "" && used+headCost <= maxRunes {
+			emit(head, headCost)
 		}
 		for _, b := range s.blocks {
-			if used+utf8.RuneCountInString(b.text)+2 > maxRunes {
-				break
+			if b.kind != blockKindWidgetCluster {
+				cost := blockCost(b)
+				if used+cost > maxRunes {
+					break
+				}
+				emit(b.text, cost)
+				continue
 			}
-			emit(b.text)
+			units := unitsOf(b)
+			complete := true
+			fitting := 0
+			probeUsed := used
+			for _, unit := range units {
+				cost := unitCost(unit)
+				if probeUsed+cost > maxRunes {
+					complete = false
+					break
+				}
+				probeUsed += cost
+				fitting++
+			}
+			if complete {
+				emit(b.text, blockCost(b))
+				continue
+			}
+			for _, unit := range units[:fitting] {
+				emit(unit, unitCost(unit))
+			}
+			break
 		}
 		dropped++
 		stop = true

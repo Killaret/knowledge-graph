@@ -1,6 +1,7 @@
 package web
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -8,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"unicode"
 	"unicode/utf8"
 
 	importer "knowledge-graph/internal/application/import"
@@ -24,6 +26,38 @@ type goldenEntry struct {
 	Title        string   `json:"title"`
 	OutlineFirst []string `json:"outline_first"` // first outline texts, in order
 	FetchError   bool     `json:"fetch_error"`   // page was a 4xx/5xx at probe time
+}
+
+// extractionInvariantEntry pins the pre-M1 extraction contract. M1 may move
+// whitespace and block boundaries, but it must not add or drop content runes
+// and must not alter title/outline/noise/budget metadata.
+type extractionInvariantEntry struct {
+	Title                   string                  `json:"title"`
+	TitleCandidates         []string                `json:"title_candidates"`
+	Outline                 []importer.OutlineEntry `json:"outline"`
+	NoiseDropped            int                     `json:"noise_dropped"`
+	SectionsDropped         int                     `json:"sections_dropped"`
+	TextNonWhitespaceRunes  int                     `json:"text_nonwhitespace_runes"`
+	TextNonWhitespaceSHA256 string                  `json:"text_nonwhitespace_sha256"`
+}
+
+func loadExtractionInvariant(t *testing.T) map[string]extractionInvariantEntry {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", "urlheading", "extraction_invariant.json"))
+	require.NoError(t, err, "read extraction_invariant.json")
+	var m map[string]extractionInvariantEntry
+	require.NoError(t, json.Unmarshal(data, &m), "parse extraction_invariant.json")
+	return m
+}
+
+func nonWhitespaceRunes(s string) []rune {
+	var out []rune
+	for _, r := range s {
+		if !unicode.IsSpace(r) {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 func loadGolden(t *testing.T) map[string]goldenEntry {
@@ -113,6 +147,37 @@ func TestGoldenURLHeading(t *testing.T) {
 	}
 }
 
+// TestGoldenExtractionInvariant is the EXTRACT-1.2 R3 guard: the M1 block
+// model may change whitespace and line/block boundaries, but the sequence of
+// non-whitespace runes and all extraction metadata must be byte-for-byte the
+// pre-M1 contract on every non-404 golden snapshot.
+func TestGoldenExtractionInvariant(t *testing.T) {
+	expected := loadGolden(t)
+	invariant := loadExtractionInvariant(t)
+
+	ids := make([]string, 0, len(invariant))
+	for id := range invariant {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	require.Len(t, ids, 18, "18 non-404 golden snapshots must be pinned")
+
+	for _, id := range ids {
+		exp := invariant[id]
+		page := extractSnapshot(t, id, expected[id].URL)
+		compact := nonWhitespaceRunes(page.Text)
+		sum := sha256.Sum256([]byte(string(compact)))
+
+		assert.Equal(t, exp.Title, page.Title, "%s title changed", id)
+		assert.Equal(t, exp.TitleCandidates, page.TitleCandidates, "%s title candidates changed", id)
+		assert.Equal(t, exp.Outline, page.Outline, "%s outline changed", id)
+		assert.Equal(t, exp.NoiseDropped, page.NoiseDropped, "%s noise counter changed", id)
+		assert.Equal(t, exp.SectionsDropped, page.SectionsDropped, "%s sections counter changed", id)
+		assert.Equal(t, exp.TextNonWhitespaceRunes, len(compact), "%s non-whitespace rune count changed", id)
+		assert.Equal(t, exp.TextNonWhitespaceSHA256, fmt.Sprintf("%x", sum), "%s non-whitespace rune sequence changed", id)
+	}
+}
+
 // outlineContainsSubsequence reports whether want's texts appear in got in
 // order.
 func outlineContainsSubsequence(got []importer.OutlineEntry, want []string) bool {
@@ -165,6 +230,173 @@ func parseHTML(t *testing.T, body string) *html.Node {
 	return doc
 }
 
+func extractArticleHTML(t *testing.T, inner string) *importer.ExtractedPage {
+	t.Helper()
+	doc := parseHTML(t, `<html><body><main><article>`+inner+`</article></main></body></html>`)
+	return extractPage(doc, "https://example.com/page", defaultContentMaxRunes)
+}
+
+func extractTestdataHTML(t *testing.T, relPath, rawURL string) *importer.ExtractedPage {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", relPath))
+	require.NoError(t, err)
+	doc, err := html.Parse(decodeHTMLBody(data, ""))
+	require.NoError(t, err)
+	return extractPage(doc, rawURL, defaultContentMaxRunes)
+}
+
+func TestInlineWhitespaceBoundaries(t *testing.T) {
+	tests := []struct {
+		name string
+		html string
+		want string
+	}{
+		{
+			"coursera adjacent stat spans",
+			`<p><span>9 videos</span><span>8 readings</span><span>1 assignment</span><span>2 peer reviews</span></p>`,
+			"9 videos 8 readings 1 assignment 2 peer reviews",
+		},
+		{
+			"englex author role spans",
+			`<p><span>Ирина Дяченко</span><span>Автор</span></p>`,
+			"Ирина Дяченко Автор",
+		},
+		{
+			"manning infinitive split across link boundary",
+			`<p><span>to</span><a href="/x">look</a></p>`,
+			"to look",
+		},
+		{
+			"manning brand preposition split across link boundary",
+			`<p><span>in</span><a href="/x">Manning's</a></p>`,
+			"in Manning's",
+		},
+		{
+			"ratings punctuation group",
+			`<p><span>Instructor ratings</span><span>(</span><span>230 ratings</span><span>)</span></p>`,
+			"Instructor ratings (230 ratings)",
+		},
+		{
+			"existing newline whitespace is not duplicated",
+			"<p><span>9 videos</span>\n  <span>8 readings</span></p>",
+			"9 videos 8 readings",
+		},
+		{
+			"closing and opening punctuation matrix",
+			`<p><span>foo</span><span>(</span><span>bar</span><span>)</span><span>next</span><span>,</span><span>end</span><span>.</span></p>`,
+			"foo (bar) next, end.",
+		},
+		{
+			"nested span link strong em sequence",
+			`<p><span>use</span><a href="/x">the</a><strong>code</strong><em>now</em></p>`,
+			"use the **code** *now*",
+		},
+		{
+			"formatting tag does not split a word",
+			`<p>un<strong>believ</strong>able</p>`,
+			"un**believ**able",
+		},
+		{
+			"formatting tag does not split a widget-cluster word",
+			`<div>un<strong>believ</strong>able</div>`,
+			"unbelievable",
+		},
+		{
+			"square bracket punctuation group",
+			`<p><span>foo</span><span>[</span><span>bar</span><span>]</span></p>`,
+			"foo [bar]",
+		},
+		{
+			"inline code keeps internal spaces and gets fragment boundaries",
+			`<p><span>run</span><code>x  y</code><span>now</span></p>`,
+			"run `x  y` now",
+		},
+		{
+			"inline code does not split a compound identifier",
+			`<p>get<code>Foo</code>Bar</p>`,
+			"get`Foo`Bar",
+		},
+		{
+			"adjacent numeric fragments",
+			`<p><span>12</span><span>34</span></p>`,
+			"12 34",
+		},
+		{
+			"decimal dot is not split across numeric fragments",
+			`<p><span>1</span><span>.</span><span>5</span></p>`,
+			"1.5",
+		},
+		{
+			"decimal comma is not split across numeric fragments",
+			`<p><span>1</span><span>,</span><span>5</span></p>`,
+			"1,5",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			page := extractArticleHTML(t, tt.html)
+			assert.Equal(t, tt.want, page.Text)
+		})
+	}
+}
+
+func TestInlineOnlyWidgetFormsOneCluster(t *testing.T) {
+	page := extractArticleHTML(t, `<div class="instructor-card"><div><span>Instructor ratings</span><span>(</span></div><div><span>230 ratings</span><span>)</span></div></div><p>Next section</p>`)
+	assert.Equal(t, "Instructor ratings (230 ratings)\n\nNext section", page.Text)
+}
+
+func TestAdjacentInlineOnlyWrappersFormOneCluster(t *testing.T) {
+	page := extractArticleHTML(t, `<div><span>Alpha</span></div><div><span>Beta</span></div><p>Next section</p>`)
+	assert.Equal(t, "Alpha Beta\n\nNext section", page.Text)
+}
+
+func TestInlineCodeInsideBlockquoteKeepsSpacesAndLines(t *testing.T) {
+	page := extractArticleHTML(t, `<blockquote><span>run</span><code>x  y</code><span>now</span></blockquote><blockquote>first
+second</blockquote>`)
+	assert.Contains(t, page.Text, "> run `x  y` now")
+	assert.Contains(t, page.Text, "> first\n> second")
+}
+
+func TestWidgetClusterDoesNotCrossRealBlocks(t *testing.T) {
+	page := extractArticleHTML(t, `<div><span>lead</span></div><p>paragraph</p><div><span>tail</span></div><ul><li>item</li></ul><div><span>after</span></div>`)
+	assert.Equal(t, "lead\n\nparagraph\n\ntail\n\n- item\n\nafter", page.Text)
+}
+
+func TestWidgetClusterDoesNotCrossNestedRealBlocks(t *testing.T) {
+	page := extractArticleHTML(t, `<div><span>lead</span><div><section><p>nested</p></section></div><span>tail</span></div>`)
+	assert.Equal(t, "lead\n\nnested\n\ntail", page.Text)
+}
+
+func TestWidgetClusterDoesNotAbsorbHeadings(t *testing.T) {
+	page := extractArticleHTML(t, `<div><span>lead</span><h2>Head</h2><span>tail</span></div>`)
+	assert.Equal(t, "lead\n\n## Head\n\ntail", page.Text)
+	require.Len(t, page.Outline, 1)
+	assert.Equal(t, importer.OutlineEntry{Level: 2, Text: "Head"}, page.Outline[0])
+}
+
+func TestInlineBoundariesInsideListTableAndQuote(t *testing.T) {
+	page := extractArticleHTML(t, `<ul><li><span>foo</span><span>bar</span></li></ul><table><tr><td><span>left</span><span>right</span></td></tr></table><blockquote><span>quote</span><span>tail</span></blockquote>`)
+	assert.Contains(t, page.Text, "- foo bar")
+	assert.Contains(t, page.Text, "| left right |")
+	assert.Contains(t, page.Text, "> quote tail")
+}
+
+func TestFB43HTMLFixtures(t *testing.T) {
+	tests := []struct {
+		file string
+		want string
+	}{
+		{"fb43/inline-glue.html", "9 videos 8 readings 1 assignment 2 peer reviews"},
+		{"fb43/widget-cluster.html", "Instructor ratings (230 ratings)"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.file, func(t *testing.T) {
+			page := extractTestdataHTML(t, tt.file, "https://coursera.example/course")
+			assert.Equal(t, tt.want, page.Text)
+		})
+	}
+}
+
 func TestPromoHeadingsExcludedFromOutline(t *testing.T) {
 	// Criterion 2: dropping "promo|subscribe" from noiseIDClass lets a
 	// promo/subscribe h2 leak into the outline. Synthetic fixture: on the
@@ -197,6 +429,19 @@ func TestArticleHeaderKeepsH1(t *testing.T) {
 	doc = parseHTML(t, `<html><body><header><h1>Site Logo</h1><nav><a href="/x">x</a></nav></header><div class="content"><h1>Real Title</h1><p>text</p></div></body></html>`)
 	page = extractPage(doc, "https://example.com/a", defaultContentMaxRunes)
 	assert.Equal(t, "Real Title", page.Title)
+}
+
+func TestBudgetCutKeepsFittingWidgetClusterAssembled(t *testing.T) {
+	longTail := strings.Repeat("tail ", 20)
+	sections := []*section{{blocks: []block{
+		{kind: blockKindWidgetCluster, text: "alpha beta", legacyUnits: []string{"alpha", "beta"}},
+		{kind: blockKindParagraph, text: longTail, legacyUnits: []string{longTail}},
+	}}}
+	text, dropped := renderWithBudget(sections, 13)
+	assert.Equal(t, 1, dropped)
+	assert.Contains(t, text, "alpha beta")
+	assert.NotContains(t, text, "alpha\n\nbeta")
+	assert.NotContains(t, text, "tail")
 }
 
 func TestCodeFenceParityOnBudgetCut(t *testing.T) {
