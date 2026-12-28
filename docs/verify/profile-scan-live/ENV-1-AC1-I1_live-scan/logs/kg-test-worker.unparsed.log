@@ -1,0 +1,14 @@
+2026/12/28 08:24:32 [31;1m/app/backend/internal/infrastructure/db/postgres/link_repo.go:46 [35;1mrecord not found
+[0m[33m[0.638ms] [34;1m[rows:0][0m SELECT * FROM "links" WHERE id = 'ee6af780-4566-4f50-b8d2-8e1b16273c30' AND deleted_at IS NULL ORDER BY "links"."id" LIMIT 1
+2026/12/28 08:24:32 [31;1m/app/backend/internal/infrastructure/db/postgres/link_repo.go:46 [35;1mrecord not found
+[0m[33m[2.445ms] [34;1m[rows:0][0m SELECT * FROM "links" WHERE id = 'd7e56402-c7fb-4236-ad70-e854efef3954' AND deleted_at IS NULL ORDER BY "links"."id" LIMIT 1
+2026/12/28 08:24:32 [31;1m/app/backend/internal/infrastructure/db/postgres/link_repo.go:46 [35;1mrecord not found
+[0m[33m[2.607ms] [34;1m[rows:0][0m SELECT * FROM "links" WHERE id = '69144929-744a-4430-b6f7-3438b9a4d6ba' AND deleted_at IS NULL ORDER BY "links"."id" LIMIT 1
+2026/12/28 08:24:32 [31;1m/app/backend/internal/infrastructure/db/postgres/link_repo.go:46 [35;1mrecord not found
+[0m[33m[1.710ms] [34;1m[rows:0][0m SELECT * FROM "links" WHERE id = '02956c2a-d25b-4fdb-9e9a-d8be203b6ba2' AND deleted_at IS NULL ORDER BY "links"."id" LIMIT 1
+2026/12/28 08:24:33 [31;1m/app/backend/internal/infrastructure/db/postgres/link_repo.go:46 [35;1mrecord not found
+[0m[33m[2.201ms] [34;1m[rows:0][0m SELECT * FROM "links" WHERE id = '646b2ac9-ed30-4c1f-af0e-b66a55378bb5' AND deleted_at IS NULL ORDER BY "links"."id" LIMIT 1
+2026/12/28 08:24:33 [31;1m/app/backend/internal/infrastructure/db/postgres/link_repo.go:46 [35;1mrecord not found
+[0m[33m[1.603ms] [34;1m[rows:0][0m SELECT * FROM "links" WHERE id = '4001af7a-55d4-4191-ad50-f502b8e75c27' AND deleted_at IS NULL ORDER BY "links"."id" LIMIT 1
+2026/12/28 08:24:33 [31;1m/app/backend/internal/infrastructure/db/postgres/link_repo.go:53 [35;1mERROR: duplicate key value violates unique constraint "links_source_note_id_target_note_id_link_type_key" (SQLSTATE 23505)
+[0m[33m[4.606ms] [34;1m[rows:0][0m INSERT INTO "links" ("id","source_note_id","target_note_id","link_type","weight","metadata","source_type","creator_id","created_at","updated_at","last_weight_update","deleted_at","deleted_via_note_id") VALUES ('4001af7a-55d4-4191-ad50-f502b8e75c27','523c878f-150c-49a4-9130-8455f81cdc74','5b8552ac-434b-496d-aaff-bfbda6cf037a','related',0.9359230360938945,'{"source":"gamma"}','gamma',NULL,'2026-12-28 08:24:33.733','2026-12-28 08:24:33.733',NULL,NULL,NULL)

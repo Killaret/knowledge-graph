@@ -219,3 +219,7 @@ docs/verify/harness-dry/scratch/
 # …но логи сухой пары — воспроизводимое доказательство: входные фикстуры и
 # неструктурные хвосты harvest коммитятся вопреки общему *.log
 !docs/verify/harness-dry/**/*.log
+
+# VERIFY-PROFILE-1: живые harvest-окна валидации сканера — то же доказательственное исключение
+!docs/verify/profile-scan-live/**/*.log
+!docs/verify/profile-scan-mutation/**/*.log

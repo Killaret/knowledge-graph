@@ -395,6 +395,10 @@ jobs:
         working-directory: .
         run: python scripts/verify/test_copy_contour.py
 
+      - name: Run anomalies.py tests
+        working-directory: .
+        run: python scripts/verify/test_anomalies.py
+
       - name: Check root BDD TypeScript
         run: npx tsc --noEmit -p ../tests/tsconfig.json
 

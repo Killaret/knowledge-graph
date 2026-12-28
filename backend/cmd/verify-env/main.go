@@ -4,7 +4,7 @@
 // шаг 0 — python scripts/verify/preflight.py в каталог прогона; стенд не готов — прогон
 // не начинается, и это не «опровергнуто о системе». Дальше — канарейка: контрольная
 // заметка через API, ожидание эффекта NLP/embedding/autosync через poll без таймерных
-// пауз, доказательство минимум двумя независимыми окнами профиля (ЛОГ + БД/MONGO),
+// пауз, доказательство минимум двумя независимыми окнами профиля (ОЧЕРЕДЬ + БД/MG),
 // измерение таймингов (P-03 = 60 секунд до связей — жёсткое требование, решение 135).
 //
 //	verify-env --out <run-dir> [--backend http://127.0.0.1:18083] [--contour synthetic]
@@ -128,26 +128,26 @@ func autosyncCreated(eventJSON string) int {
 var uuidRe = regexp.MustCompile(`^[0-9a-fA-F-]{36}$`)
 
 // verdictInputs — что должно сойтись для подтверждения канарейки: два независимых
-// окна профиля. ЛОГ (worker видел embedding) и MONGO/БД (артефакт пережил прогон)
+// окна профиля. ОЧЕРЕДЬ (worker видел embedding) и MG/БД (артефакт пережил прогон)
 // независимы: одно читается из потока логов, другое — из хранилища.
 type verdictInputs struct {
-	LogEmbedding  bool // ЛОГ: worker.embedding.completed для заметки
-	MongoCurrent  bool // MONGO: nlp_artifacts status=current для заметки
+	LogEmbedding  bool // ОЧЕРЕДЬ: worker.embedding.completed для заметки
+	MongoCurrent  bool // MG: nlp_artifacts status=current для заметки
 	PgEmbedding   bool // БД: строка note_embeddings для заметки
 	EffectVisible bool // хотя бы одно окно вообще увидело эффект в timeout
 }
 
 // evaluateCanary — чистое правило исхода канарейки (постановка §2, профиль «Канарейка»):
-// окно журнала (ЛОГ) плюс хотя бы одно хранилище (MONGO или БД).
+// окно журнала (ОЧЕРЕДЬ) плюс хотя бы одно хранилище (MG или БД).
 func evaluateCanary(v verdictInputs) (confirmed bool, reason string) {
 	if !v.EffectVisible {
 		return false, "эффект не проявился ни в одном окне в техническом timeout — стенд сломан или канарейка неверна"
 	}
 	if !v.LogEmbedding {
-		return false, "в ЛОГ нет worker.embedding.completed для контрольной заметки — конвейер не дошёл"
+		return false, "в ОЧЕРЕДЬ нет worker.embedding.completed для контрольной заметки — конвейер не дошёл"
 	}
 	if !v.MongoCurrent && !v.PgEmbedding {
-		return false, "ни MONGO, ни БД не содержат артефакта — наблюдение лога не подтверждено хранилищем"
+		return false, "ни MG, ни БД не содержат артефакта — наблюдение очереди не подтверждено хранилищем"
 	}
 	return true, "конвейер сохранение → очередь → NLP → вектор жив целиком"
 }
@@ -427,14 +427,14 @@ func runCanary(w *verifyrun.Writer, backend, preflightPath string, timeout time.
 	}
 	t0 := time.Now()
 	cb.Obsf("HTTP", "POST /api/v1/notes (control) → %d id=%s — t0 отсчёта таймингов", code, controlID)
-	cb.Ref("ЖУРНАЛ", "scripts/verify/preflight.py --out <run>/preflight", filepath.ToSlash(preflightPath), false)
+	cb.Ref("СТЕНД", "scripts/verify/preflight.py --out <run>/preflight", filepath.ToSlash(preflightPath), false)
 
 	// Запросы окон объявлены до горутин: они — часть доказательства (ref), а не
 	// только механизма опроса. note_id в Mongo — Binary subtype 0: worker так пишет,
 	// а mongosh UUID() создаёт subtype 4, и сравнение подтипов никогда не совпадает.
 	uuidB64, err := uuidBase64(controlID)
 	if err != nil {
-		cb.Obs("MONGO", "control id не UUID — mongo-окно неприменимо: "+err.Error())
+		cb.Obs("MG", "control id не UUID — mongo-окно неприменимо: "+err.Error())
 		uuidB64 = ""
 	}
 	mongoReq := fmt.Sprintf(`db.nlp_artifacts.findOne({note_id: Binary.createFromBase64("%s", 0), status: "current"})`, uuidB64)
@@ -464,7 +464,7 @@ func runCanary(w *verifyrun.Writer, backend, preflightPath string, timeout time.
 	var res windowResults
 	var wg sync.WaitGroup
 
-	// Окно ЛОГ: worker дошёл до embedding контрольной заметки. Опрос docker logs —
+	// Окно ОЧЕРЕДЬ: worker дошёл до embedding контрольной заметки. Опрос docker logs —
 	// без таймерных пауз, только poll с attempts.
 	wg.Add(1)
 	go func() {
@@ -487,7 +487,7 @@ func runCanary(w *verifyrun.Writer, backend, preflightPath string, timeout time.
 		}
 	}()
 
-	// Окна хранилищ: MONGO nlp_artifacts status=current и БД note_embeddings — независимы
+	// Окна хранилищ: MG nlp_artifacts status=current и БД note_embeddings — независимы
 	// от лога: их пишет не читатель логов, а сам конвейер. note_id в Mongo — Binary
 	// subtype 0 (не UUID() — подтип 4 никогда не совпадёт), status — строка.
 	wg.Add(1)
@@ -542,19 +542,19 @@ func runCanary(w *verifyrun.Writer, backend, preflightPath string, timeout time.
 	// Наблюдения пишутся в журнал последовательно после сбора — CaseBuilder не
 	// потокобезопасен, а порядок obs в журнале должен быть каноническим.
 	if res.logErr != "" {
-		cb.Obs("ЛОГ", "docker logs kg-test-worker недоступен: "+res.logErr)
+		cb.Obs("ОЧЕРЕДЬ", "docker logs kg-test-worker недоступен: "+res.logErr)
 	} else if res.okLog {
-		cb.Obsf("ЛОГ", "worker.embedding.completed note_id=%s за %.1fс от t0 (attempts=%d)", controlID, res.embedSeconds, res.attemptsLog)
-		cb.Ref("ЛОГ", "docker logs kg-test-worker --since t0", res.logLine, false)
+		cb.Obsf("ОЧЕРЕДЬ", "worker.embedding.completed note_id=%s за %.1fс от t0 (attempts=%d)", controlID, res.embedSeconds, res.attemptsLog)
+		cb.Ref("ОЧЕРЕДЬ", "docker logs kg-test-worker --since t0", res.logLine, false)
 	} else {
-		cb.Obsf("ЛОГ", "worker.embedding.completed для %s не появилось за %v (attempts=%d)", controlID, timeout, res.attemptsLog)
+		cb.Obsf("ОЧЕРЕДЬ", "worker.embedding.completed для %s не появилось за %v (attempts=%d)", controlID, timeout, res.attemptsLog)
 	}
 
 	if res.mongoCurrent {
-		cb.Obsf("MONGO", "nlp_artifacts status=current для %s — артефакт пережил прогон (attempts=%d)", controlID, res.attemptsStore)
-		cb.Ref("MONGO", mongoReq, truncate(res.mongoDoc, 400), false)
+		cb.Obsf("MG", "nlp_artifacts status=current для %s — артефакт пережил прогон (attempts=%d)", controlID, res.attemptsStore)
+		cb.Ref("MG", mongoReq, truncate(res.mongoDoc, 400), false)
 	} else {
-		cb.Obsf("MONGO", "nlp_artifacts status=current для %s не появился (attempts=%d)", controlID, res.attemptsStore)
+		cb.Obsf("MG", "nlp_artifacts status=current для %s не появился (attempts=%d)", controlID, res.attemptsStore)
 	}
 	if res.pgEmbedding {
 		cb.Obsf("БД", "note_embeddings содержит вектор %s (count=%s)", controlID, res.pgCount)

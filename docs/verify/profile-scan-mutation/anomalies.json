@@ -1,0 +1,23 @@
+{
+  "journal": "docs/verify/env-canary/run-confirmed.jsonl",
+  "harvest": "docs/verify/profile-scan-mutation",
+  "anomalies": [
+    {
+      "type": "silence",
+      "detail": "случай ENV-1-AC1-I1 заявляет наблюдение окном ЛОГ, но в его границах нет ни одного события этого окна — заявленное не подтверждено первичными данными",
+      "ref": {
+        "file": "docs/verify/env-canary/run-confirmed.jsonl",
+        "line": 0,
+        "quote": "case ENV-1-AC1-I1 kind=прямой"
+      },
+      "expected": false,
+      "case": "ENV-1-AC1-I1",
+      "window": "ЛОГ"
+    }
+  ],
+  "errors": [],
+  "cases": 1,
+  "events": 33,
+  "unexpected": 1,
+  "expected_count": 0
+}

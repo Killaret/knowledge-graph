@@ -836,6 +836,35 @@ instrument-lesson journal of the first run (sequential polling produced an inval
 120.8 s measurement — the instrument was broken, not the subject), three live red
 mutations, and the copy-contour restore proof.
 
+## Background Anomaly Scanner (VERIFY-PROFILE-1)
+
+`scripts/verify/anomalies.py` scans harvested windows against the VERIFY-INVENTORY-1
+decision inventory and the case boundaries of a run journal, producing a machine-readable
+anomaly list with refs to primary evidence lines:
+
+```bash
+python scripts/verify/anomalies.py --harvest <harvest-dir>     --inventory docs/verify/decision-inventory.md     --journal <run.jsonl> --out anomalies.json
+```
+
+Detects: panic/fatal/traceback outside control cases (in control cases they appear as
+`expected` rows — visible, not silently swallowed), error/warn noise outside all case
+boundaries, decision events missing from the inventory, and silence of journal windows
+(`ОЧЕРЕДЬ`/`ЛОГ`/`NLP`/`ПЛАН`) a case claims to observe but no collected events confirm.
+Exit codes: 0 clean / 1 unexpected anomalies present / 2 parse errors — rc=1 is a mechanical
+signal for the silence invariant input, **not** a run verdict: the scanner is not a second
+verdict and check-run.py rules are unchanged (review №83).
+
+The canonical window set and the anomaly catalog live in the consolidated profile:
+`.devin/skills/verify-by-spec/references/profile-knowledge-graph.md` (`docs/operations/VERIFY_PROFILE_KG.md`
+is now a pointer with a legacy-name mapping table). The silence-invariant template for
+RELEASE-TEST-2 invariants files is in the same profile section.
+
+Tests: `cd scripts/verify && python test_anomalies.py` (13 tests: the four spec fixtures —
+injected panic, expected control failure, unregistered event, queue-window blinding — plus
+pure logic and CLI exit codes). Live validation on the confirmed canary's primary data:
+[docs/verify/profile-scan-live/](../verify/profile-scan-live/README.md) — healthy run scans
+clean (rc=0, 45 real events), blinding the claimed ЛОГ window goes red (rc=1, silence).
+
 ## References
 
 - [Manual Test Checklist](../archive/MANUAL_TEST_CHECKLISTS_RU.md)

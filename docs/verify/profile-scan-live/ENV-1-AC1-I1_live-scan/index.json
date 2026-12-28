@@ -1,0 +1,54 @@
+{
+ "case": "ENV-1-AC1-I1/live-scan",
+ "since": "2026-12-28T08:24:30Z",
+ "until": "2026-12-28T08:24:40Z",
+ "collected_at": "2026-12-28T09:45:26.713351Z",
+ "fixture": false,
+ "containers": [
+  "kg-test-backend",
+  "kg-test-worker",
+  "kg-test-nlp"
+ ],
+ "images": {
+  "kg-test-backend": "knowledge-graph-ai-agents-backend-test sha256:9bea80e6027665d93e88fbd1d006fa4cef6ca2b9e4754d6f17960876b192d221",
+  "kg-test-worker": "knowledge-graph-ai-agents-worker-test sha256:9ea6db3fff76b18f5fda881f2700afe578d54b50bffd2132ab0c7be5f6f9727e",
+  "kg-test-nlp": "knowledge-graph-ai-agents-nlp-test sha256:166307f3d5cbca781534ddbbb4e7b8b2588c113fe2e501e03b19f5aae0e42d56"
+ },
+ "windows": {
+  "kg-test-backend": {
+   "events": 12,
+   "unparsed": 7,
+   "broken": 0,
+   "out_of_window": 0,
+   "event_counts": {
+    "queue.note_task.enqueued": 10,
+    "note.create.accepted": 2
+   }
+  },
+  "kg-test-worker": {
+   "events": 32,
+   "unparsed": 14,
+   "broken": 0,
+   "out_of_window": 0,
+   "event_counts": {
+    "worker.task.started": 8,
+    "worker.embedding.requested": 4,
+    "worker.embedding.completed": 4,
+    "worker.autosync.started": 4,
+    "worker.autosync.completed": 4,
+    "worker.task.completed": 8
+   }
+  },
+  "kg-test-nlp": {
+   "events": 1,
+   "unparsed": 8,
+   "broken": 0,
+   "out_of_window": 0,
+   "event_counts": {
+    "nlp.embed.completed": 1
+   }
+  }
+ },
+ "stores": {},
+ "findings": []
+}

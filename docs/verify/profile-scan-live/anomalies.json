@@ -1,0 +1,10 @@
+{
+  "journal": "docs/verify/env-canary/run-confirmed.jsonl",
+  "harvest": "docs/verify/profile-scan-live",
+  "anomalies": [],
+  "errors": [],
+  "cases": 1,
+  "events": 45,
+  "unexpected": 0,
+  "expected_count": 0
+}

@@ -50,6 +50,7 @@ verify-reread	reread.py tests	frontend-checks	Run reread.py tests	.	python scrip
 verify-harvest	harvest.py tests	frontend-checks	Run harvest.py tests	.	python scripts/verify/test_harvest.py	python scripts/verify/test_harvest.py	0	python
 verify-preflight	preflight.py tests	frontend-checks	Run preflight.py tests	.	python scripts/verify/test_preflight.py	python scripts/verify/test_preflight.py	0	python
 verify-copy-contour	copy_contour.py tests	frontend-checks	Run copy_contour.py tests	.	python scripts/verify/test_copy_contour.py	python scripts/verify/test_copy_contour.py	0	python
+verify-anomalies	anomalies.py tests	frontend-checks	Run anomalies.py tests	.	python scripts/verify/test_anomalies.py	python scripts/verify/test_anomalies.py	0	python
 frontend-bdd-types	BDD TypeScript	frontend-checks	Check root BDD TypeScript	frontend	npx tsc --noEmit -p ../tests/tsconfig.json	npx tsc --noEmit -p ../tests/tsconfig.json	0	npx
 nlp-unit	NLP tests	nlp-checks	Run NLP tests	nlp-service	pytest tests/ -v	pytest tests/ -v	0	pytest
 licenses	Dependency license inventory	frontend-checks	Check dependency licenses	.	node scripts/testing/check-licenses.mjs	node scripts/testing/check-licenses.mjs	0	node

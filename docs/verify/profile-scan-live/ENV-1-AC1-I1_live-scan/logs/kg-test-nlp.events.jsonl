@@ -1,0 +1,1 @@
+{"ts": "2026-12-28T08:24:31.331804Z", "level": "info", "service": "nlp", "event": "nlp.embed.completed", "msg": "embedding completed", "layer": "nlp", "request_id": "", "data": {"endpoint": "/embed", "dimensions": 384, "text_length": 48, "chunking_enabled": true, "duration_ms": 56, "chunks": 1, "no_content": false}}

@@ -1,0 +1,8 @@
+INFO:     172.19.0.6:55854 - "GET /health HTTP/1.1" 200 OK
+INFO:     172.19.0.1:41864 - "GET /health HTTP/1.1" 200 OK
+INFO:     172.19.0.1:41870 - "POST /embed HTTP/1.1" 200 OK
+INFO:     172.19.0.8:46154 - "POST /extract_keywords HTTP/1.1" 200 OK
+INFO:     172.19.0.8:46158 - "POST /normalize HTTP/1.1" 200 OK
+INFO:     172.19.0.8:46166 - "POST /extract_keywords HTTP/1.1" 200 OK
+INFO:     172.19.0.8:46172 - "POST /normalize HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51426 - "GET /health HTTP/1.1" 200 OK

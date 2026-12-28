@@ -12,7 +12,7 @@
 | Скрипт перечитки наблюдений по `ref` | `scripts/verify/reread.py` |
 | Схема журнала прогона (JSONL) | `scripts/verify/run-schema.json` |
 | Тесты скриптов (85 штук) | `scripts/verify/test_check_run.py`, `test_reread.py` |
-| Профиль системы Knowledge Graph | [`VERIFY_PROFILE_KG.md`](VERIFY_PROFILE_KG.md) |
+| Профиль системы Knowledge Graph (канонический) | [`.devin/skills/verify-by-spec/references/profile-knowledge-graph.md`](../../.devin/skills/verify-by-spec/references/profile-knowledge-graph.md); [`VERIFY_PROFILE_KG.md`](VERIFY_PROFILE_KG.md) — исторический указатель |
 
 ## Прогон проверок
 
@@ -29,7 +29,7 @@ cd scripts/verify && python -m unittest discover
 ## Минимум для прогона трека
 
 1. Постановка трека содержит критерии приёмки (AC) — дальше по шагам скилла: инварианты с ревью второй стороны, доказательства, случаи, журнал.
-2. Окна наблюдения и метки писателей — из [профиля KG](VERIFY_PROFILE_KG.md), не изобретаются под трек.
+2. Окна наблюдения и метки писателей — из канонического [профиля KG](../../.devin/skills/verify-by-spec/references/profile-knowledge-graph.md), не изобретаются под трек.
 3. Журнал прогона пишется по `scripts/verify/run-schema.json` до assert, не после.
 4. Вывод делает `python scripts/verify/check-run.py <инварианты.md> <run.jsonl>`, а не зелень тестового раннера.
 5. «Не доказано», «не проверено», «вопрос к спецификации» — нормальные итоги, за них прогон не отклоняется. Отклоняется подгонка.
