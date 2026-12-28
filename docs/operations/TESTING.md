@@ -830,6 +830,12 @@ wrong container, unprepared NLP, missing seed, wrong SKIP_AUTH, dev-port detecti
 `cd backend && go test ./cmd/verify-env/` (pure canary logic: envelope parsing, event
 scanning, verdict rules). All run in CI core-checks.
 
+**Live evidence** (2026-12-28): [docs/verify/env-canary/](../verify/env-canary/README.md) —
+confirmed canary journal (P-03 link in 1.8 s against the 60 s budget), the
+instrument-lesson journal of the first run (sequential polling produced an invalid
+120.8 s measurement — the instrument was broken, not the subject), three live red
+mutations, and the copy-contour restore proof.
+
 ## References
 
 - [Manual Test Checklist](../archive/MANUAL_TEST_CHECKLISTS_RU.md)
