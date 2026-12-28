@@ -37,7 +37,7 @@
     "test:all": "npm run test:unit && npm run test:skipauth && npm run test:bdd:skipauth && npm run test:realauth",
     "test:ci:smoke": "npm run test:unit && npm run test:smoke",
     "test:ci:full": "npm run test:unit && npm run test:skipauth && npm run test:bdd:skipauth && npm run test:realauth",
-    "test:harness": "tsx --test tests/verify/runlog.test.ts tests/verify/measure.test.ts"
+    "test:harness": "tsx --test tests/verify/runlog.test.ts tests/verify/measure.test.ts tests/verify/fixture.test.ts"
   },
   "dependencies": {
     "d3-force": "^3.0.1",

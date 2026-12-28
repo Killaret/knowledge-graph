@@ -741,7 +741,9 @@ itself with a dry pair before any real run.
 **Writers.** Go tests use `backend/internal/testutil/verifyrun` (journal writer +
 `PollUntil`); Playwright tests use `frontend/tests/verify/` (`runlog.ts` writer,
 `runlog.fixture.ts` fixture, `poll.ts` polling helper, `domObs`/`shotObs` UI
-observation helpers). Both writers derive `actual` from recorded observations —
+observation helpers, `startTraceObs`/`traceObs` trace capture into the run directory
+with reproducible relative refs — priming before the case actions, capture after).
+Both writers derive `actual` from recorded observations —
 there is no API parameter for it — reject writes outside the run directory, treat
 a write failure as a run failure, and reject non-dry runs whose `tests` commit ends
 in `+wt`. Paths and stand access come only from the run environment, never from code:
@@ -758,8 +760,11 @@ in `+wt`. Paths and stand access come only from the run environment, never from 
 --out <dir> --containers kg-test-backend,kg-test-nlp` slices container logs into parsed
 system events (`*.events.jsonl`) and unparsed tails, reads storages read-only
 (`--store 'БД=pg:SELECT …'`, `--store 'MG=mongo:{"collection":…,"op":"find"}'`,
-`--store 'RD=redis:GET key'`) — mutating queries are rejected before touching the stand —
-and writes `index.json` with image versions, collection time, and findings. Access denied,
+`--store 'RD=redis:GET key'`) — read-only enforcement is two-layered (review 87):
+static validation rejects SELECT INTO/mutating functions before touching the stand, and
+execution runs in a `default_transaction_read_only=on` session so even a validator miss
+fails on the server (proven live on kg-test-postgres: SELECT INTO and nextval/setval error
+out) — and writes `index.json` with image versions, collection time, and findings. Access denied,
 an empty window, or a broken JSON line is a finding in the index (exit 1), never a silent
 "confirmed". `--fixture-logs/--fixture-stores` read fixture directories instead of docker
 for dry runs and harvest self-tests.
@@ -772,10 +777,12 @@ dry, substituted `actual`, missing mandatory window) must each go red. The commi
 (`check-output.md`, `mutations-output.md`) is the evidence; rerun the driver after changing
 any harness component and commit the regenerated artifacts.
 
-**Tests.** `python scripts/verify/test_harvest.py` (16 tests, next to the existing
+**Tests.** `python scripts/verify/test_harvest.py` (20 tests, включая read-only границу
+ревью №87: SELECT INTO, мутирующие функции, PGOPTIONS-принуждение; рядом с существующими
 `test_check_run.py`/`test_reread.py`), `cd backend && go test ./internal/testutil/verifyrun/`
-(15 tests), `cd frontend && npm run test:harness` (11 tsx tests). All four suites run in CI
-core-checks.
+(17 tests), `cd frontend && npm run test:harness` (25 tsx tests — писатель, измерения,
+помощники фикстуры с traces). Счётчики — по состоянию 2026-12-28 после доработки ревью №87,
+источник истины — сами раннеры. All four suites run in CI core-checks.
 
 ## Evidence-Run Environment (VERIFY-ENV-1)
 

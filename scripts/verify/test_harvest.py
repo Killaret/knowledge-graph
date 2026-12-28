@@ -46,6 +46,50 @@ class ValidationTest(unittest.TestCase):
                   "VACUUM notes", "LISTEN chan", "NOTIFY chan", "DO $$ BEGIN END $$"):
             self.assertIsNotNone(hv.validate_pg_query(q), q)
 
+    def test_pg_select_into_rejected(self):
+        """Ревью №87: SELECT INTO создаёт таблицу — mutating даже под головой SELECT/WITH."""
+        for q in ("SELECT * INTO tmp_copy FROM notes",
+                  "WITH x AS (SELECT 1) SELECT * INTO tmp_copy FROM x",
+                  "select id into t2 from notes"):
+            self.assertIsNotNone(hv.validate_pg_query(q), q)
+
+    def test_pg_mutating_functions_rejected(self):
+        """Ревью №87: мутирующие функции — статический первый слой с читаемой причиной
+        отказа; серверный enforcement ловит их тоже (доказано живьём на kg-test-postgres),
+        но список — защита в глубину на случай ослабления исполнительного слоя."""
+        for q in ("SELECT setval('s', 1)",
+                  "SELECT nextval('s')",
+                  "SELECT pg_terminate_backend(pid) FROM pg_stat_activity",
+                  "SELECT pg_cancel_backend(123)",
+                  "SELECT set_config('x', 'y', false)"):
+            self.assertIsNotNone(hv.validate_pg_query(q), q)
+
+    def test_pg_join_into_not_false_positive(self):
+        """JOIN/IN-подзапросы не должны краснеть по слову INTO — граница слова."""
+        for q in ("SELECT * FROM a JOIN b ON a.id = b.id",
+                  "SELECT * FROM notes WHERE id IN (SELECT note_id FROM links)"):
+            self.assertIsNone(hv.validate_pg_query(q), q)
+
+    def test_pg_exec_enforces_read_only_session(self):
+        """Гарантия второго слоя: psql исполняется с PGOPTIONS default_transaction_read_only=on —
+        даже пропущенный валидатором запрос упадёт на сервере (ревью №87, Б1)."""
+        captured = []
+        def fake_docker(args, timeout=60):
+            captured.append(args)
+            return 0, '1' + chr(10), ''
+        orig = hv.docker_text
+        hv.docker_text = fake_docker
+        try:
+            findings = []
+            hv.run_store_query('БД', {'engine': 'pg', 'query': 'SELECT 1'},
+                               {'pg': 'kg-test-postgres'}, None, findings)
+        finally:
+            hv.docker_text = orig
+        self.assertTrue(captured, 'docker не вызывался')
+        joined = ' '.join(captured[0])
+        self.assertIn('default_transaction_read_only=on', joined, joined)
+        self.assertIn('PGOPTIONS', joined, joined)
+
     def test_pg_literals_not_false_positive(self):
         """'note.deleted' в строковом литерале WHERE — не мутация (урок ложных срабатываний)."""
         q = "SELECT id FROM notes WHERE type = 'deleted' AND title = 'drop table'"

@@ -2,7 +2,7 @@
  "case": "DRY-1-AC1-I1/1",
  "since": "2026-12-28T10:00:00Z",
  "until": "2026-12-28T10:05:00Z",
- "collected_at": "2026-12-28T06:57:43.699026Z",
+ "collected_at": "2026-12-28T12:32:42.172332Z",
  "fixture": true,
  "containers": [
   "kg-test-backend",

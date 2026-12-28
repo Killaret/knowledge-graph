@@ -15,8 +15,12 @@
 
 Правила:
 - mutating-операций в harvest нет: запросы PostgreSQL — только SELECT/WITH…SELECT/EXPLAIN/SHOW
-  одним оператором; Mongo — find/countDocuments/aggregate без $out/$merge; Redis — читающие
-  команды из белого списка. Нарушение — отказ до обращения к стенду (код выхода 2).
+  одним оператором, без SELECT INTO и мутирующих функций; исполнение идёт в сессии
+  default_transaction_read_only=on — серверный enforcement доказан живьём: SELECT INTO и
+  nextval/setval падают с «cannot execute … in a read-only transaction» (kg-test-postgres,
+  2026-12-28), так что пропущенная валидатором запись не пройдёт;
+  Mongo — find/countDocuments/aggregate без $out/$merge;
+  Redis — читающие команды из белого списка. Нарушение — отказ до обращения к стенду (код 2).
 - Отказ в доступе, пустое окно, битый JSON — не «подтверждено», а находка в index.json
   (код выхода 1). Пустое окно журнала — не запись системы о решении.
 - Индекс фиксирует образы/версии контейнеров и время сбора: перечитывание воспроизводимо.
@@ -41,7 +45,15 @@ EVENT_NAME_RE = re.compile(r"^[a-z][a-z0-9]*(\.[a-z0-9_]+){2,}$")
 # в WHERE — не мутация, а WITH x AS (DELETE …) — мутация, хоть и начинается с WITH.
 SQL_MUTATION_RE = re.compile(
     r"\b(insert|update|delete|drop|alter|create|truncate|grant|revoke|copy|vacuum|analyze|call|"
-    r"comment|reindex|cluster|refresh|lock|listen|notify|unlisten|set|reset|do|execute)\b", re.I)
+    r"comment|reindex|cluster|refresh|lock|listen|notify|unlisten|set|reset|do|execute|into)\b", re.I)
+# Мутирующие функции — первый слой с понятной причиной отказа до обращения к стенду.
+# Живьём на kg-test-postgres доказано (2026-12-28): сервер сам блокирует nextval/setval
+# в read-only транзакции («cannot execute nextval() in a read-only transaction»), поэтому
+# второй слой ловит и их; статический список остаётся защитой в глубину на случай
+# ослабления исполнительного слоя и даёт читаемую причину вместо серверной ошибки (ревью №87).
+SQL_MUTATING_FN_RE = re.compile(
+    r"\b(setval|nextval|pg_terminate_backend|pg_cancel_backend|pg_reload_conf|set_config|"
+    r"lo_import|lo_export|pg_stat_reset(\w+)?)\s*\(", re.I)
 SQL_HEAD_RE = re.compile(r"^\s*(select|with|explain|show)\b", re.I)
 
 REDIS_READ_ONLY = {"get", "hget", "hgetall", "hmget", "lrange", "llen", "smembers", "scard",
@@ -70,6 +82,9 @@ def validate_pg_query(sql):
     m = SQL_MUTATION_RE.search(body)
     if m:
         return f"ключевое слово мутации {m.group(1).upper()} — harvest только читает хранилище"
+    f = SQL_MUTATING_FN_RE.search(body)
+    if f:
+        return f"мутирующая функция {f.group(1)} — harvest только читает хранилище"
     return None
 
 
@@ -251,8 +266,13 @@ def run_store_query(name, spec, containers_env, fixture_dir, findings):
         container = containers_env.get("pg")
         if not container:
             raise ValueError("PostgreSQL: не задан VERIFY_PG_CONTAINER/--pg-container")
+        # Гарантия второго слоя (ревью №87): вся сессия read-only — даже конструкция,
+        # пропущенная статическим валидатором, упадёт на сервере с ошибкой, а ошибка —
+        # находка в index.json, не «подтверждено». Read-only роль хранилища — следующее
+        # усиление за пределами этой задачи.
         code, stdout, stderr = docker_text(
-            ["exec", container, "psql", "-U", os.environ.get("VERIFY_PG_USER", "postgres"),
+            ["exec", "-e", "PGOPTIONS=-c default_transaction_read_only=on",
+             container, "psql", "-U", os.environ.get("VERIFY_PG_USER", "postgres"),
              "-d", os.environ.get("VERIFY_PG_DB", "knowledge_test"),
              "-At", "-c", spec["query"]])
         if code != 0:

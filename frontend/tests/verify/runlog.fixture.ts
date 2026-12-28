@@ -110,3 +110,51 @@ export async function domObs(
   }
   cb.obs("UI", parts.join(" "));
 }
+let traceSeq = 0;
+const tracingStarted = new WeakSet<object>();
+
+/**
+ * Начать захват trace для контекста заранее (ревью №87, Б2): tracing пишет действия
+ * с момента старта, поэтому priming обязан предшествовать действиям случая — ленивый
+ * старт внутри traceObs дал бы пустой чанк (урок живого доказательства: первый вызов
+ * захватил 562 байта пустоты, пока priming не вынесен явно).
+ * Идемпотентно по контексту. В доказательном контексте конфиг-trace раннера держать
+ * выключенным: stopChunk закрывает текущий чанк сессии, и если сессия внешняя,
+ * её чанк уйдёт в файл фикстуры.
+ */
+export async function startTraceObs(page: Page): Promise<void> {
+  const ctx = page.context();
+  if (tracingStarted.has(ctx)) return;
+  const tracing = ctx.tracing;
+  try {
+    await tracing.start({ screenshots: true, snapshots: true });
+  } catch (e) {
+    // сессия уже открыта извне — работаем её чанками
+    if (!/already|started/i.test(String(e))) throw e;
+  }
+  tracingStarted.add(ctx);
+  await tracing.startChunk().catch(() => undefined);
+}
+
+/**
+ * Trace в каталог прогона + запись в журнал: закрывает чанк, накопленный с прошлой
+ * границы (startTraceObs или предыдущего traceObs), в traces/<label>-N.zip и связывает
+ * воспроизводимым относительным путём. Без startTraceObs захватит пустой чанк —
+ * это честно видно по размеру архива.
+ */
+export async function traceObs(cb: CaseBuilder, page: Page, label: string): Promise<string> {
+  const dir = path.join(runDirFromEnv(), "traces");
+  fs.mkdirSync(dir, { recursive: true });
+  await startTraceObs(page);
+  traceSeq += 1;
+  const name = `${label.replace(/[^\wа-яё-]+/gi, "_")}-${traceSeq}.zip`;
+  await page.context().tracing.stopChunk({ path: path.join(dir, name) });
+  cb.obs("UI", `trace сохранён в каталог прогона: traces/${name}`);
+  cb.ref("UI", "trace в каталоге прогона", `traces/${name}`);
+  // следующий чанк — чтобы повторные traceObs того же контекста имели содержимое
+  await page
+    .context()
+    .tracing.startChunk()
+    .catch(() => undefined);
+  return `traces/${name}`;
+}
