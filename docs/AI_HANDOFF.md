@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-28 — c53ba0e
-Прочитано: Devin — 2026-12-28 — 0afb5d7
+Прочитано: Devin — 2026-12-28 — 7383711
 ```
 
 ---
@@ -21,7 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **VERIFY-ENV-1:** preflight, канарейка, контуры synthetic/copy, режим в `start` | [`tasks/VERIFY-ENV-1-test-environment-preflight.md`](tasks/VERIFY-ENV-1-test-environment-preflight.md) | **отклонено** — 1.0 · Devin: preflight-ref `preflight/preflight.json` не существует в архиве (есть только `preflight-confirmed.json`); остальные замечания №89 закрыты · [разбор](tasks/VERIFY-ENV-1-review-findings.md) | 2026-12-28 |
+| **VERIFY-ENV-1:** preflight, канарейка, контуры synthetic/copy, режим в `start` | [`tasks/VERIFY-ENV-1-test-environment-preflight.md`](tasks/VERIFY-ENV-1-test-environment-preflight.md) | **в работе** — 1.0 · Devin: доработка ревью №94, Б5 — восстановить preflight-ref в архиве доказательств · [разбор](tasks/VERIFY-ENV-1-review-findings.md) | 2026-12-28 |
 | **VERIFY-PROFILE-1:** канонический профиль KG, окно очереди, сканер аномалий | [`tasks/VERIFY-PROFILE-1-profile-consolidation.md`](tasks/VERIFY-PROFILE-1-profile-consolidation.md) | **отклонено** — 1.0 · Devin: сканер не видит чужих изменений из шаблона, а профиль противоречит коду в правиле `error/warn` · [разбор](tasks/VERIFY-PROFILE-1-review-findings.md) | 2026-12-28 |
 | **VERIFY-FRONTEND-1:** DOM-измерения, скриншоты как `ref`, a11y, визуальные контрольные поломки | [`tasks/VERIFY-FRONTEND-1-frontend-evidence-track.md`](tasks/VERIFY-FRONTEND-1-frontend-evidence-track.md) | **отклонено** — 1.0 · Devin: `measureHitTargets` не используется тестами; a11y-baseline не сравнивается с новыми нарушениями; run5 пишет sha256 файла вместо хеша коммита в `tests` · [разбор](tasks/VERIFY-FRONTEND-1-review-findings.md) | 2026-12-28 |
 ## На DeepSeek
