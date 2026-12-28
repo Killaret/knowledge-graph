@@ -198,3 +198,25 @@ func TestFinalVerdictBrokenConveyorStaysRefuted(t *testing.T) {
 		t.Error("сломанный конвейер не зеленеет от наличия связи")
 	}
 }
+
+// --- изоляция канарейки: пред-очистка остатков прошлых прогонов ---
+
+func TestCanaryResidualIDsSelectsOnlyCanaryTitles(t *testing.T) {
+	items := []noteListItem{
+		{ID: "1", Title: "verify-canary-anchor"},
+		{ID: "2", Title: "verify-canary-control"},
+		{ID: "3", Title: "обычная заметка пользователя"},
+		{ID: "4", Title: "verify-canary-notes-list"}, // префикс verify-canary- тоже остаток
+		{ID: "5", Title: "canary-but-not-prefix"},
+		{ID: "", Title: "verify-canary-anchor"}, // битый id не удаляем
+	}
+	got := canaryResidualIDs(items)
+	if len(got) != 3 {
+		t.Fatalf("ожидались ровно 3 остатка канарейки, получено %v", got)
+	}
+	for _, id := range got {
+		if id == "3" || id == "5" || id == "" {
+			t.Errorf("чужая или битая заметка попала в удаление: %v", got)
+		}
+	}
+}

@@ -178,6 +178,62 @@ type createResponse struct {
 	Data noteCreated `json:"data"`
 }
 
+// noteListItem — строка ответа GET /notes для пред-очистки канарейки.
+type noteListItem struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
+type noteListResponse struct {
+	Notes []noteListItem `json:"notes"`
+}
+
+// canaryResidualIDs — чистый отбор остатков канарейки: заголовки verify-canary-*
+// создавались только этим раннером, чужие заметки тест-пользователя неприкосновенны.
+func canaryResidualIDs(items []noteListItem) []string {
+	var ids []string
+	for _, n := range items {
+		if n.ID != "" && strings.HasPrefix(n.Title, "verify-canary-") {
+			ids = append(ids, n.ID)
+		}
+	}
+	return ids
+}
+
+// cleanupCanaryResiduals удаляет остатки прошлых прогонов через API перед входом
+// канарейки. Без этого копии с идентичным содержимым делят векторное пространство
+// в ничьи, autosync выбирает старые копии вместо якоря прогона, и измеренная пара
+// не образуется при живом конвейере — инструмент флаки по построению (поймано
+// живьём 2026-12-28: control получил 5 связей, все к прошлым control, ни одной к
+// якорю). Удаление — через тот же API, что и создание; число записывается в obs.
+func cleanupCanaryResiduals(backend string) (int, error) {
+	resp, err := http.Get(backend + "/api/v1/notes?limit=500")
+	if err != nil {
+		return 0, err
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if resp.StatusCode != http.StatusOK {
+		return 0, fmt.Errorf("GET /notes → %d", resp.StatusCode)
+	}
+	var list noteListResponse
+	if err := json.Unmarshal(raw, &list); err != nil {
+		return 0, fmt.Errorf("GET /notes не читается: %w", err)
+	}
+	removed := 0
+	for _, id := range canaryResidualIDs(list.Notes) {
+		req, _ := http.NewRequest(http.MethodDelete, backend+"/api/v1/notes/"+id, nil)
+		dresp, derr := http.DefaultClient.Do(req)
+		if derr == nil && dresp.StatusCode < 300 {
+			removed++
+		}
+		if derr == nil {
+			dresp.Body.Close()
+		}
+	}
+	return removed, nil
+}
+
 func createNote(backend, title, content, noteType string) (string, int, error) {
 	body, _ := json.Marshal(map[string]any{
 		"title": title, "content": content, "type": noteType,
@@ -477,6 +533,17 @@ func runCanary(w *verifyrun.Writer, backend, preflightRel string, timeout time.D
 	cb := w.Case("ENV-1-AC1-I1")
 	cb.Expect("контрольная заметка получает embedding и current-артефакт; эффект виден минимум в двух независимых окнах (ОЧЕРЕДЬ + БД/MG) в техническом timeout; время до связи измерено против P-03=60с")
 	cb.Canary("стенд изменений не получал — канарейка доказывает сам конвейер: контрольная заметка через POST API, вступление эффекта замеряется poll-ожиданием с attempts")
+
+	// Пред-очистка остатков прошлых прогонов: изоляция измерения от контаминации
+	// векторного пространства. Отказ очистки — красный вход: мерить в загрязнённом
+	// пространстве нельзя, а молчаливая флаки-зелень хуже честного отказа.
+	removed, err := cleanupCanaryResiduals(backend)
+	if err != nil {
+		cb.Obsf("HTTP", "пред-очистка остатков канарейки не состоялась: %v", err)
+		finishRefuted(cb, "вход канарейки не состоялся: остатки прошлых прогонов не удалены — векторное пространство загрязнено")
+		return 1
+	}
+	cb.Obsf("HTTP", "пред-очистка канарейки: удалено остатков прошлых прогонов %d", removed)
 
 	// Вход: якорная заметка — кандидат для autosync; контрольная — объект канарейки.
 	// Тексты намеренно близкие, но не идентичные: полное совпадение дало бы cache hit
