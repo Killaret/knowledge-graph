@@ -33,6 +33,7 @@ import {
   collectNodeScreenPositions,
   measureElementContrast,
   measureHitTargets,
+  rectsOverlapArea,
   scanUndefinedTexts,
 } from "./measure";
 import { createNote, createLink, deleteNote, getBackendUrl } from "../helpers/testData";
@@ -181,6 +182,10 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
         {
           title: "VERIFY-FRONTEND-1 readiness",
           why: "тишина версии данных и физическое состояние d3 после негативных run6/run7",
+        },
+        {
+          title: "VERIFY-FRONTEND-1 caption-probes",
+          why: "run8 показал, что копия classic-геометрии меряет не те подписи; контроль AC5 обязан видеть именно совмещённую пару",
         },
       ],
       extra: {
@@ -407,25 +412,59 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
     }
 
     // --- AC2: перекрытие подписей
-    const boxes = await collectLabelBoxes(page, BASE_RADIUS_SIM);
+    // Геометрия — probes самого light renderer'а. В overlap идёт effective box:
+    // final у нарисованной подписи, preferred у подавленной. Иначе collision
+    // suppression делало бы контроль совмещения узлов слепым по построению.
+    const boxes = await collectLabelBoxes(page);
     const c2 = new CaseBuilder(log, "FE-1-AC2-I1");
     if (!boxes) {
-      c2.obs("UI", "крюк измерения недоступен — перекрытие не измерено")
+      c2.obs("UI", "caption probes недоступны — перекрытие не измерено")
         .expect("нет пар с ratio>0.25")
         .attempts(attempts)
-        .finish("прямой", "not-checked", "window.__graphCanvas отсутствует");
+        .finish("прямой", "not-checked", "window.__graphCanvas.getCaptionProbes отсутствует");
+    } else if (boxes.length === 0) {
+      c2.obs("UI", "renderer не отдал ни одной caption probe — пустое измерение не принимается")
+        .expect("нет пар с ratio>0.25")
+        .attempts(attempts)
+        .finish("прямой", "not-checked", "caption probes пусты при непустом графе");
     } else {
       const overlap = assessLabelOverlap(boxes);
       const shotFile = await shot(page, "fe1-ac2-labels.png");
+      const skipped = boxes.filter((b) => b.placement === "skipped").length;
+      const drawn = boxes.filter((b) => b.finalRect).length;
       c2.obs(
         "UI",
-        `подписей=${boxes.length} пар_перекрытий=${overlap.pairs.length} worst=${overlap.worst.toFixed(3)}` +
+        `подписей=${boxes.length} нарисовано=${drawn} подавлено=${skipped} пар_перекрытий=${overlap.pairs.length} worst=${overlap.worst.toFixed(3)}` +
           (overlap.pairs.length
             ? ` пары=${overlap.pairs.map((p) => `${p.a}+${p.b}:${p.ratio.toFixed(2)}`).join(",")}`
             : "")
       )
         .expect("нет пар с ratio>0.25")
         .ref("screenshot", "", shotFile)
+        .ref(
+          "measurements",
+          "",
+          JSON.stringify(
+            boxes.map((b) => ({
+              id: b.id,
+              text: b.title,
+              placement: b.placement,
+              preferred: {
+                x: +b.preferredRect.x.toFixed(1),
+                y: +b.preferredRect.y.toFixed(1),
+                w: +b.preferredRect.w.toFixed(1),
+                h: +b.preferredRect.h.toFixed(1),
+              },
+              effective: {
+                x: +b.rect.x.toFixed(1),
+                y: +b.rect.y.toFixed(1),
+                w: +b.rect.w.toFixed(1),
+                h: +b.rect.h.toFixed(1),
+              },
+              drawn: !!b.finalRect,
+            }))
+          )
+        )
         .attempts(attempts)
         .finish("прямой", overlap.pairs.length === 0 ? "confirmed" : "refuted");
     }
@@ -541,45 +580,87 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
       hook?.stopSimulation?.();
     });
 
-    // --- AC5 контроль: совмещение двух подписанных узлов
-    const pair = await page.evaluate(() => {
-      const hook = (
-        window as unknown as {
-          __graphCanvas?: {
-            getSimulationNodes: () => {
-              id: string;
-              x?: number;
-              y?: number;
-              vx?: number;
-              vy?: number;
-              title?: string;
-            }[];
-          };
+    // --- AC5 контроль: совмещение двух реально подписанных узлов.
+    // Нельзя принимать любое перекрытие после мутации: FB-49 уже даёт фоновые
+    // перекрытия technical-узлов, поэтому контроль обязан доказать появление
+    // перекрытия именно выбранной пары. Пара берётся из caption probes — это
+    // узлы, которые renderer действительно подписывает, — и до мутации их boxes
+    // не пересекаются.
+    const preControlBoxes = await collectLabelBoxes(page);
+    let captionPair: [string, string] | null = null;
+    if (preControlBoxes) {
+      const fixtureBoxes = preControlBoxes.filter((b) => b.title.startsWith("verify-fe1-"));
+      for (let i = 0; i < fixtureBoxes.length && !captionPair; i++) {
+        for (let j = i + 1; j < fixtureBoxes.length; j++) {
+          const a = fixtureBoxes[i].rect;
+          const b = fixtureBoxes[j].rect;
+          const area = rectsOverlapArea(a, b);
+          const minArea = Math.min(a.w * a.h, b.w * b.h);
+          if (minArea > 0 && area === 0) {
+            captionPair = [fixtureBoxes[i].id, fixtureBoxes[j].id];
+            break;
+          }
         }
-      ).__graphCanvas;
-      const nodes = (hook?.getSimulationNodes() || []).filter((n) =>
-        (n.title || "").startsWith("verify-fe1-")
-      );
-      if (nodes.length < 2) return null;
-      nodes[1].x = nodes[0].x;
-      nodes[1].y = nodes[0].y;
-      nodes[1].vx = 0;
-      nodes[1].vy = 0;
-      nodes[0].vx = 0;
-      nodes[0].vy = 0;
-      return [nodes[0].id, nodes[1].id];
-    });
-    const boxesMut = await collectLabelBoxes(page, BASE_RADIUS_SIM);
-    const overlapMut = boxesMut ? assessLabelOverlap(boxesMut) : { pairs: [], worst: 0 };
+      }
+    }
+    const pair = captionPair
+      ? await page.evaluate((wanted) => {
+          const hook = (
+            window as unknown as {
+              __graphCanvas?: {
+                getSimulationNodes: () => {
+                  id: string;
+                  x?: number;
+                  y?: number;
+                  vx?: number;
+                  vy?: number;
+                }[];
+              };
+            }
+          ).__graphCanvas;
+          const nodes = hook?.getSimulationNodes() || [];
+          const first = nodes.find((n) => n.id === wanted[0]);
+          const second = nodes.find((n) => n.id === wanted[1]);
+          if (!first || !second || first.x == null || first.y == null) return null;
+          second.x = first.x;
+          second.y = first.y;
+          second.vx = 0;
+          second.vy = 0;
+          first.vx = 0;
+          first.vy = 0;
+          return [first.id, second.id];
+        }, captionPair)
+      : null;
+    // caption probes — геометрия последнего отрисованного кадра. После мутации
+    // координат ждём именно перерисовки/пересчёта probes, а не делаем вид, что
+    // чтение симуляции и чтение canvas происходят в одно мгновение.
+    let overlapMut: ReturnType<typeof assessLabelOverlap> = { pairs: [], worst: 0 };
+    let probesSeen = 0;
+    let chosenPairRatio = 0;
+    const overlapControl = await pollUntil(
+      async () => {
+        if (!pair) return null;
+        const boxesMut = await collectLabelBoxes(page);
+        if (!boxesMut) return null;
+        probesSeen = boxesMut.length;
+        overlapMut = assessLabelOverlap(boxesMut);
+        const hit = overlapMut.pairs.find(
+          (p) => (p.a === pair[0] && p.b === pair[1]) || (p.a === pair[1] && p.b === pair[0])
+        );
+        chosenPairRatio = hit?.ratio ?? 0;
+        return hit ? true : null;
+      },
+      { timeoutMs: 5_000, intervalMs: 150 }
+    );
     new CaseBuilder(log, "FE-1-AC5-I1")
       .obs(
         "UI",
-        `контроль совмещения узлов ${pair ? "применён" : "не применён"}: пар=${overlapMut.pairs.length} worst=${overlapMut.worst.toFixed(3)}`
+        `контроль совмещения узлов ${pair ? `применён к ${pair[0]}+${pair[1]}` : "не применён"}: probes=${probesSeen} всех_пар=${overlapMut.pairs.length} ratio_совмещённой_пары=${chosenPairRatio.toFixed(3)} за ${overlapControl.attempts} попыток`
       )
-      .expect("перекрытие обнаружено: пары непустые")
+      .expect("перекрытие обнаружено именно у совмещённой пары")
       .ref("screenshot", "", await shot(page, "fe1-ac5-control-overlap.png"))
-      .attempts(attempts)
-      .finish("контроль", pair && overlapMut.pairs.length > 0 ? "confirmed" : "refuted");
+      .attempts(attempts + overlapControl.attempts)
+      .finish("контроль", pair && overlapControl.ok ? "confirmed" : "refuted");
 
     // --- AC6 контроль: контраст ключевого элемента убит DOM-мутацией
     // мутация ровно того элемента, который измеряется: querySelector с запятыми

@@ -303,6 +303,7 @@ describe("GraphCanvas events", () => {
     expect(window.__graphCanvas!.getSimulationNodes().length).toBe(4);
     expect(window.__graphCanvas!.isSimulationRunning!()).toBe(true);
     expect(window.__graphCanvas!.simulationAlpha!()).toBe(1);
+    expect(typeof window.__graphCanvas!.getCaptionProbes).toBe("function");
   });
 
   it("renders the canvas and overlay, without legacy top bar", () => {

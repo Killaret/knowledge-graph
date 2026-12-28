@@ -9,7 +9,7 @@
  */
 import { CelestialBody } from "$entities";
 import type { SimulationNode } from "../types";
-import { lightFrame } from "./style";
+import { lightFrame, type LightCaptionProbe } from "./style";
 import { zoomCompensation } from "./glyphs";
 import { lightCoreRadius, lightTypeColor, mixRgb, rgba, WHITE } from "./palette";
 
@@ -66,7 +66,7 @@ export function drawLightCaptions(
   ctx.shadowColor = "rgba(2,3,9,0.95)";
   ctx.shadowBlur = lightFrame.stable ? 0 : 6;
 
-  for (const { node, opacity } of sorted) {
+  for (const { node, opacity, priority } of sorted) {
     if (node.x == null || node.y == null || opacity <= 0.02) continue;
     const body = CelestialBody.fromString(node.type);
     const broad = body.type === "galaxy" || body.type === "star";
@@ -76,6 +76,16 @@ export function drawLightCaptions(
     const widthWorld = ctx.measureText(text).width;
     const core = lightCoreRadius(body.type, iconRadius * body.baseRadius) * zoomCompensation();
     const gap = core * (body.type === "galaxy" ? 2.4 : 1.6) + 6 / k;
+    const probe: LightCaptionProbe = {
+      id: String(node.id),
+      text,
+      priority,
+      opacity,
+      preferredBox: null,
+      finalBox: null,
+      placement: m ? "skipped" : "unmeasured",
+    };
+    lightFrame.captionProbes.push(probe);
 
     let x = node.x + gap;
     const y = node.y;
@@ -90,12 +100,17 @@ export function drawLightCaptions(
         return [sx - 2, sy, widthWorld * m.a + 4, heightWorld * m.d];
       };
       let candidate = box(x);
+      probe.preferredBox = [candidate[0], candidate[1], candidate[2], candidate[3]];
+      let placement: "right" | "left" = "right";
       if (overlaps(candidate)) {
         x = node.x - gap - widthWorld;
         candidate = box(x);
         if (overlaps(candidate)) continue;
+        placement = "left";
       }
       lightFrame.labelBoxes.push(candidate);
+      probe.finalBox = [candidate[0], candidate[1], candidate[2], candidate[3]];
+      probe.placement = placement;
     }
 
     const color = body.type === "galaxy" ? mixRgb(lightTypeColor(body.type), WHITE, 0.55) : TEXT;

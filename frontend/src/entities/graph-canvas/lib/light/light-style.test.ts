@@ -404,6 +404,18 @@ describe("light captions", () => {
     expect(texts[0]).toBe("Главная");
     expect(texts).toContain("Средняя");
     expect(texts).not.toContain("Второстепенная");
+
+    // Observational probes for evidence measurement: even the skipped caption
+    // keeps the preferred right-side box, while only drawn captions have finalBox.
+    const probes = lightFrame.captionProbes;
+    expect(probes.map((p) => p.id).sort()).toEqual(["low", "mid", "top"]);
+    const low = probes.find((p) => p.id === "low");
+    const top = probes.find((p) => p.id === "top");
+    expect(low?.placement).toBe("skipped");
+    expect(low?.preferredBox).not.toBeNull();
+    expect(low?.finalBox).toBeNull();
+    expect(top?.placement).toBe("right");
+    expect(top?.finalBox).not.toBeNull();
   });
 
   it("ranks the hovered note above its neighbours and neighbours above the rest", () => {

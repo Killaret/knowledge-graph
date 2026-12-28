@@ -54,6 +54,7 @@
     isLightStyle,
     setGraphStyle,
     lightAmbient,
+    lightFrame,
     setLightAmbient,
     setLightFocusMix,
     setLightRecommendations,
@@ -612,6 +613,9 @@
       isRevealing: () => revealing,
       isSimulationRunning: () => simState.isRunning,
       simulationAlpha: () => simState.simulation?.alpha() ?? 0,
+      // Caption probes are the renderer's own per-frame geometry. Evidence
+      // measurement must not re-implement light-style text placement in a test.
+      getCaptionProbes: () => lightFrame.captionProbes.map((probe) => ({ ...probe })),
     };
 
     // SSR-safe: получаем контекст canvas

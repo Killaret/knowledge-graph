@@ -4,17 +4,21 @@
  * Разделение на два слоя — не для красоты, а чтобы чистая геометрия проверялась
  * node-тестами без браузера, а сборщики в page.evaluate оставались тонкими:
  *
- *   - чистые функции: rectsOverlap, contrastRatio, parseCssColor, truncTitle,
- *     assessLabelOverlap, assessViewportFit — без DOM, без playwright;
+ *   - чистые функции: rectsOverlap, contrastRatio, parseCssColor,
+ *     assessLabelOverlap, assessViewportFit, captionProbeToLabelBox — без DOM,
+ *     без playwright;
  *   - сборщики (async, page): collectLabelBoxes, measureElementContrast,
  *     scanUndefinedTexts, canvasPixelStats — только донесение первичных данных.
  *
- * Геометрия подписей воспроизводит рендерер честно, а не «похоже»: то же
- * усечение заголовка (14 chars → 12+…), тот же шрифт `bold <fs>px sans-serif`
- * с fs = min(14, r·0.65), та же привязка (center, baseline top, y + r + 6),
- * тот же экранный transform `screen = sim·k + t` (ctx.translate+scale,
- * renderer-orchestrator.ts:578-579). Измерение ширины — measureText в самой
- * странице тем же шрифтом, а не оценка по длине строки.
+ * Геометрия подписей НЕ воспроизводится в тесте. run8 показал, что такая
+ * копия неизбежно расходится с продуктом: он рендерит light-style captions,
+ * а измерение считало classic-подписи под узлом. Renderer сам оставляет
+ * per-frame caption probes: preferred right-side collision box до подавления
+ * коллизий и фактический final box после него. Для overlap-инварианта и
+ * контроля AC5 используется effective box: final box у нарисованной подписи,
+ * preferred box у подавленной. Иначе collision suppression делала бы измерение
+ * слепым по построению: renderer прячет вторую подпись, но не делает исходное
+ * наложение читаемым.
  *
  * Helpers НЕ пишут в журнал сами: они возвращают измерения, а obs/ref формирует
  * спек через writer VERIFY-HARNESS-1 — скриншот остаётся приложением в ref,
@@ -26,48 +30,6 @@ export interface Rect {
   y: number;
   w: number;
   h: number;
-}
-
-export interface Transform {
-  x: number;
-  y: number;
-  k: number;
-}
-
-/** Усечение заголовка ровно как в drawNodeTitle (renderer-orchestrator.ts). */
-export function truncTitle(title: string | null | undefined): string {
-  let t = title || "Untitled";
-  if (t.length > 14) t = t.slice(0, 12) + "…";
-  return t;
-}
-
-/** Размер шрифта подписи ровно как в drawNodeTitle: min(14, r·0.65). */
-export function labelFontSize(radiusSim: number): number {
-  return Math.min(14, radiusSim * 0.65);
-}
-
-/**
- * Прямоугольник подписи в экранных пикселях. Узел в sim-координатах, ширина
- * текста измерена в sim-пикселях тем же шрифтом; transform — d3-zoom.
- * Подпись центрирована по x узла, верх на y + r + 6 (все величины sim,
- * экранный масштаб k применяется ко всем размерам — шрифт в трансформированном
- * контексте масштабируется вместе со сценой).
- */
-export function labelRectScreen(
-  nodeX: number,
-  nodeY: number,
-  radiusSim: number,
-  textWidthSim: number,
-  t: Transform
-): Rect {
-  const fontSim = labelFontSize(radiusSim);
-  return {
-    x: nodeX * t.k + t.x - (textWidthSim * t.k) / 2,
-    y: (nodeY + radiusSim + 6) * t.k + t.y,
-    w: textWidthSim * t.k,
-    // высота строки с запасом на descenders: 1.2 — стандартная метрика sans-serif
-    h: fontSim * t.k * 1.2,
-  };
 }
 
 /** Площадь пересечения прямоугольников, 0 если не пересекаются. */
@@ -164,80 +126,81 @@ export function parseCssColor(css: string): [number, number, number, number] | n
 
 /* ------------------------- сборщики (страница) ------------------------- */
 
+export type CaptionPlacement = "right" | "left" | "skipped" | "unmeasured";
+
+export interface CaptionProbeOut {
+  id: string;
+  text: string;
+  priority: number;
+  opacity: number;
+  preferredBox: [number, number, number, number] | null;
+  finalBox: [number, number, number, number] | null;
+  placement: CaptionPlacement;
+}
+
 export interface LabelBoxOut {
   id: string;
   title: string;
+  /** Effective box для overlap: final у нарисованной подписи, preferred у подавленной. */
   rect: Rect;
+  /** Preferred right-side collision box — первое размещение, которое пробовал renderer. */
+  preferredRect: Rect;
+  /** Фактически нарисованный box после collision suppression; null у skipped. */
+  finalRect: Rect | null;
+  placement: CaptionPlacement;
+}
+
+function tupleToRect(box: [number, number, number, number]): Rect {
+  return { x: box[0], y: box[1], w: box[2], h: box[3] };
+}
+
+/** Преобразование probe renderer'а в измеряемый прямоугольник; null — геометрии нет. */
+export function captionProbeToLabelBox(probe: CaptionProbeOut): LabelBoxOut | null {
+  if (!probe.preferredBox) return null;
+  const preferredRect = tupleToRect(probe.preferredBox);
+  const finalRect = probe.finalBox ? tupleToRect(probe.finalBox) : null;
+  return {
+    id: probe.id,
+    title: probe.text,
+    rect: finalRect ?? preferredRect,
+    preferredRect,
+    finalRect,
+    placement: probe.placement,
+  };
 }
 
 /**
- * Собрать прямоугольники подписей узлов графа в экранных пикселях.
- * Читает ТОЛЬКО существующий отладочный крюк window.__graphCanvas (узлы +
- * transform) — production не правится ради измерения. Возвращает null, если
- * крюка нет: это находка о стенде/странице, а не пустое измерение.
+ * Собрать caption probes самого light renderer'а в экранных пикселях.
+ * Возвращает null, если observational hook отсутствует: это сломанный образ
+ * или неподдерживаемый renderer, а не зелёное пустое измерение. Для overlap
+ * используется effective box из шапки файла, а не одна механическая копия preferred.
  */
-export async function collectLabelBoxes(
-  page: { evaluate: (fn: () => unknown) => Promise<unknown> },
-  baseRadiusSim: number
-): Promise<LabelBoxOut[] | null> {
+export async function collectLabelBoxes(page: {
+  evaluate: (fn: () => unknown) => Promise<unknown>;
+}): Promise<LabelBoxOut[] | null> {
   const out = await page.evaluate(() => {
     const hook = (
       window as unknown as {
         __graphCanvas?: {
-          getSimulationNodes: () => { id: string; title?: string; x?: number; y?: number }[];
-          transform: { x: number; y: number; k: number };
+          getCaptionProbes?: () => {
+            id: string;
+            text: string;
+            priority: number;
+            opacity: number;
+            preferredBox: [number, number, number, number] | null;
+            finalBox: [number, number, number, number] | null;
+            placement: "right" | "left" | "skipped" | "unmeasured";
+          }[];
         };
       }
     ).__graphCanvas;
-    if (!hook) return null;
-    const nodes = hook.getSimulationNodes() || [];
-    const t = hook.transform;
-    const measurer = document.createElement("canvas").getContext("2d");
-    if (!measurer) return null;
-    return nodes
-      .filter((n) => typeof n.x === "number" && typeof n.y === "number")
-      .map((n) => {
-        let title = n.title || "Untitled";
-        if (title.length > 14) title = title.slice(0, 12) + "…";
-        return {
-          id: String(n.id),
-          title,
-          x: n.x as number,
-          y: n.y as number,
-          tx: t.x,
-          ty: t.y,
-          tk: t.k,
-          // шрифт меряется с fs=1 и масштабируется арифметически — measureText
-          // линеен по размеру шрифта для одинаковой строки, проверено в тестах точностью
-          // до субпикселя, которого достаточно с порогом 0.25
-          widthAt1px: (() => {
-            measurer.font = "bold 100px sans-serif";
-            return measurer.measureText(title).width / 100;
-          })(),
-        };
-      });
+    if (!hook || !hook.getCaptionProbes) return null;
+    return hook.getCaptionProbes().map((probe) => ({ ...probe }));
   });
   if (!out) return null;
-  return (
-    out as {
-      id: string;
-      title: string;
-      x: number;
-      y: number;
-      tx: number;
-      ty: number;
-      tk: number;
-      widthAt1px: number;
-    }[]
-  ).map((n) => {
-    const fontSim = Math.min(14, baseRadiusSim * 0.65);
-    const widthSim = n.widthAt1px * fontSim;
-    return {
-      id: n.id,
-      title: n.title,
-      rect: labelRectScreen(n.x, n.y, baseRadiusSim, widthSim, { x: n.tx, y: n.ty, k: n.tk }),
-    };
-  });
+  return (out as CaptionProbeOut[])
+    .map((probe) => captionProbeToLabelBox(probe))
+    .filter((box): box is LabelBoxOut => box !== null);
 }
 
 export interface NodeScreenPos {

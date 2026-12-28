@@ -10,38 +10,55 @@ import assert from "node:assert/strict";
 import {
   assessLabelOverlap,
   assessViewportFit,
+  captionProbeToLabelBox,
   contrastRatio,
   hitTargetOk,
-  labelFontSize,
-  labelRectScreen,
   parseCssColor,
   rectsOverlapArea,
   relativeLuminance,
-  truncTitle,
 } from "./measure";
 
-test("truncTitle повторяет рендерер: 14 символов без усечения, 15+ → 12+…", () => {
-  assert.equal(truncTitle("12345678901234"), "12345678901234");
-  assert.equal(truncTitle("123456789012345"), "123456789012…");
-  assert.equal(truncTitle(""), "Untitled");
-  assert.equal(truncTitle(null), "Untitled");
+test("captionProbeToLabelBox: preferred box становится измеряемым rect, final сохраняется", () => {
+  const box = captionProbeToLabelBox({
+    id: "n1",
+    text: "Заметка",
+    priority: 1,
+    opacity: 1,
+    preferredBox: [10, 20, 30, 12],
+    finalBox: [8, 20, 30, 12],
+    placement: "left",
+  });
+  assert.ok(box);
+  assert.equal(box.id, "n1");
+  assert.deepEqual(box.rect, { x: 8, y: 20, w: 30, h: 12 });
+  assert.deepEqual(box.preferredRect, { x: 10, y: 20, w: 30, h: 12 });
+  assert.deepEqual(box.finalRect, { x: 8, y: 20, w: 30, h: 12 });
+  assert.equal(box.placement, "left");
 });
 
-test("labelFontSize: min(14, r·0.65) — cap на 14 при больших радиусах", () => {
-  assert.equal(labelFontSize(16), Math.min(14, 16 * 0.65));
-  assert.equal(labelFontSize(100), 14);
-  assert.equal(labelFontSize(0), 0);
-});
-
-test("labelRectScreen: центрирование по x, верх на y+r+6, масштаб k", () => {
-  const r = labelRectScreen(100, 50, 16, 80, { x: 10, y: 20, k: 2 });
-  // экранный центр узла x: 100·2+10 = 210; ширина 80·2=160 → x0 = 210-80 = 130
-  assert.equal(r.x, 130);
-  // верх: (50+16+6)·2+20 = 164
-  assert.equal(r.y, 164);
-  assert.equal(r.w, 160);
-  // высота: min(14,10.4)=10.4 ·2·1.2 = 24.96
-  assert.ok(Math.abs(r.h - 24.96) < 0.01);
+test("captionProbeToLabelBox: skipped сохраняет preferred геометрию, unmeasured отбрасывается", () => {
+  const skipped = captionProbeToLabelBox({
+    id: "n2",
+    text: "Скрытая",
+    priority: 1,
+    opacity: 1,
+    preferredBox: [1, 2, 3, 4],
+    finalBox: null,
+    placement: "skipped",
+  });
+  assert.ok(skipped);
+  assert.deepEqual(skipped.rect, { x: 1, y: 2, w: 3, h: 4 });
+  assert.equal(skipped.finalRect, null);
+  const unmeasured = captionProbeToLabelBox({
+    id: "n3",
+    text: "Без transform",
+    priority: 1,
+    opacity: 1,
+    preferredBox: null,
+    finalBox: null,
+    placement: "unmeasured",
+  });
+  assert.equal(unmeasured, null);
 });
 
 test("rectsOverlapArea: нет пересечения — 0, частичное — площадь, вложение — площадь меньшего", () => {

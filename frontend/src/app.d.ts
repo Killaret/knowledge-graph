@@ -26,6 +26,15 @@ declare global {
       isRevealing?: () => boolean;
       isSimulationRunning?: () => boolean;
       simulationAlpha?: () => number;
+      getCaptionProbes?: () => {
+        id: string;
+        text: string;
+        priority: number;
+        opacity: number;
+        preferredBox: [number, number, number, number] | null;
+        finalBox: [number, number, number, number] | null;
+        placement: "right" | "left" | "skipped" | "unmeasured";
+      }[];
     };
   }
 

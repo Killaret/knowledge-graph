@@ -28,13 +28,29 @@ export function isLightStyle(): boolean {
  * do not carry: the current zoom (to keep lines and captions at a constant
  * on-screen size), the animation clock and the deterministic snapshot flag.
  * `labelBoxes` collects caption rectangles in screen pixels so captions do not
- * overlap within one frame.
+ * overlap within one frame. `captionProbes` is the observational side of the
+ * same frame: which captions the renderer considered, where each preferred to
+ * sit, and whether collision suppression changed or dropped it. Measurement
+ * reads this instead of re-implementing renderer geometry.
  */
+export interface LightCaptionProbe {
+  id: string;
+  text: string;
+  priority: number;
+  opacity: number;
+  /** Preferred right-side collision box in screen pixels, before suppression. */
+  preferredBox: [number, number, number, number] | null;
+  /** Actually drawn collision box; null when the caption was skipped/unmeasured. */
+  finalBox: [number, number, number, number] | null;
+  placement: "right" | "left" | "skipped" | "unmeasured";
+}
+
 export interface LightFrame {
   k: number;
   time: number;
   stable: boolean;
   labelBoxes: Array<[number, number, number, number]>;
+  captionProbes: LightCaptionProbe[];
   /**
    * How far the hover focus has faded in, 0..1. The canvas animates it so the
    * neighbourhood lights up and the rest dims smoothly; callers that do not
@@ -64,6 +80,7 @@ export const lightFrame: LightFrame = {
   time: 0,
   stable: false,
   labelBoxes: [],
+  captionProbes: [],
   focusMix: 1,
   selectedId: null,
   recommendationsFor: null,
@@ -115,4 +132,5 @@ export function beginLightFrame(k: number, time: number, stable: boolean): void 
   lightFrame.time = time;
   lightFrame.stable = stable;
   lightFrame.labelBoxes.length = 0;
+  lightFrame.captionProbes.length = 0;
 }
