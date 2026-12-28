@@ -119,6 +119,7 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
       build: frontendBuildId(),
       order: registry.map((r) => r.id),
       registry,
+      skill: "2",
       changes: [
         {
           title: "VERIFY-FRONTEND-1 review93",
