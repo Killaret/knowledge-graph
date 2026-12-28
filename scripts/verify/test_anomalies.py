@@ -227,6 +227,28 @@ class TestAnomaliesFixtures(unittest.TestCase):
         panics = [a for a in doc["anomalies"] if a["type"] == "panic"]
         self.assertTrue(panics, "traceback в хвосте — аномалия")
 
+    def test_traceback_in_tail_unexpected_even_with_control_case(self):
+        """Граница приближения (ревью №90, Б3): строки unparsed-хвоста не имеют меток
+        времени, атрибуция к окну контрольного случая невозможна — traceback хвоста
+        консервативно expected=false даже при объявленном контроле. Это осознанный
+        консерватизм: контрольная поломка, оставившая многострочный traceback, краснит
+        шаблон тишины, и владелец шаблона обязан знать границу заранее."""
+        fx = Fixture(self.tmp)
+        fx.write_journal(journal("2026-12-28T10:00:00Z", [
+            ("C-1", "контроль", "2026-12-28T10:01:00Z", ["HTTP"]),
+        ]))
+        fx.write_events("kg-test-nlp", [])
+        fx.write_unparsed("kg-test-nlp", [
+            "Traceback (most recent call last):",
+            '  File "app/main.py", line 42, in embed',
+            "ValueError: control-induced failure",
+        ])
+        doc = fx.scan()
+        panics = [a for a in doc["anomalies"] if a["type"] == "panic"]
+        self.assertTrue(panics, "traceback в хвосте найден")
+        self.assertTrue(all(not a["expected"] for a in panics),
+                        "хвост без меток времени консервативно не ожидаем даже в контроле — задокументированная граница")
+
 
 class TestPureLogic(unittest.TestCase):
     def test_classify_window(self):
