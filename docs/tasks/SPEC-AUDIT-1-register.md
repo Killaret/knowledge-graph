@@ -917,6 +917,22 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | VERIFY-LOG-1-durable-core-handoff.md | не начат (добавлено после сдачи аудита) |
 | VERIFY-LOG-1-remainder.md | не начат (добавлено после сдачи аудита) |
 | NLP-LENGTH-1-text-length-limit.md | не начат (добавлено после сдачи аудита) |
+| EXTERNAL-INGRESS-1-messenger-entry.md | не начат (добавлено после сдачи аудита) |
+| EXTRACT-1-1-mechanism-design.md | не начат (добавлено после сдачи аудита) |
+| EXTRACT-1-2-block-model-whitespace.md | не начат (добавлено после сдачи аудита) |
+| IMPORT-CONSISTENCY-1-transactional-guarantees.md | не начат (добавлено после сдачи аудита) |
+| IMPORT-ERRORS-1-partial-errors-retry.md | не начат (добавлено после сдачи аудита) |
+| IMPORT-FILE-TRANSPORT-1-large-files.md | не начат (добавлено после сдачи аудита) |
+| IMPORT-PROVENANCE-1-source-metadata.md | не начат (добавлено после сдачи аудита) |
+| JAVA-BOUNDARY-1-service-boundaries.md | не начат (добавлено после сдачи аудита) |
+| JAVA-CONTRACT-1-queue-contract-gaps.md | не начат (добавлено после сдачи аудита) |
+| JAVA-PIPELINE-1-analysis-and-quality-flow.md | не начат (добавлено после сдачи аудита) |
+| JAVA-REVIEW-1-deepseek-quiz-continuation.md | не начат (добавлено после сдачи аудита) |
+| JAVA-REVIEW-1-owner-discussion.md | не начат (добавлено после сдачи аудита) |
+| JAVA-REVIEW-1-results.md | не начат (добавлено после сдачи аудита) |
+| MODEL-2-V1PLUS-gamma-keyword-scoring.md | не начат (добавлено после сдачи аудита) |
+| MODEL-2-CAL-2-gamma-v1-policy.md | не начат (добавлено после сдачи аудита) |
+| UI-I18N-2-authTitle-autolinks-toggle.md | не начат (добавлено после сдачи аудита) |
 | SKILLS-TEXT-1-skill-text-leftovers.md | разобран в этапе E: принято ревью №36 круг 2 |
 | SKILLS-TEXT-1-review-findings.md | разобран в этапе E: регрессии kg-backup/kg-new-chat красные end-to-end |
 | SPEC-AUDIT-1-specs-vs-code.md | разобран в этапе E: сама текущая постановка; завершение фиксируется этим реестром и будущим review |
@@ -929,7 +945,7 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | VERIFY-HARNESS-1-evidence-harness-design.md | разобран в этапе E: аналитический вход этапа 0 VERIFY; не отдельная реализация |
 | VERIFY-HARNESS-1-run-harness.md | разобран в этапе E: не сделано — writers/harvest/сухая пара нужны к RELEASE-TEST-2 |
 | VERIFY-INVENTORY-1-decision-inventory.md | разобран в этапе E: первый срез 26 точек и guard приняты ревью №65; DP-041/042 wording — неблокирующий хвост |
-| VERIFY-TESTS-1-current-test-triage.md | разобран в этапе E: постановка принята ревью №66; реализация triage ещё не начата и ждёт VERIFY-HARNESS-1 |
+| VERIFY-TESTS-1-current-test-triage.md | разобран в этапе E: постановка принята ревью №66; реализация реестра и guard выполнена 2026-12-28 и ушла на ревью |
 | VERIFY-LOG-1-system-event-journal.md | разобран в этапе E: не сделано — ждёт приёмки inventory; высокий риск FB-22 остаётся открытым |
 | VERIFY-MASTER-1-evidence-testing-master.md | разобран в этапе E: этап 0 принят ревью №61, этап 1 записан; этап 2 не выполнен |
 | VERIFY-MASTER-1-review-findings.md | разобран в этапе E: разбор ревью №61 учтён; мелочи ссылок/шапок открыты |

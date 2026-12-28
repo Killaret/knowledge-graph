@@ -21,7 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **VERIFY-TESTS-1:** триаж тестового фонда 1.0: реестр, verdict/action, guard полноты | [`tasks/VERIFY-TESTS-1-current-test-triage.md`](tasks/VERIFY-TESTS-1-current-test-triage.md) | **в работе** — 1.0 · Devin: реализация реестра и guard полноты; постановка принята (ревью №66) · [разбор](tasks/VERIFY-TESTS-1-review-findings.md) | 2026-12-28 |
+| **VERIFY-TESTS-1:** триаж тестового фонда 1.0: реестр, verdict/action, guard полноты | [`tasks/VERIFY-TESTS-1-current-test-triage.md`](tasks/VERIFY-TESTS-1-current-test-triage.md) | **на ревью** — 1.0 · DeepSeek: реестр 455 файлов/258 строк + guard полноты зелёный, 12/12 fixture-мутаций; находки: мёртвый корневой tests/, flaky page.spec · `docs/verify/current-test-triage.md` · [разбор](tasks/VERIFY-TESTS-1-review-findings.md) | 2026-12-28 |
 | **EXTRACT-1:** этап 1.2 — блок-модель извлечения и границы пробелов (FB-43) | [`tasks/EXTRACT-1-2-block-model-whitespace.md`](tasks/EXTRACT-1-2-block-model-whitespace.md) | **в работе** — 1.0 · Devin: реализация M1 по постановке; дизайн 1.1 принят (ревью №80) · [разбор](tasks/EXTRACT-1-review-findings.md) | 2026-12-28 |
 ## На DeepSeek
 
