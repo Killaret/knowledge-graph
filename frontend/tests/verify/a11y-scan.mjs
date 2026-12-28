@@ -67,10 +67,15 @@ export async function scanA11yPages(frontendUrl, pages = A11Y_GATE_PAGES) {
           timeout: 15000,
         });
       }
+      // skip-auth-badge рендерится только после гидрации layout ({#if isSkipAuth}),
+      // поэтому контентная готовность без него — гонка: axe может измерить страницу
+      // до появления бейджа, и тройка region→.skip-auth-badge флакает между сканами
+      // (доказано живьём: один из трёх последовательных сканов видел её новой).
+      // Скан всегда инъектит __SKIP_AUTH__ — бейдж обязан появиться, иначе это дефект.
       await page.waitForFunction(
         () =>
           document.querySelector('[data-testid="graph-canvas"], form, input[type="password"]') !==
-          null,
+            null && document.querySelector('.skip-auth-badge') !== null,
         null,
         { timeout: 15000 }
       );
