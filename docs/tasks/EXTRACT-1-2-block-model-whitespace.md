@@ -287,3 +287,78 @@ worktree (код состояния `0afb5d7`; стартовый board-комм
 - `docs/tasks/URL-HEADING-1-heading-extraction.md`
 - `docs/tasks/DEFECT-BACKLOG-1-found-defects-and-risks.md`
 - `docs/tasks/EXTRACT-1-2-block-model-whitespace.md`
+
+## Доработка по ревью №86 (Devin, 2026-12-28)
+
+**Два блокера закрыты; столкновение R1/R3 разрешилось без эскалации — точным чтением буквы R1.**
+
+### Б1 — краевые виды фрагментов сквозь прозрачные обёртки
+
+Корень: `renderInlineNode`/`renderWidgetInlineNode` перезаписывали вид вложенного фрагмента в
+`inlineFragmentTransparent`, стирая форматирующую природу содержимого; правило
+`isIntraWordFormatBoundary` видело только прямые пары text ↔ format.
+
+Решение: у фрагмента появились краевые виды `firstKind`/`lastKind` — вид первого/последнего
+видимого листа. Непрозрачные фрагменты (текст, форматирование, code) предъявляют свой вид на
+обоих краях; прозрачные обёртки пропускают края детей. Семантика intra-word уточнена: край
+форматирования виден сквозь прозрачные обёртки любой глубины, но вторая сторона обязана быть
+**прямым** текстовым фрагментом — текст внутри собственной обёртки (ссылка, span) является
+отдельной единицей, а не продолжением слова. Поэтому `un<span><strong>believ</strong></span>able`
+склеивается, а `<a>the</a><strong>code</strong>` сохраняет пробел — матрица
+`nested span link strong em sequence` подтверждает, что это различие реально, а не надумано.
+
+Матрица расширена вложенными случаями (7 кейсов): span/a вокруг strong/em/code в параграфе и
+в widget-cluster, включая контроль «соседние слова не слипаются».
+
+### Б2 — inline-code в genuinely inline-only регионе
+
+Корень: `isFlowBlockElement` считает любой `code` flow-блоком, `containsFlowBlock` рекурсивно
+взрывал inline-only контейнер из-за одного вложенного `<code>`.
+
+Сначала подтвердился и был задокументирован **отказ от грубой классификации**: habr-разметка
+(снимок 10) использует голый `<code>` и для inline-фрагментов (`split()`, `$_`), и golden
+замораживает их fenced — грубое «code всегда inline» ломает R3, а «code всегда flow» ломает R2.
+Разрешение нашлось в букве R1: «контейнер **с текстом и только inline-потомками**». Правило:
+`code` — inline, если на всей цепочке предков до контейнера нет flow-контекста (sibling-элемент
+или обёртка с flow-содержимым), а inline-смешивание (текст/inline-элементы) есть; sole-content
+цепочка и блочный контекст сохраняют legacy fenced. Habr-коды живут в плоском теле статьи рядом
+с h2/ul — блочный контекст есть, R1 на них не распространяется по букве постановки, golden
+оставлен нетронутым честно, без подгонки. Снимок 05 (rendered code-block с line-spans) —
+sole-content/block-context, тоже fenced.
+
+Избавление от коллизии предыдущего отчёта: пункт 6 adversarial-находок («столкновение R1 с R3,
+выбран R3») перестал быть актуальным — столкновение было артефактом слишком грубой
+переклассификации; уточнённое правило выполняет R1, R2 и R3 одновременно, вопрос в постановку
+возвращать не потребовалось.
+
+### Упрощение по зелёной мутации (методика проекта)
+
+Первоначально механизм был двойным: нейтрализация code в `containsFlowBlock` плюс
+контекстная проверка в walk-case. Мутация удаления первого осталась зелёной — разбор показал
+полную избыточность: для mixed-кодов оба пути дают inline, для немixed нейтрализация никогда
+не применяется. Двойной механизм заменён одним — контекстной проверкой `codeInMixedInlineFlow`
+в walk-case; после упрощения мутация отключения walk-case проверки красная.
+
+### Мутации доработки на реальном пути
+
+| Мутация | Результат |
+|---|---|
+| Убрать распространение краевых видов в `joinInlineFragments` | **RED**: `TestNestedInlineWrappersDoNotSplitWords` |
+| Отключить контекстную проверку code в walk-case | **RED**: `TestInlineCodeInMixedFlowDoesNotBecomeBlock` |
+| Убрать нейтрализацию в классификации (первый вариант, двойной механизм) | **GREEN — избыточность**, механизм упрощён до одного, записано честно |
+
+### Контрольные точки
+
+- `TestSoleContentCodeStaysLegacyBlock` — sole-content `<div><code>whole chunk</code></div>`
+  остаётся fenced: закрепляет, что доработка не съедает legacy block-code.
+- `TestGoldenExtractionInvariant` — 18/18 зелёные, включая habr-снимок 10 с голыми inline-code.
+- `go test ./...` в backend — PASS, exit 0; `go vet` и `gofmt -l` по затронутым пакетам — чисто.
+
+### Изменённые файлы доработки
+
+- `backend/internal/infrastructure/web/page_extract.go` — краевые виды, уточнённое intra-word,
+  `codeInMixedInlineFlow`/`inlineMixingSibling`/`siblingIsBlockContext`/`subtreeHasFlowBlock`,
+  backticks inline-code в widget-кластере (раньше case был почти мёртв: `containsFlowBlock`
+  взрывал любой контейнер с code до него).
+- `backend/internal/infrastructure/web/page_extract_test.go` — матрица вложенности (7 кейсов),
+  один кластер без fenced для примера ревью, контроль sole-content.

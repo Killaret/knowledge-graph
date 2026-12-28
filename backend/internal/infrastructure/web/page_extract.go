@@ -307,6 +307,89 @@ func isDescendantOf(n, ancestor *html.Node) bool {
 	return false
 }
 
+// codeInMixedInlineFlow reports whether a <code> element sits inside mixed
+// inline content: somewhere along its ancestor chain up to the extraction
+// container a sibling text node or inline element carries meaningful content.
+// Such code is inline (R1/R2, review 86 Б2); a code whose chain is sole-content
+// all the way up is the legacy block-code case and keeps fenced rendering.
+// The ascent stops at the container: noise outside it must not reclassify the
+// block, and a direct container-child code keeps the legacy block treatment.
+func codeInMixedInlineFlow(n, container *html.Node) bool {
+	mixed := false
+	for cur := n; cur.Parent != nil && cur != container; cur = cur.Parent {
+		if cur.Parent == container {
+			break
+		}
+		for sib := cur.PrevSibling; sib != nil; sib = sib.PrevSibling {
+			if siblingIsBlockContext(sib) {
+				return false
+			}
+			if inlineMixingSibling(sib) {
+				mixed = true
+			}
+		}
+		for sib := cur.NextSibling; sib != nil; sib = sib.NextSibling {
+			if siblingIsBlockContext(sib) {
+				return false
+			}
+			if inlineMixingSibling(sib) {
+				mixed = true
+			}
+		}
+	}
+	return mixed
+}
+
+// siblingIsBlockContext reports whether a sibling subtree carries genuine flow
+// content (a flow element or a wrapper containing one). R1's letter covers a
+// container "with text and only inline descendants": once real block content
+// shares the region, the legacy walk — including fenced bare code — governs,
+// which is what the golden corpus freezes (review 86, Б2 escalation evidence).
+func siblingIsBlockContext(n *html.Node) bool {
+	if n.Type != html.ElementNode {
+		return false
+	}
+	if n.Data == "code" || n.Data == "pre" {
+		// code company is decided by the inline-mixing side, not here
+		return false
+	}
+	return isFlowBlockElement(n) || subtreeHasFlowBlock(n)
+}
+
+func inlineMixingSibling(n *html.Node) bool {
+	if n.Type == html.TextNode {
+		return strings.TrimSpace(n.Data) != ""
+	}
+	if n.Type != html.ElementNode {
+		return false
+	}
+	// Sibling code/pre keep block company rather than mixing inline flow;
+	// genuine flow blocks are separate blocks, not inline mixing.
+	if n.Data == "code" || n.Data == "pre" || isFlowBlockElement(n) {
+		return false
+	}
+	// A generic wrapper that itself contains flow blocks is block context,
+	// not inline mixing — real pages nest the code component inside wrapper
+	// divs sitting next to other block content (golden snapshot 05). Only a
+	// sibling rendered as inline content of its own mixes the flow.
+	if subtreeHasFlowBlock(n) {
+		return false
+	}
+	return strings.TrimSpace(extractText(n)) != ""
+}
+
+func subtreeHasFlowBlock(n *html.Node) bool {
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type != html.ElementNode {
+			continue
+		}
+		if isFlowBlockElement(c) || subtreeHasFlowBlock(c) {
+			return true
+		}
+	}
+	return false
+}
+
 // buildSections walks the cleaned container and splits it into sections at
 // every h1–h6. Outline levels are normalized: the first heading becomes level
 // 2 (`##` — the `## [title](url)` first line is added later by BuildContent),
@@ -400,6 +483,13 @@ func buildSections(container *html.Node) ([]*section, []importer.OutlineEntry) {
 			flushInline()
 			pushBlock(blockKindList, renderList(n, 0), legacyBlockUnits(renderListLegacy(n, 0)))
 		case "pre", "code":
+			if n.Data == "code" && codeInMixedInlineFlow(n, container) {
+				if frag, ok := renderWidgetInlineNode(n); ok {
+					inlineParts = append(inlineParts, frag)
+					inlineUnits = appendLegacyInlineUnits(inlineUnits, n)
+				}
+				return
+			}
 			flushInline()
 			pushBlock(blockKindCode, renderCodeBlock(n), legacyBlockUnits(renderCodeBlock(n)))
 		case "table":
@@ -463,8 +553,15 @@ const (
 )
 
 type inlineFragment struct {
-	text                 string
-	kind                 inlineFragmentKind
+	text string
+	kind inlineFragmentKind
+	// firstKind/lastKind are the kinds of the first/last visible leaf inside
+	// this fragment. Opaque fragments (text, format, code) present their own
+	// kind at both edges; transparent wrappers propagate the edges of their
+	// children, so a span/a around <strong> keeps the intra-word boundary
+	// instead of resetting it (review 86, Б1).
+	firstKind            inlineFragmentKind
+	lastKind             inlineFragmentKind
 	firstVisible         rune
 	lastVisible          rune
 	beforeLastVisible    rune
@@ -480,6 +577,8 @@ func makeInlineFragment(text string, kind inlineFragmentKind) inlineFragment {
 	return inlineFragment{
 		text:                 text,
 		kind:                 kind,
+		firstKind:            kind,
+		lastKind:             kind,
 		firstVisible:         first,
 		lastVisible:          last,
 		beforeLastVisible:    beforeLast,
@@ -568,6 +667,8 @@ func renderFormattedInline(n *html.Node, marker string) (inlineFragment, bool) {
 	inner := renderInlineChildren(n)
 	inner.text = marker + inner.text + marker
 	inner.kind = inlineFragmentFormat
+	inner.firstKind = inlineFragmentFormat
+	inner.lastKind = inlineFragmentFormat
 	return inner, true
 }
 
@@ -594,8 +695,10 @@ func joinInlineFragments(parts []inlineFragment) inlineFragment {
 		if part.hasVisible {
 			if !out.hasVisible {
 				out.firstVisible = part.firstVisible
+				out.firstKind = part.firstKind
 			}
 			out.lastVisible = part.lastVisible
+			out.lastKind = part.lastKind
 			out.beforeLastVisible = part.beforeLastVisible
 			out.hasBeforeLastVisible = part.hasBeforeLastVisible
 			out.visibleCount += part.visibleCount
@@ -653,8 +756,13 @@ func needsInlineSpace(prev, curr inlineFragment) bool {
 }
 
 func isIntraWordFormatBoundary(prev, curr inlineFragment) bool {
-	return (prev.kind == inlineFragmentText && isInlineFormattingKind(curr.kind)) ||
-		(isInlineFormattingKind(prev.kind) && curr.kind == inlineFragmentText)
+	// The formatting edge is seen through transparent wrappers (review 86), but
+	// the other side must be a DIRECT text fragment: text inside a wrapper of
+	// its own (a link, a span) is a separate unit, not a word continuation —
+	// `<a>the</a><strong>code</strong>` keeps its space while
+	// `un<span><strong>believ</strong></span>able` joins.
+	return (prev.kind == inlineFragmentText && isInlineFormattingKind(curr.firstKind)) ||
+		(isInlineFormattingKind(prev.lastKind) && curr.kind == inlineFragmentText)
 }
 
 func isInlineFormattingKind(kind inlineFragmentKind) bool {
@@ -706,10 +814,19 @@ func renderWidgetInlineNode(n *html.Node) (inlineFragment, bool) {
 			return inlineFragment{}, false
 		}
 		inner.kind = inlineFragmentFormat
+		inner.firstKind = inlineFragmentFormat
+		inner.lastKind = inlineFragmentFormat
 		return inner, true
 	case "code":
 		code := extractText(n)
-		return makeInlineFragment(code, inlineFragmentCode), true
+		frag := makeInlineFragment(code, inlineFragmentCode)
+		// Inline code keeps its backticks in widget clusters exactly like in
+		// the paragraph path: the markers are contentful (they delimit the
+		// identifier boundary in get`Foo`Bar), unlike emphasis markers that
+		// widget clusters strip as chrome. Visible-rune analysis deliberately
+		// stays on the raw code text for the intra-word boundary logic.
+		frag.text = "`" + code + "`"
+		return frag, true
 	default:
 		inner := renderWidgetInlineChildren(n)
 		if inner.text == "" {

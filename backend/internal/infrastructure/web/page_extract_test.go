@@ -340,6 +340,77 @@ func TestInlineWhitespaceBoundaries(t *testing.T) {
 	}
 }
 
+func TestNestedInlineWrappersDoNotSplitWords(t *testing.T) {
+	// Review 86, Б1: a transparent span/a wrapper around strong/em/code must
+	// not reset the intra-word boundary — nested cases behave exactly like
+	// the direct `un<strong>believ</strong>able` ones.
+	tests := []struct {
+		name string
+		html string
+		want string
+	}{
+		{
+			"span wrapper around strong inside a word",
+			`<p>un<span><strong>believ</strong></span>able</p>`,
+			"un**believ**able",
+		},
+		{
+			"link wrapper around strong inside a word",
+			`<p>un<a href="/x"><strong>believ</strong></a>able</p>`,
+			"un**believ**able",
+		},
+		{
+			"span wrapper around code inside an identifier",
+			`<p>get<span><code>Foo</code></span>Bar</p>`,
+			"get`Foo`Bar",
+		},
+		{
+			"span wrapper around strong inside a widget-cluster word",
+			`<div>un<span><strong>believ</strong></span>able</div>`,
+			"unbelievable",
+		},
+		{
+			"span wrapper around em inside a word",
+			`<p>un<span><em>believ</em></span>able</p>`,
+			"un*believ*able",
+		},
+		{
+			"link wrapper around code inside an identifier",
+			`<p>get<a href="/x"><code>Foo</code></a>Bar</p>`,
+			"get`Foo`Bar",
+		},
+		{
+			"nested wrappers do not merge separate words",
+			`<p><span><strong>one</strong></span> <span><em>two</em></span></p>`,
+			"**one** *two*",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			page := extractArticleHTML(t, tt.html)
+			assert.Equal(t, tt.want, page.Text)
+		})
+	}
+}
+
+func TestInlineCodeInMixedFlowDoesNotBecomeBlock(t *testing.T) {
+	// Review 86, Б2: <code> nested in an inline-only generic wrapper inside
+	// mixed inline flow is inline content, not a legacy block — the whole
+	// container is one widget cluster without a fenced block.
+	page := extractArticleHTML(t, `<div>get<span><code>Foo</code></span>Bar</div>`)
+	assert.Equal(t, "get`Foo`Bar", page.Text)
+	assert.NotContains(t, page.Text, "```")
+}
+
+func TestSoleContentCodeStaysLegacyBlock(t *testing.T) {
+	// The counterweight: a <code> that constitutes the entire content of its
+	// wrapper chain is the legacy block-code case — no inline mixing around it,
+	// so the fenced rendering is preserved.
+	page := extractArticleHTML(t, `<div><code>whole chunk</code></div><p>after</p>`)
+	assert.Contains(t, page.Text, "```")
+	assert.Contains(t, page.Text, "whole chunk")
+}
+
 func TestInlineOnlyWidgetFormsOneCluster(t *testing.T) {
 	page := extractArticleHTML(t, `<div class="instructor-card"><div><span>Instructor ratings</span><span>(</span></div><div><span>230 ratings</span><span>)</span></div></div><p>Next section</p>`)
 	assert.Equal(t, "Instructor ratings (230 ratings)\n\nNext section", page.Text)
