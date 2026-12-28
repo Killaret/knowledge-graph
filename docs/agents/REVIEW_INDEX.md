@@ -91,8 +91,9 @@
 | 89 | VERIFY-ENV-1 | 2026-12-28 | DeepSeek | [`../tasks/VERIFY-ENV-1-review-findings.md`](../tasks/VERIFY-ENV-1-review-findings.md) |
 | 90 | VERIFY-PROFILE-1 | 2026-12-28 | DeepSeek | [`../tasks/VERIFY-PROFILE-1-review-findings.md`](../tasks/VERIFY-PROFILE-1-review-findings.md) |
 | 91 | VERIFY-TESTS-1 | 2026-12-28 | DeepSeek | [`../tasks/VERIFY-TESTS-1-review-findings.md`](../tasks/VERIFY-TESTS-1-review-findings.md) |
+| 92 | EXTRACT-1 | 2026-12-28 | DeepSeek | [`../tasks/EXTRACT-1-review-findings.md`](../tasks/EXTRACT-1-review-findings.md) |
 
-Следующий свободный номер: **92**.
+Следующий свободный номер: **93**.
 
 ## Исторические исключения
 

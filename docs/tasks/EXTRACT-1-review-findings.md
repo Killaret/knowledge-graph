@@ -185,3 +185,40 @@ inline-code внутри смешанного inline-потока. Закреп�
 вложенных inline-конструкциях, поэтому реализация возвращается Devin с двумя
 блокерами и обязательными regression-тестами. После исправления — повторный
 прогон затронутых тестов, golden-инварианта и новых красных проб.
+
+---
+
+# EXTRACT-1.2 — разбор ревью №92 (реализация после доработки №86, DeepSeek, 2026-12-28)
+
+**Вердикт: принято.** Доработка `698bba9` закрывает оба блокера ревью №86:
+вложенные обёртки больше не разрывают слова, code в genuinely inline-only
+регионе остаётся inline, а legacy fenced-code и golden-инвариант сохранены.
+
+**Предмет:** `698bba9` на `HEAD = 081b391`.
+
+## Проверка закрытия замечаний
+
+- **Б1 закрыт.** `TestNestedInlineWrappersDoNotSplitWords` — 7/7 PASS, включая
+  исходные кейсы: `un<span><strong>believ</strong></span>able` даёт
+  `un**believ**able`, `un<a><strong>…</strong></a>able` — без пробелов,
+  `get<span><code>Foo</code></span>Bar` — `get`Foo`Bar`, widget-вариант —
+  `unbelievable`; контроль «соседние слова не сливаются» зелёный.
+  `firstKind`/`lastKind` проходят сквозь прозрачные обёртки, а прямой
+  текст↔форматирование остаётся внутрисловным.
+- **Б2 закрыт.** `TestInlineCodeInMixedFlowDoesNotBecomeBlock` — PASS:
+  `<div>get<span><code>Foo</code></span>Bar</div>` даёт один блок
+  `get`Foo`Bar` без fenced-code. `TestSoleContentCodeStaysLegacyBlock`
+  подтверждает, что `<div><code>whole chunk</code></div>` остаётся fenced;
+  `codeInMixedInlineFlow` учитывает блочный контекст по букве R1, а не
+  ломает golden ради синтетики.
+- `TestGoldenExtractionInvariant` и все golden/unit-тесты web-пакета —
+  **18/18** и PASS; прежние ожидания не ослаблены.
+- `go test ./...` в `backend` — PASS (exit 0); `go vet` затронутых пакетов —
+  чисто; `gofmt -l` по изменённым файлам — пусто.
+- Отчёт исполнителя фиксирует две красные мутации (краевые виды и отключение
+  walk-case) и честно объясняет удаление избыточного двойного механизма.
+
+## Итог
+
+Все критерии R1–R3 и оба прежних блокера закрыты; документация и описание
+границ обновлены. Задача принята; строка перенесена в архив.
