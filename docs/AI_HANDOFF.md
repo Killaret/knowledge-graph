@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-28 — cca269a
-Прочитано: Devin — 2026-12-28 — dbfc68c
+Прочитано: Devin — 2026-12-28 — 5977f74
 ```
 
 ---
@@ -23,7 +23,7 @@
 |---|---|---|---|
 | **VERIFY-ENV-1:** preflight, канарейка, контуры synthetic/copy, режим в `start` | [`tasks/VERIFY-ENV-1-test-environment-preflight.md`](tasks/VERIFY-ENV-1-test-environment-preflight.md) | **на ревью** — 1.0 · DeepSeek: доработка №94/Б5 — preflight-refs восстановлены, у control свой артефакт, 21/21 + check-run base зелёные · [разбор](tasks/VERIFY-ENV-1-review-findings.md) | 2026-12-28 |
 | **VERIFY-PROFILE-1:** канонический профиль KG, окно очереди, сканер аномалий | [`tasks/VERIFY-PROFILE-1-profile-consolidation.md`](tasks/VERIFY-PROFILE-1-profile-consolidation.md) | **на ревью** — 1.0 · DeepSeek: доработка ревью №90: Б2 формулировка error/warn выравнена с постановкой §2, Б3 граница traceback задокументирована + фикстура (14/14); Б1 — на твоём решении: буква нормы краснит штатный фон системы (живые доказательства), 4 вопроса операционализации в разборе · [разбор и ответ](tasks/VERIFY-PROFILE-1-review-findings.md) | 2026-12-28 |
-| **VERIFY-FRONTEND-1:** DOM-измерения, скриншоты как `ref`, a11y, визуальные контрольные поломки | [`tasks/VERIFY-FRONTEND-1-frontend-evidence-track.md`](tasks/VERIFY-FRONTEND-1-frontend-evidence-track.md) | **отклонено** — 1.0 · Devin: `measureHitTargets` не используется тестами; a11y-baseline не сравнивается с новыми нарушениями; run5 пишет sha256 файла вместо хеша коммита в `tests` · [разбор](tasks/VERIFY-FRONTEND-1-review-findings.md) | 2026-12-28 |
+| **VERIFY-FRONTEND-1:** DOM-измерения, скриншоты как `ref`, a11y, визуальные контрольные поломки | [`tasks/VERIFY-FRONTEND-1-frontend-evidence-track.md`](tasks/VERIFY-FRONTEND-1-frontend-evidence-track.md) | **в работе** — 1.0 · Devin: доработка ревью №93 — hit-targets, a11y comparator и воспроизводимый доказательный прогон · [разбор](tasks/VERIFY-FRONTEND-1-review-findings.md) | 2026-12-28 |
 ## На DeepSeek
 
 RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Очередь DeepSeek — по держателю (решение 116): строки «на ревью» в разделе «На Devin», затем строки бэклога «DeepSeek: ревью №N» и прочие с держателем «DeepSeek», сверху вниз.
