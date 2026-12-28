@@ -427,7 +427,7 @@ func main() {
 		Tests: sha,
 		Build: "docker-compose.test.yml @ " + sha[:12],
 		Order: []string{"ENV-1-AC1-I1"},
-		Skill: "verify-by-spec",
+		Skill: "2",
 		Registry: []verifyrun.RegistryEntry{
 			{Title: "ENV-1-AC1-I1 конвейер обогащения жив (канарейка)", ID: "ENV-1-AC1-I1", Hash: invHash},
 		},
