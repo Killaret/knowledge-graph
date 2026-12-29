@@ -6,8 +6,8 @@
 образ frontend-test — крюк `isStable/isRevealing` добавлен в этой задаче):
 
 ```bash
-docker compose -f docker-compose.test.yml build frontend-test && \
-docker compose -f docker-compose.test.yml up -d frontend-test
+docker compose -p knowledge-graph-ai-agents -f docker-compose.test.yml build frontend-test && \
+docker compose -p knowledge-graph-ai-agents -f docker-compose.test.yml up -d frontend-test
 cd frontend
 VERIFY_RUN_FILE=<run-dir>/run.jsonl BACKEND_URL=http://127.0.0.1:18083 \
   FRONTEND_URL=http://127.0.0.1:3002 \
