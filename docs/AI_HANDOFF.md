@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-30 — 45954e6
-Прочитано: Devin — 2026-12-29 — 7ae47e3
+Прочитано: Devin — 2026-12-30 — 45954e6
 ```
 
 ---
@@ -21,7 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **VERIFY-PROFILE-1:** канонический профиль KG, окно очереди, сканер аномалий | [`tasks/VERIFY-PROFILE-1-profile-consolidation.md`](tasks/VERIFY-PROFILE-1-profile-consolidation.md) | **отклонено** — 1.0 · Devin: ревью №97 — Б2/Б3 закрыты; по решению 160 Б1 требует реализации: манифест прогона, парные снимки защищённого контента, сравнение в сканере и фикстуры · [разбор](tasks/VERIFY-PROFILE-1-review-findings.md) | 2026-12-30 |
+| **VERIFY-PROFILE-1:** канонический профиль KG, окно очереди, сканер аномалий | [`tasks/VERIFY-PROFILE-1-profile-consolidation.md`](tasks/VERIFY-PROFILE-1-profile-consolidation.md) | **в работе** — 1.0 · Devin: реализация Б1 по решению 160 — манифест прогона, парные снимки защищённой проекции, сравнение в сканере и фикстуры · [разбор](tasks/VERIFY-PROFILE-1-review-findings.md) | 2026-12-30 |
 | **MODEL-2:** истинный gamma-потолок 6, порог .42, глобальный отбор и запрет наложений auto на ручные | [`tasks/MODEL-2-e5-base-migration.md`](tasks/MODEL-2-e5-base-migration.md) · [`итог`](tasks/MODEL-2-final-findings.md) | **на ревью** — 1.0 · DeepSeek: доработка ревью №96 — unordered-пара закрыта для gamma атомарно под advisory pair lock, interleaving-регрессии и мутации 5/5 красные; границы честно в отчёте · [отчёт](tasks/MODEL-2-CAL-2-gamma-v1-policy.md) | 2026-12-30 |
 | **LINK-ID-DELTA-1:** дельта должна замечать смену UUID связи — минимальный фикс в 1.0 | [`tasks/LINK-ID-DELTA-1-delta-link-id-regression.md`](tasks/LINK-ID-DELTA-1-delta-link-id-regression.md) | **на ревью** — 1.0 · DeepSeek: одно условие в ComputeDelta; живьём до/после фикса: 0 → 32/32 новых UUID в added_links при смене хеша, старый id 404/новый 200; мутации 3/3 красные, фронт 1758/1758, graph-service зелёный; FB-56 (дубль в applyFullRestart) зафиксирован отдельно, не входит | 2026-12-29 |
 
