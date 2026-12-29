@@ -365,6 +365,71 @@ func TestGetDeltaHandler_RemovedLinkReachesClient(t *testing.T) {
 	assert.Equal(t, linkAB.Target, delta.RemovedLinks[0].Target)
 }
 
+// LINK-ID-DELTA-1: gamma regeneration recreates link rows with fresh UUIDs.
+// The client's snapshot holds the old id; the delta must carry the new link
+// object — not just a rolled hash — or the client keeps editing a stale id.
+func TestGetDeltaHandler_LinkIDChangeReachesClient(t *testing.T) {
+	mockDB := &mockPostgresClient{}
+	c, mr := newTestCache(t)
+	defer mr.Close()
+	rc := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	defer rc.Close()
+	ctx := context.Background()
+
+	server := NewHTTPServer(mockDB, c, 1000, 2)
+
+	noteA := &db.Note{ID: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11", Title: "A", Type: "star"}
+	noteB := &db.Note{ID: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a12", Title: "B", Type: "star"}
+	linkOld := &db.Link{
+		ID:         "660e8400-e29b-41d4-a716-446655440002",
+		Source:     noteA.ID,
+		Target:     noteB.ID,
+		LinkType:   "related",
+		Weight:     0.9,
+		SourceType: "gamma",
+	}
+	linkNew := &db.Link{
+		ID:         "770e8400-e29b-41d4-a716-446655440099",
+		Source:     noteA.ID,
+		Target:     noteB.ID,
+		LinkType:   "related",
+		Weight:     0.9,
+		SourceType: "gamma",
+	}
+
+	// Client holds the version with the pre-regeneration link id.
+	mockDB.On("GetNotes", mock.Anything, db.NotesFilter{UserID: "user-1"}).
+		Return([]*db.Note{noteA, noteB}, []*db.Link{linkOld}, nil).Once()
+	fullReq := httptest.NewRequest(http.MethodGet, "/api/v1/graph/full", nil)
+	fullReq = fullReq.WithContext(withUserID(fullReq.Context(), "user-1"))
+	rr := httptest.NewRecorder()
+	server.GetFullGraphHandler(rr, fullReq)
+	require.Equal(t, http.StatusOK, rr.Code)
+	var resp GraphApiResponse
+	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &resp))
+	hashA := resp.Meta.Hash
+
+	// Regeneration replaces the row: same key and fields, fresh UUID.
+	mockDB.On("GetNotes", mock.Anything, db.NotesFilter{UserID: "user-1"}).
+		Return([]*db.Note{noteA, noteB}, []*db.Link{linkNew}, nil).Once()
+	require.NoError(t, rc.Del(ctx, "graph-service:full:user-1").Err())
+
+	deltaReq := httptest.NewRequest(http.MethodGet, "/api/v1/graph/delta?last_hash="+hashA, nil)
+	deltaReq = deltaReq.WithContext(withUserID(deltaReq.Context(), "user-1"))
+	drr := httptest.NewRecorder()
+	server.GetDeltaHandler(drr, deltaReq)
+	require.Equal(t, http.StatusOK, drr.Code)
+
+	var delta engine.DeltaResponse
+	require.NoError(t, json.Unmarshal(drr.Body.Bytes(), &delta))
+	assert.False(t, delta.Resync)
+	require.Len(t, delta.AddedLinks, 1, "the re-created link must reach the client, not only the hash change")
+	assert.Equal(t, linkNew.ID, delta.AddedLinks[0].ID)
+	assert.Empty(t, delta.RemovedLinks, "set semantics: replacement arrives as added_links only")
+	assert.NotEmpty(t, delta.CurrentHash)
+	assert.NotEqual(t, hashA, delta.CurrentHash)
+}
+
 func TestGetDeltaHandler_UnknownSnapshotAnswersResync(t *testing.T) {
 	mockDB := &mockPostgresClient{}
 	c, mr := newTestCache(t)

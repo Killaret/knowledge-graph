@@ -161,6 +161,36 @@ describe("delta", () => {
     expect(state.simLinks[0].weight).toBe(0.9);
   });
 
+  // LINK-ID-DELTA-1: gamma regeneration re-creates the row, so the same
+  // logical link arrives with a fresh UUID. The in-place application must
+  // overwrite the stale id — the next edit/delete goes by this id.
+  it("replaces the link id when the same key arrives with a fresh UUID", () => {
+    const state = createState();
+    const sim = createMockSimulation();
+    sim.nodes([
+      { id: "n1", title: "One" },
+      { id: "n2", title: "Two" },
+    ]);
+    state.simulation = sim as any;
+    state.simLinks = [
+      { id: "old-id", source: "n1", target: "n2", link_type: "related", weight: 0.9 } as SimulationLink,
+    ];
+
+    const options = baseOptions(state);
+
+    applyDelta(
+      {
+        added_links: [
+          { id: "new-id", source: "n1", target: "n2", link_type: "related", weight: 0.9 } as any,
+        ],
+      },
+      options
+    );
+
+    expect(state.simLinks).toHaveLength(1);
+    expect(state.simLinks[0].id).toBe("new-id");
+  });
+
   it("preserves link identity and provenance when a delta lands in place", () => {
     const state = createState();
     const sim = createMockSimulation();

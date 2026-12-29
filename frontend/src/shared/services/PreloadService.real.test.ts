@@ -199,6 +199,35 @@ describe("PreloadService (real)", () => {
     expect(PreloadService.getPreloadedGraphData()?.lastHash).toBe("seed-hash-2");
   });
 
+  // LINK-ID-DELTA-1: the cache keys links by the logical key, so a
+  // re-created gamma link must replace the object wholesale — one link with
+  // the fresh UUID, no duplicate and no stale id left behind.
+  it("keeps exactly one link with the fresh id after regeneration delta", async () => {
+    mockAuth.isAuthenticated.mockReturnValue(true);
+    const seeded = {
+      nodes: [
+        { id: "n1", title: "Alpha", type: "star" },
+        { id: "n2", title: "Beta", type: "planet" },
+      ],
+      links: [{ id: "old-id", source: "n1", target: "n2", link_type: "related", weight: 0.9 }],
+      hash: "seed-hash",
+    };
+    PreloadService.seedGraph(seeded);
+
+    const delta = {
+      added_links: [{ id: "new-id", source: "n1", target: "n2", link_type: "related", weight: 0.9 }],
+      current_hash: "seed-hash-2",
+    };
+    mockGraphApi.getGraphDelta.mockResolvedValue(delta);
+
+    await PreloadService.updateWithDelta();
+
+    const graph = PreloadService.getPreloadedGraph();
+    expect(graph?.links).toHaveLength(1);
+    expect(graph?.links[0].id).toBe("new-id");
+    expect(JSON.stringify(graph?.links)).not.toContain("old-id");
+  });
+
   // SYNC-1: when the server no longer knows our version it answers resync —
   // the cached graph must be replaced wholesale, not merged.
   it("replaces the graph wholesale when the delta answers resync", async () => {

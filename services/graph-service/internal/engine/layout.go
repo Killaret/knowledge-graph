@@ -106,7 +106,10 @@ func ComputeDelta(oldLayout, newLayout *LayoutResponse) *DeltaResponse {
 		// Same key but different fields (weight recalculated, source_type
 		// promoted) is reported as an add: clients apply added_links with
 		// set-semantics, so the newer link object replaces the old one.
-		if !exists || old.Weight != link.Weight || old.SourceType != link.SourceType || old.GammaOrigin != link.GammaOrigin {
+		// LINK-ID-DELTA-1: the id is a changing field too — gamma regeneration
+		// re-creates the row with a fresh UUID, and the client edits/deletes
+		// links by id, so a silent id swap strands it on the stale one.
+		if !exists || old.ID != link.ID || old.Weight != link.Weight || old.SourceType != link.SourceType || old.GammaOrigin != link.GammaOrigin {
 			addedLinks = append(addedLinks, link)
 		}
 	}
