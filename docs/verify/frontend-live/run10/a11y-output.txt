@@ -1,0 +1,1 @@
+a11y gate: OK; new=0 missing=0; result=D:\kg-verify-fe1-run10\a11y-check.json

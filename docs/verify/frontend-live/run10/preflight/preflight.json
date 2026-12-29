@@ -1,0 +1,132 @@
+{
+  "type": "verify-preflight",
+  "version": 1,
+  "ts": "2026-12-29T20:27:22.579164Z",
+  "contour": "synthetic",
+  "expect_skip_auth": "true",
+  "ok": true,
+  "failed": [],
+  "checks": [
+    {
+      "id": "containers",
+      "ok": true,
+      "detail": "9 ожидаемых контейнеров запущены и healthy",
+      "evidence": [
+        "kg-test-frontend\tUp 3 minutes (healthy)\t127.0.0.1:3002->3000/tcp",
+        "kg-test-worker\tUp 3 minutes (healthy)\t",
+        "kg-test-backend\tUp 3 minutes (healthy)\t127.0.0.1:18083->8080/tcp",
+        "kg-nginx-personal\tExited (0) 33 seconds ago\t",
+        "kg-frontend-personal\tExited (0) 33 seconds ago\t",
+        "kg-backend-personal\tExited (0) 33 seconds ago\t",
+        "kg-backup-scheduler\tUp 22 minutes\t5432/tcp",
+        "kg-worker-personal\tExited (0) 33 seconds ago\t",
+        "kg-graph-service-personal\tExited (137) 30 seconds ago\t",
+        "kg-nlp-personal\tExited (137) 30 seconds ago\t",
+        "kg-test-nginx\tUp 56 minutes (healthy)\t127.0.0.1:18086->8080/tcp",
+        "kg-test-graph-service\tUp 57 minutes (healthy)\t127.0.0.1:29090->9090/tcp, 127.0.0.1:29091->9091/tcp",
+        "kg-test-postgres\tUp 57 minutes (healthy)\t127.0.0.1:15434->5432/tcp",
+        "kg-test-nlp\tUp 57 minutes (healthy)\t127.0.0.1:15002->5000/tcp",
+        "kg-verify-copy-postgres\tExited (255) About an hour ago\t127.0.0.1:25434->5432/tcp",
+        "kg-test-mongo\tUp 57 minutes (healthy)\t127.0.0.1:27019->27017/tcp",
+        "kg-test-redis\tUp 57 minutes (healthy)\t127.0.0.1:16381->6379/tcp",
+        "kg-postgres-personal\tExited (0) 33 seconds ago\t",
+        "kg-mongo-personal\tExited (0) 32 seconds ago\t",
+        "kg-redis-personal\tExited (0) 33 seconds ago\t"
+      ]
+    },
+    {
+      "id": "no-foreign-stack",
+      "ok": true,
+      "detail": "personal/dev контейнеры не работают",
+      "evidence": []
+    },
+    {
+      "id": "ports",
+      "ok": true,
+      "detail": "порты привязаны тестовыми контейнерами",
+      "evidence": [
+        "kg-test-postgres: 15434 привязан",
+        "kg-test-redis: 16381 привязан",
+        "kg-test-mongo: 27019 привязан",
+        "kg-test-nlp: 15002 привязан",
+        "kg-test-backend: 18083 привязан",
+        "kg-test-graph-service: 29090 привязан",
+        "kg-test-graph-service: 29091 привязан",
+        "kg-test-frontend: 3002 привязан",
+        "kg-test-nginx: 18086 привязан"
+      ]
+    },
+    {
+      "id": "health",
+      "ok": true,
+      "detail": "4 health-endpoint'ов отвечают 200",
+      "evidence": [
+        "backend http://127.0.0.1:18083/health → 200 {\"database\":{\"status\":\"healthy\"},\"nlp\":{\"status\":\"healthy\"},\"redis\":{\"status\":\"healthy\"},\"status\":\"healthy\",\"timestamp\":",
+        "nlp http://127.0.0.1:15002/health → 200 {\"status\":\"healthy\",\"model_loaded\":true,\"version\":\"1.0.0\",\"extractor\":\"keybert-hybrid-0.9\"}",
+        "graph-service http://127.0.0.1:29091/health → 200 {\"status\":\"ok\",\"service\":\"graph-service\"}",
+        "frontend http://127.0.0.1:3002/ → 200 <!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <link rel=\"icon\" href=\"./favicon.svg\" type=\"i"
+      ]
+    },
+    {
+      "id": "nlp-model",
+      "ok": true,
+      "detail": "контрольный embedding размерности 384 — модель готова",
+      "evidence": [
+        "POST http://127.0.0.1:15002/embed → 200 {\"embedding\":[-0.07701632380485535,0.062138717621564865,-0.08203253149986267,-0.07272076606750488,-0.0036152831744402647,0.04801267758011818,-0.04210145026445389,0.014874881133437157,-0.06082522496581",
+        "dimensions=384"
+      ]
+    },
+    {
+      "id": "seed",
+      "ok": true,
+      "detail": "seed-пользователь testuser (00000000-0000-0000-0000-000000000000) в БД",
+      "evidence": {
+        "query": "SELECT login FROM users WHERE id = '00000000-0000-0000-0000-000000000000'",
+        "rows": [
+          "testuser"
+        ]
+      }
+    },
+    {
+      "id": "seed-version",
+      "ok": true,
+      "detail": "версии seed/compose/init-db зафиксированы sha256",
+      "evidence": {
+        "compose_test_sha256": "1d868797397476aa3a6d3df0084de1656a44dac81a8207b350b4a292f1a4b8b8",
+        "seed_ps1_sha256": "cf410cd02389f9edda6987f3498c1b0a6a8ccf6b241d5d786c57b901d71395d3",
+        "seed_sh_sha256": "dfce51b4f6ecbed56bb0d793544d144d75413c51381a0ddd15b2da6d459bbae5",
+        "init_db_sha256": "924d2b48cb59e7571454e1db8f828f34ca94bde0714d46431754d7e2b93b7aea"
+      }
+    },
+    {
+      "id": "skip-auth",
+      "ok": true,
+      "detail": "SKIP_AUTH=true во всех контурах backend/worker",
+      "evidence": {
+        "kg-test-backend": "true",
+        "kg-test-worker": "true"
+      }
+    },
+    {
+      "id": "isolation",
+      "ok": true,
+      "detail": "backend/worker смотрят только на *-test объекты, APP_ENV=test",
+      "evidence": {
+        "kg-test-backend": {
+          "NLP_SERVICE_URL": "http://nlp-test:5000",
+          "REDIS_URL": "redis-test:6379",
+          "MONGO_URL": "mongodb://mongo-test:27017",
+          "APP_ENV": "test",
+          "DATABASE_URL": "postgresql://kb_user:kb_password@postgres-test:5432/knowledge_test?sslmode=disable"
+        },
+        "kg-test-worker": {
+          "APP_ENV": "test",
+          "REDIS_URL": "redis-test:6379",
+          "DATABASE_URL": "postgresql://kb_user:kb_password@postgres-test:5432/knowledge_test?sslmode=disable",
+          "NLP_SERVICE_URL": "http://nlp-test:5000",
+          "MONGO_URL": "mongodb://mongo-test:27017"
+        }
+      }
+    }
+  ]
+}

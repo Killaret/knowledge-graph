@@ -1,0 +1,52 @@
+{
+  "generated": "2026-12-29T20:39:05.814Z",
+  "frontendUrl": "http://127.0.0.1:3002",
+  "ok": true,
+  "gate": {
+    "pages": [
+      "home-graph",
+      "auth-login"
+    ],
+    "impacts": [
+      "serious",
+      "critical"
+    ]
+  },
+  "baseline": {
+    "generated": "2026-12-28T19:34:45.992Z",
+    "axe": "4.14.1",
+    "pages": [
+      "home-graph",
+      "auth-login"
+    ]
+  },
+  "current": {
+    "axe": "4.14.1",
+    "pages": [
+      "home-graph",
+      "auth-login"
+    ]
+  },
+  "counts": {
+    "scannedViolations": 7,
+    "ignoredByImpact": 3,
+    "allowedBaseline": 4,
+    "newViolations": 0,
+    "missingPages": 0
+  },
+  "newViolations": [],
+  "missingPages": [],
+  "scan": {
+    "axe": "4.14.1",
+    "pages": [
+      {
+        "id": "home-graph",
+        "violations": 5
+      },
+      {
+        "id": "auth-login",
+        "violations": 2
+      }
+    ]
+  }
+}

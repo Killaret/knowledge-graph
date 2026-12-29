@@ -1,0 +1,101 @@
+[Global Setup] SKIP_AUTH=true for tests
+
+Running 3 tests using 1 worker
+
+⚠️  Argos: Playwright project "setup-skip" is missing recommended launchOptions args: --disable-lcd-text, --font-render-hinting=none.
+   Add them to stabilize font rendering and get consistent screenshots. See https://argos-ci.com/docs/reference/playwright
+⚠️  Argos: Playwright project "chromium-skip-auth" is missing recommended launchOptions args: --disable-lcd-text, --font-render-hinting=none.
+   Add them to stabilize font rendering and get consistent screenshots. See https://argos-ci.com/docs/reference/playwright
+⚠️  Argos: Playwright project "chromium-real-auth" is missing recommended launchOptions args: --disable-lcd-text, --font-render-hinting=none.
+   Add them to stabilize font rendering and get consistent screenshots. See https://argos-ci.com/docs/reference/playwright
+⚠️  Argos: Playwright project "visual" is missing recommended launchOptions args: --disable-lcd-text, --font-render-hinting=none.
+   Add them to stabilize font rendering and get consistent screenshots. See https://argos-ci.com/docs/reference/playwright
+⚠️  Argos: Playwright project "visual-real-auth" is missing recommended launchOptions args: --disable-lcd-text, --font-render-hinting=none.
+   Add them to stabilize font rendering and get consistent screenshots. See https://argos-ci.com/docs/reference/playwright
+⚠️  Argos: Playwright project "csp" is missing recommended launchOptions args: --disable-lcd-text, --font-render-hinting=none.
+   Add them to stabilize font rendering and get consistent screenshots. See https://argos-ci.com/docs/reference/playwright
+[1/3] [setup-skip] › tests\setup\skip-auth.setup.ts:8:1 › configure skip auth
+[2/3] [chromium-skip-auth] › tests\verify\graph-evidence.spec.ts:454:3 › VERIFY-FRONTEND-1 graph evidence › FE-1-AC1-I1 viewport fit + FE-1-AC2-I1 overlap + FE-1-AC3-I1 contrast + FE-1-AC4-I1 рендер
+[chromium-skip-auth] › tests\verify\graph-evidence.spec.ts:454:3 › VERIFY-FRONTEND-1 graph evidence › FE-1-AC1-I1 viewport fit + FE-1-AC2-I1 overlap + FE-1-AC3-I1 contrast + FE-1-AC4-I1 рендер
+[createNote] API response: {"data":{"content":"content of verify-fe1-alpha","created_at":"2026-12-29T20:27:42.104108983Z","done_at":null,"due_at":null,"id":"0cc94f5d-448a-4d16-91fc-69ccef04d1f1","is_public":false,"metadata":{"__testNote":true},"remind_before_seconds":null,"title":"verify-fe1-alpha","type":"star","updated_at":"2026-12-29T20:27:42.10411255Z"},"message":"Resource created successfully"}
+
+[createNote] API response: {"data":{"content":"content of verify-fe1-beta-long-title-truncated","created_at":"2026-12-29T20:27:42.275904886Z","done_at":null,"due_at":null,"id":"663cfe70-b3d4-480f-8113-77ce992ef518","is_public":false,"metadata":{"__testNote":true},"remind_before_seconds":null,"title":"verify-fe1-beta-long-title-truncated","type":"star","updated_at":"2026-12-29T20:27:42.275908724Z"},"message":"Resource created successfully"}
+
+[createNote] API response: {"data":{"content":"content of verify-fe1-gamma","created_at":"2026-12-29T20:27:42.340218098Z","done_at":null,"due_at":null,"id":"5a0b2cfc-5f6a-4977-81c0-22801cb135e0","is_public":false,"metadata":{"__testNote":true},"remind_before_seconds":null,"title":"verify-fe1-gamma","type":"star","updated_at":"2026-12-29T20:27:42.340219211Z"},"message":"Resource created successfully"}
+
+[createNote] API response: {"data":{"content":"content of verify-fe1-delta-medium-len","created_at":"2026-12-29T20:27:42.388399838Z","done_at":null,"due_at":null,"id":"c3686bf7-8396-4980-99b0-3189149647aa","is_public":false,"metadata":{"__testNote":true},"remind_before_seconds":null,"title":"verify-fe1-delta-medium-len","type":"star","updated_at":"2026-12-29T20:27:42.388401852Z"},"message":"Resource created successfully"}
+
+[createNote] API response: {"data":{"content":"content of verify-fe1-epsilon","created_at":"2026-12-29T20:27:42.439193525Z","done_at":null,"due_at":null,"id":"8c2f9515-c200-4927-b7bf-56365cfd655b","is_public":false,"metadata":{"__testNote":true},"remind_before_seconds":null,"title":"verify-fe1-epsilon","type":"star","updated_at":"2026-12-29T20:27:42.439195018Z"},"message":"Resource created successfully"}
+
+[createNote] API response: {"data":{"content":"content of verify-fe1-zeta","created_at":"2026-12-29T20:27:42.489972101Z","done_at":null,"due_at":null,"id":"ec882df9-7a4b-453b-b6c6-e7074f0ce40b","is_public":false,"metadata":{"__testNote":true},"remind_before_seconds":null,"title":"verify-fe1-zeta","type":"star","updated_at":"2026-12-29T20:27:42.489973965Z"},"message":"Resource created successfully"}
+
+[createNote] API response: {"data":{"content":"content of verify-fe1-eta","created_at":"2026-12-29T20:27:42.532735077Z","done_at":null,"due_at":null,"id":"f0940ea3-cce6-4dc3-a4e9-84aed9243168","is_public":false,"metadata":{"__testNote":true},"remind_before_seconds":null,"title":"verify-fe1-eta","type":"star","updated_at":"2026-12-29T20:27:42.532737572Z"},"message":"Resource created successfully"}
+
+[createNote] API response: {"data":{"content":"content of verify-fe1-theta-longer-one","created_at":"2026-12-29T20:27:42.579939882Z","done_at":null,"due_at":null,"id":"8020996c-2cf0-40c9-ad82-ef5ee5ec6690","is_public":false,"metadata":{"__testNote":true},"remind_before_seconds":null,"title":"verify-fe1-theta-longer-one","type":"star","updated_at":"2026-12-29T20:27:42.579940974Z"},"message":"Resource created successfully"}
+
+[createLink] Creating link: {
+  sourceId: '0cc94f5d-448a-4d16-91fc-69ccef04d1f1',
+  targetId: '663cfe70-b3d4-480f-8113-77ce992ef518',
+  weight: 0.5,
+  linkType: 'related'
+}
+
+[createLink] Payload: {"source_note_id":"0cc94f5d-448a-4d16-91fc-69ccef04d1f1","target_note_id":"663cfe70-b3d4-480f-8113-77ce992ef518","weight":0.5,"link_type":"related","metadata":{}}
+
+[createLink] Creating link: {
+  sourceId: '0cc94f5d-448a-4d16-91fc-69ccef04d1f1',
+  targetId: '5a0b2cfc-5f6a-4977-81c0-22801cb135e0',
+  weight: 0.5,
+  linkType: 'related'
+}
+
+[createLink] Payload: {"source_note_id":"0cc94f5d-448a-4d16-91fc-69ccef04d1f1","target_note_id":"5a0b2cfc-5f6a-4977-81c0-22801cb135e0","weight":0.5,"link_type":"related","metadata":{}}
+
+[createLink] Creating link: {
+  sourceId: '0cc94f5d-448a-4d16-91fc-69ccef04d1f1',
+  targetId: 'c3686bf7-8396-4980-99b0-3189149647aa',
+  weight: 0.5,
+  linkType: 'related'
+}
+
+[createLink] Payload: {"source_note_id":"0cc94f5d-448a-4d16-91fc-69ccef04d1f1","target_note_id":"c3686bf7-8396-4980-99b0-3189149647aa","weight":0.5,"link_type":"related","metadata":{}}
+
+[createLink] Creating link: {
+  sourceId: '0cc94f5d-448a-4d16-91fc-69ccef04d1f1',
+  targetId: '8c2f9515-c200-4927-b7bf-56365cfd655b',
+  weight: 0.5,
+  linkType: 'related'
+}
+
+[createLink] Payload: {"source_note_id":"0cc94f5d-448a-4d16-91fc-69ccef04d1f1","target_note_id":"8c2f9515-c200-4927-b7bf-56365cfd655b","weight":0.5,"link_type":"related","metadata":{}}
+
+[createLink] Creating link: {
+  sourceId: '0cc94f5d-448a-4d16-91fc-69ccef04d1f1',
+  targetId: 'ec882df9-7a4b-453b-b6c6-e7074f0ce40b',
+  weight: 0.5,
+  linkType: 'related'
+}
+
+[createLink] Payload: {"source_note_id":"0cc94f5d-448a-4d16-91fc-69ccef04d1f1","target_note_id":"ec882df9-7a4b-453b-b6c6-e7074f0ce40b","weight":0.5,"link_type":"related","metadata":{}}
+
+[createLink] Creating link: {
+  sourceId: '0cc94f5d-448a-4d16-91fc-69ccef04d1f1',
+  targetId: 'f0940ea3-cce6-4dc3-a4e9-84aed9243168',
+  weight: 0.5,
+  linkType: 'related'
+}
+
+[createLink] Payload: {"source_note_id":"0cc94f5d-448a-4d16-91fc-69ccef04d1f1","target_note_id":"f0940ea3-cce6-4dc3-a4e9-84aed9243168","weight":0.5,"link_type":"related","metadata":{}}
+
+[createLink] Creating link: {
+  sourceId: '0cc94f5d-448a-4d16-91fc-69ccef04d1f1',
+  targetId: '8020996c-2cf0-40c9-ad82-ef5ee5ec6690',
+  weight: 0.5,
+  linkType: 'related'
+}
+
+[createLink] Payload: {"source_note_id":"0cc94f5d-448a-4d16-91fc-69ccef04d1f1","target_note_id":"8020996c-2cf0-40c9-ad82-ef5ee5ec6690","weight":0.5,"link_type":"related","metadata":{}}
+
+[3/3] [chromium-skip-auth] › tests\verify\graph-evidence.spec.ts:647:3 › VERIFY-FRONTEND-1 graph evidence › FE-1-AC5/6/7 контрольные поломки: инструмент обязан краснеть
+  3 passed (43.8s)
+PLAYWRIGHT_RC=0
