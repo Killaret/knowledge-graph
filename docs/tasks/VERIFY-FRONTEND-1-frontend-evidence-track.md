@@ -92,3 +92,88 @@ Helpers не должны превращаться в «второй тесто�
 - Требует Playwright writer из VERIFY-HARNESS-1.
 - Использует области O6–O8 из [VERIFY-PLAN-3](VERIFY-PLAN-3-invariant-areas.md).
 - Входит в RELEASE-TEST-2 как фронтенд-часть; visual regression/ручной трек могут продолжаться после машинного прогона как отдельные виды.
+
+---
+
+## Отчёт реализации после доработки ревью №93 (Devin, 2026-12-29)
+
+### Закрытие блокеров ревью №93
+
+1. **Б1 hit-target helper используется.** `measureHitTargets` вызывается живым
+   инвариантом `FE-1-AC8-I1` в `frontend/tests/verify/graph-evidence.spec.ts`;
+   порог 24×24 покрыт node-тестом `measure.test.ts`. Live-измерение run9/run10
+   красное по реальному дефекту `.legend-header` 219.0×19.5 CSS px — зарегистрировано
+   как **FB-53**, а не скрыто подгонкой порога.
+2. **Б2 a11y baseline отделён от новых нарушений.** Компаратор
+   `frontend/tests/verify/a11y-compare.mjs` разрешает только точные baseline triples
+   `(page, rule, target)`; новый target того же правила — новое нарушение, отсутствующая
+   страница — сломанное измерение. Контур и порог зафиксированы в
+   `docs/operations/TESTING.md`: страницы `home-graph`/`auth-login`, новые
+   `serious`/`critical`. Живой прогон на тест-стенде —
+   `docs/verify/frontend-live/run10/a11y-check.json`: OK, new=0, missing=0
+   (7 scanned, 4 exact baseline, 3 ниже порога).
+3. **Б3 журнал привязан к коммиту и сборке.** run10 выполнен на чистом дереве;
+   `start.tests=ecd3b0e271a1e8f04f6a136ebcf36ca98eef56d9` без `+wt`, сборка
+   `kg-test-frontend@sha256:1fcf06d20eac70537d23fe1cdf32bb9a4ffc28fcbcd4b517d23fef5aaee81e53`.
+   Каталог прогона писался вне репозитория и скопирован в
+   `docs/verify/frontend-live/run10/` только после завершения.
+
+### Дополнительные дефекты инструмента, найденные после ревью
+
+Самопроверка не остановилась на формальном закрытии Б1–Б3: run8/run9 показали,
+что первое caption-измерение меряло не тот renderer, а затем было экологически
+слепым из-за fog. Эти дефекты закрыты до передачи на ревью:
+
+- probes теперь исходят из самого light renderer'а (`getCaptionProbes`), а не из
+  тестовой копии classic-геометрии;
+- caption layout измеряется при fog=off через пользовательский `top-bar-fog`;
+  меньше двух probes — `not-checked`, а не зелёный ноль;
+- контроль AC5 совмещает тройку реально captioned candidates, потому что light
+  renderer законно разводит две подписи вправо/влево; принимается overlap только
+  внутри совмещённой группы, чтобы фон FB-49 не делал контроль вечно зелёным;
+- browser-side мутация координат инвалидирует offscreen cache явным сдвигом
+  transform на 1px, иначе probes перечитывались из старого кадра;
+- run9 сохранён как отрицательный артефакт, run10 — валидный прогон исправленной
+  цепочки. Подробности — `docs/verify/frontend-live/README.md`.
+
+### Доказательства и проверки
+
+- preflight VERIFY-ENV-1 перед run10: **9/9 PASS** —
+  `docs/verify/frontend-live/run10/preflight/preflight.json`;
+- `cd frontend && npm run test:harness` — **33/33 PASS**;
+- `cd frontend && npm run check` — **0 errors, 0 warnings**;
+- mutation-check helper `findNonOverlappingCaptionSet`: испорченный вариант падал
+  (`rc=1`), восстановленный — `rc=0`;
+- live Playwright run10 — **3 passed**, `PLAYWRIGHT_RC=0`, журнал
+  `docs/verify/frontend-live/run10/run.jsonl`;
+- `python scripts/verify/check-run.py docs/verify/frontend/invariants.md run.jsonl`
+  — схема v1, нарушений порядка нет; **FE-1-AC5/6/7 доказано: подтверждено**;
+- a11y gate live — **OK**, `new=0`, `missing=0`;
+- очистка проверена после прогона: `verify-fe1-*` объектов нет, graph-service
+  вернулся к 20 узлам и 33 связям.
+
+### Соответствие критериям приёмки
+
+1. Helpers используются инвариантами: viewport/caption/contrast/canvas/hit-target —
+   AC1–AC4/AC8 и контроли AC5–AC7.
+2. Скриншоты приложены через `ref`; вердикты стоят на `obs`-измерениях.
+3. Три независимые контрольные поломки доказаны в run10.
+4. A11y baseline отделён компаратором и проверен живьём.
+5. Argos описан как отдельный regression-контур; upload честно отложен до первого
+   полноценного visual-прогона RELEASE-TEST-2 с проверяемым критерием в TESTING.md.
+6. Ручной поздний трек перечислен в TESTING.md и не смешивается с машинным итогом.
+7. Доказательный спек использует writer/poll VERIFY-HARNESS-1; таймерных пауз нет,
+   журнал соответствует схеме.
+
+### Честные границы
+
+Прямые AC1/AC2/AC3/AC4/AC8 остаются структурно «не доказано» на полном уровне:
+одно UI-окно, нет пары писателей «исход+журнал», канарейки и второго прогона.
+Это не замалчивается: композиция фронтенд-окон с независимым наблюдением отнесена
+к RELEASE-TEST-2. run10 доказывает чувствительность и воспроизводимость
+измерительной цепочки, а не полное соответствие продукта всем прямым AC.
+
+Новое наблюдение продукта из валидного caption-измерения зарегистрировано как
+**FB-55**: collision suppression скрывает часть top-N hub captions при fog=off;
+требуется решение нормы — уменьшать/пространственно диверсифицировать выборку или
+явно признать suppression допустимым в AC2.
