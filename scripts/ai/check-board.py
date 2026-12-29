@@ -233,7 +233,7 @@ def check_status_changed(base_text, text, strict, errors, warnings):
             continue
         if " | ".join(cells) in before:
             continue
-        word = cells[2].split(" —")[0].strip()
+        word = cells[2].split(" —")[0].strip().strip("*").strip()  # статусы доски в **полужирном**, как в полном прогоне ниже
         if word not in STATUSES:
             (errors if strict else warnings).append(
                 f"{section}, стр. {no}: статус «{word[:40]}» вне словаря ({', '.join(sorted(STATUSES))}) — "

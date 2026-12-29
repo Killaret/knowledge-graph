@@ -400,6 +400,10 @@ python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$
 expect 1 "check-board: статус вне словаря в изменённой строке — отклоняется" "$?"
 python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$BF/other-change.md" --base-file "$BF/base-bad-status.md" --strict-lost >/dev/null 2>&1
 expect 0 "check-board: чужая старая ошибка статуса не блокирует правку другой строки" "$?"
+python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$BF/bold-status.md" --base-file "$BF/base.md" --strict-lost >/dev/null 2>&1
+expect 0 "check-board: статус в полужирном (формат доски KG) в изменённой строке — проходит" "$?"
+python scripts/ai/check-board.py --repo "$ROOT" --integrity-only --board-file "$BF/bad-bold-status.md" --base-file "$BF/base.md" --strict-lost >/dev/null 2>&1
+expect 1 "check-board: полужирный не отбеливает статус вне словаря — отклоняется" "$?"
 
 # «принято»/«отменено» в рабочих секциях доски — предупреждение (строке место в архиве);
 # секция «Архив» — её законное место, не флагается.
