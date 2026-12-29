@@ -803,7 +803,8 @@ func (h *Handler) ImportBatch(c *gin.Context) {
 				newLink = link.NewLink(sourceID, targetID, linkType, weightVO, metadata)
 			}
 
-			if err := h.linkRepo.Save(c.Request.Context(), newLink); err != nil {
+			savedLink, _, err := h.linkRepo.SaveUserLink(c.Request.Context(), newLink)
+			if err != nil {
 				if errors.Is(err, link.ErrDuplicateLink) {
 					failedLinks = append(failedLinks, batchItemError{Index: i, Field: "link", Message: apicommon.MsgDuplicateLink})
 					continue
@@ -813,14 +814,14 @@ func (h *Handler) ImportBatch(c *gin.Context) {
 			}
 
 			createdLinks = append(createdLinks, importBatchLinkResponse{
-				ID:           newLink.ID().String(),
-				SourceNoteID: newLink.SourceNoteID().String(),
-				TargetNoteID: newLink.TargetNoteID().String(),
-				LinkType:     newLink.LinkType().String(),
-				Weight:       newLink.Weight().Value(),
-				Metadata:     newLink.Metadata().Value(),
-				CreatedAt:    newLink.CreatedAt(),
-				UpdatedAt:    newLink.UpdatedAt(),
+				ID:           savedLink.ID().String(),
+				SourceNoteID: savedLink.SourceNoteID().String(),
+				TargetNoteID: savedLink.TargetNoteID().String(),
+				LinkType:     savedLink.LinkType().String(),
+				Weight:       savedLink.Weight().Value(),
+				Metadata:     savedLink.Metadata().Value(),
+				CreatedAt:    savedLink.CreatedAt(),
+				UpdatedAt:    savedLink.UpdatedAt(),
 			})
 		}
 	} else if len(req.Links) > 0 {

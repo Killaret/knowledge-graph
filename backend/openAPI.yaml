@@ -1127,6 +1127,11 @@ paths:
   /api/v1/import/batch:
     post:
       summary: Import a batch of notes and links
+      description: |
+        Links use the same manual-create semantics as POST /api/v1/links:
+        a live gamma row on the unordered pair is promoted or consumed into
+        the manual row instead of coexisting with it, and a live manual row
+        of the same type in either direction is a duplicate.
       tags: [Import]
       requestBody:
         required: true

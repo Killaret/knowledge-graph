@@ -184,7 +184,10 @@ POST /api/v1/import/batch         # notes *and* links between them, max 50 each
 
 Two asymmetries are deliberate. `import/batch` accepts links but has **no delete** —
 an external source should not be able to erase. The user-facing `batch/create` accepts
-no links.
+no links. Links accepted by `import/batch` use the same manual-create semantics as
+`POST /api/v1/links`: a live gamma row on the unordered pair is promoted or consumed
+into the manual row instead of coexisting with it, and a live manual row of the same
+type in either direction is a duplicate.
 
 Linking notes that do not exist yet is the open question: the client currently supplies
 its own UUIDs in `import/batch`, and a foreign id that already exists is rejected rather

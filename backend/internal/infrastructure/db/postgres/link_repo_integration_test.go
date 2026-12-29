@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	apprec "knowledge-graph/internal/application/recommendation"
 	"knowledge-graph/internal/domain/link"
 	"knowledge-graph/internal/domain/note"
 	"knowledge-graph/internal/testutil"
@@ -28,6 +29,50 @@ type LinkRepositoryIntegrationTestSuite struct {
 	// Тестовые заметки
 	sourceNote *note.Note
 	targetNote *note.Note
+}
+
+type staticEmbeddingRepo struct {
+	similar map[uuid.UUID][]apprec.SimilarNote
+}
+
+func (r staticEmbeddingRepo) FindSimilarNotes(ctx context.Context, noteID uuid.UUID, limit int) ([]apprec.SimilarNote, error) {
+	return r.similar[noteID], nil
+}
+
+func (r staticEmbeddingRepo) FindSimilarNotesBatch(ctx context.Context, noteIDs []uuid.UUID, limit int) (map[uuid.UUID][]apprec.SimilarNote, error) {
+	out := make(map[uuid.UUID][]apprec.SimilarNote, len(noteIDs))
+	for _, id := range noteIDs {
+		out[id] = r.similar[id]
+	}
+	return out, nil
+}
+
+// manualInjectingLinkRepository reproduces the AC2 interleaving deterministically:
+// the generator has already planned and read its snapshot when the first gamma Save
+// is preceded by a committed manual write on the same unordered pair.
+type manualInjectingLinkRepository struct {
+	*LinkRepository
+	manual   *link.Link
+	injected bool
+}
+
+func (r *manualInjectingLinkRepository) Save(ctx context.Context, l *link.Link) error {
+	if !r.injected && l.SourceType().IsGamma() {
+		r.injected = true
+		if _, _, err := r.LinkRepository.SaveUserLink(ctx, r.manual); err != nil {
+			return err
+		}
+	}
+	return r.LinkRepository.Save(ctx, l)
+}
+
+// insertLegacyLinkRow bypasses the current write guard to construct the kind
+// of duplicate reverse-direction gamma rows that existed before the unordered
+// pair invariant. Cleanup behaviour for those rows still needs regression coverage.
+func (s *LinkRepositoryIntegrationTestSuite) insertLegacyLinkRow(l *link.Link) {
+	model, err := toGormLink(l)
+	s.Require().NoError(err)
+	s.Require().NoError(s.db.Create(&model).Error)
 }
 
 func (s *LinkRepositoryIntegrationTestSuite) SetupSuite() {
@@ -402,6 +447,243 @@ func (s *LinkRepositoryIntegrationTestSuite) TestDeleteBySourceType() {
 	s.Equal("user", remaining[0].SourceType().String(), "manual link must survive gamma regeneration")
 }
 
+// TestSaveGammaLink_ManualLinkAppearedAfterRead — MODEL-2-CAL-2 AC2 race:
+// планировщик прочитал пустую пару, затем пользователь зафиксировал ручную
+// parent-связь во встречном направлении, и только после этого пришла запись
+// gamma/related. Ручное решение сильнее: gamma не должна появиться рядом.
+func (s *LinkRepositoryIntegrationTestSuite) TestSaveGammaLink_ManualLinkAppearedAfterRead() {
+	before, err := s.repo.FindByPair(s.ctx, s.sourceNote.ID(), s.targetNote.ID())
+	s.Require().NoError(err)
+	s.Require().Empty(before, "the planning snapshot starts with an open pair")
+
+	parentType, _ := link.NewLinkType("parent")
+	manualWeight, _ := link.NewWeight(0.8)
+	manualMD, _ := link.NewMetadata(nil)
+	manual := link.NewLink(s.targetNote.ID(), s.sourceNote.ID(), parentType, manualWeight, manualMD)
+	_, created, err := s.repo.SaveUserLink(s.ctx, manual)
+	s.Require().NoError(err)
+	s.Require().True(created)
+
+	relatedType, _ := link.NewLinkType("related")
+	gammaWeight, _ := link.NewWeight(0.9)
+	gammaMD, _ := link.NewMetadata(map[string]interface{}{"source": "gamma"})
+	gamma := link.NewGammaLink(s.sourceNote.ID(), s.targetNote.ID(), relatedType, gammaWeight, gammaMD)
+	err = s.repo.Save(s.ctx, gamma)
+	s.ErrorIs(err, link.ErrDuplicateLink, "a live manual link of any type closes the unordered pair for gamma")
+
+	forward, err := s.repo.FindByPair(s.ctx, s.sourceNote.ID(), s.targetNote.ID())
+	s.Require().NoError(err)
+	s.Empty(forward, "gamma must not be inserted next to the reverse manual link")
+	reverse, err := s.repo.FindByPair(s.ctx, s.targetNote.ID(), s.sourceNote.ID())
+	s.Require().NoError(err)
+	s.Require().Len(reverse, 1)
+	s.Equal("user", reverse[0].SourceType().String())
+	s.Equal("parent", reverse[0].LinkType().String())
+}
+
+// TestSaveGammaLink_GammaAppearedAfterRead — the unordered-pair invariant is
+// not only about manual rows: two concurrent gamma writers must not leave
+// opposite-direction rows for the same pair. The first committed gamma write
+// closes the pair for the late writer even when the reverse direction avoids
+// the database unique key.
+func (s *LinkRepositoryIntegrationTestSuite) TestSaveGammaLink_GammaAppearedAfterRead() {
+	before, err := s.repo.FindByPair(s.ctx, s.sourceNote.ID(), s.targetNote.ID())
+	s.Require().NoError(err)
+	s.Require().Empty(before, "the planning snapshot starts with an open pair")
+
+	relatedType, _ := link.NewLinkType("related")
+	weight, _ := link.NewWeight(0.9)
+	md, _ := link.NewMetadata(map[string]interface{}{"source": "gamma"})
+	first := link.NewGammaLink(s.sourceNote.ID(), s.targetNote.ID(), relatedType, weight, md)
+	s.Require().NoError(s.repo.Save(s.ctx, first))
+
+	late := link.NewGammaLink(s.targetNote.ID(), s.sourceNote.ID(), relatedType, weight, md)
+	err = s.repo.Save(s.ctx, late)
+	s.ErrorIs(err, link.ErrDuplicateLink, "one live gamma row closes the unordered pair for another gamma row")
+
+	reverse, err := s.repo.FindByPair(s.ctx, s.targetNote.ID(), s.sourceNote.ID())
+	s.Require().NoError(err)
+	s.Empty(reverse, "the reverse-direction late gamma row must not be inserted")
+	forward, err := s.repo.FindByPair(s.ctx, s.sourceNote.ID(), s.targetNote.ID())
+	s.Require().NoError(err)
+	s.Len(forward, 1, "the first gamma row must survive")
+}
+
+func (s *LinkRepositoryIntegrationTestSuite) TestSaveGammaLink_UpdateExistingRowDoesNotCloseItself() {
+	relatedType, _ := link.NewLinkType("related")
+	weight, _ := link.NewWeight(0.9)
+	md, _ := link.NewMetadata(map[string]interface{}{"source": "gamma"})
+	gamma := link.NewGammaLink(s.sourceNote.ID(), s.targetNote.ID(), relatedType, weight, md)
+	s.Require().NoError(s.repo.Save(s.ctx, gamma))
+
+	newWeight, _ := link.NewWeight(0.8)
+	updated := link.ReconstructLink(gamma.ID(), gamma.SourceNoteID(), gamma.TargetNoteID(),
+		gamma.LinkType(), newWeight, gamma.Metadata(), gamma.SourceType(),
+		gamma.CreatedAt(), time.Now(), gamma.LastWeightUpdate())
+	s.Require().NoError(s.repo.Save(s.ctx, updated), "updating the same gamma row must not close the pair against itself")
+
+	found, err := s.repo.FindByID(s.ctx, gamma.ID())
+	s.Require().NoError(err)
+	s.Require().NotNil(found)
+	s.Equal(0.8, found.Weight().Value())
+}
+
+// TestSaveGammaLink_SuppressionAppearedAfterRead — the same pair-close race
+// through an explicit rejection: the planner saw an open pair, then the user
+// rejected it, and a late gamma write must not resurrect the proposal.
+func (s *LinkRepositoryIntegrationTestSuite) TestSaveGammaLink_SuppressionAppearedAfterRead() {
+	before, err := s.repo.FindSuppressionsForNotes(s.ctx, []uuid.UUID{s.sourceNote.ID()})
+	s.Require().NoError(err)
+	s.Require().Empty(before, "the planning snapshot starts with an open pair")
+
+	supType := "related"
+	s.Require().NoError(s.repo.SaveSuppression(s.ctx,
+		link.NewSuppression(s.sourceNote.ID(), s.targetNote.ID(), &supType, nil)))
+
+	relatedType, _ := link.NewLinkType("related")
+	gammaWeight, _ := link.NewWeight(0.9)
+	gammaMD, _ := link.NewMetadata(map[string]interface{}{"source": "gamma"})
+	gamma := link.NewGammaLink(s.sourceNote.ID(), s.targetNote.ID(), relatedType, gammaWeight, gammaMD)
+	err = s.repo.Save(s.ctx, gamma)
+	s.ErrorIs(err, link.ErrDuplicateLink, "a live rejection closes the unordered pair for gamma")
+
+	gone, err := s.repo.FindByID(s.ctx, gamma.ID())
+	s.Require().NoError(err)
+	s.Nil(gone, "gamma must not be inserted after the pair was rejected")
+	sups, err := s.repo.FindSuppressionsForNotes(s.ctx, []uuid.UUID{s.sourceNote.ID()})
+	s.Require().NoError(err)
+	s.Len(sups, 1, "the rejection itself must survive the skipped gamma write")
+}
+
+func (s *LinkRepositoryIntegrationTestSuite) assertGeneratorManualLinkRace(fullRegeneration bool) {
+	parentType, _ := link.NewLinkType("parent")
+	manualWeight, _ := link.NewWeight(0.8)
+	manualMD, _ := link.NewMetadata(nil)
+	manual := link.NewLink(s.targetNote.ID(), s.sourceNote.ID(), parentType, manualWeight, manualMD)
+
+	score := 0.9
+	embeddingRepo := staticEmbeddingRepo{similar: map[uuid.UUID][]apprec.SimilarNote{
+		s.sourceNote.ID(): {{NoteID: s.targetNote.ID(), Score: score}},
+		s.targetNote.ID(): {{NoteID: s.sourceNote.ID(), Score: score}},
+	}}
+	linkRepo := &manualInjectingLinkRepository{LinkRepository: s.repo, manual: manual}
+	gen := apprec.NewGammaLinkGenerator(embeddingRepo, linkRepo, 2, 0.42)
+
+	createdCount := 0
+	var err error
+	if fullRegeneration {
+		var created map[uuid.UUID][]*link.Link
+		created, err = gen.GenerateForNotes(s.ctx, []uuid.UUID{s.sourceNote.ID(), s.targetNote.ID()})
+		for _, links := range created {
+			createdCount += len(links)
+		}
+	} else {
+		var created []*link.Link
+		created, err = gen.GenerateForNote(s.ctx, s.sourceNote.ID())
+		createdCount = len(created)
+	}
+	s.Require().NoError(err)
+	s.True(linkRepo.injected, "the deterministic interleaving must actually happen")
+	s.Zero(createdCount, "the manual write that appeared after planning must win the race")
+
+	forward, err := s.repo.FindByPair(s.ctx, s.sourceNote.ID(), s.targetNote.ID())
+	s.Require().NoError(err)
+	s.Empty(forward, "gamma must not be inserted next to the reverse manual link")
+	reverse, err := s.repo.FindByPair(s.ctx, s.targetNote.ID(), s.sourceNote.ID())
+	s.Require().NoError(err)
+	s.Require().Len(reverse, 1)
+	s.Equal("user", reverse[0].SourceType().String())
+	s.Equal("parent", reverse[0].LinkType().String())
+}
+
+func (s *LinkRepositoryIntegrationTestSuite) TestGenerateForNotes_ManualLinkAppearedAfterRead() {
+	s.assertGeneratorManualLinkRace(true)
+}
+
+func (s *LinkRepositoryIntegrationTestSuite) TestGenerateForNote_ManualLinkAppearedAfterRead() {
+	s.assertGeneratorManualLinkRace(false)
+}
+
+// requireWriteWaitsForPairLock holds the unordered pair lock in a control
+// transaction and proves the write participates in the same serialization:
+// it must stay queued in pg_locks until the control transaction commits.
+func (s *LinkRepositoryIntegrationTestSuite) requireWriteWaitsForPairLock(write func() error) {
+	control := s.db.Begin()
+	s.Require().NoError(control.Error)
+	s.Require().NoError(lockLinkPair(control, s.sourceNote.ID(), s.targetNote.ID()))
+
+	done := make(chan error, 1)
+	go func() {
+		done <- write()
+	}()
+
+	waiting := false
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		var count int64
+		s.Require().NoError(s.db.Raw("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted").Scan(&count).Error)
+		if count > 0 {
+			waiting = true
+			break
+		}
+		select {
+		case err := <-done:
+			s.Require().NoError(control.Rollback().Error)
+			s.T().Fatalf("write completed without waiting for the pair lock: %v", err)
+		default:
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !waiting {
+		s.Require().NoError(control.Rollback().Error)
+		s.T().Fatal("write did not appear as a waiting advisory-lock holder")
+	}
+
+	s.Require().NoError(control.Commit().Error)
+	select {
+	case err := <-done:
+		s.Require().NoError(err)
+	case <-time.After(2 * time.Second):
+		s.T().Fatal("write did not finish after the pair lock was released")
+	}
+}
+
+func (s *LinkRepositoryIntegrationTestSuite) TestSaveGammaLink_WaitsForPairLock() {
+	linkType, _ := link.NewLinkType("related")
+	weight, _ := link.NewWeight(0.9)
+	md, _ := link.NewMetadata(map[string]interface{}{"source": "gamma"})
+	gamma := link.NewGammaLink(s.sourceNote.ID(), s.targetNote.ID(), linkType, weight, md)
+
+	s.requireWriteWaitsForPairLock(func() error {
+		return s.repo.Save(s.ctx, gamma)
+	})
+}
+
+func (s *LinkRepositoryIntegrationTestSuite) TestSaveUserLink_WaitsForPairLock() {
+	linkType, _ := link.NewLinkType("parent")
+	weight, _ := link.NewWeight(0.9)
+	md, _ := link.NewMetadata(nil)
+	manual := link.NewLink(s.targetNote.ID(), s.sourceNote.ID(), linkType, weight, md)
+
+	s.requireWriteWaitsForPairLock(func() error {
+		_, _, err := s.repo.SaveUserLink(s.ctx, manual)
+		return err
+	})
+}
+
+func (s *LinkRepositoryIntegrationTestSuite) TestDeleteBySourceType_WaitsForPairLock() {
+	linkType, _ := link.NewLinkType("related")
+	weight, _ := link.NewWeight(0.9)
+	md, _ := link.NewMetadata(map[string]interface{}{"source": "gamma"})
+	gamma := link.NewGammaLink(s.sourceNote.ID(), s.targetNote.ID(), linkType, weight, md)
+	s.Require().NoError(s.repo.Save(s.ctx, gamma))
+
+	s.requireWriteWaitsForPairLock(func() error {
+		_, err := s.repo.DeleteBySourceType(s.ctx, "gamma")
+		return err
+	})
+}
+
 // --- LINKS-2: promotion and rejections on a real database ---
 
 // TestSaveUserLink_PromotesGamma — POST семантика повышения: одна строка,
@@ -482,8 +764,7 @@ func (s *LinkRepositoryIntegrationTestSuite) TestSaveUserLink_PromotesGammaBidir
 	forward := link.NewGammaLink(s.sourceNote.ID(), s.targetNote.ID(), linkType, gammaWeight, md)
 	s.Require().NoError(s.repo.Save(s.ctx, forward))
 	md2, _ := link.NewMetadata(map[string]interface{}{"source": "gamma"})
-	s.Require().NoError(s.repo.Save(s.ctx,
-		link.NewGammaLink(s.targetNote.ID(), s.sourceNote.ID(), linkType, gammaWeight, md2)))
+	s.insertLegacyLinkRow(link.NewGammaLink(s.targetNote.ID(), s.sourceNote.ID(), linkType, gammaWeight, md2))
 
 	userWeight, _ := link.NewWeight(0.9)
 	reqMD, _ := link.NewMetadata(nil)
@@ -594,7 +875,7 @@ func (s *LinkRepositoryIntegrationTestSuite) TestDeleteAndSuppress_RemovesRevers
 	s.Require().NoError(s.repo.Save(s.ctx, forward))
 	mdReverse, _ := link.NewMetadata(map[string]interface{}{"source": "gamma"})
 	reverse := link.NewGammaLink(s.targetNote.ID(), s.sourceNote.ID(), linkType, weight, mdReverse)
-	s.Require().NoError(s.repo.Save(s.ctx, reverse))
+	s.insertLegacyLinkRow(reverse)
 
 	supType := "related"
 	sup := link.NewSuppression(s.sourceNote.ID(), s.targetNote.ID(), &supType, nil)

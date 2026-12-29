@@ -15,6 +15,7 @@ import (
 	importer "knowledge-graph/internal/application/import"
 	"knowledge-graph/internal/config"
 	"knowledge-graph/internal/domain/cache/cachetest"
+	"knowledge-graph/internal/domain/link"
 	"knowledge-graph/internal/domain/note"
 	"knowledge-graph/internal/interfaces/api/middleware"
 
@@ -401,6 +402,63 @@ func TestImportBatch_WithExistingNoteLink(t *testing.T) {
 	links, err := linkRepo.FindAll(ctx)
 	require.NoError(t, err)
 	assert.Len(t, links, 1)
+}
+
+// A manual batch-import link is a human decision on the unordered pair: it
+// must consume an existing gamma row instead of coexisting with it.
+func TestImportBatch_ManualLinkReplacesGammaOnPair(t *testing.T) {
+	r, repo, linkRepo, userID := setupImportRouter()
+	ctx := context.Background()
+
+	meta, _ := note.NewMetadata(nil)
+	titleA, _ := note.NewTitle("Existing A")
+	contentA, _ := note.NewContent("content A")
+	noteA := note.NewNoteWithCreator(titleA, contentA, note.MustType("star"), meta, userID)
+	require.NoError(t, repo.Save(ctx, noteA))
+	titleB, _ := note.NewTitle("Existing B")
+	contentB, _ := note.NewContent("content B")
+	noteB := note.NewNoteWithCreator(titleB, contentB, note.MustType("star"), meta, userID)
+	require.NoError(t, repo.Save(ctx, noteB))
+
+	relatedType, _ := link.NewLinkType("related")
+	gammaWeight, _ := link.NewWeight(0.6)
+	gammaMD, _ := link.NewMetadata(map[string]interface{}{"source": "gamma"})
+	gamma := link.NewGammaLink(noteB.ID(), noteA.ID(), relatedType, gammaWeight, gammaMD)
+	require.NoError(t, linkRepo.Save(ctx, gamma))
+
+	dummyID := uuid.New().String()
+	body := fmt.Sprintf(`{
+		"notes": [
+			{"id": "%s", "title": "Dummy", "content": "content", "type": "planet"}
+		],
+		"links": [
+			{"source_note_id": "%s", "target_note_id": "%s", "link_type": "parent", "weight": 0.9}
+		]
+	}`, dummyID, noteA.ID().String(), noteB.ID().String())
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/import/batch", bytes.NewBufferString(body))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	var resp map[string]interface{}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	data := resp["data"].(map[string]interface{})
+	createdLinks := data["created_links"].([]interface{})
+	require.Len(t, createdLinks, 1)
+	createdLink := createdLinks[0].(map[string]interface{})
+	assert.Equal(t, noteA.ID().String(), createdLink["source_note_id"], "the response must describe the manual direction")
+	assert.Equal(t, noteB.ID().String(), createdLink["target_note_id"])
+	assert.Len(t, data["failed_links"].([]interface{}), 0)
+
+	links, err := linkRepo.FindAll(ctx)
+	require.NoError(t, err)
+	require.Len(t, links, 1, "manual parent and gamma related must not coexist on the pair")
+	assert.Equal(t, "user", links[0].SourceType().String())
+	assert.Equal(t, "parent", links[0].LinkType().String())
+	assert.Equal(t, createdLink["id"], links[0].ID().String(), "the response must identify the surviving manual row")
+	assert.True(t, links[0].HasGammaProvenance(), "the manual row must inherit gamma provenance")
 }
 
 // LINK-TYPES-1-TAIL: a batch-import link without link_type defaults to

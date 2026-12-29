@@ -7,6 +7,9 @@ import (
 )
 
 type Repository interface {
+	// Save is the primitive row write used for gamma generation and updates.
+	// Manual creation must go through SaveUserLink: only that path applies the
+	// pair promotion/provenance rules and participates in unordered-pair serialization.
 	Save(ctx context.Context, link *Link) error
 	Update(ctx context.Context, link *Link) error
 	FindByID(ctx context.Context, id uuid.UUID) (*Link, error)

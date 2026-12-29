@@ -389,7 +389,13 @@ func TestOutbox_DeleteAndSuppressRecordsEvent(t *testing.T) {
 	gamma := link.NewGammaLink(src.ID(), dst.ID(), mustLinkType(t), mustWeight(t, 0.6), mustLinkMetadata(t))
 	require.NoError(t, f.linkRepo.Save(f.ctx, gamma))
 	reverse := link.NewGammaLink(dst.ID(), src.ID(), mustLinkType(t), mustWeight(t, 0.7), mustLinkMetadata(t))
-	require.NoError(t, f.linkRepo.Save(f.ctx, reverse))
+	// Reverse-direction duplicates are legacy pre-invariant data: the current
+	// guarded write path must reject them, so the fixture inserts the row directly.
+	require.NoError(t, f.db.Exec(`INSERT INTO links
+		(id, source_note_id, target_note_id, link_type, weight, metadata, source_type, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, '{}'::jsonb, 'gamma', ?, ?)`,
+		reverse.ID(), reverse.SourceNoteID(), reverse.TargetNoteID(), reverse.LinkType().String(),
+		reverse.Weight().Value(), reverse.CreatedAt(), reverse.UpdatedAt()).Error)
 	require.NoError(t, f.db.Exec("TRUNCATE TABLE graph_outbox").Error)
 
 	s := link.NewSuppression(src.ID(), dst.ID(), nil, &user)

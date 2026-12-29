@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 
 	"knowledge-graph/internal/domain/link"
@@ -40,17 +41,46 @@ func (r *LinkRepository) Save(ctx context.Context, l *link.Link) error {
 
 // SaveReturning behaves like Save and reports whether the row was created
 // (true) or updated (false) — the outbox decorator maps that to
-// LinkCreated/LinkUpdated.
+// LinkCreated/LinkUpdated. Gamma writes first serialize the unordered pair and
+// re-check that a human write did not close it after the planner's snapshot.
 func (r *LinkRepository) SaveReturning(ctx context.Context, l *link.Link) (bool, error) {
+	if l.SourceType().IsGamma() {
+		return r.saveGammaReturning(ctx, l)
+	}
+	return r.saveReturning(dbFromContext(ctx, r.db), l)
+}
+
+func (r *LinkRepository) saveGammaReturning(ctx context.Context, l *link.Link) (bool, error) {
+	created := false
+	write := func(tx *gorm.DB) error {
+		if err := lockLinkPair(tx, l.SourceNoteID(), l.TargetNoteID()); err != nil {
+			return err
+		}
+		closed, err := pairClosedForGamma(tx, l.SourceNoteID(), l.TargetNoteID(), l.ID(), l.LinkType().String())
+		if err != nil {
+			return err
+		}
+		if closed {
+			return fmt.Errorf("%w: unordered pair is closed by another live link or rejection", link.ErrDuplicateLink)
+		}
+		var writeErr error
+		created, writeErr = r.saveReturning(tx, l)
+		return writeErr
+	}
+	err := runInTx(ctx, r.db, write)
+	return created, err
+}
+
+func (r *LinkRepository) saveReturning(db *gorm.DB, l *link.Link) (bool, error) {
 	var existing LinkModel
-	err := dbFromContext(ctx, r.db).Where("id = ? AND deleted_at IS NULL", l.ID()).First(&existing).Error
+	err := db.Where("id = ? AND deleted_at IS NULL", l.ID()).First(&existing).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		model, err := toGormLink(l)
 		if err != nil {
 			log.Printf("[LinkRepository.Save] toGormLink failed: %v", err)
 			return false, err
 		}
-		if err := dbFromContext(ctx, r.db).Create(&model).Error; err != nil {
+		if err := db.Create(&model).Error; err != nil {
 			log.Printf("[LinkRepository.Save] Create failed: id=%s source=%s target=%s error=%v",
 				model.ID, model.SourceNoteID, model.TargetNoteID, err)
 			// Проверяем на нарушение уникального ограничения (PostgreSQL код 23505)
@@ -64,7 +94,7 @@ func (r *LinkRepository) SaveReturning(ctx context.Context, l *link.Link) (bool,
 	if err != nil {
 		return false, err
 	}
-	return false, r.updateModel(ctx, &existing, l)
+	return false, r.updateModelWithDB(db, &existing, l)
 }
 
 func (r *LinkRepository) Update(ctx context.Context, l *link.Link) error {
@@ -80,11 +110,15 @@ func (r *LinkRepository) Update(ctx context.Context, l *link.Link) error {
 }
 
 func (r *LinkRepository) updateModel(ctx context.Context, existing *LinkModel, l *link.Link) error {
+	return r.updateModelWithDB(dbFromContext(ctx, r.db), existing, l)
+}
+
+func (r *LinkRepository) updateModelWithDB(db *gorm.DB, existing *LinkModel, l *link.Link) error {
 	model, err := toGormLink(l)
 	if err != nil {
 		return err
 	}
-	return dbFromContext(ctx, r.db).Model(existing).Updates(model).Error
+	return db.Model(existing).Updates(model).Error
 }
 
 func (r *LinkRepository) FindByID(ctx context.Context, id uuid.UUID) (*link.Link, error) {
@@ -189,7 +223,10 @@ func (r *LinkRepository) SaveUserLink(ctx context.Context, l *link.Link) (*link.
 	var result *link.Link
 	created := true
 
-	err := dbFromContext(ctx, r.db).Transaction(func(tx *gorm.DB) error {
+	err := runInTx(ctx, r.db, func(tx *gorm.DB) error {
+		if err := lockLinkPair(tx, l.SourceNoteID(), l.TargetNoteID()); err != nil {
+			return err
+		}
 		var models []LinkModel
 		if err := tx.
 			Where("(source_note_id = ? AND target_note_id = ? OR source_note_id = ? AND target_note_id = ?) AND deleted_at IS NULL",
@@ -310,7 +347,10 @@ func (r *LinkRepository) DeleteAndSuppress(ctx context.Context, l *link.Link, s 
 // is removed even after promotion to source_type='user'.
 func (r *LinkRepository) DeleteAndSuppressReturning(ctx context.Context, l *link.Link, s *link.Suppression) ([]LinkAffectedRow, error) {
 	var affected []LinkAffectedRow
-	err := dbFromContext(ctx, r.db).Transaction(func(tx *gorm.DB) error {
+	err := runInTx(ctx, r.db, func(tx *gorm.DB) error {
+		if err := lockLinkPair(tx, l.SourceNoteID(), l.TargetNoteID()); err != nil {
+			return err
+		}
 		if s != nil {
 			if err := upsertSuppression(tx, s); err != nil {
 				return err
@@ -338,9 +378,16 @@ func (r *LinkRepository) DeleteAndSuppressReturning(ctx context.Context, l *link
 	return affected, err
 }
 
-// SaveSuppression upserts a pair rejection.
+// SaveSuppression upserts a pair rejection under the same pair lock that
+// serializes manual creation against late gamma writes.
 func (r *LinkRepository) SaveSuppression(ctx context.Context, s *link.Suppression) error {
-	return upsertSuppression(dbFromContext(ctx, r.db), s)
+	write := func(tx *gorm.DB) error {
+		if err := lockLinkPair(tx, s.NoteAID(), s.NoteBID()); err != nil {
+			return err
+		}
+		return upsertSuppression(tx, s)
+	}
+	return runInTx(ctx, r.db, write)
 }
 
 // FindSuppressionsForNotes returns all rejections that involve any of the notes.
@@ -472,12 +519,34 @@ func (r *LinkRepository) DeleteBySourceType(ctx context.Context, sourceType stri
 
 // DeleteBySourceTypeReturning additionally reports every deleted link's
 // endpoints and owner so the outbox decorator can emit LinkDeleted per row.
+// Bulk gamma deletion participates in the same unordered-pair serialization as
+// manual confirmation: otherwise a concurrent promotion can update a row that
+// the bulk delete has already doomed and lose the human decision.
 func (r *LinkRepository) DeleteBySourceTypeReturning(ctx context.Context, sourceType string) (int64, []LinkAffectedRow, error) {
 	var links []LinkModel
-	res := dbFromContext(ctx, r.db).
-		Clauses(clause.Returning{Columns: []clause.Column{{Name: "id"}, {Name: "source_note_id"}, {Name: "target_note_id"}, {Name: "creator_id"}}}).
-		Where("source_type = ?", sourceType).Delete(&links)
-	return res.RowsAffected, linkAffectedRows(links), res.Error
+	var rowsAffected int64
+	err := runInTx(ctx, r.db, func(tx *gorm.DB) error {
+		var candidates []LinkModel
+		if err := tx.Select("id", "source_note_id", "target_note_id").
+			Where("source_type = ?", sourceType).
+			Find(&candidates).Error; err != nil {
+			return err
+		}
+		pairs := make([][2]uuid.UUID, 0, len(candidates))
+		for _, candidate := range candidates {
+			pairs = append(pairs, [2]uuid.UUID{candidate.SourceNoteID, candidate.TargetNoteID})
+		}
+		if err := lockLinkPairs(tx, pairs); err != nil {
+			return err
+		}
+
+		res := tx.
+			Clauses(clause.Returning{Columns: []clause.Column{{Name: "id"}, {Name: "source_note_id"}, {Name: "target_note_id"}, {Name: "creator_id"}}}).
+			Where("source_type = ?", sourceType).Delete(&links)
+		rowsAffected = res.RowsAffected
+		return res.Error
+	})
+	return rowsAffected, linkAffectedRows(links), err
 }
 
 // CountBySourceType returns how many links carry the given source_type.

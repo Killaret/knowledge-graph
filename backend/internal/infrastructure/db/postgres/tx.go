@@ -26,3 +26,13 @@ func dbFromContext(ctx context.Context, fallback *gorm.DB) *gorm.DB {
 	}
 	return fallback.WithContext(ctx)
 }
+
+// runInTx executes fn inside the transaction already bound to ctx, or opens
+// one when the repository is used without a decorator. It avoids nested
+// savepoints for decorator-backed writes while preserving atomicity for raw use.
+func runInTx(ctx context.Context, fallback *gorm.DB, fn func(tx *gorm.DB) error) error {
+	if tx, ok := ctx.Value(txContextKey{}).(*gorm.DB); ok && tx != nil {
+		return fn(tx)
+	}
+	return fallback.WithContext(ctx).Transaction(fn)
+}

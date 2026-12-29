@@ -772,3 +772,32 @@ func TestGammaLinkGenerator_ConcurrentManualLinkSkipsDuplicate(t *testing.T) {
 	// DP-041 и планировал бы refresh для несуществующего ребра.
 	assert.Empty(t, created, "не сохранённая дубль-строка не возвращается")
 }
+
+// Full regeneration shares the same race contract as the incremental worker
+// path: a duplicate reported by the atomic pair guard is skipped, not fatal.
+func TestGammaLinkGenerator_FullRegenerationConcurrentDuplicateSkips(t *testing.T) {
+	embRepo := new(mockEmbeddingRepoForGamma)
+	linkRepo := new(mockBatchLinkRepoForGamma)
+	gen := NewGammaLinkGenerator(embRepo, linkRepo, 2, 0.42)
+
+	sourceID := uuid.New()
+	target := uuid.New()
+	noteIDs := []uuid.UUID{sourceID, target}
+
+	embRepo.On("FindSimilarNotesBatch", context.Background(), noteIDs, len(noteIDs)).Return(map[uuid.UUID][]SimilarNote{
+		sourceID: {{NoteID: target, Score: 0.9}},
+		target:   {{NoteID: sourceID, Score: 0.9}},
+	}, nil)
+	linkRepo.On("FindBySourceIDs", context.Background(), noteIDs).Return(map[uuid.UUID][]*link.Link{}, nil)
+	linkRepo.On("FindByTargetIDs", context.Background(), noteIDs).Return(map[uuid.UUID][]*link.Link{}, nil)
+	linkRepo.On("FindSuppressionsForNotes", context.Background(), noteIDs).Return(nil, nil)
+	linkRepo.On("Save", context.Background(), mock.AnythingOfType("*link.Link")).Return(link.ErrDuplicateLink)
+
+	created, err := gen.GenerateForNotes(context.Background(), noteIDs)
+	assert.NoError(t, err, "a duplicate from a concurrent manual link must not fail full regeneration")
+	total := 0
+	for _, links := range created {
+		total += len(links)
+	}
+	assert.Zero(t, total, "a skipped duplicate is not reported as created")
+}

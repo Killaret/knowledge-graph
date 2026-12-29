@@ -252,8 +252,9 @@ func (m *mockLinkRepo) FindByPair(ctx context.Context, sourceID, targetID uuid.U
 	return result, nil
 }
 
-// SaveUserLink mirrors the postgres create-or-promote semantics: same-type
-// gamma is promoted in place, other-type gammas transfer provenance.
+// SaveUserLink mirrors the postgres create-or-promote semantics on the
+// unordered pair: same-type gamma is promoted in place, other-type gammas
+// transfer provenance.
 func (m *mockLinkRepo) SaveUserLink(ctx context.Context, l *link.Link) (*link.Link, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -261,7 +262,9 @@ func (m *mockLinkRepo) SaveUserLink(ctx context.Context, l *link.Link) (*link.Li
 	var sameType *link.Link
 	var gammas []*link.Link
 	for _, existing := range m.links {
-		if existing.SourceNoteID() != l.SourceNoteID() || existing.TargetNoteID() != l.TargetNoteID() {
+		samePair := existing.SourceNoteID() == l.SourceNoteID() && existing.TargetNoteID() == l.TargetNoteID() ||
+			existing.SourceNoteID() == l.TargetNoteID() && existing.TargetNoteID() == l.SourceNoteID()
+		if !samePair {
 			continue
 		}
 		if existing.LinkType().String() == l.LinkType().String() {
@@ -277,6 +280,12 @@ func (m *mockLinkRepo) SaveUserLink(ctx context.Context, l *link.Link) (*link.Li
 
 	if sameType != nil {
 		sameType.PromoteToUser(l.CreatorID(), l.LinkType(), l.Weight(), l.Metadata())
+		if sameType.SourceNoteID() != l.SourceNoteID() || sameType.TargetNoteID() != l.TargetNoteID() {
+			sameType = link.ReconstructLinkWithCreator(sameType.ID(), l.SourceNoteID(), l.TargetNoteID(),
+				sameType.LinkType(), sameType.Weight(), sameType.Metadata(), sameType.SourceType(),
+				sameType.CreatorID(), sameType.CreatedAt(), sameType.UpdatedAt(), sameType.LastWeightUpdate())
+			m.links[sameType.ID()] = sameType
+		}
 		for _, g := range gammas {
 			if g.ID() != sameType.ID() {
 				delete(m.links, g.ID())
