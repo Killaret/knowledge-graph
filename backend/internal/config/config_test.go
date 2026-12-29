@@ -697,7 +697,7 @@ func TestDatabasePoolEnvVars(t *testing.T) {
 }
 
 // TestGammaLinkMinScore ensures the LINKS-1 threshold is wired through env,
-// JSON config and the Go default of 0.6.
+// JSON config and the Go default of 0.42 (owner decision 157, MODEL-2-CAL-2).
 func TestGammaLinkMinScore(t *testing.T) {
 	vars := []string{"DATABASE_URL", "GAMMA_LINK_MIN_SCORE"}
 	original := make(map[string]string)
@@ -721,8 +721,8 @@ func TestGammaLinkMinScore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to load config: %v", err)
 	}
-	if cfg.GammaLinkMinScore != 0.6 {
-		t.Errorf("expected default GammaLinkMinScore 0.6, got %f", cfg.GammaLinkMinScore)
+	if cfg.GammaLinkMinScore != 0.42 {
+		t.Errorf("expected default GammaLinkMinScore 0.42 (decision 157), got %f", cfg.GammaLinkMinScore)
 	}
 
 	os.Setenv("GAMMA_LINK_MIN_SCORE", "0.55")
@@ -752,16 +752,16 @@ func TestGammaLinkMinScore_MissingJSONKey(t *testing.T) {
 	// CONFIG-1 path: seeded struct + file that omits the key -> default kept.
 	jsonCfg := defaultJSONConfig()
 	require.NoError(t, json.Unmarshal([]byte(`{"backend":{"pagination":{"default_limit":50}}}`), jsonCfg))
-	if v := resolveGammaLinkMinScore(jsonCfg); v != 0.6 {
-		t.Errorf("expected fallback 0.6 for missing JSON key, got %f", v)
+	if v := resolveGammaLinkMinScore(jsonCfg); v != 0.42 {
+		t.Errorf("expected fallback 0.42 for missing JSON key, got %f", v)
 	}
 	assert.Equal(t, 50, jsonCfg.Backend.Pagination.DefaultLimit, "present key must override the seed")
 	assert.Equal(t, 100, jsonCfg.Backend.Pagination.MaxLimit, "absent sibling key must keep its default")
 
 	// Explicit non-positive still clamps through the guard.
 	jsonCfg.Backend.Recommendation.GammaLinkMinScore = 0
-	if v := resolveGammaLinkMinScore(jsonCfg); v != 0.6 {
-		t.Errorf("expected fallback 0.6 for explicit 0, got %f", v)
+	if v := resolveGammaLinkMinScore(jsonCfg); v != 0.42 {
+		t.Errorf("expected fallback 0.42 for explicit 0, got %f", v)
 	}
 
 	// An explicit positive value still wins.
@@ -874,4 +874,81 @@ func TestSystemLogLevelEnvVar(t *testing.T) {
 	cfg, err := Load()
 	require.NoError(t, err)
 	assert.Equal(t, "debug", cfg.SystemLogLevel)
+}
+
+// TestGammaLinkMaxNeighbors wires the true-neighbour cap of decision 153:
+// env -> JSON -> default 6, non-positive rolls back to 6 (MODEL-2-CAL-2 п.7).
+func TestGammaLinkMaxNeighbors(t *testing.T) {
+	vars := []string{"DATABASE_URL", "GAMMA_LINK_MAX_NEIGHBORS"}
+	original := make(map[string]string)
+	for _, v := range vars {
+		original[v] = os.Getenv(v)
+	}
+	defer func() {
+		for k, v := range original {
+			if v == "" {
+				os.Unsetenv(k)
+			} else {
+				os.Setenv(k, v)
+			}
+		}
+	}()
+
+	os.Setenv("DATABASE_URL", "postgres://test@localhost/test")
+	os.Unsetenv("GAMMA_LINK_MAX_NEIGHBORS")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Failed to load config: %v", err)
+	}
+	if cfg.GammaLinkMaxNeighbors != 6 {
+		t.Errorf("expected default GammaLinkMaxNeighbors 6, got %d", cfg.GammaLinkMaxNeighbors)
+	}
+
+	os.Setenv("GAMMA_LINK_MAX_NEIGHBORS", "4")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("Failed to load config: %v", err)
+	}
+	if cfg.GammaLinkMaxNeighbors != 4 {
+		t.Errorf("expected env override GammaLinkMaxNeighbors 4, got %d", cfg.GammaLinkMaxNeighbors)
+	}
+
+	// неположительное значение откатывается на 6 — сторож постановки п.7
+	os.Setenv("GAMMA_LINK_MAX_NEIGHBORS", "0")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("Failed to load config: %v", err)
+	}
+	if cfg.GammaLinkMaxNeighbors != 6 {
+		t.Errorf("expected non-positive rollback to 6, got %d", cfg.GammaLinkMaxNeighbors)
+	}
+
+	os.Setenv("GAMMA_LINK_MAX_NEIGHBORS", "-3")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("Failed to load config: %v", err)
+	}
+	if cfg.GammaLinkMaxNeighbors != 6 {
+		t.Errorf("expected negative rollback to 6, got %d", cfg.GammaLinkMaxNeighbors)
+	}
+}
+
+// JSON-цепочка max-neighbors: ключ в backend.recommendation.gamma_link_max_neighbors.
+func TestGammaLinkMaxNeighbors_JSONChain(t *testing.T) {
+	original := os.Getenv("GAMMA_LINK_MAX_NEIGHBORS")
+	defer func() {
+		if original == "" {
+			os.Unsetenv("GAMMA_LINK_MAX_NEIGHBORS")
+		} else {
+			os.Setenv("GAMMA_LINK_MAX_NEIGHBORS", original)
+		}
+	}()
+	os.Unsetenv("GAMMA_LINK_MAX_NEIGHBORS")
+
+	jsonCfg := defaultJSONConfig()
+	require.NoError(t, json.Unmarshal([]byte(`{"backend":{"recommendation":{"gamma_link_max_neighbors":3}}}`), jsonCfg))
+	if v := resolveGammaLinkMaxNeighbors(jsonCfg); v != 3 {
+		t.Errorf("expected JSON value 3, got %d", v)
+	}
 }

@@ -167,7 +167,7 @@ func main() {
 	defer stopRelay()
 	go relayer.Run(relayCtx)
 
-	gammaGen := recommendation.NewGammaLinkGenerator(embeddingRepo, linkRepo, 2, cfg.GammaLinkMinScore)
+	gammaGen := recommendation.NewGammaLinkGenerator(embeddingRepo, linkRepo, cfg.GammaLinkMaxNeighbors, cfg.GammaLinkMinScore)
 	taskDelay := time.Duration(cfg.RecommendationTaskDelaySeconds) * time.Second
 
 	// NLP-4: artifacts live in MongoDB. The worker connects whenever Mongo

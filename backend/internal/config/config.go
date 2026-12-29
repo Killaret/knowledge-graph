@@ -68,6 +68,7 @@ type JSONConfig struct {
 			KeywordTverskyAlpha     float64 `json:"keyword_tversky_alpha"`
 			KeywordTverskyBeta      float64 `json:"keyword_tversky_beta"`
 			GammaLinkMinScore       float64 `json:"gamma_link_min_score"`
+			GammaLinkMaxNeighbors   int     `json:"gamma_link_max_neighbors"`
 		} `json:"recommendation"`
 		Pagination struct {
 			DefaultLimit int `json:"default_limit"`
@@ -270,6 +271,7 @@ type Config struct {
 	RecommendationKeywordTverskyAlpha     float64       // Alpha parameter for Tversky index
 	RecommendationKeywordTverskyBeta      float64       // Beta parameter for Tversky index
 	GammaLinkMinScore                     float64       // Minimum cosine similarity for an automatic (gamma) link; below it no link is created
+	GammaLinkMaxNeighbors                 int           // True ceiling of distinct gamma neighbours per note, both directions (decision 153)
 	AsynqConcurrency                      int           // Asynq concurrency level
 	AsynqQueueDefault                     int           // Asynq default queue priority
 	AsynqQueueMaxLen                      int           // Maximum queue length
@@ -536,6 +538,7 @@ func resolveConfig(jsonCfg *JSONConfig) (*Config, error) {
 		RecommendationFallbackSemanticEnabled: getBoolEnv("RECOMMENDATION_FALLBACK_SEMANTIC_ENABLED", getJSONBoolOrDefault(jsonCfg, func(j *JSONConfig) bool { return j.Backend.Recommendation.FallbackSemanticEnabled }, true)),
 		RecommendationKeywordEnabled:          getBoolEnv("RECOMMENDATION_KEYWORD_ENABLED", getJSONBoolOrDefault(jsonCfg, func(j *JSONConfig) bool { return j.Backend.Recommendation.KeywordEnabled }, true)),
 		GammaLinkMinScore:                     resolveGammaLinkMinScore(jsonCfg),
+		GammaLinkMaxNeighbors:                 resolveGammaLinkMaxNeighbors(jsonCfg),
 		RecommendationKeywordSimilarityMethod: getEnv("RECOMMENDATION_KEYWORD_SIMILARITY_METHOD", getJSONStringOrDefault(jsonCfg, func(j *JSONConfig) string { return j.Backend.Recommendation.KeywordSimilarityMethod }, "jaccard")),
 		RecommendationKeywordTverskyAlpha:     getFloatEnv("RECOMMENDATION_KEYWORD_TVERSKY_ALPHA", getJSONFloatOrDefault(jsonCfg, func(j *JSONConfig) float64 { return j.Backend.Recommendation.KeywordTverskyAlpha }, 0.5)),
 		RecommendationKeywordTverskyBeta:      getFloatEnv("RECOMMENDATION_KEYWORD_TVERSKY_BETA", getJSONFloatOrDefault(jsonCfg, func(j *JSONConfig) float64 { return j.Backend.Recommendation.KeywordTverskyBeta }, 0.5)),
@@ -630,18 +633,35 @@ func resolveConfig(jsonCfg *JSONConfig) (*Config, error) {
 	return cfg, nil
 }
 
-// resolveGammaLinkMinScore wires env -> JSON -> default 0.6, plus a guard:
-// an explicit non-positive value would silently link every note to any
-// neighbour — the exact failure the threshold exists to prevent — so it is
-// clamped to the default with a log line. (A *missing* key no longer reaches
-// here as zero: defaultJSONConfig seeds 0.6 before unmarshal, CONFIG-1.)
+// resolveGammaLinkMinScore wires env -> JSON -> default 0.42 (owner decision
+// 157, MODEL-2-CAL-2), plus a guard: an explicit non-positive value would
+// silently link every note to any neighbour — the exact failure the threshold
+// exists to prevent — so it is clamped to the default with a log line.
+// (A *missing* key no longer reaches here as zero: defaultJSONConfig seeds
+// before unmarshal, CONFIG-1.)
 func resolveGammaLinkMinScore(jsonCfg *JSONConfig) float64 {
-	const fallback = 0.6
+	const fallback = 0.42
 	v := getFloatEnv("GAMMA_LINK_MIN_SCORE", getJSONFloatOrDefault(jsonCfg, func(j *JSONConfig) float64 {
 		return j.Backend.Recommendation.GammaLinkMinScore
 	}, fallback))
 	if v <= 0 {
 		log.Printf("[Config] gamma_link_min_score resolved to %v (non-positive); using default %v", v, fallback)
+		return fallback
+	}
+	return v
+}
+
+// resolveGammaLinkMaxNeighbors wires env -> JSON -> default 6 (MODEL-2-CAL-2
+// п.7): the true ceiling of distinct gamma neighbours per note. Zero and
+// negative values roll back to 6 with a log line — a non-positive cap would
+// silently disable all automatic linking.
+func resolveGammaLinkMaxNeighbors(jsonCfg *JSONConfig) int {
+	const fallback = 6
+	v := getIntEnv("GAMMA_LINK_MAX_NEIGHBORS", getJSONIntOrDefault(jsonCfg, func(j *JSONConfig) int {
+		return j.Backend.Recommendation.GammaLinkMaxNeighbors
+	}, fallback))
+	if v <= 0 {
+		log.Printf("[Config] gamma_link_max_neighbors resolved to %v (non-positive); using default %v", v, fallback)
 		return fallback
 	}
 	return v
@@ -729,7 +749,8 @@ func defaultJSONConfig() *JSONConfig {
 	cfg.Backend.Recommendation.KeywordSimilarityMethod = "jaccard"
 	cfg.Backend.Recommendation.KeywordTverskyAlpha = 0.5
 	cfg.Backend.Recommendation.KeywordTverskyBeta = 0.5
-	cfg.Backend.Recommendation.GammaLinkMinScore = 0.6
+	cfg.Backend.Recommendation.GammaLinkMinScore = 0.42
+	cfg.Backend.Recommendation.GammaLinkMaxNeighbors = 6
 
 	cfg.Backend.Pagination.DefaultLimit = 20
 	cfg.Backend.Pagination.MaxLimit = 100

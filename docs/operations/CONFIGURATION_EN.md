@@ -42,9 +42,10 @@ and guarded by `check-config-registry.mjs`.
 > including explicit `0`, `false`, `""` — apply as written. Map values
 > (`rate_limit.endpoints`, `ranking_weights`) merge onto the seeded defaults:
 > entries the file omits keep their default rates/weights.
-> Guard: `gamma_link_min_score <= 0` (explicit) still falls back to `0.6` with
+> Guard: `gamma_link_min_score <= 0` (explicit) still falls back to `0.42` with
 > a log line, because a zero threshold would link every note to any neighbour
-> (LINKS-1 rework).
+> (LINKS-1 rework; default approved by owner decision 157, MODEL-2-CAL-2).
+> Same guard for `gamma_link_max_neighbors`: non-positive rolls back to `6` (decision 153).
 
 ### File Structure
 
@@ -453,7 +454,8 @@ All other parameters can be configured via `knowledge-graph.config.json` or over
       "keyword_enabled": true,
       "bfs_aggregation": "max",
       "bfs_normalize": true,
-      "gamma_link_min_score": 0.6
+      "gamma_link_min_score": 0.42,
+      "gamma_link_max_neighbors": 6
     }
   }
 }
@@ -471,7 +473,8 @@ All other parameters can be configured via `knowledge-graph.config.json` or over
 | `EMBEDDING_SIMILARITY_LIMIT` | pgvector candidates limit | `30` | 10 - 100 |
 | `RECOMMENDATION_FALLBACK_SEMANTIC_ENABLED` | Enable semantic fallback | `true` | - |
 | `RECOMMENDATION_KEYWORD_ENABLED` | Enable keyword component (gamma) | `true` | - |
-| `GAMMA_LINK_MIN_SCORE` | Minimum cosine score for an automatic (gamma) link (LINKS-1); values <= 0 fall back to 0.6 | `0.6` | 0.0 - 1.0 |
+| `GAMMA_LINK_MIN_SCORE` | Minimum cosine score for an automatic (gamma) link (LINKS-1); values <= 0 fall back to 0.42 (decision 157) | `0.42` | 0.0 - 1.0 |
+| `GAMMA_LINK_MAX_NEIGHBORS` | True ceiling of distinct gamma neighbours per note, both directions (decision 153, MODEL-2-CAL-2); non-positive rolls back to 6 | `6` | 1+ |
 
 ### Detailed Description
 

@@ -42,7 +42,7 @@ npm run build-config
 > включая явные `0`, `false`, `""` — применяются как написаны. Map-значения
 > (`rate_limit.endpoints`, `ranking_weights`) мерджатся поверх дефолтов:
 > пропущенные записи сохраняют дефолтные лимиты/веса.
-> Сторож: `gamma_link_min_score <= 0` (явное) по-прежнему заменяется `0.6`
+> Сторож: `gamma_link_min_score <= 0` (явное) по-прежнему заменяется `0.42`
 > со строкой в логе — нулевой порог связал бы каждую заметку с кем угодно
 > (LINKS-1, доработка).
 
@@ -452,7 +452,8 @@ MongoDB используется для хранения черновиков з
       "keyword_enabled": true,
       "bfs_aggregation": "max",
       "bfs_normalize": true,
-      "gamma_link_min_score": 0.6
+      "gamma_link_min_score": 0.42,
+      "gamma_link_max_neighbors": 6
     }
   }
 }
@@ -470,7 +471,8 @@ MongoDB используется для хранения черновиков з
 | `EMBEDDING_SIMILARITY_LIMIT` | Лимит кандидатов pgvector | `30` | 10 – 100 |
 | `RECOMMENDATION_FALLBACK_SEMANTIC_ENABLED` | Включить семантический fallback | `true` | — |
 | `RECOMMENDATION_KEYWORD_ENABLED` | Включить ключевую составляющую (gamma) | `true` | — |
-| `GAMMA_LINK_MIN_SCORE` | Минимальный косинусный score для автосвязи (LINKS-1); значения <= 0 заменяются дефолтом 0.6 | `0.6` | 0.0 – 1.0 |
+| `GAMMA_LINK_MIN_SCORE` | Минимальный косинусный score для автосвязи (LINKS-1); значения <= 0 заменяются дефолтом 0.42 (решение 157) | `0.42` | 0.0 – 1.0 |
+| `GAMMA_LINK_MAX_NEIGHBORS` | Настоящий потолок различных gamma-соседей заметки в обе стороны (решение 153, MODEL-2-CAL-2); неположительное откатывается на 6 | `6` | 1+ |
 
 ### Подробное описание
 

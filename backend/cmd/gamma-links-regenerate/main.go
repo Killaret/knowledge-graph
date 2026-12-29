@@ -62,7 +62,7 @@ func main() {
 	// the end of the run (and by the worker's relayer if this tool crashes).
 	linkRepo := outbox.NewLinkRepository(postgres.NewLinkRepository(database), database)
 	embeddingRepo := postgres.NewEmbeddingRepository(database, cfg.NLPModelName)
-	gammaGen := recommendation.NewGammaLinkGenerator(embeddingRepo, linkRepo, 2, cfg.GammaLinkMinScore)
+	gammaGen := recommendation.NewGammaLinkGenerator(embeddingRepo, linkRepo, cfg.GammaLinkMaxNeighbors, cfg.GammaLinkMinScore)
 
 	// Candidates: notes that already have an embedding for the current model.
 	noteIDs, err := embeddingRepo.FindNoteIDsWithModel(ctx)

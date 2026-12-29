@@ -47,6 +47,7 @@ graph-service и NLP (nlp.* → env через `app/config.py` при старт
 | `backend.recommendation.keyword_tversky_alpha` | backend.json | backend config.go → RecommendationKeywordTverskyAlpha | `RECOMMENDATION_KEYWORD_TVERSKY_ALPHA` | — | — | ok |
 | `backend.recommendation.keyword_tversky_beta` | backend.json | backend config.go → RecommendationKeywordTverskyBeta | `RECOMMENDATION_KEYWORD_TVERSKY_BETA` | — | — | ok |
 | `backend.recommendation.gamma_link_min_score` | backend.json | backend config.go → resolveGammaLinkMinScore | — | — | — | ok |
+| `backend.recommendation.gamma_link_max_neighbors` | backend.json | backend config.go → resolveGammaLinkMaxNeighbors | — | — | — | ok |
 | `backend.pagination.default_limit` | backend.json | backend config.go → PaginationDefaultLimit | `PAGINATION_DEFAULT_LIMIT` | — | + | ok |
 | `backend.pagination.max_limit` | backend.json | backend config.go → PaginationMaxLimit | `PAGINATION_MAX_LIMIT` | — | + | ok |
 | `backend.graph.load_depth` | backend.json | backend config.go → GraphLoadDepth | `GRAPH_LOAD_DEPTH` | — | + | ok |
