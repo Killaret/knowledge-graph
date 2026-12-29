@@ -31,9 +31,9 @@ import {
   canvasPixelStats,
   collectLabelBoxes,
   collectNodeScreenPositions,
+  findNonOverlappingCaptionSet,
   measureElementContrast,
   measureHitTargets,
-  rectsOverlapArea,
   scanUndefinedTexts,
 } from "./measure";
 import { createNote, createLink, deleteNote, getBackendUrl } from "../helpers/testData";
@@ -187,6 +187,14 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
           title: "VERIFY-FRONTEND-1 caption-probes",
           why: "run8 показал, что копия classic-геометрии меряет не те подписи; контроль AC5 обязан видеть именно совмещённую пару",
         },
+        {
+          title: "VERIFY-FRONTEND-1 fog-independent captions",
+          why: "run9 доказал 0 probes при включённом fog и 6 после пользовательского отключения; измерение caption layout отделяется от независимого culling",
+        },
+        {
+          title: "VERIFY-FRONTEND-1 ac5-triple-control",
+          why: "двусторонний placement light renderer'а делает пару недостаточной: живой diagnostic показал right/left/skipped и overlap hit=1 только для совмещённой тройки",
+        },
       ],
       extra: {
         contour: "synthetic",
@@ -195,9 +203,11 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
       },
     });
 
-    // Контролируемая фикстура: 8 узлов с разной длиной заголовков и связями —
-    // маленький граф: все подписи включены (SMALL_GRAPH_ALL_LABELS=20), измерение
-    // перекрытия честное, а не на частично подписанном множестве.
+    // Контролируемая фикстура: 8 узлов с разной длиной заголовков и связями.
+    // На текущем маленьком тест-графе все они попадают в подписи
+    // (SMALL_GRAPH_ALL_LABELS=20); если selective labels в будущем оставит их
+    // вне top-N, контроль AC5 честно уходит на любые реально captioned candidates,
+    // а не делает вид, что fixture-подписи существуют.
     const titles = [
       "verify-fe1-alpha",
       "verify-fe1-beta-long-title-truncated",
@@ -246,7 +256,7 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
   async function openGraph(
     page: import("@playwright/test").Page,
     request: APIRequestContext
-  ): Promise<number> {
+  ): Promise<{ attempts: number; fog: string }> {
     await setupSkipAuth(page);
     await page.goto("/");
     // готовность — не таймер сплэша и не наличие узлов: сначала фикстура должна
@@ -367,22 +377,79 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
     if (!settled.ok)
       throw new Error("позиции графа не замерли после graphStable — состояние гонки");
 
+    // Fog — независимый механизм visibility culling, а не часть caption layout.
+    // run9 показал на живом стенде: при включённом fog renderer отдаёт 0 probes,
+    // после отключения пользовательским контролом — probes всех шести узлов
+    // диагностической страницы. Поэтому caption-измерение проводится при fog=off;
+    // само отключение делается только пользовательским top-bar control, не hook'ом.
+    let fogNote = "control-missing";
+    let fogAttempts = 0;
+    const fogButton = page.getByTestId("top-bar-fog");
+    if ((await fogButton.count()) > 0) {
+      const pressed = await fogButton.getAttribute("aria-pressed");
+      if (pressed === "true") {
+        await fogButton.click();
+        fogNote = "off-by-control";
+      } else {
+        fogNote = pressed === "false" ? "already-off" : `aria-pressed=${pressed}`;
+      }
+      // Один только count>=2 был бы гонкой: первый poll может прочитать probes
+      // кадра до применения fog toggle. Требуем два одинаковых чтения подряд:
+      // при idle_fps=10 это минимум один полный кадр после redraw, а если fog
+      // не менял видимость, неизменная геометрия сама по себе валидна.
+      let lastCaptionSignature = "";
+      let stableCaptionReads = 0;
+      const captionsReady = await pollUntil(
+        async () => {
+          const captionBoxes = await collectLabelBoxes(page);
+          if (!captionBoxes || captionBoxes.length < 2) {
+            lastCaptionSignature = "";
+            stableCaptionReads = 0;
+            return null;
+          }
+          const signature = captionBoxes
+            .map(
+              (b) =>
+                `${b.id}:${b.placement}:${b.rect.x.toFixed(1)},${b.rect.y.toFixed(1)},${b.rect.w.toFixed(1)},${b.rect.h.toFixed(1)}`
+            )
+            .join("|");
+          if (signature !== lastCaptionSignature) {
+            lastCaptionSignature = signature;
+            stableCaptionReads = 0;
+            return null;
+          }
+          stableCaptionReads += 1;
+          return stableCaptionReads >= 1 ? captionBoxes.length : null;
+        },
+        { timeoutMs: 5_000, intervalMs: 200 }
+      );
+      fogAttempts = captionsReady.attempts;
+      fogNote += captionsReady.ok ? ` probes>=2(${captionsReady.value})` : " probes<2(timeout)";
+    }
+
     // Последняя проверка снимка данных: тишина перед открытием не должна была быть
     // случайным межзадачным зазором. Если версия ушла после неё, измерять нельзя.
+    // Она стоит после fog-настройки, чтобы учитывать и это окно времени.
     const afterKey = await graphDataKey(request);
     if (afterKey !== fixtureDataKey) {
       throw new Error(
         `данные графа изменились после quiescence: ${fixtureDataKey} -> ${afterKey}; end-state не доказан`
       );
     }
-    return setupAttempts + present.attempts + physics.attempts + settled.attempts;
+    return {
+      attempts:
+        setupAttempts + present.attempts + physics.attempts + settled.attempts + fogAttempts,
+      fog: fogNote,
+    };
   }
 
   test("FE-1-AC1-I1 viewport fit + FE-1-AC2-I1 overlap + FE-1-AC3-I1 contrast + FE-1-AC4-I1 рендер", async ({
     page,
     request,
   }) => {
-    const attempts = await openGraph(page, request);
+    const opened = await openGraph(page, request);
+    const attempts = opened.attempts;
+    const fogSetup = opened.fog;
 
     // --- AC1: вписывание в viewport
     const fit = await collectNodeScreenPositions(page, BASE_RADIUS_SIM);
@@ -422,11 +489,14 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
         .expect("нет пар с ratio>0.25")
         .attempts(attempts)
         .finish("прямой", "not-checked", "window.__graphCanvas.getCaptionProbes отсутствует");
-    } else if (boxes.length === 0) {
-      c2.obs("UI", "renderer не отдал ни одной caption probe — пустое измерение не принимается")
+    } else if (boxes.length < 2) {
+      c2.obs(
+        "UI",
+        `caption probes недостаточно для overlap: подписей=${boxes.length} fog=${fogSetup} — пустое/вакуумное измерение не принимается`
+      )
         .expect("нет пар с ratio>0.25")
         .attempts(attempts)
-        .finish("прямой", "not-checked", "caption probes пусты при непустом графе");
+        .finish("прямой", "not-checked", "меньше двух caption probes — overlap не измерим");
     } else {
       const overlap = assessLabelOverlap(boxes);
       const shotFile = await shot(page, "fe1-ac2-labels.png");
@@ -434,7 +504,7 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
       const drawn = boxes.filter((b) => b.finalRect).length;
       c2.obs(
         "UI",
-        `подписей=${boxes.length} нарисовано=${drawn} подавлено=${skipped} пар_перекрытий=${overlap.pairs.length} worst=${overlap.worst.toFixed(3)}` +
+        `fog=${fogSetup} подписей=${boxes.length} нарисовано=${drawn} подавлено=${skipped} пар_перекрытий=${overlap.pairs.length} worst=${overlap.worst.toFixed(3)}` +
           (overlap.pairs.length
             ? ` пары=${overlap.pairs.map((p) => `${p.a}+${p.b}:${p.ratio.toFixed(2)}`).join(",")}`
             : "")
@@ -570,7 +640,9 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
     page,
     request,
   }) => {
-    const attempts = await openGraph(page, request);
+    const opened = await openGraph(page, request);
+    const attempts = opened.attempts;
+    const fogSetup = opened.fog;
 
     // припарковать симуляцию — иначе силы разведут совмещённые узлы до измерения;
     // крюк stopSimulation существовал для тестов до этой задачи (SYNC-1)
@@ -580,30 +652,42 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
       hook?.stopSimulation?.();
     });
 
-    // --- AC5 контроль: совмещение двух реально подписанных узлов.
+    // --- AC5 контроль: совмещение трёх реально подписанных узлов.
     // Нельзя принимать любое перекрытие после мутации: FB-49 уже даёт фоновые
     // перекрытия technical-узлов, поэтому контроль обязан доказать появление
-    // перекрытия именно выбранной пары. Пара берётся из caption probes — это
+    // перекрытия внутри выбранной группы. Группа берётся из caption probes — это
     // узлы, которые renderer действительно подписывает, — и до мутации их boxes
-    // не пересекаются.
+    // попарно не пересекаются. Именно три, не два: light renderer законно
+    // разводит две подписи вправо/влево, а у третьей обе стороны уже заняты.
     const preControlBoxes = await collectLabelBoxes(page);
-    let captionPair: [string, string] | null = null;
-    if (preControlBoxes) {
-      const fixtureBoxes = preControlBoxes.filter((b) => b.title.startsWith("verify-fe1-"));
-      for (let i = 0; i < fixtureBoxes.length && !captionPair; i++) {
-        for (let j = i + 1; j < fixtureBoxes.length; j++) {
-          const a = fixtureBoxes[i].rect;
-          const b = fixtureBoxes[j].rect;
-          const area = rectsOverlapArea(a, b);
-          const minArea = Math.min(a.w * a.h, b.w * b.h);
-          if (minArea > 0 && area === 0) {
-            captionPair = [fixtureBoxes[i].id, fixtureBoxes[j].id];
-            break;
-          }
-        }
-      }
-    }
-    const pair = captionPair
+    // Предпочтительна fixture-группа, но контроль не должен быть слепым, если
+    // selective labels подписали только уже существующие hub-узлы: мутация любых
+    // трёх реально captioned candidates доказывает чувствительность инструмента.
+    // Мутация происходит только в browser-side simulation текущей страницы и не
+    // затрагивает данные backend.
+    const fixtureGroup = preControlBoxes
+      ? findNonOverlappingCaptionSet(
+          preControlBoxes.filter((b) => b.title.startsWith("verify-fe1-")),
+          3
+        )
+      : null;
+    const anyCaptionGroup = preControlBoxes
+      ? findNonOverlappingCaptionSet(preControlBoxes, 3)
+      : null;
+    const captionGroup = fixtureGroup ?? anyCaptionGroup;
+    const captionGroupScope = fixtureGroup
+      ? "fixture"
+      : anyCaptionGroup
+        ? "любые-captioned"
+        : "нет";
+    const captionGroupIds = captionGroup ? new Set(captionGroup) : null;
+    const preGroupOverlapCount =
+      preControlBoxes && captionGroupIds
+        ? assessLabelOverlap(preControlBoxes).pairs.filter(
+            (p) => captionGroupIds.has(p.a) && captionGroupIds.has(p.b)
+          ).length
+        : -1;
+    const group = captionGroup
       ? await page.evaluate((wanted) => {
           const hook = (
             window as unknown as {
@@ -615,21 +699,43 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
                   vx?: number;
                   vy?: number;
                 }[];
+                transform: { x: number; y: number; k: number };
               };
             }
           ).__graphCanvas;
-          const nodes = hook?.getSimulationNodes() || [];
+          if (!hook) return null;
+          const nodes = hook.getSimulationNodes() || [];
           const first = nodes.find((n) => n.id === wanted[0]);
-          const second = nodes.find((n) => n.id === wanted[1]);
-          if (!first || !second || first.x == null || first.y == null) return null;
-          second.x = first.x;
-          second.y = first.y;
-          second.vx = 0;
-          second.vy = 0;
+          if (!first || first.x == null || first.y == null) return null;
+          const moved: {
+            id: string;
+            x?: number;
+            y?: number;
+            vx?: number;
+            vy?: number;
+          }[] = [];
+          for (const id of wanted.slice(1)) {
+            const node = nodes.find((n) => n.id === id);
+            if (!node) return null;
+            moved.push(node);
+          }
+          for (const node of moved) {
+            node.x = first.x;
+            node.y = first.y;
+            node.vx = 0;
+            node.vy = 0;
+          }
           first.vx = 0;
           first.vy = 0;
-          return [first.id, second.id];
-        }, captionPair)
+          // Offscreen cache key намеренно не содержит позиции stable-симуляции:
+          // в продукте они не меняются после stable. Тестовая мутация координат —
+          // внешнее изменение, поэтому камера сдвигается на 1px пользовательски
+          // наблюдаемым состоянием и заставляет следующий idle frame выполнить
+          // полный draw вместо cache hit. Сдвиг общий для всех boxes и не влияет
+          // на их попарное overlap ratio.
+          hook.transform.x += 1;
+          return [first.id, ...moved.map((node) => node.id)];
+        }, captionGroup)
       : null;
     // caption probes — геометрия последнего отрисованного кадра. После мутации
     // координат ждём именно перерисовки/пересчёта probes, а не делаем вид, что
@@ -637,17 +743,19 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
     let overlapMut: ReturnType<typeof assessLabelOverlap> = { pairs: [], worst: 0 };
     let probesSeen = 0;
     let chosenPairRatio = 0;
+    let chosenPairLabel = "нет";
     const overlapControl = await pollUntil(
       async () => {
-        if (!pair) return null;
+        if (!group) return null;
         const boxesMut = await collectLabelBoxes(page);
         if (!boxesMut) return null;
         probesSeen = boxesMut.length;
         overlapMut = assessLabelOverlap(boxesMut);
         const hit = overlapMut.pairs.find(
-          (p) => (p.a === pair[0] && p.b === pair[1]) || (p.a === pair[1] && p.b === pair[0])
+          (p) => captionGroupIds?.has(p.a) && captionGroupIds?.has(p.b)
         );
         chosenPairRatio = hit?.ratio ?? 0;
+        chosenPairLabel = hit ? `${hit.a}+${hit.b}` : "нет";
         return hit ? true : null;
       },
       { timeoutMs: 5_000, intervalMs: 150 }
@@ -655,12 +763,12 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
     new CaseBuilder(log, "FE-1-AC5-I1")
       .obs(
         "UI",
-        `контроль совмещения узлов ${pair ? `применён к ${pair[0]}+${pair[1]}` : "не применён"}: probes=${probesSeen} всех_пар=${overlapMut.pairs.length} ratio_совмещённой_пары=${chosenPairRatio.toFixed(3)} за ${overlapControl.attempts} попыток`
+        `контроль совмещения узлов ${group ? `применён к ${group.join("+")}` : "не применён"} (группа=${captionGroupScope}, fog=${fogSetup}): overlap_внутри_до=${preGroupOverlapCount} probes=${probesSeen} всех_пар=${overlapMut.pairs.length} hit=${chosenPairLabel} ratio_внутри_группы=${chosenPairRatio.toFixed(3)} за ${overlapControl.attempts} попыток`
       )
-      .expect("перекрытие обнаружено именно у совмещённой пары")
+      .expect("перекрытие обнаружено внутри совмещённой тройки")
       .ref("screenshot", "", await shot(page, "fe1-ac5-control-overlap.png"))
       .attempts(attempts + overlapControl.attempts)
-      .finish("контроль", pair && overlapControl.ok ? "confirmed" : "refuted");
+      .finish("контроль", group && overlapControl.ok ? "confirmed" : "refuted");
 
     // --- AC6 контроль: контраст ключевого элемента убит DOM-мутацией
     // мутация ровно того элемента, который измеряется: querySelector с запятыми

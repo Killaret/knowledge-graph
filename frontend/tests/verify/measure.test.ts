@@ -12,6 +12,7 @@ import {
   assessViewportFit,
   captionProbeToLabelBox,
   contrastRatio,
+  findNonOverlappingCaptionSet,
   hitTargetOk,
   parseCssColor,
   rectsOverlapArea,
@@ -89,6 +90,26 @@ test("assessLabelOverlap: порог 0.25 — касание мимо, масс�
   ]);
   assert.equal(light.pairs.length, 0);
   assert.ok(light.worst > 0.05, "worst фиксируется и для подпороговых — видно в журнале");
+});
+
+test("findNonOverlappingCaptionSet: выбирает непересекающуюся тройку и отвергает пустые rect", () => {
+  const boxes = [
+    { id: "overlap-a", rect: { x: 0, y: 0, w: 100, h: 20 } },
+    { id: "overlap-b", rect: { x: 5, y: 5, w: 100, h: 20 } },
+    { id: "free-c", rect: { x: 300, y: 300, w: 100, h: 20 } },
+    { id: "free-d", rect: { x: 300, y: 500, w: 100, h: 20 } },
+    { id: "empty-e", rect: { x: 0, y: 0, w: 0, h: 20 } },
+  ];
+  assert.deepEqual(findNonOverlappingCaptionSet(boxes, 3), ["overlap-a", "free-c", "free-d"]);
+  assert.equal(findNonOverlappingCaptionSet(boxes.slice(0, 2), 3), null);
+  assert.equal(
+    findNonOverlappingCaptionSet(
+      [boxes[4], boxes[2], { id: "x", rect: { x: 500, y: 0, w: 10, h: 10 } }],
+      3
+    ),
+    null
+  );
+  assert.deepEqual(findNonOverlappingCaptionSet(boxes, 2), ["overlap-a", "free-c"]);
 });
 
 test("assessViewportFit: внутри — fits, вылезание — честный overflow по сторонам", () => {

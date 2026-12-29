@@ -883,9 +883,17 @@ clean (rc=0, 45 real events), blinding the claimed ЛОГ window goes red (rc=1,
   placement (`right/left/skipped/unmeasured`). `window.__graphCanvas` расширен
   только наблюдательным `getCaptionProbes()`; overlap меряет effective box —
   final у нарисованной подписи и preferred у подавленной, иначе collision
-  suppression делала бы контроль совмещения узлов слепым по построению. Контроль
-  AC5 принимает только перекрытие именно совмещённой пары: фоновые перекрытия
-  pinned technical-узлов из FB-49 не должны делать его зелёным без мутации;
+  suppression делала бы контроль совмещения узлов слепым по построению. Caption
+  layout измеряется при fog=off через обычный пользовательский top-bar control:
+  fog — независимый visibility culling, и run9 показал, что при включённом fog
+  probes почти пусты. Контроль AC5 совмещает три реально captioned candidates и
+  принимает только перекрытие внутри совмещённой группы: две подписи light
+  renderer законно разводит вправо/влево, а у третьей обе стороны заняты;
+  фоновые перекрытия pinned technical-узлов из FB-49 не должны делать контроль
+  зелёным без мутации. После browser-side мутации координат камера сдвигается
+  на 1px, потому что offscreen cache stable-графа не ключируется по позициям
+  (в продукте они после stable не меняются) и без смены cache key кадр был бы
+  cache hit без пересчёта probes;
 - **viewport fit / перекрытие подписей / контраст WCAG / hit-targets / пиксельная
   статистика canvas / undefined-тексты** — чистая математика без браузера проверена
   node-тестами (`npm run test:harness`);

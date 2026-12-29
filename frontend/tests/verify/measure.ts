@@ -74,6 +74,40 @@ export function assessLabelOverlap(
   return { pairs, worst };
 }
 
+/**
+ * Найти группу captioned candidates, чьи effective boxes до контрольной
+ * мутации попарно не пересекаются. Пустые rect с нулевой площадью не годятся:
+ * совмещение такой группы ничего не докажет о чувствительности overlap-измерения.
+ * Группа нужна потому, что light renderer имеет два законных placement'а:
+ * два совмещённых узла могут уйти вправо/влево без перекрытия, а три уже
+ * гарантированно исчерпывают обе стороны.
+ */
+export function findNonOverlappingCaptionSet(
+  boxes: { id: string; rect: Rect }[],
+  size: number
+): string[] | null {
+  if (size <= 0 || boxes.length < size) return null;
+  const selected: { id: string; rect: Rect }[] = [];
+
+  const canAdd = (candidate: { id: string; rect: Rect }): boolean => {
+    if (candidate.rect.w * candidate.rect.h <= 0) return false;
+    return selected.every((other) => rectsOverlapArea(candidate.rect, other.rect) === 0);
+  };
+
+  const search = (start: number): boolean => {
+    if (selected.length === size) return true;
+    for (let i = start; i < boxes.length; i++) {
+      if (!canAdd(boxes[i])) continue;
+      selected.push(boxes[i]);
+      if (search(i + 1)) return true;
+      selected.pop();
+    }
+    return false;
+  };
+
+  return search(0) ? selected.map((box) => box.id) : null;
+}
+
 export interface FitAssessment {
   fits: boolean;
   overflowPx: { left: number; right: number; top: number; bottom: number };
