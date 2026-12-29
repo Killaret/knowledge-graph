@@ -21,7 +21,7 @@ Write-Host "Запуск личного экземпляра Knowledge Graph..."
 # No running containers needed, consistent because nothing writes yet;
 # this is what keeps the guard fed even when the stack runs rarely and
 # event-driven backups never fire.
-& "$PSScriptRoot\scripts\devopsackup-personal-volumes-raw.ps1"
+& "$PSScriptRoot\scripts\devops\backup-personal-volumes-raw.ps1"
 if ($LASTEXITCODE -ne 0) {
     Write-Host "  Холодный снимок томов не удался — стек не поднимаю, разберитесь с бэкапом вручную" -ForegroundColor Yellow
 }
