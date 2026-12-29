@@ -195,6 +195,10 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
           title: "VERIFY-FRONTEND-1 ac5-triple-control",
           why: "двусторонний placement light renderer'а делает пару недостаточной: живой diagnostic показал right/left/skipped и overlap hit=1 только для совмещённой тройки",
         },
+        {
+          title: "VERIFY-FRONTEND-1 fog-before-count",
+          why: "run10 обязан показывать не только post-toggle состояние, но и был ли pre-toggle кадр слепым, чтобы run9 сопоставлялся с новым журналом без ручной догадки",
+        },
       ],
       extra: {
         contour: "synthetic",
@@ -204,10 +208,10 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
     });
 
     // Контролируемая фикстура: 8 узлов с разной длиной заголовков и связями.
-    // На текущем маленьком тест-графе все они попадают в подписи
-    // (SMALL_GRAPH_ALL_LABELS=20); если selective labels в будущем оставит их
-    // вне top-N, контроль AC5 честно уходит на любые реально captioned candidates,
-    // а не делает вид, что fixture-подписи существуют.
+    // После добавления фикстуры тест-граф больше SMALL_GRAPH_ALL_LABELS=20,
+    // поэтому selective labels не обязан подписывать все fixture-узлы. Если они
+    // остаются вне top-N, контроль AC5 честно уходит на любые реально captioned
+    // candidates, а не делает вид, что fixture-подписи существуют.
     const titles = [
       "verify-fe1-alpha",
       "verify-fe1-beta-long-title-truncated",
@@ -387,11 +391,15 @@ test.describe("VERIFY-FRONTEND-1 graph evidence", () => {
     const fogButton = page.getByTestId("top-bar-fog");
     if ((await fogButton.count()) > 0) {
       const pressed = await fogButton.getAttribute("aria-pressed");
+      const beforeCaptionCount = (await collectLabelBoxes(page))?.length ?? -1;
       if (pressed === "true") {
         await fogButton.click();
-        fogNote = "off-by-control";
+        fogNote = `off-by-control(before=${beforeCaptionCount})`;
       } else {
-        fogNote = pressed === "false" ? "already-off" : `aria-pressed=${pressed}`;
+        fogNote =
+          pressed === "false"
+            ? `already-off(before=${beforeCaptionCount})`
+            : `aria-pressed=${pressed}(before=${beforeCaptionCount})`;
       }
       // Один только count>=2 был бы гонкой: первый poll может прочитать probes
       // кадра до применения fog toggle. Требуем два одинаковых чтения подряд:
