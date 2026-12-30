@@ -394,3 +394,52 @@ embedding/gamma/NLP фон решения 160. Это не скрытая про
 ## Граница проверки и шаг 1 методики
 
 Это контроль инфраструктуры Б1 (профиль/сканер/снимки), а не прогон RELEASE-TEST-2. Шаг 1 `verify-by-spec` («Спецификация» — AC владельца с номером и дословной цитатой) здесь не применяется: AC этой постановки — её собственные критерии приёмки. Для продуктовых требований якорей в SPEC-AUDIT-1 пока нет; VERIFY-ANCHORS-1 отложен решением 118 до 1.0. Поэтому подтверждение Б1 не доказывает продуктовые AC и не должно так цитироваться. [VERIFY-ANCHORS-1](VERIFY-ANCHORS-1-requirements-anchors.md).
+
+---
+
+# VERIFY-PROFILE-1 — доработка ревью №101 (Devin, 2026-12-30)
+
+**Предмет:** `ab4347f fix(verify-profile-1): reject malformed protected snapshots`.
+Закрыты блокер о не-объектных JSONL-строках снимка и 🟡 о ссылке на манифест без sha256.
+Живой kg-test не переподнимался: дефект находится в чистом разборе уже снятых JSONL/журнала,
+а прежнее живое green/red доказательство захвата и scanner-цепочки от `469ce9a` не менялось.
+
+## Что изменено
+
+1. `scripts/verify/protected_snapshot.py` — каждая непустая JSONL-строка после `json.loads`
+   обязана быть объектом. `null`, массив, число и другие скаляры теперь дают `ValueError`
+   с номером строки, а не `AttributeError` на `.get`.
+2. `scripts/verify/anomalies.py` — файловая ссылка на ownership manifest без `sha256`
+   не считается доказательством владения: scanner возвращает `protected.status=not-checked`
+   с причиной. Осознанный CLI override для сухого пересчёта по-прежнему допустим.
+3. Документация приведена к исполнению: `docs/operations/TESTING.md` и профиль
+   `verify-by-spec` явно фиксируют не-объектную JSONL-строку как битый снимок и обязательность
+   file sha256 у ссылки на манифест; счётчики тестов обновлены до 31/14.
+
+## Красное воспроизведение до правки
+
+Команда: `python -m unittest scripts.verify.test_protected_snapshot scripts.verify.test_anomalies`.
+На добавленных фикстурах до исправления: `Ran 45 tests`, `FAILED (failures=1, errors=9)`:
+пять ошибок формы в `test_non_object_jsonl_rows_are_rejected`, четыре ошибки scanner-fixture
+`test_non_object_snapshot_jsonl_is_not_checked_not_scanner_crash` с исходными
+`AttributeError: 'list'/'NoneType' object has no attribute 'get'`, и
+`test_file_manifest_ref_without_sha256_is_not_checked` давал `checked` вместо `not-checked`.
+
+## Зелёная проверка после правки
+
+- `python -m unittest scripts.verify.test_protected_snapshot scripts.verify.test_anomalies` — **45/45 OK**.
+- `python -m unittest discover -s scripts/verify` — **196/196 OK** на финальном дереве.
+- Поведение scanner-fixture: не-объект в заголовке или строке данных → `protected.status=not-checked`,
+  причина содержит `не объект`, protected-change anomalies отсутствуют, scanner не падает.
+- `ownership_manifest_ref` без `sha256` → `protected.status=not-checked`, причина содержит
+  `sha256` и `манифест`; корректная ссылка с sha256 по-прежнему даёт `checked`.
+
+## Мутации реального пути
+
+| Мутация | Прогон | Результат |
+|---|---|---|
+| `if not isinstance(obj, dict)` в `read_snapshot` отключён через `if False and ...` | `python -m unittest scripts.verify.test_protected_snapshot scripts.verify.test_anomalies` | rc=1, `FAILED (errors=9)`: пять ошибок форматной фикстуры и четыре scanner-fixture с исходными `AttributeError` |
+| требование `sha256` у manifest ref отключено через `if False and ...` | `python -m unittest scripts.verify.test_anomalies` | rc=1, `FAILED (failures=1)`: `test_file_manifest_ref_without_sha256_is_not_checked`, `checked != not-checked` |
+
+Обе мутации стояли на исполняемом пути и после прогона восстановлены побайтово из backup;
+после восстановления финальный полный прогон 196/196 зелёный.
