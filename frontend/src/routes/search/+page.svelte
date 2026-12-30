@@ -20,34 +20,48 @@
   let currentPage = $state(1);
   let totalPages = $state(1);
   const size = 20;
+  let requestVersion = 0;
 
   // Get parameters from URL and perform search
   $effect(() => {
     const q = SearchQuery.fromURL(page.url.searchParams.get("q"));
     const pageParam = page.url.searchParams.get("page");
     const pageNum = pageParam ? parseInt(pageParam, 10) : 1;
-    currentPage = pageNum > 0 ? pageNum : 1;
+    const validPage = pageNum > 0 ? pageNum : 1;
+    currentPage = validPage;
 
     if (!q.isEmpty()) {
-      performSearch(q.value, currentPage);
+      void performSearch(q.value, validPage);
+    } else {
+      requestVersion += 1;
+      notes = [];
+      total = 0;
+      totalPages = 1;
+      loading = false;
+      error = "";
     }
   });
 
   async function performSearch(query: string, pageNum: number) {
+    const version = ++requestVersion;
     loading = true;
     error = "";
     try {
       const response = await searchNotes(query, pageNum, size);
+      if (version !== requestVersion) return;
       notes = response.data;
       total = response.total;
       totalPages = response.totalPages;
     } catch (e) {
+      if (version !== requestVersion) return;
       error = t("search.error");
       if (import.meta.env.DEV) {
         console.error("Search error:", e);
       }
     } finally {
-      loading = false;
+      if (version === requestVersion) {
+        loading = false;
+      }
     }
   }
 

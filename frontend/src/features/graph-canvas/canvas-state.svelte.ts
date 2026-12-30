@@ -51,6 +51,7 @@ export function createGraphCanvasState() {
   let focusMode = $state(false);
 
   const hotkeyLines = [
+    t("hotkey.globalSearch"),
     t("hotkey.search"),
     t("hotkey.focus"),
     t("hotkey.help"),

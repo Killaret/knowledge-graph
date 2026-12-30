@@ -140,3 +140,24 @@ describe("CosmicCockpitLayout — selectedNodeId opens/closes the right panel", 
     expect(cockpitStore.panels.right.open).toBe(true);
   });
 });
+
+describe("CosmicCockpitLayout — localized panel titles (UX-5.5)", () => {
+  afterEach(() => {
+    localStorage.removeItem("locale");
+    cleanup();
+  });
+
+  it("passes Russian Operations and System View titles instead of hardcoded English literals", () => {
+    localStorage.setItem("locale", "ru");
+
+    const { container } = render(CosmicCockpitLayout, { props: { isAuthenticated: true } });
+
+    const leftPanel = container.querySelector('[data-testid="cockpit-panel-left"]');
+    const bottomPanel = container.querySelector('[data-testid="cockpit-panel-bottom"]');
+
+    expect(leftPanel?.getAttribute("aria-label")).toContain("Операции");
+    expect(leftPanel?.getAttribute("aria-label")).not.toContain("Operations");
+    expect(bottomPanel?.getAttribute("aria-label")).toContain("Системный обзор");
+    expect(bottomPanel?.getAttribute("aria-label")).not.toContain("System View");
+  });
+});

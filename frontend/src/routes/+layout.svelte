@@ -1,6 +1,8 @@
 <script lang="ts">
   import "$shared/styles/global.css";
   import ToastNotification from "$widgets/notification/ToastNotification.svelte";
+  import GlobalSearchOverlay from "$widgets/search/GlobalSearchOverlay.svelte";
+  import { shouldHandleGlobalSearchShortcut } from "$features/global-search/global-search-hotkey";
   import NotificationsCenter from "$widgets/notification/NotificationsCenter.svelte";
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
@@ -55,10 +57,35 @@
 
   // Check if we're in SKIP_AUTH mode
   let isSkipAuth = $state(false);
+  let showGlobalSearch = $state(false);
+
+  function handleGlobalSearchKeydown(event: KeyboardEvent) {
+    if (!shouldHandleGlobalSearchShortcut(event)) return;
+    event.preventDefault();
+
+    if (page.url.pathname === "/search") {
+      const input = document.querySelector<HTMLInputElement>('[data-testid="search-input"]');
+      input?.focus();
+      input?.select();
+      return;
+    }
+
+    showGlobalSearch = true;
+  }
 
   // Initialize auth once on mount
   onMount(() => {
     initAuth();
+    window.addEventListener("keydown", handleGlobalSearchKeydown);
+    return () => {
+      window.removeEventListener("keydown", handleGlobalSearchKeydown);
+    };
+  });
+
+  $effect(() => {
+    if (page.url.pathname === "/search") {
+      showGlobalSearch = false;
+    }
   });
 
   // After hydration from localStorage, preload only for guests (avoids duplicate fetch + wrong UX)
@@ -169,6 +196,10 @@
 
 {#if isAuthenticated()}
   <NotificationsCenter />
+{/if}
+
+{#if showGlobalSearch}
+  <GlobalSearchOverlay onClose={() => (showGlobalSearch = false)} />
 {/if}
 
 {#if showToast}

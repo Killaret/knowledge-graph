@@ -393,6 +393,7 @@ POST   /users/me/achievements/:id/mark-seen → Mark achievement notification as
 | `/graph/:id` | `graph/[id]/+page.svelte` | 2D graph focused |
 | `/import` | `import/+page.svelte` | Import hub |
 | `/import/bookmarks` | `import/bookmarks/+page.svelte` | Bookmark import |
+| `/notes` | `notes/+page.svelte` | Notes index: user notes, empty/error states, create CTA |
 | `/notes/:id` | `notes/[id]/+page.svelte` | View note |
 | `/notes/:id/edit` | `notes/[id]/edit/+page.svelte` | Edit note |
 | `/notes/new` | `notes/new/+page.svelte` | Create note |

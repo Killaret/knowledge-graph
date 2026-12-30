@@ -55,7 +55,7 @@
   }
 </script>
 
-<h1>{t("noteEditor.titleEdit")}</h1>
+<h1>{t("note.editTitle")}</h1>
 
 {#if loading}
   <p>{t("note.loading")}</p>

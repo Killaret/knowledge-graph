@@ -11,15 +11,28 @@
   const t = (key: string) => formatMessage(key, locale);
 
   // Props
-  const { placeholder = t("search.placeholder"), autoFocus = false } = $props();
+  const {
+    placeholder = t("search.placeholder"),
+    autoFocus = false,
+    navigateOnInput = true,
+  } = $props();
 
   let query = $state("");
   let inputElement: HTMLInputElement;
+  let ownNavigationQueries = $state<string[]>([]);
 
   // Sync with URL parameter when URL changes (not when query changes)
   // Use untrack to prevent this effect from re-running when query changes
   $effect(() => {
     const q = SearchQuery.fromURL(page.url.searchParams.get("q")).value;
+    const pending = untrack(() => ownNavigationQueries);
+    if (pending.includes(q)) {
+      ownNavigationQueries = pending.filter((pendingQuery) => pendingQuery !== q);
+      return;
+    }
+    if (pending.length > 0) {
+      ownNavigationQueries = [];
+    }
     if (q !== untrack(() => query)) {
       query = q;
     }
@@ -29,6 +42,9 @@
   function doSearch() {
     const searchQuery = new SearchQuery(query);
     if (!searchQuery.isEmpty()) {
+      if (!ownNavigationQueries.includes(searchQuery.value)) {
+        ownNavigationQueries = [...ownNavigationQueries, searchQuery.value];
+      }
       goto(`/search?q=${searchQuery.toURL()}`);
     }
   }
@@ -36,7 +52,7 @@
   // Debounce for automatic search while typing (optional)
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
   function handleInput() {
-    if (!browser) return;
+    if (!browser || !navigateOnInput) return;
     if (debounceTimer) clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
       doSearch();

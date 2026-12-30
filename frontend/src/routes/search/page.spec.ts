@@ -245,4 +245,131 @@ describe("Search page", () => {
 
     await waitFor(() => expect(screen.getByText("Note")).toBeInTheDocument());
   });
+
+  it("ignores a stale response when a newer query was started after it", async () => {
+    const { page } = await import("$app/state");
+    let resolveFirst: ((value: any) => void) | undefined;
+    let resolveSecond: ((value: any) => void) | undefined;
+    const resultNote = (id: string, title: string) => ({
+      id,
+      title,
+      content: "content",
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      metadata: { type: "star" },
+      type: "star",
+    });
+
+    mockSearchNotes
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirst = resolve;
+          })
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveSecond = resolve;
+          })
+      );
+
+    Object.assign(page, {
+      url: createPageStore("first"),
+      params: {},
+      route: { id: "/search" },
+      status: 200,
+      error: null,
+      data: {},
+      form: undefined,
+    });
+
+    render(Page);
+    await waitFor(() => expect(mockSearchNotes).toHaveBeenCalledWith("first", 1, 20));
+
+    Object.assign(page, {
+      url: createPageStore("second"),
+      params: {},
+      route: { id: "/search" },
+      status: 200,
+      error: null,
+      data: {},
+      form: undefined,
+    });
+    await waitFor(() => expect(mockSearchNotes).toHaveBeenCalledWith("second", 1, 20));
+
+    resolveSecond?.({ data: [resultNote("new", "Fresh result")], total: 1, totalPages: 1 });
+    expect(await screen.findByText("Fresh result")).toBeInTheDocument();
+
+    resolveFirst?.({ data: [resultNote("old", "Stale result")], total: 1, totalPages: 1 });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(screen.queryByText("Stale result")).not.toBeInTheDocument();
+    expect(screen.getByText("Fresh result")).toBeInTheDocument();
+  });
+
+  it("does not issue the same search twice when a non-first page is applied from the URL", async () => {
+    const { page } = await import("$app/state");
+
+    Object.assign(page, {
+      url: createPageStore("test", "2"),
+      params: {},
+      route: { id: "/search" },
+      status: 200,
+      error: null,
+      data: {},
+      form: undefined,
+    });
+
+    render(Page);
+
+    await waitFor(() => expect(mockSearchNotes).toHaveBeenCalledWith("test", 2, 20));
+    await waitFor(() => expect(mockSearchNotes).toHaveBeenCalledTimes(1));
+  });
+
+  it("clears previous results when the query is removed from the URL", async () => {
+    const { page } = await import("$app/state");
+    mockSearchNotes.mockResolvedValue({
+      data: [
+        {
+          id: "n1",
+          title: "Result before clearing",
+          content: "content",
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+          metadata: { type: "star" },
+          type: "star",
+        },
+      ],
+      total: 1,
+      totalPages: 1,
+    });
+
+    Object.assign(page, {
+      url: createPageStore("test"),
+      params: {},
+      route: { id: "/search" },
+      status: 200,
+      error: null,
+      data: {},
+      form: undefined,
+    });
+
+    render(Page);
+    expect(await screen.findByText("Result before clearing")).toBeInTheDocument();
+
+    Object.assign(page, {
+      url: createPageStore(),
+      params: {},
+      route: { id: "/search" },
+      status: 200,
+      error: null,
+      data: {},
+      form: undefined,
+    });
+
+    await waitFor(() => expect(screen.getByText("search.emptyTitle")).toBeInTheDocument());
+    expect(screen.queryByText("Result before clearing")).not.toBeInTheDocument();
+  });
 });

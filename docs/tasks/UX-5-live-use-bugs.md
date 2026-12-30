@@ -226,3 +226,76 @@ Enter/паузы-достаточной-для-результата, либо э
 - Поле поиска на `/graph` как часть UX-4.1.
 - Остальные дефекты UI-I18N-2 (ошибки, колокол, жесты, панели, кнопка автосвязей).
 - Переделка страницы поиска в полноценный омнибокс вне поведения Ctrl+F.
+
+
+---
+
+## Ход реализации (Devin, 2026-12-30)
+
+### Красные регрессии до исправления
+
+Первый сфокусированный прогон до реализации давал красное по каждому контуру:
+`routes/notes/page.spec.ts`, `shared/stores/comets.svelte.test.ts`,
+`shared/api/notes.events.test.ts`, `CockpitLeftPanel.comets.spec.ts` и
+`features/global-search/global-search-hotkey.test.ts` не находили ещё не созданные модули;
+гонка stale-response в `routes/search/page.spec.ts` показывала `Stale result`; гонка
+round-trip в `SearchBar.spec.ts` после корректного сброса эффектов возвращала инпут из
+`hello world` в `hello`; заголовки панелей оставались `Operations`/`System View`, а модалка
+входа — `auth.authTitle`. Проверка статических i18n-ключей дополнительно нашла незаполненные
+`auth.authTitle` и `noteEditor.titleEdit`.
+
+### Что реализовано
+
+- `/notes` — список заметок пользователя с типом, датами, plain-text фрагментом Markdown,
+  переходом в `/notes/[id]`, CTA создания, loading/error/empty состояниями.
+- Панель комет переведена на общий `cometsStore`; create/update/delete/batch-delete/restore
+  заметок публикуют локальное событие, обновления сериализуются, фокус окна перечитывает
+  список, `listComets()` зафиксирован с `cache: "no-store"`.
+- Поиск разрывает round-trip собственных навигаций: устаревший `q` не затирает уже
+  допечатанный текст; внешняя навигация по-прежнему синхронизирует поле. Ответы поиска
+  версионируются, старый ответ не перезаписывает новый.
+- Ctrl+F/Ctrl+K вне редактируемых полей открывают модальный глобальный поиск; Enter ведёт
+  на `/search`, Esc закрывает и возвращает фокус, на `/search` хоткей фокусирует уже
+  существующее поле. Хоткей добавлен в модалку справки горячих клавиш.
+- Заголовки cockpit-панелей и floating auth modal переведены на существующие/новые ключи i18n;
+  добавлена статическая регрессия «все используемые ключи существуют в en и ru».
+- Наблюдаемые документы обновлены: `docs/architecture/ARCHITECTURE_EN.md`,
+  `docs/architecture/FRONTEND_ARCHITECTURE_EN.md`, `docs/product/FRONTEND_FEATURES.md`.
+
+### Adversarial-фаза
+
+Найдены и исправлены два дополнительных дефекта реального пути:
+
+1. При первом открытии `/search?q=test&page=2` эффект читал `currentPage` после записи и
+   запускал один и тот же запрос дважды. Новый тест краснел (`2` вызова вместо `1`); после
+   передачи вычисленной `validPage` запрос один.
+2. `contenteditable="false"` считался редактируемым из-за проверки только наличия атрибута,
+   поэтому глобальный хоткей не срабатывал на заведомо нередактируемом элементе. Тест краснел;
+   после проверки `isContentEditable` зеленеет.
+
+Атака по enum fallback для `/notes` (`type="legacy-type"`) нового дефекта не нашла: список
+рендерится через `CelestialBody.UNKNOWN`.
+
+Мутации реального пути, сделанные после зелёного прогона и затем откаченные:
+
+- `while (refreshQueued)` → `while (false)` в `cometsStore`: тест overlapping refresh красный,
+  `expected 1 to be greater than or equal 2`.
+- удаление guard `version !== requestVersion` из успешного ответа поиска: stale-response тест
+  красный, `Stale result` возвращается в DOM.
+- `isContentEditable` → `true` в hotkey-helper: тест `contenteditable="false"` красный.
+
+### Проверка на 2026-12-30
+
+- `npm run test:unit` — 175/175 файлов, 1789/1789 тестов зелёные.
+- `npm run check` — 0 errors, 0 warnings.
+- `npm run lint` — зелёный.
+- `npm run check:circular` — циклов нет (262 файла).
+- `npm run build` — production build зелёный.
+- `npx playwright test tests/ux-5-live-use-bugs.spec.ts --project=chromium-real-auth --list` —
+  4 e2e регрессии собираются и перечисляются.
+
+E2E на живом стеке ещё не прогнан: текущие `kg-test-*` принадлежат `D:\knowledge-graph-ai-agents`,
+запущены с `SKIP_AUTH=true`, а `-Force`/перезахват по `docs/operations/TESTING.md` требует явного
+подтверждения владельца стенда или человека. Тесты для прогона уже записаны в
+`frontend/tests/ux-5-live-use-bugs.spec.ts` и требуют `SKIP_AUTH=false` из-за API-login и
+изолированного empty-state пользователя.

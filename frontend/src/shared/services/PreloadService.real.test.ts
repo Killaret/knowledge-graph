@@ -215,7 +215,9 @@ describe("PreloadService (real)", () => {
     PreloadService.seedGraph(seeded);
 
     const delta = {
-      added_links: [{ id: "new-id", source: "n1", target: "n2", link_type: "related", weight: 0.9 }],
+      added_links: [
+        { id: "new-id", source: "n1", target: "n2", link_type: "related", weight: 0.9 },
+      ],
       current_hash: "seed-hash-2",
     };
     mockGraphApi.getGraphDelta.mockResolvedValue(delta);

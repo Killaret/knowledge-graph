@@ -15,6 +15,7 @@
   import CockpitRightPanel from "./CockpitRightPanel.svelte";
   import CockpitFirstPersonButton from "./CockpitFirstPersonButton.svelte";
   import QuickCaptureWidget from "$widgets/quick-capture/QuickCaptureWidget.svelte";
+  import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
 
   interface NoteItem {
     id: string;
@@ -106,6 +107,9 @@
     showFullGraph = true,
     canvasController,
   }: Props = $props();
+
+  const locale = getCurrentLocale();
+  const t = (key: string) => formatMessage(key, locale);
 
   // Content-based sizing for the top/bottom panels: their height genuinely
   // reflects content (nav bar height, stats row height), so we let them
@@ -247,7 +251,7 @@
       minSize={sizeBounds.top?.min}
       maxSize={sizeBounds.top?.max}
       onSizeChange={(s) => handlePanelSizeChange("top", s)}
-      title="Navigation"
+      title={t("cockpit.panels.navigation")}
     >
       <GraphTopBar
         {isAuthenticated}
@@ -278,12 +282,12 @@
       minSize={sizeBounds.bottom?.min}
       maxSize={sizeBounds.bottom?.max}
       onSizeChange={(s) => handlePanelSizeChange("bottom", s)}
-      title="System View"
+      title={t("cockpit.panels.systemView")}
     >
       <CockpitBottomPanel {nodeCount} {linkCount} />
     </CockpitPanel>
 
-    <CockpitPanel position="left" size={panelSizes.left} title="Operations">
+    <CockpitPanel position="left" size={panelSizes.left} title={t("cockpit.panels.operations")}>
       <CockpitLeftPanel
         onNoteSelect={handleNodeSelect}
         {notes}
@@ -297,7 +301,7 @@
     <CockpitPanel
       position="right"
       size={panelSizes.right}
-      title="Details"
+      title={t("cockpit.panels.details")}
       onClose={() => handleNodeSelect(null)}
     >
       <CockpitRightPanel
@@ -346,7 +350,7 @@
       <CockpitPanel
         position="right"
         size={panelSizes.right}
-        title="Details"
+        title={t("cockpit.panels.details")}
         onClose={() => handleNodeSelect(null)}
       >
         <CockpitRightPanel

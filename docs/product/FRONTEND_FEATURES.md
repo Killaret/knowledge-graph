@@ -219,6 +219,22 @@ Key token groups:
 
 ---
 
+## Notes Index and Global Search
+
+### Notes index
+
+`/notes` is the notes index rather than an empty shell. It loads the signed-in user's notes through `getNotes()` and renders each row with the title, celestial-body type, creation/update dates and a short plain-text fragment produced from Markdown content. Rows navigate to `/notes/{id}`; the header and the empty state both provide a create-note route to `/notes/new`. Loading, error-with-retry, and empty states are explicit UI states.
+
+### Live comet panel
+
+The cockpit "Upcoming tasks" panel is backed by the shared `cometsStore` (`frontend/src/shared/stores/comets.svelte.ts`). Successful note creation, update, deletion, batch deletion and restoration notify the store through `note-events`; the store serializes refreshes so a mutation during an in-flight `listComets()` request is not lost. The panel also refreshes when window focus returns. `listComets()` uses `cache: "no-store"`; SSE is intentionally not part of this mechanism.
+
+### Global search
+
+Outside editable fields, `Ctrl+F` and `Ctrl+K` open the global search overlay with the input focused. Submitting the query navigates to `/search?q=...`; `Escape` closes the overlay and returns focus to the element that opened it. On `/search`, the same shortcut focuses the existing search input instead of opening a duplicate overlay. Inside `input`, `textarea`, `select`, or active `contenteditable` content the application does not intercept the browser/native shortcut.
+
+Search input synchronization is one-way-safe: URL navigations initiated by the search input itself do not overwrite newer text typed while those navigations complete. Search responses are versioned, so a slow response for an older query cannot replace the results of a newer query.
+
 ## Note Detail Page
 
 ### Overview

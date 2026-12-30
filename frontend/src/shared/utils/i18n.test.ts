@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { formatMessage, getCurrentLocale, setLocale } from "./i18n";
 import { messages } from "./i18n/messages";
 
@@ -133,5 +135,37 @@ describe("i18n", () => {
       expect(ruKeys.filter((k) => !(k in messages.en))).toEqual([]);
       expect(enKeys.filter((k) => !(k in messages.ru))).toEqual([]);
     });
+  });
+});
+
+describe("used key completeness", () => {
+  function sourceFiles(dir: string): string[] {
+    return readdirSync(dir).flatMap((entry) => {
+      const path = join(dir, entry);
+      if (statSync(path).isDirectory()) return sourceFiles(path);
+      if (!/\.(svelte|ts|js)$/.test(entry)) return [];
+      if (/\.(test|spec)\.(ts|js)$/.test(entry)) return [];
+      return [path];
+    });
+  }
+
+  it("every static t()/formatMessage() key used by production source exists in both locales", () => {
+    const srcRoot = resolve(process.cwd(), "src");
+    const used = new Set<string>();
+    const callPattern = /\b(?:t|formatMessage)\(\s*["'`]([A-Za-z0-9_.-]+)["'`]/g;
+
+    for (const file of sourceFiles(srcRoot)) {
+      const text = readFileSync(file, "utf8");
+      for (const match of text.matchAll(callPattern)) {
+        const key = match[1];
+        if (!key.endsWith(".")) used.add(key);
+      }
+    }
+
+    const missing = [...used]
+      .filter((key) => !(key in messages.en) || !(key in messages.ru))
+      .sort();
+
+    expect(missing).toEqual([]);
   });
 });

@@ -42,6 +42,13 @@ describe("FloatingAuthPanel", () => {
     expect(screen.queryByTestId("floating-auth-panel")).not.toBeInTheDocument();
   });
 
+  it("shows a localized panel title instead of a raw i18n key", () => {
+    render(FloatingAuthPanel, { props: baseProps });
+
+    expect(screen.getByText("Authentication")).toBeInTheDocument();
+    expect(screen.queryByText("auth.authTitle")).not.toBeInTheDocument();
+  });
+
   it("renders login tab by default", () => {
     render(FloatingAuthPanel, { props: baseProps });
 

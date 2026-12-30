@@ -343,6 +343,7 @@ Svelte 5 runes (no `writable` stores for graph state):
 ```
 /                           → Main page with note list (note-centric)
 /?search=:query             → Main page with search active
+/notes                      → Notes index (list, empty/error states, create CTA)
 /notes/new                  → Create note page (alternative to modal)
 /notes/:id                  → Note detail page
 /notes/:id/edit             → Note edit page
@@ -364,6 +365,10 @@ Svelte 5 runes (no `writable` stores for graph state):
 - Floating controls (create, search)
 - Entry point for application
 
+**Notes Index (/notes)**
+- User notes loaded through `getNotes()` with title, type, creation/update dates and a short plain-text content preview
+- Row navigation to `/notes/:id`, create-note CTA, explicit loading/error/empty states
+
 **Note Detail (/notes/:id)**
 - Full note view with content
 - Actions: edit, delete, view graph
@@ -372,6 +377,10 @@ Svelte 5 runes (no `writable` stores for graph state):
 **Graph Views**
 - `/graph/:id` - 2D force-directed graph using D3
 - `/graph/3d/:id` - 3D graph with Three.js progressive rendering
+
+### Global Search Shortcut
+
+Outside editable fields (`input`, `textarea`, `select`, active `contenteditable`), `Ctrl+F` and `Ctrl+K` are handled by the application instead of the browser find dialog. The shortcut opens `GlobalSearchOverlay` with a focused search field; submitting the query navigates to `/search?q=...`, `Escape` closes the overlay and returns focus to the invoking element. On `/search` the shortcut focuses the existing page search input rather than opening a duplicate overlay. Inside editable fields the browser/native behavior is left untouched.
 
 ### Navigation Flow
 

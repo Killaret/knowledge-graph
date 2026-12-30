@@ -75,7 +75,7 @@ export async function scanA11yPages(frontendUrl, pages = A11Y_GATE_PAGES) {
       await page.waitForFunction(
         () =>
           document.querySelector('[data-testid="graph-canvas"], form, input[type="password"]') !==
-            null && document.querySelector('.skip-auth-badge') !== null,
+            null && document.querySelector(".skip-auth-badge") !== null,
         null,
         { timeout: 15000 }
       );

@@ -173,7 +173,13 @@ describe("delta", () => {
     ]);
     state.simulation = sim as any;
     state.simLinks = [
-      { id: "old-id", source: "n1", target: "n2", link_type: "related", weight: 0.9 } as SimulationLink,
+      {
+        id: "old-id",
+        source: "n1",
+        target: "n2",
+        link_type: "related",
+        weight: 0.9,
+      } as SimulationLink,
     ];
 
     const options = baseOptions(state);

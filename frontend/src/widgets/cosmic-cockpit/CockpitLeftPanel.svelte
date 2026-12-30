@@ -2,7 +2,8 @@
   import { goto } from "$app/navigation";
   import { isAuthenticated, currentUser, logout } from "$shared/stores/auth.svelte";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
-  import { listComets, downloadCometIcs, type CometsResponse, type Note } from "$shared/api/notes";
+  import { downloadCometIcs, type Note } from "$shared/api/notes";
+  import { cometsStore } from "$shared/stores/comets.svelte";
 
   interface NoteItem {
     id: string;
@@ -46,35 +47,13 @@
     noteListOpen = !noteListOpen;
   }
 
-  // COMET-1: «Ближайшие дела» — подгружается при входе; закрытые кометы
-  // отсекает бэкенд.
-  let comets = $state<CometsResponse | null>(null);
+  const comets = $derived(cometsStore.groups);
+  const cometsStatus = $derived(cometsStore.status);
   let cometsOpen = $state(true);
 
   $effect(() => {
-    if (!authenticated) {
-      comets = null;
-      return;
-    }
-    let cancelled = false;
-    let promise: Promise<CometsResponse>;
-    try {
-      // В unit-спеках мок $shared/api/notes может не экспортировать listComets —
-      // тогда секция просто не показывается.
-      promise = listComets();
-    } catch {
-      return;
-    }
-    promise
-      .then((c) => {
-        if (!cancelled) comets = c;
-      })
-      .catch(() => {
-        if (!cancelled) comets = null;
-      });
-    return () => {
-      cancelled = true;
-    };
+    if (!authenticated) return;
+    return cometsStore.start();
   });
 
   function cometDueLabel(n: Note): string {
@@ -178,7 +157,22 @@
     </section>
   {/if}
 
-  {#if authenticated && comets && (comets.overdue.length > 0 || comets.upcoming.length > 0 || comets.undated.length > 0)}
+  {#if authenticated && cometsStatus === "error"}
+    <section class="left-section" aria-labelledby="comets-heading" data-testid="comets-error">
+      <h3 class="section-heading cockpit-gradient-text" id="comets-heading">
+        {t("comet.upcoming")}
+      </h3>
+      <p class="comets-state-message">{t("comet.loadError")}</p>
+      <button
+        type="button"
+        class="control-btn"
+        onclick={() => void cometsStore.refresh()}
+        data-testid="comets-retry"
+      >
+        {t("page.retry")}
+      </button>
+    </section>
+  {:else if authenticated && comets && (comets.overdue.length > 0 || comets.upcoming.length > 0 || comets.undated.length > 0)}
     <section class="left-section" class:collapsed={!cometsOpen} aria-labelledby="comets-heading">
       <button
         type="button"
@@ -255,6 +249,13 @@
           </button>
         {/each}
       </div>
+    </section>
+  {:else if authenticated && cometsStatus === "loading"}
+    <section class="left-section" aria-labelledby="comets-heading" data-testid="comets-loading">
+      <h3 class="section-heading cockpit-gradient-text" id="comets-heading">
+        {t("comet.upcoming")}
+      </h3>
+      <p class="comets-state-message" role="status">{t("comet.loading")}</p>
     </section>
   {/if}
 
@@ -518,6 +519,13 @@
     color: rgba(255, 255, 255, 0.4);
     font-size: 12px;
     text-align: center;
+  }
+
+  .comets-state-message {
+    margin: 0;
+    padding: 8px 10px;
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 12px;
   }
 
   .tree-item {

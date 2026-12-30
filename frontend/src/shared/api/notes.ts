@@ -1,5 +1,6 @@
 // API-клиент для работы с заметками и рекомендациями
 import { api } from "./client";
+import { notifyNotesChanged } from "$shared/services/note-events";
 
 // Тип данных заметки (соответствует ответу бэкенда)
 export interface Note {
@@ -80,6 +81,7 @@ export async function createNote(
   // assign the result straight into note state; the raw envelope used to land
   // there instead and rendered every field undefined (UX-6.5, FB-39).
   const response = await api.post("v1/notes", { json: data }).json<{ data: Note }>();
+  notifyNotesChanged();
   return response.data;
 }
 
@@ -100,22 +102,26 @@ export async function downloadCometIcs(id: string): Promise<Blob> {
 export async function updateNote(id: string, data: Partial<Note>): Promise<Note> {
   // Same envelope as createNote — see UX-6.5.
   const response = await api.put(`v1/notes/${id}`, { json: data }).json<{ data: Note }>();
+  notifyNotesChanged();
   return response.data;
 }
 
 // Delete a single note
 export async function deleteNote(id: string): Promise<void> {
   await api.delete(`v1/notes/${id}`);
+  notifyNotesChanged();
 }
 
 // Delete multiple notes in a single batch request
 export async function deleteNotesBatch(ids: string[]): Promise<void> {
   await api.post("v1/notes/batch/delete", { json: { ids } });
+  notifyNotesChanged();
 }
 
 // Restore a deleted note
 export async function restoreNote(id: string): Promise<void> {
   await api.post(`v1/notes/${id}/restore`);
+  notifyNotesChanged();
 }
 
 // Publish a note to the public graph

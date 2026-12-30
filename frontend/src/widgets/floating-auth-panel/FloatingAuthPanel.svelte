@@ -108,7 +108,7 @@
     >
       <span class="drag-handle">⠿</span>
       <span id="floating-auth-title" class="panel-title">
-        {t("auth.authTitle")}
+        {t("auth.floatingAuthTitle")}
       </span>
       <button
         type="button"

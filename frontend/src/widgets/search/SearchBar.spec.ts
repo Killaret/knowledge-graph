@@ -3,6 +3,8 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { goto } from "$app/navigation";
 import SearchBar from "./SearchBar.svelte";
+import { tick } from "svelte";
+import { page } from "$app/state";
 
 describe("SearchBar", () => {
   beforeEach(() => {
@@ -127,5 +129,39 @@ describe("SearchBar", () => {
     const input = screen.getByRole("searchbox");
     expect(input).toBeInTheDocument();
     expect(input).toHaveAttribute("aria-label", "Search");
+  });
+
+  it("does not overwrite text typed while an older search navigation is completing", async () => {
+    Object.assign(page, { url: new URL("http://localhost/search") });
+    render(SearchBar);
+
+    const input = screen.getByRole("searchbox") as HTMLInputElement;
+    input.value = "hello";
+    await fireEvent.input(input);
+    await fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() => expect(goto).toHaveBeenLastCalledWith("/search?q=hello"));
+
+    input.value = "hello world";
+    await fireEvent.input(input);
+    await tick();
+    await fireEvent.click(screen.getByRole("button", { name: /search/i }));
+    await waitFor(() => expect(goto).toHaveBeenLastCalledWith("/search?q=hello%20world"));
+    Object.assign(page, { url: new URL("http://localhost/search?q=hello") });
+    await tick();
+
+    expect(input.value).toBe("hello world");
+  });
+
+  it("still follows an external URL navigation that is not the bar's own stale round-trip", async () => {
+    Object.assign(page, { url: new URL("http://localhost/search") });
+    render(SearchBar);
+
+    const input = screen.getByRole("searchbox") as HTMLInputElement;
+    await userEvent.type(input, "draft");
+    Object.assign(page, { url: new URL("http://localhost/search?q=external") });
+    await tick();
+
+    expect(input.value).toBe("external");
   });
 });
