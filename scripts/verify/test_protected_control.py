@@ -49,6 +49,15 @@ class TestProtectedControlContract(unittest.TestCase):
         self.assertFalse(rec["dry"])
         self.assertEqual(len(rec["registry"][0]["hash"]), 64, "registry.hash покрывает harness и helpers, а не строковую метку")
 
+    def test_run_cmd_forces_utf8_child_python_output(self):
+        """Live evidence хранит stdout preflight/scanner; на Windows ребёнок без
+        PYTHONIOENCODING печатает cp1251 и UTF-8 decode родителя даёт replacement chars."""
+        rc, stdout, stderr = pc.run_cmd([
+            sys.executable, "-c", "print('стенд готов')"
+        ])
+        self.assertEqual(rc, 0, stderr)
+        self.assertIn("стенд готов", stdout)
+
     def test_final_case_uses_canonical_snapshot_reqs_and_derived_actual(self):
         refs = [
             {"src": "БД", "req": "verify/protected-snapshot/before", "value": "protected-before.jsonl", "projection_sha256": "a" * 64},

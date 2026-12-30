@@ -6,6 +6,8 @@ NLP не готов, seed отсутствует, SKIP_AUTH не тот, пор�
 Фикстуры — probe.json во временных каталогах; живой docker в тестах не нужен.
 """
 import copy, json, os, sys, tempfile, unittest
+from types import SimpleNamespace
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -114,6 +116,19 @@ def broken(mutate, expect_skip_auth="true"):
     probe = copy.deepcopy(healthy_probe())
     mutate(probe)
     return run_with_probe(probe, expect_skip_auth=expect_skip_auth)
+
+
+class TestRealProbeEncoding(unittest.TestCase):
+    def test_docker_stdout_is_utf8_bytes_not_windows_locale(self):
+        """Та же Windows-ловушка, что в protected_snapshot: text=True читает docker
+        через cp1251 и превращает кириллицу в replacement chars в preflight evidence."""
+        line = "kg-test-backend\tКонтур готов (healthy)\t127.0.0.1:18083->8080/tcp\n"
+        with mock.patch.object(preflight.subprocess, "run") as run:
+            run.return_value = SimpleNamespace(returncode=0, stdout=line.encode("utf-8"), stderr=b"")
+            ok, rows = preflight.RealProbe().docker_ps()
+        self.assertTrue(ok)
+        self.assertEqual(rows[0]["status"], "Контур готов (healthy)")
+        self.assertNotIn("text", run.call_args.kwargs)
 
 
 class TestControlBreakages(unittest.TestCase):

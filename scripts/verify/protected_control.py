@@ -161,8 +161,11 @@ def final_case_record(run_id, tests_hash, phase, obs_values, refs, scanner_doc, 
 
 
 def run_cmd(cmd, cwd=ROOT, timeout=120):
-    """Команда с bytes→UTF-8 decode: text=True на Windows ломает кириллицу в доказательствах."""
-    p = subprocess.run(cmd, cwd=cwd, capture_output=True, timeout=timeout)
+    """Команда с bytes→UTF-8 decode: text=True и locale stdout на Windows ломают
+    кириллицу в доказательствах. Дочерний Python тоже переводится на UTF-8."""
+    env = os.environ.copy()
+    env["PYTHONIOENCODING"] = "utf-8"
+    p = subprocess.run(cmd, cwd=cwd, capture_output=True, timeout=timeout, env=env)
     return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
 
 

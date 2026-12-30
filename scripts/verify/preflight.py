@@ -117,19 +117,24 @@ def sha256_dir(path):
 class RealProbe:
     """docker subprocess + urllib по 127.0.0.1 (ловушка localhost→::1 на Windows)."""
 
+    def run_utf8(self, cmd):
+        """subprocess без text=True: на Windows locale codec молча ломает кириллицу
+        docker/psql в evidence. stdout/stderr читаются bytes и декодируются UTF-8 явно."""
+        p = subprocess.run(cmd, capture_output=True, timeout=30)
+        return p, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
+
     def docker_ps(self):
         """→ (ok, rows) — rows: name/status/health/ports всех контейнеров одной командой."""
         try:
-            p = subprocess.run(
+            p, out, err = self.run_utf8(
                 ["docker", "ps", "-a", "--format",
-                 "{{.Names}}\t{{.Status}}\t{{.Ports}}"],
-                capture_output=True, text=True, timeout=30)
+                 "{{.Names}}\t{{.Status}}\t{{.Ports}}"])
         except (OSError, subprocess.TimeoutExpired) as e:
             return False, {"error": str(e)}
         if p.returncode != 0:
-            return False, {"error": p.stderr.strip()[:300]}
+            return False, {"error": err.strip()[:300]}
         rows = []
-        for line in p.stdout.splitlines():
+        for line in out.splitlines():
             if not line.strip():
                 continue
             parts = line.split("\t")
@@ -144,15 +149,13 @@ class RealProbe:
     def container_env(self, container):
         """env контейнера как dict; отказ доступа — (False, причина)."""
         try:
-            p = subprocess.run(
-                ["docker", "exec", container, "printenv"],
-                capture_output=True, text=True, timeout=30)
+            p, out, err = self.run_utf8(["docker", "exec", container, "printenv"])
         except (OSError, subprocess.TimeoutExpired) as e:
             return False, {"error": str(e)}
         if p.returncode != 0:
-            return False, {"error": p.stderr.strip()[:300]}
+            return False, {"error": err.strip()[:300]}
         env = {}
-        for line in p.stdout.splitlines():
+        for line in out.splitlines():
             if "=" in line:
                 k, v = line.split("=", 1)
                 env[k] = v
@@ -188,17 +191,16 @@ class RealProbe:
     def pg_query(self, sql):
         """Read-only SELECT через docker exec psql тестового postgres. → (ok, rows|error)."""
         try:
-            p = subprocess.run(
+            p, out, err = self.run_utf8(
                 ["docker", "exec", "kg-test-postgres", "psql",
                  "-U", os.environ.get("VERIFY_PG_USER", "kb_user"),
                  "-d", os.environ.get("VERIFY_PG_DB", "knowledge_test"),
-                 "-At", "-c", sql],
-                capture_output=True, text=True, timeout=30)
+                 "-At", "-c", sql])
         except (OSError, subprocess.TimeoutExpired) as e:
             return False, {"error": str(e)}
         if p.returncode != 0:
-            return False, {"error": p.stderr.strip()[:300]}
-        return True, [r for r in p.stdout.splitlines() if r.strip()]
+            return False, {"error": err.strip()[:300]}
+        return True, [r for r in out.splitlines() if r.strip()]
 
 
 class FixtureProbe:

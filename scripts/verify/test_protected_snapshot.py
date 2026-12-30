@@ -183,6 +183,21 @@ class TestCompare(TempSnapshots):
         self.assertEqual(diffs[0]["fields"], ["deleted_at"])
 
 
+class TestProtectedQueries(unittest.TestCase):
+    def test_links_query_excludes_gamma_but_keeps_legacy_null_manual_links(self):
+        """SQL-контракт решения 160: gamma — производный фон вне проекции,
+        а legacy NULL остаётся ручной защищённой связью. Это не текстовая
+        тавтология: ослабление WHERE на живом снимке сделало бы gamma чужими."""
+        normalized = " ".join(ps.PROTECTED_QUERIES["links"].split()).lower()
+        self.assertIn("where source_type <> 'gamma' or source_type is null", normalized)
+
+    def test_capture_queries_are_fixed_read_only_selects(self):
+        for table, sql in ps.PROTECTED_QUERIES.items():
+            normalized = " ".join(sql.split()).lower()
+            self.assertTrue(normalized.startswith("select "), table)
+            self.assertNotIn(";", normalized[:-1], table)
+
+
 class TestDockerCapture(unittest.TestCase):
     def test_docker_stdout_is_utf8_bytes_not_windows_locale(self):
         """Регрессия живой проверки 2026-12-30: text=True на Windows читает вывод docker
