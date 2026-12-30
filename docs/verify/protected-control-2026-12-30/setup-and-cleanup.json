@@ -1,0 +1,145 @@
+{
+  "cleanup": [
+    {
+      "body": {},
+      "id": "a36848da-42d8-4aa1-99d6-3c313dbd36fe",
+      "status": 204
+    },
+    {
+      "body": {},
+      "id": "c12f8e80-d66f-4ff9-886d-672f1065eafe",
+      "status": 204
+    },
+    {
+      "body": {},
+      "id": "6dce2c12-446a-4275-b505-3e5f44ebac61",
+      "status": 204
+    }
+  ],
+  "foreign_import": {
+    "created": [
+      {
+        "content": "Отдельная контрольная заметка вне манифеста. Токен 20261230-075130",
+        "created_at": "2026-12-30T07:51:30.198394254Z",
+        "done_at": null,
+        "due_at": null,
+        "id": "6dce2c12-446a-4275-b505-3e5f44ebac61",
+        "is_public": false,
+        "metadata": {
+          "manifest": "absent",
+          "verify_control": "protected-b1"
+        },
+        "remind_before_seconds": null,
+        "title": "protected-control-foreign-20261230-075130",
+        "type": "technical",
+        "updated_at": "2026-12-30T07:51:30.198394254Z"
+      }
+    ],
+    "http_status": 200,
+    "response": {
+      "created_links": [],
+      "created_notes": [
+        {
+          "content": "Отдельная контрольная заметка вне манифеста. Токен 20261230-075130",
+          "created_at": "2026-12-30T07:51:30.198394254Z",
+          "done_at": null,
+          "due_at": null,
+          "id": "6dce2c12-446a-4275-b505-3e5f44ebac61",
+          "is_public": false,
+          "metadata": {
+            "manifest": "absent",
+            "verify_control": "protected-b1"
+          },
+          "remind_before_seconds": null,
+          "title": "protected-control-foreign-20261230-075130",
+          "type": "technical",
+          "updated_at": "2026-12-30T07:51:30.198394254Z"
+        }
+      ],
+      "failed_links": [],
+      "failed_notes": []
+    }
+  },
+  "owned_import": {
+    "created": [
+      {
+        "content": "Knowledge graph evidence control 20261230-075130: embeddings, relationships, gamma links and verification pipeline.",
+        "created_at": "2026-12-30T07:51:39.055335384Z",
+        "done_at": null,
+        "due_at": null,
+        "id": "a36848da-42d8-4aa1-99d6-3c313dbd36fe",
+        "is_public": false,
+        "metadata": {
+          "manifest": "owned",
+          "verify_control": "protected-b1"
+        },
+        "remind_before_seconds": null,
+        "title": "protected-control-owned-alpha-20261230-075130",
+        "type": "technical",
+        "updated_at": "2026-12-30T07:51:39.055335384Z"
+      },
+      {
+        "content": "Knowledge graph evidence control 20261230-075130: embeddings, relationships, gamma links and verification pipeline — paired note.",
+        "created_at": "2026-12-30T07:51:39.06934758Z",
+        "done_at": null,
+        "due_at": null,
+        "id": "c12f8e80-d66f-4ff9-886d-672f1065eafe",
+        "is_public": false,
+        "metadata": {
+          "manifest": "owned",
+          "verify_control": "protected-b1"
+        },
+        "remind_before_seconds": null,
+        "title": "protected-control-owned-beta-20261230-075130",
+        "type": "technical",
+        "updated_at": "2026-12-30T07:51:39.06934758Z"
+      }
+    ],
+    "http_status": 200,
+    "response": {
+      "created_links": [],
+      "created_notes": [
+        {
+          "content": "Knowledge graph evidence control 20261230-075130: embeddings, relationships, gamma links and verification pipeline.",
+          "created_at": "2026-12-30T07:51:39.055335384Z",
+          "done_at": null,
+          "due_at": null,
+          "id": "a36848da-42d8-4aa1-99d6-3c313dbd36fe",
+          "is_public": false,
+          "metadata": {
+            "manifest": "owned",
+            "verify_control": "protected-b1"
+          },
+          "remind_before_seconds": null,
+          "title": "protected-control-owned-alpha-20261230-075130",
+          "type": "technical",
+          "updated_at": "2026-12-30T07:51:39.055335384Z"
+        },
+        {
+          "content": "Knowledge graph evidence control 20261230-075130: embeddings, relationships, gamma links and verification pipeline — paired note.",
+          "created_at": "2026-12-30T07:51:39.06934758Z",
+          "done_at": null,
+          "due_at": null,
+          "id": "c12f8e80-d66f-4ff9-886d-672f1065eafe",
+          "is_public": false,
+          "metadata": {
+            "manifest": "owned",
+            "verify_control": "protected-b1"
+          },
+          "remind_before_seconds": null,
+          "title": "protected-control-owned-beta-20261230-075130",
+          "type": "technical",
+          "updated_at": "2026-12-30T07:51:39.06934758Z"
+        }
+      ],
+      "failed_links": [],
+      "failed_notes": []
+    }
+  },
+  "quiet_before_green": {
+    "attempts": 6,
+    "observed": true,
+    "projection_sha256": "708946835adb738c57f3aa48ff8e515d6ba10f8b949a46e1a4c762ad03cde674",
+    "stable_checks": 5
+  }
+}

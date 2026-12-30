@@ -1,0 +1,11 @@
+{
+  "kind": "verify-run-manifest",
+  "link_suppressions": [],
+  "links": [],
+  "notes": [
+    "a36848da-42d8-4aa1-99d6-3c313dbd36fe",
+    "c12f8e80-d66f-4ff9-886d-672f1065eafe"
+  ],
+  "run": "protected-control-20261230-075130",
+  "version": 1
+}

@@ -1,0 +1,42 @@
+{
+  "journal": "D:\\knowledge-graph-ai-agents\\docs\\verify\\protected-control-2026-12-30\\green\\run.jsonl",
+  "harvest": "D:\\knowledge-graph-ai-agents\\docs\\verify\\protected-control-2026-12-30\\green\\harvest",
+  "anomalies": [],
+  "errors": [],
+  "cases": 0,
+  "events": 0,
+  "protected": {
+    "status": "checked",
+    "reasons": [],
+    "manifest": {
+      "source": "start.ownership_manifest_ref",
+      "path": "D:\\knowledge-graph-ai-agents\\docs\\verify\\protected-control-2026-12-30\\ownership-manifest.json",
+      "counts": {
+        "notes": 2,
+        "links": 0,
+        "link_suppressions": 0
+      },
+      "sha256": "f435e76279b8dff6cc2b0be9589adf8733af6f3cd86c4b77c517c3b8bd27fcc4"
+    },
+    "snapshots": {
+      "before": {
+        "path": "D:\\knowledge-graph-ai-agents\\docs\\verify\\protected-control-2026-12-30\\green\\protected-before.jsonl",
+        "projection_sha256": "708946835adb738c57f3aa48ff8e515d6ba10f8b949a46e1a4c762ad03cde674",
+        "origin": "cli"
+      },
+      "after": {
+        "path": "D:\\knowledge-graph-ai-agents\\docs\\verify\\protected-control-2026-12-30\\green\\protected-after.jsonl",
+        "projection_sha256": "26363abf390fa310f6e0420ec3e0ec8bda33e83bcd22e91d760af98bcf51540b",
+        "origin": "cli"
+      }
+    },
+    "compared": {
+      "notes": 107,
+      "links": 54,
+      "link_suppressions": 0
+    },
+    "differences": 0
+  },
+  "unexpected": 0,
+  "expected_count": 0
+}

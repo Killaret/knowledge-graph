@@ -1,0 +1,2 @@
+anomalies: случаев 0, событий 0, аномалий 1 (неожиданных 1, ожидаемых 0), protected=checked
+  [ANOMALY] protected-change: защищённый объект заметка notes/6dce2c12-446a-4275-b505-3e5f44ebac61 изменён вне манифеста прогона (поля: content)

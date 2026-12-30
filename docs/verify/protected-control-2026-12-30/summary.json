@@ -1,0 +1,116 @@
+{
+  "ids": {
+    "foreign": "6dce2c12-446a-4275-b505-3e5f44ebac61",
+    "owned_a": "a36848da-42d8-4aa1-99d6-3c313dbd36fe",
+    "owned_b": "c12f8e80-d66f-4ff9-886d-672f1065eafe"
+  },
+  "ok": true,
+  "phases": {
+    "green": {
+      "background": {
+        "attempts": 3,
+        "embedding_rows": 2,
+        "gamma_pair_links": 1,
+        "observed": true,
+        "seconds": 2.139
+      },
+      "ok": true,
+      "protected": {
+        "compared": {
+          "link_suppressions": 0,
+          "links": 54,
+          "notes": 107
+        },
+        "differences": 0,
+        "manifest": {
+          "counts": {
+            "link_suppressions": 0,
+            "links": 0,
+            "notes": 2
+          },
+          "path": "D:\\knowledge-graph-ai-agents\\docs\\verify\\protected-control-2026-12-30\\ownership-manifest.json",
+          "sha256": "f435e76279b8dff6cc2b0be9589adf8733af6f3cd86c4b77c517c3b8bd27fcc4",
+          "source": "start.ownership_manifest_ref"
+        },
+        "reasons": [],
+        "snapshots": {
+          "after": {
+            "origin": "case ENV-0-AC0-I1 ref",
+            "path": "D:\\knowledge-graph-ai-agents\\docs\\verify\\protected-control-2026-12-30\\green\\protected-after.jsonl",
+            "projection_sha256": "26363abf390fa310f6e0420ec3e0ec8bda33e83bcd22e91d760af98bcf51540b"
+          },
+          "before": {
+            "origin": "case ENV-0-AC0-I1 ref",
+            "path": "D:\\knowledge-graph-ai-agents\\docs\\verify\\protected-control-2026-12-30\\green\\protected-before.jsonl",
+            "projection_sha256": "708946835adb738c57f3aa48ff8e515d6ba10f8b949a46e1a4c762ad03cde674"
+          }
+        },
+        "status": "checked"
+      },
+      "scanner": {
+        "first_rc": 0,
+        "reread_rc": 0
+      }
+    },
+    "red": {
+      "hits": [
+        {
+          "action": "modified",
+          "detail": "защищённый объект заметка notes/6dce2c12-446a-4275-b505-3e5f44ebac61 изменён вне манифеста прогона (поля: content)",
+          "expected": false,
+          "fields": [
+            "content"
+          ],
+          "object_id": "6dce2c12-446a-4275-b505-3e5f44ebac61",
+          "object_type": "notes",
+          "ref": {
+            "file": "D:\\knowledge-graph-ai-agents\\docs\\verify\\protected-control-2026-12-30\\red\\protected-after.jsonl",
+            "line": 41,
+            "quote": "{\"action\":\"modified\",\"after\":{\"content\":\"Изменение вне манифеста — контрольная мутация защищённой заметки 20261230-075130\",\"deleted_at\":null,\"id\":\"6dce2c12-446a-4275-b505-3e5f44ebac61\",\"metadata\":{\"manifest\":\"absent\",\"verify_control\":\"protected-b1\"},\"title\":\"protected-control-foreign-20261230-075130"
+          },
+          "type": "protected-change"
+        }
+      ],
+      "ok": true,
+      "protected": {
+        "compared": {
+          "link_suppressions": 0,
+          "links": 54,
+          "notes": 109
+        },
+        "differences": 1,
+        "manifest": {
+          "counts": {
+            "link_suppressions": 0,
+            "links": 0,
+            "notes": 2
+          },
+          "path": "D:\\knowledge-graph-ai-agents\\docs\\verify\\protected-control-2026-12-30\\ownership-manifest.json",
+          "sha256": "f435e76279b8dff6cc2b0be9589adf8733af6f3cd86c4b77c517c3b8bd27fcc4",
+          "source": "start.ownership_manifest_ref"
+        },
+        "reasons": [],
+        "snapshots": {
+          "after": {
+            "origin": "case ENV-0-AC0-I1 ref",
+            "path": "D:\\knowledge-graph-ai-agents\\docs\\verify\\protected-control-2026-12-30\\red\\protected-after.jsonl",
+            "projection_sha256": "e88fc925be7d4fa08e6ec6adbe9d5633f8772b3538f7fcdb455cffa5c82dcdc4"
+          },
+          "before": {
+            "origin": "case ENV-0-AC0-I1 ref",
+            "path": "D:\\knowledge-graph-ai-agents\\docs\\verify\\protected-control-2026-12-30\\red\\protected-before.jsonl",
+            "projection_sha256": "26363abf390fa310f6e0420ec3e0ec8bda33e83bcd22e91d760af98bcf51540b"
+          }
+        },
+        "status": "checked"
+      },
+      "scanner": {
+        "first_rc": 1,
+        "reread_rc": 1
+      }
+    }
+  },
+  "preflight": "preflight/preflight.json",
+  "run": "protected-control-20261230-075130",
+  "tests": "469ce9a39a96a6e5b32bf64f25ca4a26b945b7e1"
+}

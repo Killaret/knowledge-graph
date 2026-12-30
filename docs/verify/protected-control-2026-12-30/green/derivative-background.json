@@ -1,0 +1,38 @@
+{
+  "background": {
+    "attempts": 3,
+    "embedding_rows": 2,
+    "gamma_pair_links": 1,
+    "observed": true,
+    "seconds": 2.139
+  },
+  "captured_at": "2026-12-30T07:51:41.221Z",
+  "embedding_query": "SELECT jsonb_build_object( 'note_id', note_id, 'model_name', model_name, 'updated_at', updated_at )::text FROM note_embeddings WHERE note_id IN ('a36848da-42d8-4aa1-99d6-3c313dbd36fe', 'c12f8e80-d66f-4ff9-886d-672f1065eafe') ORDER BY note_id",
+  "embedding_rows": [
+    {
+      "model_name": "paraphrase-multilingual-MiniLM-L12-v2",
+      "note_id": "a36848da-42d8-4aa1-99d6-3c313dbd36fe",
+      "updated_at": "2026-12-30T07:51:40.763241+00:00"
+    },
+    {
+      "model_name": "paraphrase-multilingual-MiniLM-L12-v2",
+      "note_id": "c12f8e80-d66f-4ff9-886d-672f1065eafe",
+      "updated_at": "2026-12-30T07:51:40.927985+00:00"
+    }
+  ],
+  "gamma_links": [
+    {
+      "created_at": "2026-12-30T07:51:40.941268+00:00",
+      "id": "44d5d097-d751-4f2b-89fb-73849c23f018",
+      "link_type": "related",
+      "source_note_id": "a36848da-42d8-4aa1-99d6-3c313dbd36fe",
+      "source_type": "gamma",
+      "target_note_id": "c12f8e80-d66f-4ff9-886d-672f1065eafe",
+      "updated_at": "2026-12-30T07:51:40.941268+00:00",
+      "weight": 0.9798606318110796
+    }
+  ],
+  "gamma_query": "SELECT jsonb_build_object( 'id', id, 'source_note_id', source_note_id, 'target_note_id', target_note_id, 'link_type', link_type, 'source_type', source_type, 'weight', weight, 'created_at', created_at, 'updated_at', updated_at )::text FROM links WHERE source_type='gamma' AND ( (source_note_id='a36848da-42d8-4aa1-99d6-3c313dbd36fe' AND target_note_id='c12f8e80-d66f-4ff9-886d-672f1065eafe') OR (source_note_id='c12f8e80-d66f-4ff9-886d-672f1065eafe' AND target_note_id='a36848da-42d8-4aa1-99d6-3c313dbd36fe') ) ORDER BY id",
+  "note_a": "a36848da-42d8-4aa1-99d6-3c313dbd36fe",
+  "note_b": "c12f8e80-d66f-4ff9-886d-672f1065eafe"
+}

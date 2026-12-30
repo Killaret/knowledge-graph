@@ -225,7 +225,9 @@ autosync, gamma, outbox, closure, рекомендации) — штатный �
   `projection_sha256` — содержательный хеш трёх защищённых таблиц: `captured_at`, порядок ключей
   JSON и производные строки вне проекции в него не входят. Живой захват — только фиксированные
   `SELECT` через `docker exec -e PGOPTIONS=-c default_transaction_read_only=on ... psql`; stdout
-  читается как UTF-8 bytes, не через locale-dependent `text=True`.
+  читается как UTF-8 bytes, не через locale-dependent `text=True`. JSON/JSONL evidence пишется
+  LF (`newline=""` в Python), а `.gitattributes` закрепляет `*.json`/`*.jsonl` как LF: иначе
+  sha256 манифеста или journal ref, посчитанный на Windows по CRLF, не совпадёт с checkout-копией.
 - Манифест — JSON `kind=verify-run-manifest` с обязательными списками `notes`, `links`,
   `link_suppressions` (пустой список — тоже явное решение). Он либо inline в
   `start.ownership_manifest`, либо файлом по `start.ownership_manifest_ref={"path", "sha256"}`.

@@ -1,0 +1,17 @@
+{
+  "checked_at": "2026-12-30T07:52:36.960715Z",
+  "journals": {
+    "green": {
+      "bad_records": 0,
+      "errors": {},
+      "path": "docs/verify/protected-control-2026-12-30/green/run.jsonl",
+      "schema_version": 2
+    },
+    "red": {
+      "bad_records": 0,
+      "errors": {},
+      "path": "docs/verify/protected-control-2026-12-30/red/run.jsonl",
+      "schema_version": 2
+    }
+  }
+}

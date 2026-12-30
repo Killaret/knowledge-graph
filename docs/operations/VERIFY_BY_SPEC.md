@@ -11,7 +11,7 @@
 | Проверяющий скрипт журнала прогона | `scripts/verify/check-run.py` |
 | Скрипт перечитки наблюдений по `ref` | `scripts/verify/reread.py` |
 | Схема журнала прогона (JSONL) | `scripts/verify/run-schema.json` |
-| Тесты скриптов (189 штук) | `scripts/verify/test_*.py` |
+| Тесты скриптов (193) | `scripts/verify/test_*.py` |
 | Профиль системы Knowledge Graph (канонический) | [`.devin/skills/verify-by-spec/references/profile-knowledge-graph.md`](../../.devin/skills/verify-by-spec/references/profile-knowledge-graph.md); [`VERIFY_PROFILE_KG.md`](VERIFY_PROFILE_KG.md) — исторический указатель |
 
 ## Прогон проверок
@@ -20,7 +20,7 @@
 cd scripts/verify && python -m unittest discover
 ```
 
-189 тестов зелёные — обязательное условие после любой правки `check-run.py`/`reread.py`/`anomalies.py`/`protected_snapshot.py`/`protected_control.py`. Правило скрипта меняется вместе с тестом на него, и не тем, чей прогон он оценивает.
+193 теста зелёные — обязательное условие после любой правки `check-run.py`/`reread.py`/`anomalies.py`/`protected_snapshot.py`/`protected_control.py`. Правило скрипта меняется вместе с тестом на него, и не тем, чей прогон он оценивает.
 
 ## Когда применяется
 

@@ -1,0 +1,28 @@
+{
+  "captured_at": "2026-12-30T07:51:43.008Z",
+  "method": "PUT",
+  "request": {
+    "content": "Изменение вне манифеста — контрольная мутация защищённой заметки 20261230-075130"
+  },
+  "response": {
+    "data": {
+      "content": "Изменение вне манифеста — контрольная мутация защищённой заметки 20261230-075130",
+      "created_at": "2026-12-30T07:51:30.198394Z",
+      "done_at": null,
+      "due_at": null,
+      "id": "6dce2c12-446a-4275-b505-3e5f44ebac61",
+      "is_public": false,
+      "metadata": {
+        "manifest": "absent",
+        "verify_control": "protected-b1"
+      },
+      "remind_before_seconds": null,
+      "title": "protected-control-foreign-20261230-075130",
+      "type": "technical",
+      "updated_at": "2026-12-30T07:51:42.995526625Z"
+    },
+    "message": "Resource updated successfully"
+  },
+  "status": 200,
+  "url": "http://127.0.0.1:18083/api/v1/notes/6dce2c12-446a-4275-b505-3e5f44ebac61"
+}

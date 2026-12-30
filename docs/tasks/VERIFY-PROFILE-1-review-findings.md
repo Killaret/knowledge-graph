@@ -267,3 +267,97 @@ defense-in-depth против сценария «баговый тест уда�
 
 До этого `VERIFY-PROFILE-1` не принимается. Б2/Б3 и обновление нормы не
 требуют повторной функциональной перепроверки.
+
+---
+
+## Ответ реализации Б1 (Devin, 2026-12-30)
+
+**Статус: Б1 реализовано в финальном коммите `469ce9a39a96a6e5b32bf64f25ca4a26b945b7e1`**
+(после implementation baseline `db160f617285a493a861f67516947058df6487fb` добавлено только LF-нормализованное письмо evidence и закрепление `*.jsonl` в `.gitattributes`).
+Живое доказательство — [`docs/verify/protected-control-2026-12-30/`](../verify/protected-control-2026-12-30/README.md);
+каталог содержит манифест, read-only JSONL-снимки, первичный embedding/gamma probe,
+ответ mutation API, scanner first/reread и проверку журналов по schema v2.
+
+### Что реализовано
+
+- `scripts/verify/protected_snapshot.py` — формат `verify-protected-snapshot` v1,
+  read-only захват фиксированными `SELECT` через `psql` с
+  `PGOPTIONS=-c default_transaction_read_only=on`; проекция — `notes(title,content,
+  type,metadata,deleted_at)`, ручные `links` (`source_type <> 'gamma' OR source_type IS NULL`)
+  и `link_suppressions`. `projection_sha256` содержательный: не зависит от времени захвата
+  и порядка JSON-ключей; строки неизвестных производных таблиц игнорируются и не входят
+  ни в хеш, ни в сравнение.
+- `scripts/verify/anomalies.py` — извлекает манифест из inline/ref/CLI override,
+  проверяет внутренний хеш снимка, journal-recorded `projection_sha256`, отдельный sha256
+  байтов файла, порядок before/after и совпадение database/container/user. Отсутствующее
+  или битое доказательство — `protected.status=not-checked`, не зелёный проход.
+  Изменение вне манифеста — машиночитаемая аномалия `protected-change` с
+  `object_type/object_id/action/fields` и ref на строку JSONL.
+- `scripts/verify/protected_control.py` — reference harness живого контроля. Он требует
+  чистый закоммиченный git tree, preflight контура, затихание защищённой проекции,
+  заранее сгенерированные owned UUID через import-batch, сначала scanner по CLI refs,
+  затем перечитывание уже самодостаточного журнала без overrides.
+
+### Фикстуры и мутации
+
+`python -m unittest discover -s scripts/verify` — **193 теста зелёные**:
+`test_anomalies.py` 29/29, `test_protected_snapshot.py` 13/13, `test_protected_control.py` 4/4,
+остальное — прежний harness/env профиль. Покрытые negative cases Б1: clean pair green;
+modified/deleted/added вне манифеста; манифест против prefix; missing manifest/pair;
+битый JSONL/дубль id/не совпавший внутренний хеш; journal projection hash mismatch;
+file sha256 mismatch; reversed pair; database/container/user mismatch; snapshot ref без hash;
+file manifest ref; CLI override для dry recheck; naive `captured_at`; UTF-8 regression Docker stdout.
+
+Первые восемь мутаций логики сравнения прогнаны на implementation baseline `db160f6` до LF-only hardening; каждая восстановлена через `git checkout HEAD --` после прогона. После финального `469ce9a` дополнительно проверена мутация нового LF-контракта — тоже красная и восстановлена:
+
+| Мутация | Результат |
+|---|---|
+| сравнение проекций отключено | rc=1, 3 failure (`modified/deleted/added`, prefix ownership, soft-delete) |
+| guard игнорирования производной таблицы сломан | rc=1, `test_unknown_derived_table_is_ignored_not_compared` красный |
+| манифест заменён prefix-правилом | rc=1, `test_manifest_owns_changes_regardless_of_name_prefix` красный |
+| journal projection hash не проверяется | rc=1, `test_journal_snapshot_hash_mismatch_is_not_checked` красный |
+| reversed pair принимается | rc=1, `test_reversed_snapshot_pair_is_not_checked` красный |
+| protected_snapshot docker stdout читается через `text=True`/Windows locale | rc=1, `test_docker_stdout_is_utf8_bytes_not_windows_locale` красный |
+| preflight docker stdout читается через `text=True`/Windows locale | rc=1, `TestRealProbeEncoding.test_docker_stdout_is_utf8_bytes_not_windows_locale` красный |
+| gamma включается в protected SQL (`WHERE TRUE`) | rc=1, `test_links_query_excludes_gamma_but_keeps_legacy_null_manual_links` красный |
+| LF `newline=""` убран из записи manifest/evidence | rc=1, `test_manifest_is_loadable_and_explicitly_empty_non_note_lists` красный на финальном `469ce9a` |
+
+### Живой контроль kg-test
+
+Стенд: изолированный `kg-test-*`, контур `synthetic`, preflight 9/9; Personal/dev не участвовали.
+Перед первым снимком защищённая проекция затихла на 5 стабильных content-hash чтениях.
+
+Green-фаза (`green/run.jsonl`):
+
+- foreign-заметка `6dce2c12-446a-4275-b505-3e5f44ebac61` существует в before и вне манифеста;
+- owned id `a36848da-42d8-4aa1-99d6-3c313dbd36fe` и
+  `c12f8e80-d66f-4ff9-886d-672f1065eafe` объявлены в `ownership-manifest.json`
+  и созданы только **после** before-снимка;
+- реальный фон наблюден первичным read-only probe `green/derivative-background.json`:
+  2 строки `note_embeddings` и 1 gamma-связь `source_type='gamma'`, weight 0.9798606318110796,
+  за 2.139 секунды/3 попытки;
+- scanner сравнил green before 107 заметок и 54 ручные связи (owned появились только в after): first rc=0/unexpected=0,
+  reread из журнала rc=0/unexpected=0, `protected.status=checked`, `differences=0`.
+
+Red-фаза (`red/run.jsonl`):
+
+- before hash совпадает с green after (`26363abf390fa310f6e0420ec3e0ec8bda33e83bcd22e91d760af98bcf51540b`);
+- foreign-заметка изменена через `PUT /api/v1/notes/<id>` (HTTP 200, ответ сохранён);
+- scanner first и reread rc=1; ровно одна protected-аномалия:
+  `type=protected-change`, `object_type=notes`, `object_id=6dce2c12-446a-4275-b505-3e5f44ebac61`,
+  `action=modified`, `fields=[content]`, ref `red/protected-after.jsonl:41`;
+- `unexpected=1`, `protected.status=checked`, `differences=1`; лишних аномалий от embedding/gamma нет.
+
+Обе журнальные цепочки самодостаточны: scanner reread выполнен без CLI overrides;
+`schema-check.json` — schema v2, 0 записей вне схемы. `sha256` refs манифеста/anomalies/derivative/red-response
+совпадают с байтами файлов каталога; JSON/JSONL записываются LF и не меняются checkout-нормализацией на Windows.
+Scratch-заметки удалены после снятия доказательств, cleanup 3×204.
+
+### Осознанная граница контроля
+
+Вес ручной связи входит в защищённую проекцию по решению 160. Поэтому system-driven
+пересчёт веса ручной связи будет виден как protected diff, если такая связь вне манифеста;
+живой контроль намеренно не подключал owned-заметки к ручным связям и доказывает только
+embedding/gamma/NLP фон решения 160. Это не скрытая производная таблица, а строгое следствие
+выбранной проекции; если постановщик хочет считать recalculation ручных весов штатным фоном,
+это уже новое решение о границе проекции, а не детализация исполнителя.

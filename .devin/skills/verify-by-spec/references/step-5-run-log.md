@@ -21,6 +21,8 @@ JSON Lines, пишет тест — до assert, чтобы падение не 
 контрольным случаем через `ref` с каноническими `req` `verify/protected-snapshot/before|after` и
 `projection_sha256`. Эти поля не диалект: они входят в `scripts/verify/run-schema.json` как
 опциональное расширение решения 160, а scanner обязан перечитать журнал без CLI overrides.
+Файлы, на которые ссылается `sha256`, должны быть байтово воспроизводимы после checkout: JSON/JSONL
+пишутся LF, а не платформенным CRLF Windows.
 
 **Запись на случай:**
 

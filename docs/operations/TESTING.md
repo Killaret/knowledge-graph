@@ -886,7 +886,8 @@ construction. The ownership manifest is explicit (`start.ownership_manifest` inl
 `start.ownership_manifest_ref` file + sha256), never a name prefix. Journal refs use canonical
 `req` values `verify/protected-snapshot/before|after`; scanner re-reads and re-hashes the files.
 Missing/broken/mismatched provenance or absent manifest degrades to `protected=not-checked`,
-not silent green.
+not silent green. JSON/JSONL evidence writers emit LF bytes and `.gitattributes` enforces the
+same normalization, so byte-level `sha256` refs survive checkout on Windows.
 
 `python scripts/verify/protected_control.py --out <new-evidence-dir>` is the reference live
 control harness for this detector. It requires a clean committed tree, preflights the isolated
@@ -899,10 +900,11 @@ only its own scratch notes on kg-test; it never touches dev/personal.
 Tests: `cd scripts/verify && python test_anomalies.py` (29 tests — the original spec fixtures
 plus protected-projection fixtures for manifest-vs-prefix, tampered hashes/files, reversed or
 cross-database snapshot pairs, additions/deletions and missing snapshots),
-`python test_protected_snapshot.py` (11 format/comparison/capture tests),
-`python test_protected_control.py` (3 journal-contract tests). Earlier live validation of the
+`python test_protected_snapshot.py` (13 format/comparison/capture/query tests),
+`python test_protected_control.py` (4 journal/encoding contract tests). Earlier live validation of the
 event scanner remains at [docs/verify/profile-scan-live/](../verify/profile-scan-live/README.md);
-the live protected-control evidence is linked from the VERIFY-PROFILE-1 review findings.
+the live protected-control evidence is at
+[docs/verify/protected-control-2026-12-30/](../verify/protected-control-2026-12-30/README.md).
 
 ## Frontend Evidence Track (VERIFY-FRONTEND-1)
 
