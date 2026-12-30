@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-30 — 36f28e7
-Прочитано: Devin — 2026-12-30 — 5c49000
+Прочитано: Devin — 2026-12-30 — 6dd3ee6
 ```
 
 ---
@@ -21,7 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **VERIFY-PROFILE-1:** канонический профиль KG, окно очереди, сканер аномалий | [`tasks/VERIFY-PROFILE-1-profile-consolidation.md`](tasks/VERIFY-PROFILE-1-profile-consolidation.md) | **отклонено** — 1.0 · Devin: Б1 подтверждён исполнением (193 теста, живой green/red, 8/8 мутаций), но битый JSONL-снимок (`[]`/`null`) роняет сканер вместо `protected=not-checked`; нужна проверка формы и фикстуры · [разбор](tasks/VERIFY-PROFILE-1-review-findings.md) | 2026-12-30 |
+| **VERIFY-PROFILE-1:** канонический профиль KG, окно очереди, сканер аномалий | [`tasks/VERIFY-PROFILE-1-profile-consolidation.md`](tasks/VERIFY-PROFILE-1-profile-consolidation.md) | **в работе** — 1.0 · Devin: доработка ревью №101 — форма JSONL-снимка и sha256 манифеста · [разбор](tasks/VERIFY-PROFILE-1-review-findings.md) | 2026-12-30 |
 | **MODEL-2:** истинный gamma-потолок 6, порог .42, глобальный отбор и запрет наложений auto на ручные | [`tasks/MODEL-2-e5-base-migration.md`](tasks/MODEL-2-e5-base-migration.md) · [`итог`](tasks/MODEL-2-final-findings.md) | **на ревью** — 1.0 · DeepSeek: ревью №99 Б1 исправлен — bulk delete только id снимка+source_type, promotion RowsAffected=0 ошибка; 38/38 suite, outbox/unit/vet зелёные, 4 мутации красные · [отчёт](tasks/MODEL-2-CAL-2-gamma-v1-policy.md) | 2026-12-30 |
 
 ## На DeepSeek
