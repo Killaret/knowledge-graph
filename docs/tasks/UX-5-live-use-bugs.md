@@ -276,6 +276,12 @@ round-trip в `SearchBar.spec.ts` после корректного сброса
 Атака по enum fallback для `/notes` (`type="legacy-type"`) нового дефекта не нашла: список
 рендерится через `CelestialBody.UNKNOWN`.
 
+Визуальная сверка первого e2e-прогона нашла дефект самого теста: строка кометы проходила
+Playwright-visibility даже когда cockpit-панель была закрыта за экраном, поэтому первый снимок
+не доказывал видимое состояние. Тест усилен: перед проверками и снимками левая панель явно
+открывается через `cockpit-handle-left`; актуальные снимки показывают строку `overdue` и её
+отсутствие после удаления.
+
 Мутации реального пути, сделанные после зелёного прогона и затем откаченные:
 
 - `while (refreshQueued)` → `while (false)` в `cometsStore`: тест overlapping refresh красный,
@@ -294,8 +300,19 @@ round-trip в `SearchBar.spec.ts` после корректного сброса
 - `npx playwright test tests/ux-5-live-use-bugs.spec.ts --project=chromium-real-auth --list` —
   4 e2e регрессии собираются и перечисляются.
 
-E2E на живом стеке ещё не прогнан: текущие `kg-test-*` принадлежат `D:\knowledge-graph-ai-agents`,
-запущены с `SKIP_AUTH=true`, а `-Force`/перезахват по `docs/operations/TESTING.md` требует явного
-подтверждения владельца стенда или человека. Тесты для прогона уже записаны в
-`frontend/tests/ux-5-live-use-bugs.spec.ts` и требуют `SKIP_AUTH=false` из-за API-login и
-изолированного empty-state пользователя.
+E2E на живом стеке выполнен после явного разрешения владельца на перезапуск чужого стенда.
+`start-test.ps1 -Force` поднят с `SKIP_AUTH=false`; все 9 контейнеров `kg-test-*` healthy,
+backend и frontend подтверждены с `SKIP_AUTH=false`/`VITE_SKIP_AUTH=false`.
+Команда `npx playwright test tests/ux-5-live-use-bugs.spec.ts --project=chromium-real-auth --workers=2`
+с `FRONTEND_URL=http://127.0.0.1:3002` и `BACKEND_URL=http://127.0.0.1:18083` — **4/4 passed
+(11.8s)**. Проверены API-login уникальных пользователей, список и empty-state `/notes`, переход
+в заметку, живое изменение даты кометы и удаление после focus-refresh, Ctrl+F на `/graph` и
+странице заметки, Esc/возврат фокуса, submit на `/search` и неперехват хоткея внутри input.
+
+Скриншоты-доказательства:
+
+- `docs/agents/screenshots/ux-5/notes-list.png`
+- `docs/agents/screenshots/ux-5/notes-empty.png`
+- `docs/agents/screenshots/ux-5/comets-after-date-update.png`
+- `docs/agents/screenshots/ux-5/comets-after-delete.png`
+- `docs/agents/screenshots/ux-5/global-search-overlay.png`

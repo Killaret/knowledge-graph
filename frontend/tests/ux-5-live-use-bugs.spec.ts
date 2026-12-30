@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
+import { openCockpitPanel } from "./helpers/testUtils";
 
 const FRONTEND_URL = process.env.FRONTEND_URL || "http://127.0.0.1:3002";
 const BACKEND_URL = process.env.BACKEND_URL || "http://127.0.0.1:18083";
@@ -121,6 +122,7 @@ test.describe("UX-5 live-use regressions", { tag: ["@auth-real"] }, () => {
 
     await page.goto(`${FRONTEND_URL}/?nocache=1`, { timeout: 60_000, waitUntil: "networkidle" });
     await expect(page.locator(".splash-screen")).toBeHidden({ timeout: 30_000 });
+    await openCockpitPanel(page, "left");
     const cometItems = page.locator('[data-testid^="comet-item-"]').filter({ hasText: title });
     await expect(
       page.locator('[data-testid="comet-item-upcoming"]').filter({ hasText: title })
