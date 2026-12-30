@@ -344,9 +344,11 @@ outbox и репозитория. `lockLinkPairs` дедуплицирует и 
 - `SaveUserLink` — ручное создание/продвижение;
 - `DeleteAndSuppressReturning` и `SaveSuppression` — подавления;
 - `DeleteBySourceTypeReturning` — массовое удаление gamma сначала читает
-  кандидатов, берёт их пары в отсортированном порядке и только потом удаляет,
-  что сериализует полную регенерацию с продвижением/ручным подтверждением
-  на тех же парах.
+  кандидатов, берёт их пары в отсортированном порядке и только потом удаляет
+  **только id из этого снимка**, повторно проверяя `source_type` в самом
+  DELETE; это сериализует полную регенерацию с продвижением/ручным
+  подтверждением на тех же парах и не даёт удалить gamma-строку, появившуюся
+  после снимка на другой паре.
 
 **Повторная проверка `pairClosedForGamma`** внутри транзакции под блокировкой:
 пара закрыта, если есть (а) живая ручная строка в любом направлении пары;
@@ -456,7 +458,8 @@ gamma, 0 наложений/дублей/неканонических строк
    не более одной живой gamma-строки, ни одной живой gamma поверх ручной связи
    или подавления; ручное решение (создание/подавление) никогда не теряется
    из-за поздней gamma-записи; массовое удаление регенерации сериализовано
-   с ручным продвижением на тех же парах.
+   с ручным продвижением на тех же парах, а gamma-строки, закоммиченные после
+   снимка кандидатов массового удаления, этим удалением не затрагиваются.
 2. **Потолок степени 6 — планово-временной инвариант, а не транзакционный.**
    Проверка степени выполняется в application-слое при планировании и под
    pair-lock не попадает: два concurrent инкрементальных поколения для разных
@@ -477,3 +480,75 @@ gamma, 0 наложений/дублей/неканонических строк
 4. Конкуренция подавления с ручным созданием той же пары сериализована тем же
    замком; итог зависит от порядка коммитов — это семантически корректно
    (побеждает реально последнее решение пользователя).
+
+## Доработка после ревью №99 — массовое удаление против продвижения (2026-12-30)
+
+### Причина
+
+Ревью №99 ([разбор](MODEL-2-CAL-2-review-findings.md), блокер Б1) показало,
+что pair-lock закрывал только пары, попавшие в снимок кандидатов массового
+удаления. DELETE при этом выполнялся по всей таблице `WHERE source_type='gamma'`:
+gamma-строка, закоммиченная после снимка на новой паре, удалялась без своей
+pair-lock, а одновременное ручное продвижение могло завершиться успехом без
+живой связи.
+
+### Исправление
+
+1. `DeleteBySourceTypeReturning` собирает `id` строк из снимка кандидатов и
+   удаляет только их через `id = ANY(?)`; `source_type` повторно проверяется
+   в самом DELETE. Поэтому:
+   - gamma, закоммиченная после снимка на паре вне снимка, не попадает в
+     список id и переживает регенерацию;
+   - gamma из снимка, успевшая стать `source_type='user'`, пока массовый
+     писатель ждал pair-lock, больше не соответствует DELETE и тоже переживает
+     регенерацию;
+   - пустой снимок завершается без DELETE и без событий.
+2. Продвижение в `SaveUserLink` обновляет только живую gamma-строку
+   (`deleted_at IS NULL AND source_type='gamma'`) и проверяет `RowsAffected`.
+   Ноль затронутых строк возвращает ошибку, оборачивающую
+   `link.ErrLinkNotFound`; транзакция откатывается, поэтому вызывающий может
+   повторить операцию вместо ложного успеха.
+3. Соответствие outbox событий реально удалённым строкам сохранено: DELETE
+   по-прежнему использует RETURNING, а декоратор пишет `LinkDeleted` только
+   для возвращённых строк. Проверено
+   `TestOutbox_DeleteBySourceTypeRecordsEvents`.
+
+Кодовое исправление — коммит `5c49000`.
+
+### Детерминированные регрессии
+
+Пауза UPDATE в тестах сделана не `pg_sleep`, а statement-триггером
+`BEFORE UPDATE ON links`, который ждёт отдельный test-owned advisory xact lock.
+Тест наблюдает неудовлетворённый advisory lock в `pg_locks` и только после
+этого переставляет конкурентных писателей; порядок воспроизводится на каждом
+прогоне.
+
+| Регрессия | Interleaving | Красный результат до/при мутации |
+|---|---|---|
+| `TestDeleteBySourceType_DoesNotDeleteGammaInsertedAfterCandidateSnapshotDuringPromotion` | снимок кандидата Q → ожидание pair-lock Q → новая gamma P вне снимка → продвижение P приостановлено перед UPDATE → DELETE | до фикса RC=1: удалено 2 вместо 1, promotion позже не находил живую строку |
+| `TestSaveUserLink_PromotionRowDisappearedReturnsError` | promotion выбрал gamma → UPDATE приостановлен до row-lock → независимый DELETE убрал строку → UPDATE продолжен | до фикса RC=1: `err=nil`, `created=false`, `saved` возвращён при 0 затронутых строк |
+| `TestDeleteBySourceType_DoesNotDeleteRowPromotedWhileWaiting` | promotion взял pair-lock первым → bulk снял gamma в кандидаты и ждёт pair-lock → promotion коммитит `user` → bulk продолжает DELETE | красна при мутации без повторного `source_type`: удалена 1 строка, ручная связь исчезла |
+
+Первые две регрессии были проверены красными на дереве до исправления; третья
+добавлена в adversarial-фазе для отдельной мутации повторной проверки
+`source_type`.
+
+### Мутации реального пути после исправления
+
+Каждая мутация накладывалась точечно на `link_repo.go`, прогонялась на реальном
+PostgreSQL testcontainers и затем откатывалась через `git checkout`.
+
+| Мутация | Ловящий тест | RC |
+|---|---|---|
+| вернуть широкий DELETE только `WHERE source_type='gamma'` | `TestDeleteBySourceType_DoesNotDeleteGammaInsertedAfterCandidateSnapshotDuringPromotion` | 1 |
+| снять проверку `RowsAffected` в promotion UPDATE | `TestSaveUserLink_PromotionRowDisappearedReturnsError` | 1 |
+| передать пустой список вместо пар в bulk `lockLinkPairs` | `TestDeleteBySourceType_WaitsForPairLock` | 1 |
+| снять повторный `source_type` из bulk DELETE, оставив список id | `TestDeleteBySourceType_DoesNotDeleteRowPromotedWhileWaiting` | 1 |
+
+### Проверки доработки ревью №99
+
+- `go test -tags=integration -count=1 ./internal/infrastructure/db/postgres -run '^TestLinkRepositoryIntegrationSuite$' -v` — зелёный, 38/38 subtests, включая прежние гонки «ручная/подавление → gamma», «gamma → gamma», три pg_locks-доказательства и три новые регрессии; `LINKREPO_SUITE_RC=0`.
+- `go test -tags=integration -count=1 ./internal/infrastructure/outbox -run '^TestOutbox_DeleteBySourceTypeRecordsEvents$' -v` — зелёный, `OUTBOX_DELETE_RC=0`.
+- `go test -count=1 ./...` — зелёный, `BACKEND_UNIT_RC=0`.
+- `go vet ./...` — зелёный, `BACKEND_VET_RC=0`; `gofmt` и `git diff --check` чистые.
+- Полный e2e/regression и live-стеки не запускались: изменение ограничено backend PostgreSQL concurrency path, а требуемый ревью №99 минимум — targeted integration на реальном PostgreSQL.

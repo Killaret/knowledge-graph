@@ -516,9 +516,11 @@ func (r *LinkRepository) FindBySourceType(ctx context.Context, sourceType string
 	return result, nil
 }
 
-// DeleteBySourceType removes all links with the given source_type (e.g. "gamma")
-// and returns how many rows were deleted. Manual links have a different
-// source_type and are not touched.
+// DeleteBySourceType removes the links with the given source_type (e.g.
+// "gamma") that were present in the candidate snapshot taken inside the bulk
+// transaction, and returns how many rows were deleted. Rows committed after
+// that snapshot belong to a later serialization decision and survive; manual
+// links have a different source_type and are not touched.
 func (r *LinkRepository) DeleteBySourceType(ctx context.Context, sourceType string) (int64, error) {
 	count, _, err := r.DeleteBySourceTypeReturning(ctx, sourceType)
 	return count, err
@@ -526,9 +528,10 @@ func (r *LinkRepository) DeleteBySourceType(ctx context.Context, sourceType stri
 
 // DeleteBySourceTypeReturning additionally reports every deleted link's
 // endpoints and owner so the outbox decorator can emit LinkDeleted per row.
-// Bulk gamma deletion participates in the same unordered-pair serialization as
-// manual confirmation: otherwise a concurrent promotion can update a row that
-// the bulk delete has already doomed and lose the human decision.
+// Bulk gamma deletion locks the pairs in its candidate snapshot, deletes only
+// those row ids, and re-checks source_type in the DELETE itself: a concurrent
+// promotion or a gamma row committed after the snapshot must survive instead
+// of losing the human decision.
 func (r *LinkRepository) DeleteBySourceTypeReturning(ctx context.Context, sourceType string) (int64, []LinkAffectedRow, error) {
 	var links []LinkModel
 	var rowsAffected int64
