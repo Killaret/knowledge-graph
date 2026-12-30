@@ -341,6 +341,45 @@ class TestProtectedProjectionFixtures(unittest.TestCase):
         self.assertEqual(doc["protected"]["status"], "not-checked")
         self.assertTrue(any("projection_sha256" in r for r in doc["protected"]["reasons"]), doc["protected"])
 
+    def test_non_object_snapshot_jsonl_is_not_checked_not_scanner_crash(self):
+        """Ревью №101: `[]`, `null` или число в JSONL-снимке — битое доказательство.
+        Сканер обязан деградировать в protected=not-checked, а не падать AttributeError."""
+        proj = prot_projection(notes=[prot_note("n1")])
+        for line_index, payload in ((0, "[]"), (0, "null"), (1, "[]"), (1, "null")):
+            with self.subTest(line_index=line_index, payload=payload):
+                before_path, before_hash, after_path, after_hash = self.write_pair(proj, dict(proj))
+                with open(after_path, encoding="utf-8") as f:
+                    lines = f.readlines()
+                lines[line_index] = payload + "\n"
+                with open(after_path, "w", encoding="utf-8") as f:
+                    f.writelines(lines)
+                self.write_journal_with_protected(manifest_doc(), before_path, before_hash, after_path, after_hash)
+                doc = self.fx.scan()
+                self.assertEqual(doc["protected"]["status"], "not-checked", doc["protected"])
+                self.assertTrue(any("не объект" in r for r in doc["protected"]["reasons"]), doc["protected"])
+                self.assertEqual([a for a in doc["anomalies"] if a["type"] == "protected-change"], [])
+
+    def test_file_manifest_ref_without_sha256_is_not_checked(self):
+        """Ревью №101 🟡: ссылка на манифест без sha256 не привязывает журнал к байтам
+        манифеста и потому не является доказательством владения."""
+        before_path, before_hash, after_path, after_hash = self.write_pair(
+            prot_projection(notes=[prot_note("n1")]),
+            prot_projection(notes=[prot_note("n1")]),
+        )
+        manifest_path = self.path("ownership-manifest.json")
+        with open(manifest_path, "w", encoding="utf-8") as f:
+            json.dump(manifest_doc(), f, ensure_ascii=False)
+        refs = snapshot_case_refs(before_path, before_hash, after_path, after_hash)
+        self.fx.write_journal(journal("2026-12-28T10:00:00Z", [
+            ("C-1", "прямой", "2026-12-28T10:01:00Z", ["HTTP"]),
+        ], start_extra={"ownership_manifest_ref": {
+            "path": os.path.basename(manifest_path),
+        }}, refs_by_case={"C-1": refs}))
+        doc = self.fx.scan()
+        self.assertEqual(doc["protected"]["status"], "not-checked", doc["protected"])
+        self.assertTrue(any("sha256" in r and "манифест" in r for r in doc["protected"]["reasons"]),
+                        doc["protected"])
+
     def test_snapshot_file_sha256_is_validated_as_file_hash(self):
         """sha256 не подменяет projection_sha256: это отдельный хеш байтов артефакта,
         и корректная file-hash привязка тоже даёт checked."""

@@ -224,6 +224,11 @@ def extract_ownership_manifest(start, journal_path, override_path=None):
         problems.append(f"{origin}: манифест задан не списками и не путём — форма не распознана")
         return None, info, problems
     resolved = resolve_artifact_path(journal_path, path)
+    if not expected_hash and origin != "cli":
+        problems.append(
+            f"{origin}: ссылка на манифест не содержит sha256 — нет tamper-evident привязки журнала"
+        )
+        return None, {**info, "source": origin, "path": resolved}, problems
     if expected_hash:
         actual_hash = sha256_file(resolved)
         if actual_hash != expected_hash:

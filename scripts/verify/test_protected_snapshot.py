@@ -136,6 +136,22 @@ class TestSnapshotFormat(TempSnapshots):
         with self.assertRaisesRegex(ValueError, "часового пояса"):
             ps.read_snapshot(path)
 
+    def test_non_object_jsonl_rows_are_rejected(self):
+        """Валидный JSON не-объект — тоже битый снимок: scanner не имеет права
+        упасть на `.get` или трактовать форму как строку данных."""
+        cases = ((0, "null"), (0, "[]"), (1, "null"), (1, "[]"), (1, "123"))
+        for case_no, (line_index, payload) in enumerate(cases, 1):
+            with self.subTest(line_index=line_index, payload=payload):
+                path = self.path(f"non-object-{case_no}.jsonl")
+                ps.write_snapshot(path, projection(notes=[note("n1")]))
+                with open(path, encoding="utf-8") as f:
+                    lines = f.readlines()
+                lines[line_index] = payload + "\n"
+                with open(path, "w", encoding="utf-8") as f:
+                    f.writelines(lines)
+                with self.assertRaisesRegex(ValueError, "не объект"):
+                    ps.read_snapshot(path)
+
 
 class TestCompare(TempSnapshots):
     def test_modified_deleted_added_outside_manifest_are_diffs(self):

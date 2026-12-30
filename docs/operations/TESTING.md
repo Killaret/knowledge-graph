@@ -880,14 +880,16 @@ python scripts/verify/protected_snapshot.py --out protected-after.jsonl
 ```
 
 The JSONL artifact starts with provenance and a content hash (`projection_sha256`), then one
-row per protected object. The hash ignores capture time and JSON key order; derived rows such
-as embeddings/chunks/NLP artifacts/outbox/closure/gamma links are outside the projection by
-construction. The ownership manifest is explicit (`start.ownership_manifest` inline or
-`start.ownership_manifest_ref` file + sha256), never a name prefix. Journal refs use canonical
-`req` values `verify/protected-snapshot/before|after`; scanner re-reads and re-hashes the files.
-Missing/broken/mismatched provenance or absent manifest degrades to `protected=not-checked`,
-not silent green. JSON/JSONL evidence writers emit LF bytes and `.gitattributes` enforces the
-same normalization, so byte-level `sha256` refs survive checkout on Windows.
+row per protected object. Every non-empty JSONL line must be a JSON object; valid JSON with
+the wrong shape (`null`, an array, a number) is a broken snapshot. The hash ignores capture time
+and JSON key order; derived rows such as embeddings/chunks/NLP artifacts/outbox/closure/gamma
+links are outside the projection by construction. The ownership manifest is explicit
+(`start.ownership_manifest` inline or `start.ownership_manifest_ref` file + sha256), never a
+name prefix. Journal refs use canonical `req` values `verify/protected-snapshot/before|after`;
+scanner re-reads and re-hashes the files. Missing/broken/mismatched provenance, a manifest ref
+without file sha256, or an absent manifest degrades to `protected=not-checked`, not silent green.
+JSON/JSONL evidence writers emit LF bytes and `.gitattributes` enforces the same normalization,
+so byte-level `sha256` refs survive checkout on Windows.
 
 `python scripts/verify/protected_control.py --out <new-evidence-dir>` is the reference live
 control harness for this detector. It requires a clean committed tree, preflights the isolated
@@ -897,10 +899,10 @@ probe as a journal ref, then proves both directions: the owned/background phase 
 and mutation of a note outside the manifest is scanner-red. It creates and then best-effort deletes
 only its own scratch notes on kg-test; it never touches dev/personal.
 
-Tests: `cd scripts/verify && python test_anomalies.py` (29 tests — the original spec fixtures
+Tests: `cd scripts/verify && python test_anomalies.py` (31 tests — the original spec fixtures
 plus protected-projection fixtures for manifest-vs-prefix, tampered hashes/files, reversed or
-cross-database snapshot pairs, additions/deletions and missing snapshots),
-`python test_protected_snapshot.py` (13 format/comparison/capture/query tests),
+cross-database snapshot pairs, additions/deletions, malformed JSONL shapes and missing snapshots),
+`python test_protected_snapshot.py` (14 format/comparison/capture/query tests),
 `python test_protected_control.py` (4 journal/encoding contract tests). Earlier live validation of the
 event scanner remains at [docs/verify/profile-scan-live/](../verify/profile-scan-live/README.md);
 the live protected-control evidence is at

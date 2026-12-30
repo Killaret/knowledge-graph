@@ -174,6 +174,8 @@ def read_snapshot(path):
                     obj = json.loads(line)
                 except ValueError as e:
                     raise ValueError(f"{path}:{ln}: битая JSONL-строка: {e}") from e
+                if not isinstance(obj, dict):
+                    raise ValueError(f"{path}:{ln}: JSONL-строка не объект")
                 if obj.get("kind") == SNAPSHOT_KIND:
                     if header is not None:
                         raise ValueError(f"{path}:{ln}: второй заголовок снимка")
