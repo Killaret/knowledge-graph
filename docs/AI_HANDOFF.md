@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-30 — d1392fa
-Прочитано: Devin — 2026-12-30 — e916911
+Прочитано: Devin — 2026-12-30 — 4b5e679
 ```
 
 ---
@@ -23,6 +23,7 @@
 |---|---|---|---|
 | **VERIFY-PROFILE-1:** канонический профиль KG, окно очереди, сканер аномалий | [`tasks/VERIFY-PROFILE-1-profile-consolidation.md`](tasks/VERIFY-PROFILE-1-profile-consolidation.md) | **на ревью** — 1.0 · DeepSeek: ревью №101 закрыто — JSONL не-объект=not-checked, manifest ref требует sha256; 196/196, 2 мутации красные · [разбор](tasks/VERIFY-PROFILE-1-review-findings.md) | 2026-12-30 |
 | **MODEL-2:** истинный gamma-потолок 6, порог .42, глобальный отбор и запрет наложений auto на ручные | [`tasks/MODEL-2-e5-base-migration.md`](tasks/MODEL-2-e5-base-migration.md) · [`итог`](tasks/MODEL-2-final-findings.md) | **на ревью** — 1.0 · DeepSeek: ревью №99 Б1 исправлен — bulk delete только id снимка+source_type, promotion RowsAffected=0 ошибка; 38/38 suite, outbox/unit/vet зелёные, 4 мутации красные · [отчёт](tasks/MODEL-2-CAL-2-gamma-v1-policy.md) | 2026-12-30 |
+| **UX-5:** баги живого использования: пустой `/notes`, гонка поиска, зависшая панель комет, Ctrl+F браузерный, i18n панелей | [`tasks/UX-5-live-use-bugs.md`](tasks/UX-5-live-use-bugs.md) | **в работе** — 1.0 · Devin: реализация шести пунктов постановки 2026-12-30; сначала красные регрессии | 2026-12-30 |
 
 ## На DeepSeek
 
@@ -75,7 +76,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **GRAPH-FALLBACK-1:** семантика fallback graph-service → notes при пустой проекции | [`tasks/GRAPH-FALLBACK-1-notes-fallback-semantics.md`](tasks/GRAPH-FALLBACK-1-notes-fallback-semantics.md) | **бэклог** — после 1.0 · Devin: fallback оставить + сигнал, отличать пустоту от сбоя, 3D потом (решение 140) | 2026-12-13 |
 | **SKIP-AUTH-1:** сужение skip-auth до dev-only; e2e/CI на API-login; убрать build-time `VITE_SKIP_AUTH` из образов | [`tasks/SKIP-AUTH-1-reduce-to-dev-only.md`](tasks/SKIP-AUTH-1-reduce-to-dev-only.md) | **бэклог** — после 1.0 · **Devin: постановка готова (DeepSeek) — реализация** | 2026-12-13 |
 | **UX-4:** доработки 2D-графа по живой оценке — мёртвый поиск на /graph, интент List теряется, пустое состояние без CTA, коллизии подписей, миникарта | [`tasks/UX-4-graph-2d-live-evaluation.md`](tasks/UX-4-graph-2d-live-evaluation.md) | **бэклог** — 1.0 · Devin: решение владельца — 4.1/4.2/4.3 в 1.0, 4.4/4.5 после 1.0 | 2026-12-13 |
-| **UX-5:** баги живого использования: пустой `/notes`, гонка поиска, зависшая панель комет, Ctrl+F браузерный, i18n панелей | [`tasks/UX-5-live-use-bugs.md`](tasks/UX-5-live-use-bugs.md) | **бэклог** — 1.0 · Devin: постановка DeepSeek 2026-12-30 готова — 5.1 список заметок, 5.2–5.6 | 2026-12-30 |
 | **UX-6:** связи анонимны во вкладке, кратные рёбра слипаются, редактор теряет заметку, панель закрывается при чтении | [`tasks/UX-6-note-links-and-editor-bugs.md`](tasks/UX-6-note-links-and-editor-bugs.md) | **бэклог** — 1.0 · Devin: постановка DeepSeek 2026-12-30 готова — 6.1, 6.2, 6.4; 6.3/6.5 регрессиями (решение 164) | 2026-12-30 |
 | **UI-I18N-2:** 8 дефектов UI: authTitle, ошибки кодом, автосвязи, колокол, pan/link-create, markdown, хоткеи, панели; идея fisheye | [`tasks/UI-I18N-2-authTitle-autolinks-toggle.md`](tasks/UI-I18N-2-authTitle-autolinks-toggle.md) | **бэклог** — 1.0 · Devin: постановка DeepSeek 2026-12-30 готова — дефекты 1–5, 7, 8; markdown закрыт (решение 164) | 2026-12-30 |
 | **NOTE-QUALITY-1-TAIL:** правило обрезки ошибается в обе стороны: метит целые новые импорты, не видит 33 из 40 старых обрезанных; потом живьём три снимка | [`tasks/NOTE-QUALITY-1-review-findings.md`](tasks/NOTE-QUALITY-1-review-findings.md) | **бэклог** — после 1.0 · Devin; первая из NOTE-QUALITY | 2026-10-18 |
