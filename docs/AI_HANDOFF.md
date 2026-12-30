@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-30 — d030cc9
-Прочитано: Devin — 2026-12-30 — fc92afe
+Прочитано: Devin — 2026-12-30 — aeef352
 ```
 
 ---
@@ -22,7 +22,7 @@
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
 | **VERIFY-PROFILE-1:** канонический профиль KG, окно очереди, сканер аномалий | [`tasks/VERIFY-PROFILE-1-profile-consolidation.md`](tasks/VERIFY-PROFILE-1-profile-consolidation.md) | **на ревью** — 1.0 · DeepSeek: Б1 реализован — манифест+read-only парные снимки+scanner; живой kg-test green при embedding/gamma и red на foreign content; 193 теста, 8 мутаций красные · [разбор](tasks/VERIFY-PROFILE-1-review-findings.md) | 2026-12-30 |
-| **MODEL-2:** истинный gamma-потолок 6, порог .42, глобальный отбор и запрет наложений auto на ручные | [`tasks/MODEL-2-e5-base-migration.md`](tasks/MODEL-2-e5-base-migration.md) · [`итог`](tasks/MODEL-2-final-findings.md) | **отклонено** — 1.0 · Devin: ревью №99 — pair-lock закрывает ручную/gamma-гонку, но массовая регенерация удаляет gamma вне снятого списка кандидатов и теряет ручное продвижение; нужен red-тест и фикс · [разбор](tasks/MODEL-2-CAL-2-review-findings.md) | 2026-12-30 |
+| **MODEL-2:** истинный gamma-потолок 6, порог .42, глобальный отбор и запрет наложений auto на ручные | [`tasks/MODEL-2-e5-base-migration.md`](tasks/MODEL-2-e5-base-migration.md) · [`итог`](tasks/MODEL-2-final-findings.md) | **в работе** — 1.0 · Devin: доработка ревью №99 — гонка массового gamma-delete с ручным продвижением; фикс и red-тест · [разбор](tasks/MODEL-2-CAL-2-review-findings.md) | 2026-12-30 |
 
 ## На DeepSeek
 
