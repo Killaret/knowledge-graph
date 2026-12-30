@@ -3,7 +3,7 @@
   "$id": "verify-by-spec/run-schema.json",
   "title": "Журнал прогона verify-by-spec: run-*.jsonl, одна запись JSON на строку",
   "description": "Контракт журнала — шаг 5 SKILL.md. Первая запись прогона — start, дальше — записи случаев. check-run.py сверяет журнал с этой схемой (поддерживаемое подмножество: type, const, enum, required, properties, items, format date-time). Поля сверх схемы допустимы.",
-  "version": 1,
+  "version": 2,
   "$defs": {
     "start": {
       "type": "object",
@@ -18,7 +18,10 @@
         "changes": {"type": "array", "items": {"type": "object", "required": ["title", "why"]}},
         "skill": {"type": "string", "description": "версия скилла, по которой писались тесты (B2)"},
         "ts": {"type": "string", "format": "date-time"},
-        "n": {"type": "integer"}
+        "n": {"type": "integer"},
+        "ownership_manifest": {"type": ["object", "string"], "description": "VERIFY-PROFILE-1/решение 160: inline-манифест id notes/links/link_suppressions, которыми прогон владеет; строка — путь к тому же JSON-артефакту"},
+        "ownership_manifest_ref": {"type": "object", "description": "ссылка на файл манифеста прогона: path/value и sha256 файла; префикс имени объектов владением не является"},
+        "protected_snapshots": {"type": "object", "description": "необязательные ссылки before/after на снимки защищённой проекции; обычно after лежит в case ref, потому что не существует при start"}
       }
     },
     "case": {
@@ -35,7 +38,9 @@
         "obs": {"type": "array", "items": {"type": "string"}, "description": "сырые наблюдения, каждое начинается с кода окна из строки «Писатели:»"},
         "ref": {"type": "array", "items": {"type": "object", "required": ["src"],
                 "properties": {"src": {"type": "string"}, "req": {"type": "string"}, "value": {"type": "string"},
-                               "headers": {"type": "object"}, "temp": {"type": "boolean", "description": "объект удаляется после прогона — перечитать нельзя (M4)"}}}},
+                               "headers": {"type": "object"}, "sha256": {"type": "string", "description": "хеш файла артефакта ссылки"},
+                               "projection_sha256": {"type": "string", "description": "содержательный хеш protected snapshot без captured_at"},
+                               "temp": {"type": "boolean", "description": "объект удаляется после прогона — перечитать нельзя (M4)"}}}},
         "verdict": {"enum": ["confirmed", "refuted", "not-checked", "question"]},
         "canary": {"type": ["object", "string", "null"]},
         "attempts": {"type": ["integer", "null"]},

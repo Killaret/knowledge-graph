@@ -855,9 +855,11 @@ python scripts/verify/anomalies.py --harvest <harvest-dir>     --inventory docs/
 
 Detects: panic/fatal/traceback outside control cases (in control cases they appear as
 `expected` rows — visible, not silently swallowed), error/warn noise outside all case
-boundaries, decision events missing from the inventory, and silence of journal windows
-(`ОЧЕРЕДЬ`/`ЛОГ`/`NLP`/`ПЛАН`) a case claims to observe but no collected events confirm.
-Exit codes: 0 clean / 1 unexpected anomalies present / 2 parse errors — rc=1 is a mechanical
+boundaries, decision events missing from the inventory, silence of journal windows
+(`ОЧЕРЕДЬ`/`ЛОГ`/`NLP`/`ПЛАН`) a case claims to observe but no collected events confirm,
+and protected-projection changes outside the explicit run manifest (`protected-change`
+with machine-readable `object_type`/`object_id`/`action`/`fields`). Exit codes:
+0 clean / 1 unexpected anomalies present / 2 parse errors — rc=1 is a mechanical
 signal for the silence invariant input, **not** a run verdict: the scanner is not a second
 verdict and check-run.py rules are unchanged (review №83).
 
@@ -866,11 +868,41 @@ The canonical window set and the anomaly catalog live in the consolidated profil
 is now a pointer with a legacy-name mapping table). The silence-invariant template for
 RELEASE-TEST-2 invariants files is in the same profile section.
 
-Tests: `cd scripts/verify && python test_anomalies.py` (13 tests: the four spec fixtures —
-injected panic, expected control failure, unregistered event, queue-window blinding — plus
-pure logic and CLI exit codes). Live validation on the confirmed canary's primary data:
-[docs/verify/profile-scan-live/](../verify/profile-scan-live/README.md) — healthy run scans
-clean (rc=0, 45 real events), blinding the claimed ЛОГ window goes red (rc=1, silence).
+### Protected projection snapshots (decision 160)
+
+`scripts/verify/protected_snapshot.py` captures the protected user-object projection
+read-only from the isolated test database — `notes`, live manual `links` (`gamma` excluded,
+legacy `NULL` treated conservatively as manual), and `link_suppressions`:
+
+```bash
+python scripts/verify/protected_snapshot.py --out protected-before.jsonl
+python scripts/verify/protected_snapshot.py --out protected-after.jsonl
+```
+
+The JSONL artifact starts with provenance and a content hash (`projection_sha256`), then one
+row per protected object. The hash ignores capture time and JSON key order; derived rows such
+as embeddings/chunks/NLP artifacts/outbox/closure/gamma links are outside the projection by
+construction. The ownership manifest is explicit (`start.ownership_manifest` inline or
+`start.ownership_manifest_ref` file + sha256), never a name prefix. Journal refs use canonical
+`req` values `verify/protected-snapshot/before|after`; scanner re-reads and re-hashes the files.
+Missing/broken/mismatched provenance or absent manifest degrades to `protected=not-checked`,
+not silent green.
+
+`python scripts/verify/protected_control.py --out <new-evidence-dir>` is the reference live
+control harness for this detector. It requires a clean committed tree, preflights the isolated
+kg-test contour, waits for the protected projection to become content-hash quiet after
+preparation, uses import-batch client UUIDs for owned notes, stores the read-only embedding/gamma
+probe as a journal ref, then proves both directions: the owned/background phase is scanner-green
+and mutation of a note outside the manifest is scanner-red. It creates and then best-effort deletes
+only its own scratch notes on kg-test; it never touches dev/personal.
+
+Tests: `cd scripts/verify && python test_anomalies.py` (29 tests — the original spec fixtures
+plus protected-projection fixtures for manifest-vs-prefix, tampered hashes/files, reversed or
+cross-database snapshot pairs, additions/deletions and missing snapshots),
+`python test_protected_snapshot.py` (11 format/comparison/capture tests),
+`python test_protected_control.py` (3 journal-contract tests). Earlier live validation of the
+event scanner remains at [docs/verify/profile-scan-live/](../verify/profile-scan-live/README.md);
+the live protected-control evidence is linked from the VERIFY-PROFILE-1 review findings.
 
 ## Frontend Evidence Track (VERIFY-FRONTEND-1)
 
