@@ -684,6 +684,277 @@ func (s *LinkRepositoryIntegrationTestSuite) TestDeleteBySourceType_WaitsForPair
 	})
 }
 
+const linkUpdatePauseAdvisoryKey int64 = 8182838485868788
+
+// installLinkUpdatePauseTrigger pauses every UPDATE statement on links before
+// row locking by waiting for a test-owned advisory xact lock. Unlike pg_sleep,
+// the pause is deterministic: the test observes the waiter in pg_locks and
+// releases it only after arranging the concurrent writer.
+func (s *LinkRepositoryIntegrationTestSuite) installLinkUpdatePauseTrigger() {
+	s.dropLinkUpdatePauseTrigger()
+	s.Require().NoError(s.db.Exec(`
+		CREATE OR REPLACE FUNCTION kg_test_pause_links_update() RETURNS trigger AS $$
+		BEGIN
+			PERFORM pg_advisory_xact_lock(8182838485868788);
+			RETURN NULL;
+		END;
+		$$ LANGUAGE plpgsql
+	`).Error)
+	s.Require().NoError(s.db.Exec(`
+		CREATE TRIGGER kg_test_pause_links_update_trigger
+		BEFORE UPDATE ON links
+		FOR EACH STATEMENT EXECUTE FUNCTION kg_test_pause_links_update()
+	`).Error)
+	s.T().Cleanup(s.dropLinkUpdatePauseTrigger)
+}
+
+func (s *LinkRepositoryIntegrationTestSuite) dropLinkUpdatePauseTrigger() {
+	_ = s.db.Exec(`DROP TRIGGER IF EXISTS kg_test_pause_links_update_trigger ON links`).Error
+	_ = s.db.Exec(`DROP FUNCTION IF EXISTS kg_test_pause_links_update()`).Error
+}
+
+func (s *LinkRepositoryIntegrationTestSuite) beginAdvisoryLock(key int64) *gorm.DB {
+	tx := s.db.Begin()
+	s.Require().NoError(tx.Error)
+	s.Require().NoError(tx.Exec("SELECT pg_advisory_xact_lock(?)", key).Error)
+	return tx
+}
+
+func (s *LinkRepositoryIntegrationTestSuite) waitForAdvisoryWaiters(minimum int64) {
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		var count int64
+		s.Require().NoError(s.db.Raw("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted").Scan(&count).Error)
+		if count >= minimum {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	s.T().Fatalf("expected at least %d waiting advisory locks", minimum)
+}
+
+func (s *LinkRepositoryIntegrationTestSuite) makeAdditionalNote(title string) *note.Note {
+	titleVO, _ := note.NewTitle(title)
+	contentVO, _ := note.NewContent(title + " content")
+	metadata, _ := note.NewMetadata(map[string]interface{}{})
+	n := note.NewNote(titleVO, contentVO, note.MustType("star"), metadata)
+	s.Require().NoError(s.noteRepo.Save(s.ctx, n))
+	return n
+}
+
+// TestDeleteBySourceType_DoesNotDeleteGammaInsertedAfterCandidateSnapshotDuringPromotion
+// reproduces review-99 exactly: the bulk delete snapshots Q and waits on Q's
+// pair lock; new gamma P is committed outside that snapshot; a promotion of P
+// is already inside SaveUserLink but paused before its UPDATE; only then does
+// the bulk DELETE run. Rows outside the locked candidate set must survive.
+func (s *LinkRepositoryIntegrationTestSuite) TestDeleteBySourceType_DoesNotDeleteGammaInsertedAfterCandidateSnapshotDuringPromotion() {
+	third := s.makeAdditionalNote("Bulk Candidate Note")
+	linkType, _ := link.NewLinkType("related")
+	weight, _ := link.NewWeight(0.9)
+	md, _ := link.NewMetadata(map[string]interface{}{"source": "gamma"})
+
+	candidate := link.NewGammaLink(s.sourceNote.ID(), third.ID(), linkType, weight, md)
+	s.Require().NoError(s.repo.Save(s.ctx, candidate))
+
+	candidateLock := s.db.Begin()
+	s.Require().NoError(candidateLock.Error)
+	s.Require().NoError(lockLinkPair(candidateLock, s.sourceNote.ID(), third.ID()))
+	candidateLockOpen := true
+	defer func() {
+		if candidateLockOpen {
+			_ = candidateLock.Rollback().Error
+		}
+	}()
+
+	type bulkResult struct {
+		count int64
+		err   error
+	}
+	bulkDone := make(chan bulkResult, 1)
+	go func() {
+		count, err := s.repo.DeleteBySourceType(s.ctx, "gamma")
+		bulkDone <- bulkResult{count: count, err: err}
+	}()
+	s.waitForAdvisoryWaiters(1)
+
+	insertedLate := link.NewGammaLink(s.sourceNote.ID(), s.targetNote.ID(), linkType, weight, md)
+	s.Require().NoError(s.repo.Save(s.ctx, insertedLate))
+
+	s.installLinkUpdatePauseTrigger()
+	pauseLock := s.beginAdvisoryLock(linkUpdatePauseAdvisoryKey)
+	pauseLockOpen := true
+	defer func() {
+		if pauseLockOpen {
+			_ = pauseLock.Rollback().Error
+		}
+	}()
+
+	type promotionResult struct {
+		saved   *link.Link
+		created bool
+		err     error
+	}
+	promotionDone := make(chan promotionResult, 1)
+	manualMD, _ := link.NewMetadata(map[string]interface{}{"note": "confirmed"})
+	manual := link.NewLink(s.sourceNote.ID(), s.targetNote.ID(), linkType, weight, manualMD)
+	go func() {
+		saved, created, err := s.repo.SaveUserLink(s.ctx, manual)
+		promotionDone <- promotionResult{saved: saved, created: created, err: err}
+	}()
+	s.waitForAdvisoryWaiters(2)
+
+	s.Require().NoError(candidateLock.Commit().Error)
+	candidateLockOpen = false
+	var bulk bulkResult
+	select {
+	case bulk = <-bulkDone:
+	case <-time.After(3 * time.Second):
+		s.T().Fatal("bulk delete did not finish after releasing the candidate pair lock")
+	}
+	s.Require().NoError(bulk.err)
+	s.Equal(int64(1), bulk.count, "only the candidate present in the locked snapshot may be deleted")
+
+	s.Require().NoError(pauseLock.Commit().Error)
+	pauseLockOpen = false
+	var promotion promotionResult
+	select {
+	case promotion = <-promotionDone:
+	case <-time.After(3 * time.Second):
+		s.T().Fatal("promotion did not finish after releasing the update pause")
+	}
+	s.Require().NoError(promotion.err)
+	s.False(promotion.created)
+	s.Require().NotNil(promotion.saved)
+	s.Equal(insertedLate.ID(), promotion.saved.ID())
+
+	forward, err := s.repo.FindByPair(s.ctx, s.sourceNote.ID(), s.targetNote.ID())
+	s.Require().NoError(err)
+	s.Require().Len(forward, 1, "manual promotion of the late gamma must survive bulk regeneration")
+	s.Equal("user", forward[0].SourceType().String())
+}
+
+// TestDeleteBySourceType_DoesNotDeleteRowPromotedWhileWaiting proves the
+// second DELETE predicate: once the bulk writer has snapshotted a gamma
+// candidate, a concurrent promotion can win the pair lock first. The row id is
+// still in the candidate list, but source_type='user' must exclude it from the
+// DELETE when the bulk writer finally proceeds.
+func (s *LinkRepositoryIntegrationTestSuite) TestDeleteBySourceType_DoesNotDeleteRowPromotedWhileWaiting() {
+	linkType, _ := link.NewLinkType("related")
+	weight, _ := link.NewWeight(0.9)
+	md, _ := link.NewMetadata(map[string]interface{}{"source": "gamma"})
+	gamma := link.NewGammaLink(s.sourceNote.ID(), s.targetNote.ID(), linkType, weight, md)
+	s.Require().NoError(s.repo.Save(s.ctx, gamma))
+
+	s.installLinkUpdatePauseTrigger()
+	pauseLock := s.beginAdvisoryLock(linkUpdatePauseAdvisoryKey)
+	pauseLockOpen := true
+	defer func() {
+		if pauseLockOpen {
+			_ = pauseLock.Rollback().Error
+		}
+	}()
+
+	type promotionResult struct {
+		saved   *link.Link
+		created bool
+		err     error
+	}
+	promotionDone := make(chan promotionResult, 1)
+	manualMD, _ := link.NewMetadata(map[string]interface{}{"note": "confirmed"})
+	manual := link.NewLink(s.sourceNote.ID(), s.targetNote.ID(), linkType, weight, manualMD)
+	go func() {
+		saved, created, err := s.repo.SaveUserLink(s.ctx, manual)
+		promotionDone <- promotionResult{saved: saved, created: created, err: err}
+	}()
+	s.waitForAdvisoryWaiters(1)
+
+	type bulkResult struct {
+		count int64
+		err   error
+	}
+	bulkDone := make(chan bulkResult, 1)
+	go func() {
+		count, err := s.repo.DeleteBySourceType(s.ctx, "gamma")
+		bulkDone <- bulkResult{count: count, err: err}
+	}()
+	s.waitForAdvisoryWaiters(2)
+
+	s.Require().NoError(pauseLock.Commit().Error)
+	pauseLockOpen = false
+
+	var promotion promotionResult
+	select {
+	case promotion = <-promotionDone:
+	case <-time.After(3 * time.Second):
+		s.T().Fatal("promotion did not finish after releasing the update pause")
+	}
+	s.Require().NoError(promotion.err)
+	s.False(promotion.created)
+
+	var bulk bulkResult
+	select {
+	case bulk = <-bulkDone:
+	case <-time.After(3 * time.Second):
+		s.T().Fatal("bulk delete did not finish after promotion released the pair lock")
+	}
+	s.Require().NoError(bulk.err)
+	s.Zero(bulk.count, "a row promoted before the bulk writer acquired the pair lock is no longer a gamma candidate")
+
+	pair, err := s.repo.FindByPair(s.ctx, s.sourceNote.ID(), s.targetNote.ID())
+	s.Require().NoError(err)
+	s.Require().Len(pair, 1, "the human-promoted row must survive regeneration")
+	s.Equal("user", pair[0].SourceType().String())
+}
+
+// TestSaveUserLink_PromotionRowDisappearedReturnsError isolates the second
+// half of the invariant: if the row selected for promotion is deleted before
+// the UPDATE, RowsAffected=0 is an error — never a successful no-op.
+func (s *LinkRepositoryIntegrationTestSuite) TestSaveUserLink_PromotionRowDisappearedReturnsError() {
+	linkType, _ := link.NewLinkType("related")
+	weight, _ := link.NewWeight(0.9)
+	md, _ := link.NewMetadata(map[string]interface{}{"source": "gamma"})
+	gamma := link.NewGammaLink(s.sourceNote.ID(), s.targetNote.ID(), linkType, weight, md)
+	s.Require().NoError(s.repo.Save(s.ctx, gamma))
+
+	s.installLinkUpdatePauseTrigger()
+	pauseLock := s.beginAdvisoryLock(linkUpdatePauseAdvisoryKey)
+	pauseLockOpen := true
+	defer func() {
+		if pauseLockOpen {
+			_ = pauseLock.Rollback().Error
+		}
+	}()
+
+	type promotionResult struct {
+		saved   *link.Link
+		created bool
+		err     error
+	}
+	promotionDone := make(chan promotionResult, 1)
+	manualMD, _ := link.NewMetadata(nil)
+	manual := link.NewLink(s.sourceNote.ID(), s.targetNote.ID(), linkType, weight, manualMD)
+	go func() {
+		saved, created, err := s.repo.SaveUserLink(s.ctx, manual)
+		promotionDone <- promotionResult{saved: saved, created: created, err: err}
+	}()
+	s.waitForAdvisoryWaiters(1)
+
+	// The statement trigger pauses before row locking, so this independent
+	// delete can remove the row selected by the promotion scan.
+	s.Require().NoError(s.db.Exec("DELETE FROM links WHERE id = ?", gamma.ID()).Error)
+	s.Require().NoError(pauseLock.Commit().Error)
+	pauseLockOpen = false
+
+	var promotion promotionResult
+	select {
+	case promotion = <-promotionDone:
+	case <-time.After(3 * time.Second):
+		s.T().Fatal("promotion did not finish after releasing the update pause")
+	}
+	s.ErrorIs(promotion.err, link.ErrLinkNotFound, "0 rows affected by promotion must not be reported as success")
+	s.Nil(promotion.saved)
+}
+
 // --- LINKS-2: promotion and rejections on a real database ---
 
 // TestSaveUserLink_PromotesGamma — POST семантика повышения: одна строка,

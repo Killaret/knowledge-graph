@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/lib/pq"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -274,17 +275,23 @@ func (r *LinkRepository) SaveUserLink(ctx context.Context, l *link.Link) (*link.
 			}
 			// When the gamma row lives in the opposite direction, promotion
 			// adopts the user's direction — one edge per pair (decision 53).
-			if err := tx.Model(&LinkModel{}).Where("id = ?", sameType.ID).Updates(map[string]interface{}{
-				"source_note_id": l.SourceNoteID(),
-				"target_note_id": l.TargetNoteID(),
-				"link_type":      promoted.LinkType,
-				"weight":         promoted.Weight,
-				"metadata":       promoted.Metadata,
-				"source_type":    promoted.SourceType,
-				"creator_id":     promoted.CreatorID,
-				"updated_at":     promoted.UpdatedAt,
-			}).Error; err != nil {
-				return err
+			res := tx.Model(&LinkModel{}).
+				Where("id = ? AND deleted_at IS NULL AND source_type = ?", sameType.ID, "gamma").
+				Updates(map[string]interface{}{
+					"source_note_id": l.SourceNoteID(),
+					"target_note_id": l.TargetNoteID(),
+					"link_type":      promoted.LinkType,
+					"weight":         promoted.Weight,
+					"metadata":       promoted.Metadata,
+					"source_type":    promoted.SourceType,
+					"creator_id":     promoted.CreatorID,
+					"updated_at":     promoted.UpdatedAt,
+				})
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected == 0 {
+				return fmt.Errorf("%w: gamma row disappeared before manual promotion", link.ErrLinkNotFound)
 			}
 			// Other gamma rows on the pair do not survive confirmation.
 			for _, g := range gammas {
@@ -533,16 +540,29 @@ func (r *LinkRepository) DeleteBySourceTypeReturning(ctx context.Context, source
 			return err
 		}
 		pairs := make([][2]uuid.UUID, 0, len(candidates))
+		candidateIDs := make([]string, 0, len(candidates))
 		for _, candidate := range candidates {
 			pairs = append(pairs, [2]uuid.UUID{candidate.SourceNoteID, candidate.TargetNoteID})
+			candidateIDs = append(candidateIDs, candidate.ID.String())
 		}
 		if err := lockLinkPairs(tx, pairs); err != nil {
 			return err
 		}
+		if len(candidateIDs) == 0 {
+			rowsAffected = 0
+			return nil
+		}
 
+		// Only rows present in the locked candidate snapshot may be deleted.
+		// A gamma row committed after that snapshot belongs to a different pair
+		// serialization decision and must survive regeneration; source_type is
+		// repeated here so a row promoted while this bulk writer waited for its
+		// pair lock is not deleted underneath the human confirmation.
 		res := tx.
 			Clauses(clause.Returning{Columns: []clause.Column{{Name: "id"}, {Name: "source_note_id"}, {Name: "target_note_id"}, {Name: "creator_id"}}}).
-			Where("source_type = ?", sourceType).Delete(&links)
+			Where("source_type = ?", sourceType).
+			Where("id = ANY(?)", pq.Array(candidateIDs)).
+			Delete(&links)
 		rowsAffected = res.RowsAffected
 		return res.Error
 	})
