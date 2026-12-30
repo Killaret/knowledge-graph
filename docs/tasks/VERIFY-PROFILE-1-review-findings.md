@@ -399,8 +399,10 @@ embedding/gamma/NLP фон решения 160. Это не скрытая про
 
 # VERIFY-PROFILE-1 — доработка ревью №101 (Devin, 2026-12-30)
 
-**Предмет:** `ab4347f fix(verify-profile-1): reject malformed protected snapshots`.
-Закрыты блокер о не-объектных JSONL-строках снимка и 🟡 о ссылке на манифест без sha256.
+**Предмет:** `ab4347f fix(verify-profile-1): reject malformed protected snapshots`
+и `5c70a21 fix(verify-profile-1): reject malformed snapshot table names`.
+Закрыты блокер о не-объектных JSONL-строках снимка, 🟡 о ссылке на манифест без sha256
+и найденный adversarial-слой той же формы: нестроковое `table` в объектной строке.
 Живой kg-test не переподнимался: дефект находится в чистом разборе уже снятых JSONL/журнала,
 а прежнее живое green/red доказательство захвата и scanner-цепочки от `469ce9a` не менялось.
 
@@ -412,9 +414,12 @@ embedding/gamma/NLP фон решения 160. Это не скрытая про
 2. `scripts/verify/anomalies.py` — файловая ссылка на ownership manifest без `sha256`
    не считается доказательством владения: scanner возвращает `protected.status=not-checked`
    с причиной. Осознанный CLI override для сухого пересчёта по-прежнему допустим.
-3. Документация приведена к исполнению: `docs/operations/TESTING.md` и профиль
+3. `scripts/verify/protected_snapshot.py` — нестроковое `table` в объектной JSONL-строке
+   отклоняется как `ValueError`; list/dict больше не попадает ключом в `ignored_tables`
+   и не роняет разбор `TypeError`.
+4. Документация приведена к исполнению: `docs/operations/TESTING.md` и профиль
    `verify-by-spec` явно фиксируют не-объектную JSONL-строку как битый снимок и обязательность
-   file sha256 у ссылки на манифест; счётчики тестов обновлены до 31/14.
+   file sha256 у ссылки на манифест; счётчики тестов обновлены до 31/15.
 
 ## Красное воспроизведение до правки
 
@@ -425,10 +430,16 @@ embedding/gamma/NLP фон решения 160. Это не скрытая про
 `AttributeError: 'list'/'NoneType' object has no attribute 'get'`, и
 `test_file_manifest_ref_without_sha256_is_not_checked` давал `checked` вместо `not-checked`.
 
+Второе красное воспроизведение (adversarial-слой формы): фикстура
+`test_non_string_table_is_rejected_not_used_as_dict_key` со строкой
+`{"table": ["notes"], "row": {...}}` до правки падала с `TypeError: unhashable type: 'list'`
+в `ignored_tables[table]` — объектная, но семантически битая строка роняла сканер
+тем же путём, что и не-объектная.
+
 ## Зелёная проверка после правки
 
-- `python -m unittest scripts.verify.test_protected_snapshot scripts.verify.test_anomalies` — **45/45 OK**.
-- `python -m unittest discover -s scripts/verify` — **196/196 OK** на финальном дереве.
+- `python -m unittest scripts.verify.test_protected_snapshot scripts.verify.test_anomalies` — **46/46 OK**.
+- `python -m unittest discover -s scripts/verify` — **197/197 OK** на финальном дереве.
 - Поведение scanner-fixture: не-объект в заголовке или строке данных → `protected.status=not-checked`,
   причина содержит `не объект`, protected-change anomalies отсутствуют, scanner не падает.
 - `ownership_manifest_ref` без `sha256` → `protected.status=not-checked`, причина содержит
@@ -440,6 +451,9 @@ embedding/gamma/NLP фон решения 160. Это не скрытая про
 |---|---|---|
 | `if not isinstance(obj, dict)` в `read_snapshot` отключён через `if False and ...` | `python -m unittest scripts.verify.test_protected_snapshot scripts.verify.test_anomalies` | rc=1, `FAILED (errors=9)`: пять ошибок форматной фикстуры и четыре scanner-fixture с исходными `AttributeError` |
 | требование `sha256` у manifest ref отключено через `if False and ...` | `python -m unittest scripts.verify.test_anomalies` | rc=1, `FAILED (failures=1)`: `test_file_manifest_ref_without_sha256_is_not_checked`, `checked != not-checked` |
+| проверка нестрокового `table` отключена через `if False and ...` | `python -m unittest scripts.verify.test_protected_snapshot` | rc=1, `FAILED (errors=1)`: `test_non_string_table_is_rejected_not_used_as_dict_key` падает с исходным `TypeError: unhashable type: 'list'` |
 
-Обе мутации стояли на исполняемом пути и после прогона восстановлены побайтово из backup;
-после восстановления финальный полный прогон 196/196 зелёный.
+Все мутации стояли на исполняемом пути и после прогона восстановлены побайтово из backup;
+после восстановления финальный полный прогон 197/197 зелёный. Дополнительно прогнан
+shape-fuzz (20 вариантов битых JSONL-строк: скаляры вместо объектов, list/dict/number в
+`table`, null/array/missing `row`): неожиданных исключений кроме `ValueError` нет.
