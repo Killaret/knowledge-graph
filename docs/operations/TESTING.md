@@ -902,7 +902,7 @@ only its own scratch notes on kg-test; it never touches dev/personal.
 Tests: `cd scripts/verify && python test_anomalies.py` (31 tests — the original spec fixtures
 plus protected-projection fixtures for manifest-vs-prefix, tampered hashes/files, reversed or
 cross-database snapshot pairs, additions/deletions, malformed JSONL shapes and missing snapshots),
-`python test_protected_snapshot.py` (14 format/comparison/capture/query tests),
+`python test_protected_snapshot.py` (15 format/comparison/capture/query tests),
 `python test_protected_control.py` (4 journal/encoding contract tests). Earlier live validation of the
 event scanner remains at [docs/verify/profile-scan-live/](../verify/profile-scan-live/README.md);
 the live protected-control evidence is at

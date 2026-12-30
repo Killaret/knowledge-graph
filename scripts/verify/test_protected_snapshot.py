@@ -152,6 +152,16 @@ class TestSnapshotFormat(TempSnapshots):
                 with self.assertRaisesRegex(ValueError, "не объект"):
                     ps.read_snapshot(path)
 
+    def test_non_string_table_is_rejected_not_used_as_dict_key(self):
+        """Adversarial случай той же формы: объектная JSONL-строка с table=list
+        не должна падать TypeError при учёте неизвестных таблиц."""
+        path = self.path("bad-table-shape.jsonl")
+        ps.write_snapshot(path, projection(notes=[note("n1")]))
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"table": ["notes"], "row": {"id": "bad"}}, ensure_ascii=False) + "\n")
+        with self.assertRaisesRegex(ValueError, "table"):
+            ps.read_snapshot(path)
+
 
 class TestCompare(TempSnapshots):
     def test_modified_deleted_added_outside_manifest_are_diffs(self):

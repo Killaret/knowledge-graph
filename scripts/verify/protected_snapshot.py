@@ -182,6 +182,8 @@ def read_snapshot(path):
                     header = obj
                     continue
                 table = obj.get("table")
+                if table is not None and not isinstance(table, str):
+                    raise ValueError(f"{path}:{ln}: table не строка")
                 if table not in PROTECTED_TABLES:
                     if table:
                         ignored_tables[table] = ignored_tables.get(table, 0) + 1
