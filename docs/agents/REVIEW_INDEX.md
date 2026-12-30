@@ -102,8 +102,9 @@
 | 100 | LINK-ID-DELTA-1 | 2026-12-30 | DeepSeek | [`../tasks/LINK-ID-DELTA-1-review-findings.md`](../tasks/LINK-ID-DELTA-1-review-findings.md) |
 | 101 | VERIFY-PROFILE-1 | 2026-12-30 | DeepSeek | [`../tasks/VERIFY-PROFILE-1-review-findings.md`](../tasks/VERIFY-PROFILE-1-review-findings.md) |
 | 102 | VERIFY-PROFILE-1 | 2026-12-30 | DeepSeek | [`../tasks/VERIFY-PROFILE-1-review-findings.md`](../tasks/VERIFY-PROFILE-1-review-findings.md) |
+| 103 | MODEL-2-CAL-2 | 2026-12-30 | DeepSeek | [`../tasks/MODEL-2-CAL-2-review-findings.md`](../tasks/MODEL-2-CAL-2-review-findings.md) |
 
-Следующий свободный номер: **103**.
+Следующий свободный номер: **104**.
 
 ## Исторические исключения
 

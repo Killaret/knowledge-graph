@@ -253,3 +253,45 @@ promotion err=<nil> created=false saved=true live_forward=0 live_reverse=0
 широкую гонку потери ручного подтверждения. После исправления Б1, регрессии на
 указанный interleaving и повторного targeted-прогона работу можно вернуть на
 ревью. Числа AC5 и правила отбора остаются подтверждёнными.
+
+---
+
+# MODEL-2-CAL-2 — разбор ревью №103 (доработка ревью №99, DeepSeek, 2026-12-30)
+
+**Вердикт: принято. Блокер ревью №99 закрыт.**
+
+**Предмет:** `5c49000`; проверка на `HEAD = b5deff7`; после `5c49000` в `link_repo.go`
+менялись только комментарии (`756a5ba`).
+
+## Подтверждено
+
+- `go test -count=1 ./internal/application/recommendation ./internal/config` — **PASS**;
+  `go vet ./internal/infrastructure/db/postgres ./internal/application/recommendation` — чисто.
+- `go test -tags=integration -count=1 ./internal/infrastructure/db/postgres -run '^TestLinkRepositoryIntegrationSuite$'`
+  — **PASS, 38/38 подтестов**, включая три новых:
+  `TestDeleteBySourceType_DoesNotDeleteGammaInsertedAfterCandidateSnapshotDuringPromotion`,
+  `TestDeleteBySourceType_DoesNotDeleteRowPromotedWhileWaiting`,
+  `TestSaveUserLink_PromotionRowDisappearedReturnsError`.
+- `go test -tags=integration -count=1 ./internal/infrastructure/outbox -run '^TestOutbox_DeleteBySourceTypeRecordsEvents$'`
+  — **PASS**.
+- Три мутации реального пути в `link_repo.go` дали красные: широкий DELETE (`OR TRUE`) —
+  red; снятие проверки `RowsAffected` — red; снятие повторного `source_type` из DELETE —
+  red. Все файлы восстановлены, дерево чистое.
+- `DeleteBySourceTypeReturning` удаляет только id из заблокированного снимка кандидатов и
+  повторяет `source_type` в самом DELETE; `SaveUserLink` обновляет только живую gamma
+  (`deleted_at IS NULL AND source_type = 'gamma'`) и на `RowsAffected=0` возвращает
+  `ErrLinkNotFound` с откатом транзакции. Прежние гонки «ручная/подавление/gamma → gamma»
+  остаются в suite и зелёные.
+
+## Границы
+
+- 🟡 Потолок степени 6 остаётся планово-временным (FB-59): pair-lock не покрывает два
+  concurrent инкремента через общий хаб; не переоткрывается этим ревью.
+- 🟡 Полная регенерация против живого инкремента может дать состав рёбер, отличный от
+  замороженного плана; инвариант пары сохранён, это прежняя граница.
+- 🟡 Runtime-образы Personal пересобрать после слияния (Б4); это эксплуатационный остаток,
+  не код `ai-agents`.
+- Полный e2e и живые стеки не запускались; проверка ограничена targeted PostgreSQL
+  integration, outbox, unit/vet и мутациями — как требует ревью №99.
+
+**Итог:** `MODEL-2 (CAL-2)` принят.
