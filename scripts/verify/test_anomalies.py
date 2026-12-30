@@ -601,9 +601,12 @@ class TestCli(unittest.TestCase):
             fx.write_events("kg-test-backend", [
                 ev("2026-12-28T10:05:00Z", "fatal", "backend", "note.create.accepted", "panic: x"),
             ])
+            out_json = os.path.join(tmp, "anomalies.json")
             rc = anomalies.main(["--harvest", fx.harvest, "--inventory", fx.inv,
-                                 "--journal", fx.journal_path])
+                                 "--journal", fx.journal_path, "--out", out_json])
             self.assertEqual(rc, 1)
+            with open(out_json, "rb") as f:
+                self.assertNotIn(bytes((13, 10)), f.read(), "scanner JSON пишется LF, как требует .gitattributes")
             # разбор сломан — rc 2
             rc = anomalies.main(["--harvest", fx.harvest, "--inventory", os.path.join(tmp, "absent.md"),
                                  "--journal", fx.journal_path])

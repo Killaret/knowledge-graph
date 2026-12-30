@@ -33,6 +33,8 @@ class TestProtectedControlContract(unittest.TestCase):
         with open(path, encoding="utf-8") as f:
             raw = json.load(f)
         self.assertEqual(raw["notes"], ["a-note", "b-note"], "id сортируются для воспроизводимого diff")
+        with open(path, "rb") as f:
+            self.assertNotIn(bytes((13, 10)), f.read(), "evidence JSON пишется LF, как требует .gitattributes")
 
     def test_start_record_carries_manifest_ref_and_before_snapshot_hash(self):
         rec = pc.start_record(

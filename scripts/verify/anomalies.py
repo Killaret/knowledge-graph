@@ -622,7 +622,7 @@ def main(argv=None):
     text = json.dumps(doc, ensure_ascii=False, indent=2)
     if args.out:
         os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
-        with open(args.out, "w", encoding="utf-8") as f:
+        with open(args.out, "w", encoding="utf-8", newline="") as f:
             f.write(text + "\n")
     print(f"anomalies: случаев {doc['cases']}, событий {doc['events']}, "
           f"аномалий {len(doc['anomalies'])} (неожиданных {doc['unexpected']}, ожидаемых {doc['expected_count']}), "

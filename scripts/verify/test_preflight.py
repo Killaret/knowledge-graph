@@ -63,8 +63,8 @@ def healthy_probe():
     }
 
 
-def run_with_probe(probe_dict, expect_skip_auth=None):
-    """Прогон preflight на фикстуре → (rc, doc)."""
+def run_with_probe(probe_dict, expect_skip_auth=None, include_raw=False):
+    """Прогон preflight на фикстуре → (rc, doc), опционально + raw bytes результата."""
     with tempfile.TemporaryDirectory() as fx, tempfile.TemporaryDirectory() as out:
         with open(os.path.join(fx, "probe.json"), "w", encoding="utf-8") as f:
             json.dump(probe_dict, f)
@@ -72,8 +72,13 @@ def run_with_probe(probe_dict, expect_skip_auth=None):
         if expect_skip_auth:
             argv += ["--expect-skip-auth", expect_skip_auth]
         rc = preflight.main(argv)
-        with open(os.path.join(out, "preflight.json"), encoding="utf-8") as f:
+        fp = os.path.join(out, "preflight.json")
+        with open(fp, encoding="utf-8") as f:
             doc = json.load(f)
+        with open(fp, "rb") as f:
+            raw = f.read()
+    if include_raw:
+        return rc, doc, raw
     return rc, doc
 
 
@@ -99,8 +104,9 @@ class TestHealthyStand(unittest.TestCase):
         self.assertEqual(check_by_id(doc, "skip-auth")["evidence"]["kg-test-backend"], "true")
 
     def test_output_machine_readable(self):
-        rc, doc = run_with_probe(healthy_probe())
+        rc, doc, raw = run_with_probe(healthy_probe(), include_raw=True)
         self.assertEqual(doc["type"], "verify-preflight")
+        self.assertNotIn(bytes((13, 10)), raw, "preflight JSON пишется LF, как требует .gitattributes")
         self.assertIn("ts", doc)
         for c in doc["checks"]:
             self.assertIn("ok", c)

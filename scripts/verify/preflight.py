@@ -521,7 +521,7 @@ def main(argv=None):
     }
     os.makedirs(args.out, exist_ok=True)
     fp = os.path.join(args.out, "preflight.json")
-    with open(fp, "w", encoding="utf-8") as f:
+    with open(fp, "w", encoding="utf-8", newline="") as f:
         json.dump(doc, f, ensure_ascii=False, indent=2)
         f.write("\n")
 

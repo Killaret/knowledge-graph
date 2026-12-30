@@ -70,13 +70,13 @@ def harness_hash():
 
 def write_json(path, obj):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
+    with open(path, "w", encoding="utf-8", newline="") as f:
         json.dump(obj, f, ensure_ascii=False, indent=2, sort_keys=True)
         f.write("\n")
 
 
 def append_jsonl(path, rec):
-    with open(path, "a", encoding="utf-8") as f:
+    with open(path, "a", encoding="utf-8", newline="") as f:
         f.write(json.dumps(rec, ensure_ascii=False, sort_keys=True) + "\n")
 
 
@@ -368,7 +368,7 @@ def run_scanner(phase_dir, journal, before, after, inventory, cli_overrides, out
     if cli_overrides:
         cmd += ["--protected-before", before, "--protected-after", after]
     rc, stdout, stderr = run_cmd(cmd)
-    with open(os.path.join(phase_dir, stdout_name), "w", encoding="utf-8") as f:
+    with open(os.path.join(phase_dir, stdout_name), "w", encoding="utf-8", newline="") as f:
         f.write(stdout)
         if stderr:
             f.write("\n--- stderr ---\n" + stderr)
@@ -388,7 +388,7 @@ def snapshot_ref(src, req, phase_dir, path, digest):
 
 
 def write_start(journal, rec):
-    with open(journal, "w", encoding="utf-8") as f:
+    with open(journal, "w", encoding="utf-8", newline="") as f:
         f.write(json.dumps(rec, ensure_ascii=False, sort_keys=True) + "\n")
 
 

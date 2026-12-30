@@ -148,7 +148,7 @@ def write_snapshot(path, projection, database="knowledge_test", provenance=None)
     if provenance:
         header.update({k: v for k, v in provenance.items() if v is not None})
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
+    with open(path, "w", encoding="utf-8", newline="") as f:
         f.write(canonical_json(header) + "\n")
         for table in PROTECTED_TABLES:
             for oid in sorted(keyed[table]):

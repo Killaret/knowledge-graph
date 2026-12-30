@@ -91,6 +91,8 @@ class TestSnapshotFormat(TempSnapshots):
         self.assertEqual(first["projection_sha256"], h1)
         self.assertEqual(first["keyed"]["notes"]["n1"]["title"], "title")
         self.assertEqual(first["lines"]["notes"]["n1"], 2, "первая строка данных — line 2 после заголовка")
+        with open(first_path, "rb") as f:
+            self.assertNotIn(bytes((13, 10)), f.read(), "snapshot JSONL пишется LF, как требует .gitattributes")
 
     def test_hash_mismatch_is_broken_snapshot(self):
         path = self.path("broken.jsonl")
