@@ -430,6 +430,11 @@ func toGormNote(n *note.Note) (NoteModel, error) {
 	if noteType == "" {
 		noteType = "unknown"
 	}
+	var contentStatus *string
+	if n.ContentStatus() != note.ContentStatusNone {
+		v := string(n.ContentStatus())
+		contentStatus = &v
+	}
 	return NoteModel{
 		ID:                  n.ID(),
 		Title:               n.Title().String(),
@@ -438,6 +443,7 @@ func toGormNote(n *note.Note) (NoteModel, error) {
 		Metadata:            datatypes.JSON(metadataJSON),
 		CreatorID:           n.CreatorID(),
 		IsPublic:            n.IsPublic(),
+		ContentStatus:       contentStatus,
 		DueAt:               n.DueAt(),
 		RemindBeforeSeconds: n.RemindBeforeSeconds(),
 		DoneAt:              n.DoneAt(),
@@ -467,8 +473,13 @@ func toDomainNote(m *NoteModel) (*note.Note, error) {
 		return nil, err
 	}
 	noteType := note.NewTypeOrUnknown(m.Type)
+	var contentStatus note.ContentStatus
+	if m.ContentStatus != nil {
+		contentStatus = note.ContentStatus(*m.ContentStatus)
+	}
 	return note.ReconstructNoteWithCreator(m.ID, title, content, noteType, metadata, m.CreatorID, m.CreatedAt, m.UpdatedAt,
 		note.WithIsPublic(m.IsPublic),
+		note.WithContentStatus(contentStatus),
 		note.WithCometFields(m.DueAt, m.RemindBeforeSeconds, m.DoneAt)), nil
 }
 

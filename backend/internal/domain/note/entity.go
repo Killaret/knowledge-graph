@@ -7,6 +7,28 @@ import (
 	"github.com/google/uuid"
 )
 
+// ContentStatus is the durable machine-readable evidence about a note's
+// content usability (AUTHWALL-1). Server-owned: written by the inventory
+// marking and (post-1.0) the capture pipeline, never accepted from note
+// create/update requests, preserved verbatim through ordinary edits. The zero
+// value is a normal note — the column stays NULL for it.
+type ContentStatus string
+
+const (
+	// ContentStatusNone is the zero value: nothing unusual about the content.
+	ContentStatusNone ContentStatus = ""
+	// ContentStatusUnavailable marks notes whose capture carries no usable
+	// content — login-wall stubs, empty or meta-only extractions. They are
+	// excluded from gamma/automatic links.
+	ContentStatusUnavailable ContentStatus = "unavailable"
+)
+
+// IsValid reports whether the value belongs to the 1.0 vocabulary. The
+// database CHECK constraint is the real guard; this serves write paths.
+func (s ContentStatus) IsValid() bool {
+	return s == ContentStatusNone || s == ContentStatusUnavailable
+}
+
 type Note struct {
 	id                  uuid.UUID
 	title               Title
@@ -15,6 +37,7 @@ type Note struct {
 	metadata            Metadata
 	creatorID           *uuid.UUID
 	isPublic            bool
+	contentStatus       ContentStatus
 	dueAt               *time.Time
 	remindBeforeSeconds *int64
 	doneAt              *time.Time
@@ -37,6 +60,15 @@ func WithIsPublic(isPublic bool) NoteOption {
 func WithID(id uuid.UUID) NoteOption {
 	return func(n *Note) {
 		n.id = id
+	}
+}
+
+// WithContentStatus restores the server-owned content status when
+// reconstructing a note. There is no client write path in 1.0 — the status is
+// carried so that edit round-trips preserve it, not so that callers set it.
+func WithContentStatus(status ContentStatus) NoteOption {
+	return func(n *Note) {
+		n.contentStatus = status
 	}
 }
 
@@ -162,6 +194,12 @@ func (n *Note) CreatorID() *uuid.UUID {
 
 func (n *Note) IsPublic() bool {
 	return n.isPublic
+}
+
+// ContentStatus returns the server-owned content usability evidence — the
+// zero value for normal notes.
+func (n *Note) ContentStatus() ContentStatus {
+	return n.contentStatus
 }
 
 // IsOwnedBy reports whether userID matches the note's creator. It is a

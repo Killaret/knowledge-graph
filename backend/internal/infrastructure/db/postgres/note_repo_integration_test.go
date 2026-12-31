@@ -236,6 +236,67 @@ func (s *NoteRepositoryIntegrationTestSuite) TestFindComets_OrderingAndFilters()
 }
 
 // Запускаем тесты
+
+// TestContentStatus_EditRoundTrip — the core AUTHWALL-1 persistence
+// acceptance: a note marked unavailable keeps its status through an ordinary
+// edit-save cycle, because Save round-trips the column through the domain
+// entity. Before the round-trip existed, Select("*") Updates rewrote the row
+// with a NULL status — exactly the wipe the spec forbids.
+func (s *NoteRepositoryIntegrationTestSuite) TestContentStatus_EditRoundTrip() {
+	title, _ := note.NewTitle("Imported stub")
+	content, _ := note.NewContent("## [x](http://x.test/)")
+	meta, _ := note.NewMetadata(nil)
+	n := note.NewNote(title, content, note.NewTypeOrUnknown("star"), meta)
+	s.Require().NoError(s.repo.Save(s.ctx, n))
+
+	// the marking tool writes the status directly — simulate with raw SQL,
+	// no domain write path exists in 1.0 by design
+	s.Require().NoError(s.db.Exec(
+		"UPDATE notes SET content_status = 'unavailable' WHERE id = ?", n.ID()).Error)
+
+	loaded, err := s.repo.FindByID(s.ctx, n.ID())
+	s.Require().NoError(err)
+	s.Require().NotNil(loaded)
+	s.Equal(note.ContentStatusUnavailable, loaded.ContentStatus(), "status must reach the entity")
+
+	edited, _ := note.NewContent("## [x](http://x.test/)" + "\n\nowner edit")
+	s.Require().NoError(loaded.UpdateContent(edited))
+	freshMeta, _ := note.NewMetadata(map[string]interface{}{"edited": true})
+	s.Require().NoError(loaded.UpdateMetadata(freshMeta))
+	s.Require().NoError(s.repo.Save(s.ctx, loaded))
+
+	reloaded, err := s.repo.FindByID(s.ctx, n.ID())
+	s.Require().NoError(err)
+	s.Equal(note.ContentStatusUnavailable, reloaded.ContentStatus(), "edit must not wipe the status")
+	s.Contains(reloaded.Content().String(), "owner edit", "content edit landed")
+
+	// the raw column agrees — not just the entity mirror
+	var raw *string
+	s.Require().NoError(s.db.Raw(
+		"SELECT content_status FROM notes WHERE id = ?", n.ID()).Scan(&raw).Error)
+	s.Require().NotNil(raw)
+	s.Equal("unavailable", *raw)
+}
+
+// TestContentStatus_NormalNoteHasNone — the zero path: notes created through
+// the ordinary constructor carry no status, the column stays NULL.
+func (s *NoteRepositoryIntegrationTestSuite) TestContentStatus_NormalNoteHasNone() {
+	title, _ := note.NewTitle("Manual")
+	content, _ := note.NewContent("short manual note")
+	meta, _ := note.NewMetadata(nil)
+	n := note.NewNote(title, content, note.NewTypeOrUnknown("star"), meta)
+	s.Require().NoError(s.repo.Save(s.ctx, n))
+
+	loaded, err := s.repo.FindByID(s.ctx, n.ID())
+	s.Require().NoError(err)
+	s.Equal(note.ContentStatusNone, loaded.ContentStatus())
+
+	var raw *string
+	s.Require().NoError(s.db.Raw(
+		"SELECT content_status FROM notes WHERE id = ?", n.ID()).Scan(&raw).Error)
+	s.Nil(raw, "column stays NULL for normal notes")
+}
+
 func TestNoteRepositoryIntegrationSuite(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping integration test in short mode")

@@ -143,6 +143,23 @@ Do **not** set `is_public` in `POST /api/v1/notes` or `PUT /api/v1/notes/{id}` �
 read endpoints described in section 5 only return notes whose `is_public` is
 `true`.
 
+### Content status (AUTHWALL-1)
+
+Note responses carry the server-owned `content_status` field (`null` for normal
+notes). The value `unavailable` marks a note whose capture holds no usable
+content — a login-wall stub, an empty or meta-only extraction. Such notes are
+excluded from gamma/automatic links: no embedding is computed for them and
+existing embedding rows are purged.
+
+Like `is_public`, the field is **read-only for clients**: it is absent from the
+create/update request contracts, and a `content_status` sent on `PUT` is silently
+ignored. Unlike metadata it survives ordinary editing — it is a real column
+(migration 042) round-tripped through the domain entity, so `Select("*")` saves
+cannot wipe it. In 1.0 the only writers are the inventory marking tool and
+direct operational SQL; the capture-pipeline detector arrives after 1.0. The
+reduced list/search payloads do not include the field — full indication in the
+UI is post-1.0 scope.
+
 ## 10. Graph view: personal and community
 
 The graph is served by **graph-service**, not the main backend, and is reached through

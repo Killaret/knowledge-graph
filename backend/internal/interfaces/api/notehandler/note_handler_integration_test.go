@@ -117,6 +117,79 @@ func (s *NoteHandlerIntegrationTestSuite) SetupTest() {
 	s.Require().NoError(err, "failed to create test user")
 }
 
+
+// AUTHWALL-1: the machine-readable status is visible in the API and owned by
+// the server — never settable through note write requests.
+
+func (s *NoteHandlerIntegrationTestSuite) TestContentStatus_VisibleInAPI() {
+	id := s.createTestNote("Imported stub", "## [x](http://x.test/)", "star")
+	s.Require().NoError(s.db.Exec(
+		"UPDATE notes SET content_status = 'unavailable' WHERE id = ?", id).Error)
+
+	req, _ := http.NewRequest("GET", "/notes/"+id, nil)
+	w := httptest.NewRecorder()
+	s.router.ServeHTTP(w, req)
+	s.Require().Equal(200, w.Code)
+	s.Contains(w.Body.String(), `"content_status":"unavailable"`, "status must be visible in GET — spec requirement")
+}
+
+func (s *NoteHandlerIntegrationTestSuite) TestContentStatus_NormalNoteOmitsIt() {
+	id := s.createTestNote("Manual", "short note", "star")
+	req, _ := http.NewRequest("GET", "/notes/"+id, nil)
+	w := httptest.NewRecorder()
+	s.router.ServeHTTP(w, req)
+	s.Require().Equal(200, w.Code)
+	s.Contains(w.Body.String(), `"content_status":null`, "normal notes read as null")
+}
+
+// The server-owned invariant: a client cannot set or clear the status through
+// the write API — the field is absent from the request contract by design.
+func (s *NoteHandlerIntegrationTestSuite) TestContentStatus_NotSettableViaPut() {
+	id := s.createTestNote("Manual", "short note", "star")
+	body := map[string]interface{}{
+		"title":          "Manual",
+		"content":        "edited content here",
+		"content_status": "unavailable",
+	}
+	jsonBody, _ := json.Marshal(body)
+	req, _ := http.NewRequest("PUT", "/notes/"+id, bytes.NewBuffer(jsonBody))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	s.router.ServeHTTP(w, req)
+	s.Require().Equal(200, w.Code)
+	s.NotContains(w.Body.String(), `"content_status":"unavailable"`, "client must not set the status")
+
+	var raw *string
+	s.Require().NoError(s.db.Raw("SELECT content_status FROM notes WHERE id = ?", id).Scan(&raw).Error)
+	s.Nil(raw, "column stays NULL despite the client attempt")
+}
+
+// End to end through the API: editing a marked note preserves the status —
+// the spec's «признак переживает редактирование» on the real path.
+func (s *NoteHandlerIntegrationTestSuite) TestContentStatus_SurvivesEditViaPut() {
+	id := s.createTestNote("Imported stub", "## [x](http://x.test/)", "star")
+	s.Require().NoError(s.db.Exec(
+		"UPDATE notes SET content_status = 'unavailable' WHERE id = ?", id).Error)
+
+	body := map[string]interface{}{
+		"title":    "Imported stub",
+		"content":  "## [x](http://x.test/) owner added text",
+		"metadata": map[string]interface{}{"source_url": "http://x.test/"},
+	}
+	jsonBody, _ := json.Marshal(body)
+	req, _ := http.NewRequest("PUT", "/notes/"+id, bytes.NewBuffer(jsonBody))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	s.router.ServeHTTP(w, req)
+	s.Require().Equal(200, w.Code)
+	s.Contains(w.Body.String(), `"content_status":"unavailable"`, "edit response still carries the status")
+
+	var raw *string
+	s.Require().NoError(s.db.Raw("SELECT content_status FROM notes WHERE id = ?", id).Scan(&raw).Error)
+	s.Require().NotNil(raw)
+	s.Equal("unavailable", *raw)
+}
+
 // createTestNote создает тестовую заметку через API
 func (s *NoteHandlerIntegrationTestSuite) createTestNote(title, content, noteType string) string {
 	reqBody := map[string]interface{}{

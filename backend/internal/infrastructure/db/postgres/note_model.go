@@ -19,6 +19,11 @@ type NoteModel struct {
 	CreatorID    *uuid.UUID     `gorm:"type:uuid;index"`
 	Creator      *UserModel     `gorm:"foreignKey:CreatorID"`
 	IsPublic     bool           `gorm:"column:is_public;default:false;index"`
+	// AUTHWALL-1: server-owned content usability evidence (migration 042).
+	// NULL for normal notes; preserved through edits because Save round-trips
+	// it through the domain entity — never accepted from client write requests.
+	ContentStatus *string `gorm:"column:content_status"`
+
 	// COMET-1: scheduling fields — real columns, not metadata, so the upcoming
 	// list can index due_at (migration 038).
 	DueAt               *time.Time `gorm:"column:due_at"`

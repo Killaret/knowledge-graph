@@ -283,6 +283,7 @@ type noteResponse struct {
 	Type                string                 `json:"type"`
 	Metadata            map[string]interface{} `json:"metadata"`
 	IsPublic            bool                   `json:"is_public"`
+	ContentStatus       *string                `json:"content_status"`
 	DueAt               *time.Time             `json:"due_at"`
 	RemindBeforeSeconds *int64                 `json:"remind_before_seconds"`
 	DoneAt              *time.Time             `json:"done_at"`
@@ -452,6 +453,7 @@ func noteResponseData(n *note.Note) gin.H {
 		"type":                  n.Type(),
 		"metadata":              n.Metadata().Value(),
 		"is_public":             n.IsPublic(),
+		"content_status":        contentStatusJSON(n),
 		"due_at":                n.DueAt(),
 		"remind_before_seconds": n.RemindBeforeSeconds(),
 		"done_at":               n.DoneAt(),
@@ -469,12 +471,24 @@ func toNoteResponse(n *note.Note) noteResponse {
 		Type:                n.Type(),
 		Metadata:            n.Metadata().Value(),
 		IsPublic:            n.IsPublic(),
+		ContentStatus:       contentStatusJSON(n),
 		DueAt:               n.DueAt(),
 		RemindBeforeSeconds: n.RemindBeforeSeconds(),
 		DoneAt:              n.DoneAt(),
 		CreatedAt:           n.CreatedAt(),
 		UpdatedAt:           n.UpdatedAt(),
 	}
+}
+
+// contentStatusJSON renders the server-owned content status as the API value:
+// nil for normal notes, the status string otherwise. Read-only — create and
+// update requests do not carry the field, so there is no client write path.
+func contentStatusJSON(n *note.Note) *string {
+	if n.ContentStatus() == note.ContentStatusNone {
+		return nil
+	}
+	v := string(n.ContentStatus())
+	return &v
 }
 
 // resolveNoteType determines the final note type from the explicit value or metadata,
@@ -1719,20 +1733,9 @@ func (h *Handler) Get(c *gin.Context) {
 		return
 	}
 
-	responseData := gin.H{
-		"id":                    n.ID(),
-		"title":                 n.Title().String(),
-		"content":               n.Content().String(),
-		"type":                  n.Type(),
-		"metadata":              n.Metadata().Value(),
-		"is_public":             n.IsPublic(),
-		"due_at":                n.DueAt(),
-		"remind_before_seconds": n.RemindBeforeSeconds(),
-		"done_at":               n.DoneAt(),
-		"created_at":            n.CreatedAt(),
-		"updated_at":            n.UpdatedAt(),
-	}
-	apicommon.JSON(c, 200, responseData)
+	// Shared builder: the single-note response shape lives in noteResponseData
+	// so server-owned fields (content_status) cannot drift between paths.
+	apicommon.JSON(c, 200, noteResponseData(n))
 }
 
 // GetSuggestions returns precomputed recommendations for a note

@@ -477,3 +477,31 @@ func TestNote_RemindAt(t *testing.T) {
 	require.NoError(t, n.SetCometFields(&due, &remind, &done))
 	assert.Nil(t, n.RemindAt())
 }
+
+func TestNote_ContentStatusRoundTrip(t *testing.T) {
+	title, _ := NewTitle("t")
+	content, _ := NewContent("c")
+	meta, _ := NewMetadata(nil)
+
+	// zero value for normal notes — no status noise
+	n := NewNote(title, content, NewTypeOrUnknown("star"), meta)
+	assert.Equal(t, ContentStatusNone, n.ContentStatus())
+
+	// reconstruction carries the server-owned evidence verbatim
+	marked := NewNote(title, content, NewTypeOrUnknown("star"), meta, WithContentStatus(ContentStatusUnavailable))
+	assert.Equal(t, ContentStatusUnavailable, marked.ContentStatus())
+
+	// ordinary edits must not disturb it — the spec demands the status
+	// survives editing, and the entity is the round-trip vehicle
+	edited, _ := NewContent("edited")
+	require.NoError(t, marked.UpdateContent(edited))
+	freshMeta, _ := NewMetadata(map[string]interface{}{"edited": true})
+	require.NoError(t, marked.UpdateMetadata(freshMeta))
+	assert.Equal(t, ContentStatusUnavailable, marked.ContentStatus())
+}
+
+func TestContentStatus_IsValid(t *testing.T) {
+	assert.True(t, ContentStatusNone.IsValid())
+	assert.True(t, ContentStatusUnavailable.IsValid())
+	assert.False(t, ContentStatus("bogus").IsValid())
+}

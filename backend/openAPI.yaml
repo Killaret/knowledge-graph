@@ -2663,6 +2663,17 @@ components:
           type: object
         is_public:
           type: boolean
+        content_status:
+          type: string
+          enum: [unavailable]
+          nullable: true
+          description: >-
+            Server-owned content usability evidence (AUTHWALL-1). `unavailable`
+            marks notes whose capture carries no usable content (login-wall
+            stubs, empty or meta-only extractions); such notes are excluded
+            from gamma/automatic links. Read-only: absent from create/update
+            request contracts and never accepted from clients; null for normal
+            notes.
         due_at:
           type: string
           format: date-time
