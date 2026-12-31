@@ -6,6 +6,7 @@ import { getGraphWithPreload } from "$features/preload/hooks/usePreloadedData";
 import { authState } from "$shared/stores/auth-session.svelte";
 import { graphView } from "$shared/stores/graph-view.svelte";
 import { graphStore } from "$shared/stores/graph.svelte";
+import { cockpitStore } from "$features/cosmic-cockpit";
 vi.mock("$shared/api/notes", () => ({
   getNotes: vi.fn(),
   createNote: vi.fn(),
@@ -74,6 +75,59 @@ describe("Page list view - batch operations", () => {
     vi.mocked(deleteNote).mockResolvedValue(undefined);
     vi.mocked(deleteNotesBatch).mockResolvedValue(undefined);
     vi.mocked(restoreNote).mockResolvedValue(undefined);
+  });
+
+  it("opens note details in the right panel from the canvas View details action", async () => {
+    cockpitStore.closePanel("right");
+    graphStore.currentView = "graph";
+    const graphNode = {
+      id: "1",
+      title: "Note 1",
+      type: "star",
+      created_at: new Date().toISOString(),
+    };
+    vi.mocked(getGraphWithPreload).mockResolvedValue({ nodes: [graphNode], links: [] });
+
+    render(Page);
+
+    await waitFor(
+      () => {
+        expect(screen.getByTestId("graph-canvas")).toBeInTheDocument();
+      },
+      { timeout: 2000 }
+    );
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    const api = (window as any).__graphCanvas;
+    expect(api).toBeDefined();
+    const node =
+      api.getSimulationNodes().find((candidate: { id: string }) => candidate.id === "1") ??
+      api.getSimulationNodes()[0];
+    const tr = api.transform;
+    const canvas = screen.getByTestId("graph-canvas");
+    canvas.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        clientX: node.x! * tr.k + tr.x,
+        clientY: node.y! * tr.k + tr.y,
+      })
+    );
+
+    await waitFor(
+      () => {
+        expect(screen.getByTestId("context-menu-view-details")).toBeInTheDocument();
+      },
+      { timeout: 2000 }
+    );
+    await fireEvent.click(screen.getByTestId("context-menu-view-details"));
+
+    await waitFor(
+      () => {
+        expect(cockpitStore.panels.right.open).toBe(true);
+      },
+      { timeout: 2000 }
+    );
+    expect(graphStore.selectedNodeId).toBe("1");
   });
 
   it("renders sorting dropdown in list view", async () => {
