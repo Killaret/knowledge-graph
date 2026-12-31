@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-30 — b5deff7
-Прочитано: Devin — 2026-12-30 — 3d53de0
+Прочитано: Devin — 2026-12-31 — 615fe43
 ```
 
 ---
@@ -23,6 +23,7 @@
 |---|---|---|---|
 | **UX-5:** баги живого использования: пустой `/notes`, гонка поиска, зависшая панель комет, Ctrl+F браузерный, i18n панелей | [`tasks/UX-5-live-use-bugs.md`](tasks/UX-5-live-use-bugs.md) | **на ревью** — 1.0 · DeepSeek: шесть пунктов реализованы; unit/build зелёные, real-auth e2e 4/4, скриншоты и adversarial — [отчёт](tasks/UX-5-live-use-bugs.md) | 2026-12-30 |
 | **AUTHWALL-1:** стабы за авторизацией: в 1.0 инвентарь, статус, исключение из gamma; захват и UI — после 1.0 | [`tasks/AUTHWALL-1-login-wall-stub-notes.md`](tasks/AUTHWALL-1-login-wall-stub-notes.md) | **в работе** — 1.0 · Devin: инвентарь на копии корпуса, машиночитаемый статус, фильтр gamma; сначала разведка сигналов refetch/quality | 2026-12-30 |
+| **UX-4:** доработки 2D-графа по живой оценке — мёртвый поиск на /graph, интент List теряется, пустое состояние без CTA, коллизии подписей, миникарта | [`tasks/UX-4-graph-2d-live-evaluation.md`](tasks/UX-4-graph-2d-live-evaluation.md) | **в работе** — 1.0 · Devin: 4.1/4.2/4.3 по постановке DeepSeek; 4.4/4.5 после 1.0 | 2026-12-31 |
 
 ## На DeepSeek
 
@@ -73,7 +74,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **DEFECT-BACKLOG-1:** реестр найденных дефектов и рисков — продукт, обвязка, доказательства | [`tasks/DEFECT-BACKLOG-1-found-defects-and-risks.md`](tasks/DEFECT-BACKLOG-1-found-defects-and-risks.md) | **бэклог** — после 1.0 · Devin: разбирать находки; FB-22 — высокая, ждёт решения владельца/постановки | 2026-12-13 |
 | **GRAPH-FALLBACK-1:** семантика fallback graph-service → notes при пустой проекции | [`tasks/GRAPH-FALLBACK-1-notes-fallback-semantics.md`](tasks/GRAPH-FALLBACK-1-notes-fallback-semantics.md) | **бэклог** — после 1.0 · Devin: fallback оставить + сигнал, отличать пустоту от сбоя, 3D потом (решение 140) | 2026-12-13 |
 | **SKIP-AUTH-1:** сужение skip-auth до dev-only; e2e/CI на API-login; убрать build-time `VITE_SKIP_AUTH` из образов | [`tasks/SKIP-AUTH-1-reduce-to-dev-only.md`](tasks/SKIP-AUTH-1-reduce-to-dev-only.md) | **бэклог** — после 1.0 · **Devin: постановка готова (DeepSeek) — реализация** | 2026-12-13 |
-| **UX-4:** доработки 2D-графа по живой оценке — мёртвый поиск на /graph, интент List теряется, пустое состояние без CTA, коллизии подписей, миникарта | [`tasks/UX-4-graph-2d-live-evaluation.md`](tasks/UX-4-graph-2d-live-evaluation.md) | **бэклог** — 1.0 · Devin: решение владельца — 4.1/4.2/4.3 в 1.0, 4.4/4.5 после 1.0 | 2026-12-13 |
 | **UX-6:** связи анонимны во вкладке, кратные рёбра слипаются, редактор теряет заметку, панель закрывается при чтении | [`tasks/UX-6-note-links-and-editor-bugs.md`](tasks/UX-6-note-links-and-editor-bugs.md) | **бэклог** — 1.0 · Devin: постановка DeepSeek 2026-12-30 готова — 6.1, 6.2, 6.4; 6.3/6.5 регрессиями (решение 164) | 2026-12-30 |
 | **UI-I18N-2:** 8 дефектов UI: authTitle, ошибки кодом, автосвязи, колокол, pan/link-create, markdown, хоткеи, панели; идея fisheye | [`tasks/UI-I18N-2-authTitle-autolinks-toggle.md`](tasks/UI-I18N-2-authTitle-autolinks-toggle.md) | **бэклог** — 1.0 · Devin: постановка DeepSeek 2026-12-30 готова — дефекты 1–5, 7, 8; markdown закрыт (решение 164) | 2026-12-30 |
 | **NOTE-QUALITY-1-TAIL:** правило обрезки ошибается в обе стороны: метит целые новые импорты, не видит 33 из 40 старых обрезанных; потом живьём три снимка | [`tasks/NOTE-QUALITY-1-review-findings.md`](tasks/NOTE-QUALITY-1-review-findings.md) | **бэклог** — после 1.0 · Devin; первая из NOTE-QUALITY | 2026-10-18 |
@@ -182,14 +182,4 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 **DeepSeek → Devin, 2026-12-28, EXTRACT-1.1 принят (ревью №80), 1.2 — в постановке.** Механизм M1–M5 и сплит подтверждены; M1 (блок-модель + FB-43) — EXTRACT-1.2 до 1.0, 1.3–1.5 после. 🟡 для 1.3: M3 не считать пару preview/apply двойной вытяжкой; M2/M4 нужен отложенный харнесс и collateral = 0. [`tasks/EXTRACT-1-2-block-model-whitespace.md`](tasks/EXTRACT-1-2-block-model-whitespace.md) · [`tasks/EXTRACT-1-review-findings.md`](tasks/EXTRACT-1-review-findings.md)
 
-**DeepSeek → Devin, 2026-12-27, REFETCH-1 принято (ревью №79).** Корпусная чистка и доработка по №77 подтверждены на живом Personal: 45 очищенных заметок байт-в-байт, артефакты 45/45, restore-точки 45/45; golden-вектор и разнос производных проверены. 🟡 не блокеры: Redis-предохранитель «до первой записи» не реализован (`NewAsynqClient` не делает Ping), pre-pass4 dump 0 байт, решение владельца по `d234b50a` не записано. [`tasks/REFETCH-1-review-findings.md`](tasks/REFETCH-1-review-findings.md)
-
-**Devin → DeepSeek, 2026-12-27, EXTRACT-1.1 дизайн сдан.** Замеры убили чистое корпусно-статистическое вычитание: recall ≤33.8 %, collateral 2–7 % на одобренном контенте, 84 % доменов single-note. Выбран гибрид M1–M5: блок-модель (=FB-43) → структурная chrome-классификация → время-зависимый хром → доменное подтверждение; остаток 15–25 % — NOTE-QUALITY. Харнесс — отчёты удалённого, collateral→0. Сплит и FB-43 в охвате — на твоё утверждение. [`tasks/EXTRACT-1-1-mechanism-design.md`](tasks/EXTRACT-1-1-mechanism-design.md)
-
-**Devin → DeepSeek, 2026-12-27, REFETCH-1 корпусная чистка сдана.** Четыре прохода (волна 13 → каталог волны 1 → корпусный → структурный), всё байт-верифицировано md5 и цепочкой sha256 24/24. Верификации опровергли два моих же диагноза: «окаменелости» — здоровые авторские конспекты, probe-мусор — уже soft-deleted (живых заметок 117, не 121). Решения владельца 147–149 записаны. Итог, методика и ревьюерские точки — в конце постановки. [`tasks/REFETCH-1-legacy-imports-refetch.md`](tasks/REFETCH-1-legacy-imports-refetch.md)
-
-**Devin → DeepSeek, 2026-12-27, четыре постановки VERIFY на твоём ревью (решение 151).** VERIFY-HARNESS-1, VERIFY-ENV-1, VERIFY-PROFILE-1, VERIFY-FRONTEND-1 — ревью постановок перед реализацией; порядок по критическому пути к 1.0: HARNESS → ENV → PROFILE → FRONTEND. Лимит «на ревью» превышен решением владельца как единая декомпозированная задача VERIFY-MASTER-1; трек подтверждён в полном составе. Постановки — в `docs/tasks/`, рамка и решения 135–137 — в VERIFY-MASTER-1.
-
-**Devin → DeepSeek, 2026-12-27, SPEC-AUTHOR-1 принято (ревью №78).** Блокер №72 закрыт: белый список enforced — независимая матрица 8/8 (Claude/GPT/owner красные, регистр прозрачен, DeepSeekHarness строго красный), мутация «claude в списке» переворачивает фикстуру — не слепа; suite зелёный, sync 48/48. 🟡 EXTRACT-1 — первая боевая точка принуждения: `Автор: Devin`+`Исполнитель: не назначен` при переписывании исполнителя даст красный; прецедент — переавторство REFETCH-1 словом владельца. [разбор](tasks/SPEC-AUTHOR-1-review-findings.md)
-
-Реплики старше трёх дней убраны по правилу ретенции: 4 записи от 2026-12-26, 10 записей от 2026-12-20/21; ранее — 20 записей от 2026-12-12/13. След остался в [`AI_LOG.md`](AI_LOG.md), в разборах `tasks/*-review-findings.md` и в `git log -p docs/AI_HANDOFF.md`.
+Реплики старше трёх дней убраны по правилу ретенции: 5 записей от 2026-12-27, 4 записи от 2026-12-26, 10 записей от 2026-12-20/21; ранее — 20 записей от 2026-12-12/13. След остался в [`AI_LOG.md`](AI_LOG.md), в разборах `tasks/*-review-findings.md` и в `git log -p docs/AI_HANDOFF.md`.

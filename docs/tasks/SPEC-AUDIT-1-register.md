@@ -912,6 +912,9 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | UX-4-graph-2d-live-evaluation.md | не начат (добавлено после сдачи аудита) |
 | UX-5-live-use-bugs.md | не начат (добавлено после сдачи аудита) |
 | UX-6-note-links-and-editor-bugs.md | не начат (добавлено после сдачи аудита) |
+| GRAPH-SNAPSHOT-1-auto-link-snapshot-and-delta.md | не начат (добавлено после сдачи аудита) |
+| LINK-ID-DELTA-1-delta-link-id-regression.md | не начат (добавлено после сдачи аудита) |
+| MAIN-SYNC-1-owner-main-checkout.md | не начат (добавлено после сдачи аудита) |
 | SKILLS-RENAME-1-kg-chat-to-kg-check-harness.md | не начат (добавлено после сдачи аудита) |
 | VERIFY-LOG-1-queue-worker-handoff.md | не начат (добавлено после сдачи аудита) |
 | VERIFY-LOG-1-durable-core-handoff.md | не начат (добавлено после сдачи аудита) |
