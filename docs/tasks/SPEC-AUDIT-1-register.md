@@ -898,6 +898,7 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | SKILLS-AUDIT-1-skills-and-commands.md | разобран в этапе E: принято ревью №31 — skills/commands сведены и охраняются |
 | SKILLS-DEDUP-1-devin-doubles-and-model-triggers.md | разобран в этапе E: принято ревью №63 — config/triggers исправлены; FB-23 остаётся отдельной открытой находкой |
 | GAMMA-POOL-1-candidate-pool-margin.md | не начат (добавлено после сдачи аудита) |
+| HF-CACHE-1-centralized-model-cache.md | не начат (добавлено после сдачи аудита) |
 | JAVA-REVIEW-1-architecture-dossier.md | не начат (добавлено после сдачи аудита) |
 | JAVA-REVIEW-1-author-code-problems.md | не начат (добавлено после сдачи аудита) |
 | JAVA-REVIEW-1-quiz-spot-the-defect.md | не начат (добавлено после сдачи аудита) |
