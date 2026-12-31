@@ -111,8 +111,9 @@
 | 109 | UX-6-PAIR-MERGE-1 | 2026-12-31 | DeepSeek | [`../tasks/UX-6-PAIR-MERGE-1-review-findings.md`](../tasks/UX-6-PAIR-MERGE-1-review-findings.md) |
 | 110 | WORKTREES-3 | 2026-12-31 | Devin | [`../tasks/WORKTREES-3-review-findings.md`](../tasks/WORKTREES-3-review-findings.md) |
 | 111 | UI-I18N-2 | 2026-12-31 | DeepSeek | [`../tasks/UI-I18N-2-review-findings.md`](../tasks/UI-I18N-2-review-findings.md) |
+| 112 | WORKTREES-3 | 2027-01-01 | Devin | [`../tasks/WORKTREES-3-review-findings.md`](../tasks/WORKTREES-3-review-findings.md) |
 
-Следующий свободный номер: **112**.
+Следующий свободный номер: **113**.
 
 ## Исторические исключения
 
