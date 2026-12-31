@@ -102,3 +102,105 @@
 
 - [`UX-6`](UX-6-note-links-and-editor-bugs.md) — исходная постановка и критерий 6.2.
 - [`UX-6-review-findings.md`](UX-6-review-findings.md) — ревью №107, граница слияния.
+
+## Отчёт исполнителя — 2026-12-31, Devin
+
+### Реализация
+
+- `parallelPairKey` стал неупорядоченным ключом пары: концы сортируются лексикографически,
+  поэтому `A→B` и `B→A` попадают в одну группу, а разные пары не смешиваются.
+- `groupParallelLinks` группирует весь текущий видимый набор одной пары, включая object
+  endpoints после мутации d3-force. Представитель — сильнейшая связь; равенство весов
+  разрешается детерминированно по id/type/endpoints и не зависит от порядка входного массива.
+- `drawAllLinks` рисует только представителя группы и один counter badge с полным числом
+  связей. Для слитой неупорядоченной пары legacy bidirectional offset отключён: второй
+  встречной видимой дуги больше нет. Покрыты classic и production light rendering paths.
+- Hover hit-test может геометрически вернуть скрытую за представителем слабую/встречную
+  связь. Теперь он канонизируется к тому видимому strongest representative, который реально
+  нарисован, поэтому тип/вес/id в тултипе совпадают с видимым edge.
+- `LinkTooltip` для mixed-direction группы показывает DOM-строки вида `A → B · Parent` и
+  `B → A · Related` под `data-testid="parallel-directions"` и не показывает misleading
+  representative `From:`/`To:`. Для однонаправленной группы остаются общие From/To и compact
+  список типов.
+- `GraphCanvas` строит tooltip-группу по фактическому `simState.simLinks` — тому же набору,
+  который рисует renderer, включая incremental delta path. Реактивный `visibleLinks`
+  используется как триггер пересчёта при смене фильтров.
+- Наблюдаемая документация обновлена: `docs/product/FRONTEND_FEATURES.md` теперь описывает
+  неупорядоченное слияние и mixed-direction tooltip.
+- Backend, API, БД и `CockpitNoteDetails` не менялись. Правка панели не потребовалась: она
+  уже хранит и редактирует каждую связь отдельно.
+
+### Красная фаза, adversarial phase и мутации
+
+Начальная красная регрессия до реализации дала 8 ожидаемых падений в трёх наборах:
+неупорядоченный ключ/группировка, один stroke и один badge в classic/light rendering, а также
+DOM-направления в тултипе. После реализации те же проверки стали зелёными.
+
+Adversarial phase нашёл один реальный дефект реального пути: hit-test видит все physical
+links и мог вернуть `l-weak-reverse`, хотя пользователь наводил курсор на единственный видимый
+edge `l-strong`. Регрессия `canonicalizes a merged parallel hover to the strongest visible
+representative` была красной до канонизации и зелёная после неё. Дальнейшие атаки на object
+endpoints, равные веса, разные пары, три и более связи, filtered visible set, light rendering
+и representative From/To новых дефектов не выявили.
+
+Обязательные мутации реального execution path:
+
+| Мутация | Результат до восстановления | Вывод |
+|---|---|---|
+| Вернуть direction-sensitive ключ `source\|target` в `parallelPairKey` | exit 1; 7 failed / 35 passed из 42: unordered grouping, reverse merge, object reverse endpoints, mixed tooltip entries, classic и light reverse rendering | тесты измеряют реальный ключ группировки |
+| Считать в counter только связи того же направления, что representative | exit 1; 6 failed / 36 passed из 42: reverse count 2/3, object reverse endpoints, tooltip count, classic и light badge «2» | тесты измеряют полный счётчик группы |
+| Убрать mixed-direction режим из `LinkTooltip` | exit 1; 2 failed / 5 passed из 7: DOM direction rows исчезают, misleading representative From/To возвращается | тесты измеряют направления в DOM-подсказке |
+
+После каждой мутации файл восстанавливался через `git checkout -- <file>`. Контрольный targeted
+прогон после восстановлений: 4 файла, **87/87 tests passed** (`parallel-links`,
+`renderer-orchestrator`, `LinkTooltip.parallel`, `event-bridge`).
+
+### Живое real-auth доказательство
+
+Стенд: изолированный `kg-devin-ux5`, frontend `http://127.0.0.1:3102`, backend
+`http://127.0.0.1:19083`; Personal-стек не запускался и не затрагивался. Frontend был
+пересобран из текущего репозитория на коммите `b87b3d4` с `SKIP_AUTH=false`; backend тоже
+работал с `SKIP_AUTH=false`. Image контейнера после пересборки:
+`sha256:a4f83bfed21723410a6c59ee355687ec8b08f95f11aa0c559767f3dfdbba6a4c`.
+
+Команда:
+
+```bash
+cd frontend
+FRONTEND_URL=http://127.0.0.1:3102 BACKEND_URL=http://127.0.0.1:19083 \
+  npx playwright test tests/ux-6-pair-merge-live.spec.ts --project=chromium-real-auth
+```
+
+Результат: **1 passed (14.1s)**. Сценарий создал через реальный API пользователя, заметки
+`PAIR Alpha …`/`PAIR Beta …`, связи `A→B parent weight 0.9` и `B→A related weight 0.6` и
+проверил на живом canvas/DOM:
+
+- `visibleLinkCount === 2`, `curveCount === 1`, `badge2Count === 1` — два physical links
+  представлены одним curved light-thread и одним badge «2»;
+- в tooltip ровно две `parallel-direction-row`: `Alpha → Beta` с `Parent` и `Beta → Alpha`
+  с `Related`;
+- после скрытия типа `Related` в legend `visibleLinkCount === 1`, `curveCount === 1`,
+  `badge2Count === 0` — filtered reverse link не inflates counter; после восстановления фильтра
+  в simulation снова две связи;
+- в `CockpitNoteDetails` две отдельные строки связей, направления `→` и `←`, веса/типы разные;
+  для обеих строк edit form открывается и закрывается без потери строк.
+
+Скриншоты живого прогона:
+
+- [один edge, badge «2» и mixed-direction tooltip](../agents/screenshots/ux-6-pair-merge/unordered-pair-edge-tooltip.png)
+- [две отдельные строки связей в панели](../agents/screenshots/ux-6-pair-merge/unordered-pair-panel.png)
+
+### Полные проверки
+
+- `cd frontend && npm run test:unit` — **180/180 files, 1878/1878 tests passed**, exit 0.
+  В выводе остаётся уже известный шум `ECONNREFUSED ::1:8080` от unit-окружения без backend;
+  он не даёт failing test и не связан с этой задачей.
+- `cd frontend && npm run check` — **0 errors, 0 warnings**, exit 0.
+- `cd frontend && npm run lint` — exit 0.
+- `cd frontend && npm run check:circular` — `No circular dependencies found (265 files checked)`.
+- Production Docker build `kg-devin-ux5-frontend-test` — exit 0; живой прогон выполнен на этом
+  собранном образе, а не на vite-dev.
+- Targeted regression после восстановления мутаций — **87/87 tests passed**.
+
+Стенд `kg-devin-ux5` оставлен поднятым для ревью DeepSeek. Personal-стек не запускался,
+тома и данные Personal не затрагивались.
