@@ -1,6 +1,8 @@
 # Packages excluded from the backend unit-coverage denominator.
 # These are not unit-testable in the CI sense: CLI main entrypoints,
 # generated clients, test helpers, and ad-hoc scripts.
+knowledge-graph/cmd/authwall-inventory
+knowledge-graph/cmd/authwall-mark
 knowledge-graph/cmd/cli
 knowledge-graph/cmd/embed-recompute
 knowledge-graph/cmd/gamma-links-regenerate
