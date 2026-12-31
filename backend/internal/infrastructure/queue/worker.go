@@ -248,6 +248,15 @@ func (w *Worker) HandleComputeEmbedding(ctx context.Context, t *asynq.Task) erro
 		log.Printf("HandleComputeEmbedding: note %s not found", noteID)
 		return nil
 	}
+	if n.ContentStatus() == note.ContentStatusUnavailable {
+		// AUTHWALL-1: a content-unavailable note carries no usable signal —
+		// its embedding would measure the stub template. Same shape as the
+		// empty-text path below: purge any stale row (it was computed before
+		// the marking) and stop. No gamma links follow because generation
+		// hangs off the embedding write that never happens.
+		log.Printf("HandleComputeEmbedding: note %s is content-unavailable, purging stale embedding", noteID)
+		return w.embeddingRepo.Delete(ctx, noteID)
+	}
 	log.Printf("HandleComputeEmbedding: found note %s, processing...", noteID)
 
 	title := n.Title().String()

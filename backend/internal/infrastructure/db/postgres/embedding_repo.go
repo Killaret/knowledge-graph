@@ -56,9 +56,11 @@ func (r *EmbeddingRepository) FindSimilarNotes(ctx context.Context, noteID uuid.
         SELECT e2.note_id, GREATEST(0.0, LEAST(1.0, 1 - (e1.embedding <=> e2.embedding))) as score
         FROM note_embeddings e1
         JOIN notes n1 ON n1.id = e1.note_id
+            AND n1.content_status IS DISTINCT FROM 'unavailable'
         JOIN note_embeddings e2 ON e1.note_id != e2.note_id AND e1.model_name = e2.model_name
         JOIN notes n2 ON n2.id = e2.note_id AND n2.deleted_at IS NULL
             AND n1.creator_id IS NOT DISTINCT FROM n2.creator_id
+            AND n2.content_status IS DISTINCT FROM 'unavailable'
         WHERE e1.note_id = ? AND e1.model_name = ? AND e2.model_name = ?
         ORDER BY score DESC
         LIMIT ?
@@ -107,9 +109,11 @@ func (r *EmbeddingRepository) FindSimilarNotesBatch(ctx context.Context, noteIDs
                                       ORDER BY e1.embedding <=> e2.embedding, e2.note_id) AS rn
             FROM note_embeddings e1
             JOIN notes n1 ON n1.id = e1.note_id
+                AND n1.content_status IS DISTINCT FROM 'unavailable'
             JOIN note_embeddings e2 ON e1.note_id != e2.note_id AND e1.model_name = e2.model_name
             JOIN notes n2 ON n2.id = e2.note_id AND n2.deleted_at IS NULL
                 AND n1.creator_id IS NOT DISTINCT FROM n2.creator_id
+                AND n2.content_status IS DISTINCT FROM 'unavailable'
             WHERE e1.note_id = ANY(?) AND e1.model_name = ? AND e2.model_name = ?
         ) t
         WHERE rn <= ?
@@ -132,6 +136,16 @@ func (r *EmbeddingRepository) FindSimilarNotesBatch(ctx context.Context, noteIDs
 	return grouped, nil
 }
 
+// AUTHWALL-1: every query in this repository excludes content-unavailable
+// notes with the same predicate — IS DISTINCT FROM 'unavailable'. Uniformity
+// is deliberate: the gamma invariant «a flagged note has no new automatic
+// links» must hold even while a stale embedding row still exists (legacy data,
+// a purge task not yet processed), and the neighbour side of pair formation is
+// not constrained to the regeneration corpus. In steady state the predicate
+// changes nothing because flagged notes carry no embedding rows at all — the
+// worker neither computes nor keeps them — so semantic fallback and graph
+// neighbour loading see exactly the gamma-consistent picture.
+
 // FindNoteIDsMissingModel returns note IDs that do not have an embedding for the
 // current model. A note with an embedding from a different model is included,
 // because the PK is `note_id` and a single note only stores one vector at a time.
@@ -146,6 +160,7 @@ func (r *EmbeddingRepository) FindNoteIDsWithModel(ctx context.Context) ([]uuid.
         FROM notes n
         JOIN note_embeddings e ON n.id = e.note_id AND e.model_name = ?
         WHERE n.deleted_at IS NULL
+          AND n.content_status IS DISTINCT FROM 'unavailable'
     `, r.modelName).Scan(&noteIDs).Error
 
 	if err != nil {
@@ -172,6 +187,7 @@ func (r *EmbeddingRepository) FindNoteIDsMissingModel(ctx context.Context) ([]uu
         LEFT JOIN note_embeddings e ON n.id = e.note_id AND e.model_name = ?
         WHERE e.note_id IS NULL
           AND n.deleted_at IS NULL
+          AND n.content_status IS DISTINCT FROM 'unavailable'
     `, r.modelName).Scan(&noteIDs).Error
 
 	if err != nil {
