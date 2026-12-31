@@ -135,10 +135,34 @@ export function specFileOf(row) {
     return m ? m[0] : null;
 }
 
-// Holder: the name right after the dash in the status text, skipping the
-// "1.0 ·" / "после 1.0 ·" prefix when present (decision 116).
-// Returns "Devin" | "DeepSeek" | "владелец" | null.
-export function holderOf(row) {
+// WORKTREES-3 holder grammar: the ownership marker is the worktree leaf in
+// parentheses right after the agent name —
+//   **в работе** — 1.0 · Devin (kg-devin-ux6-pair): ...
+// Two leaf kinds are valid, everything else makes the holder invalid:
+//   track:     kg-devin-<track> / kg-deepseek-<track>,
+//              track = [a-z0-9][a-z0-9-]{0,39} and the prefix matches the agent;
+//   canonical: knowledge-graph-ai-agents belongs to Devin,
+//              knowledge-graph-review belongs to DeepSeek — the other agent's
+//              canonical leaf is never valid.
+// Bare "Devin"/"DeepSeek"/"владелец" without a marker stays valid for
+// backward compatibility (grandfathered rows are not mass-rewritten).
+const TRACK_LEAF_RE = /^kg-(devin|deepseek)-[a-z0-9][a-z0-9-]{0,39}$/;
+const CANONICAL_LEAF = {
+    Devin: "knowledge-graph-ai-agents",
+    DeepSeek: "knowledge-graph-review",
+};
+
+function leafValidFor(agent, leaf) {
+    if (CANONICAL_LEAF[agent] === leaf) return true;
+    const m = leaf.match(TRACK_LEAF_RE);
+    if (!m) return false;
+    const prefixAgent = m[1] === "devin" ? "Devin" : "DeepSeek";
+    return prefixAgent === agent;
+}
+
+// parseHolder extracts the validated { agent, worktree } pair or null.
+// worktree is the leaf string or null for a bare grandfathered holder.
+export function parseHolder(row) {
     const cell = (row.parts[row.parts.length - 2] ?? "").replace(/\*\*/g, "");
     const dash = cell.indexOf("—");
     if (dash === -1) return null;
@@ -146,8 +170,36 @@ export function holderOf(row) {
     rest = rest.replace(/^(после\s+)?1\.0\s*·\s*/, "");
     // No \b here: in JavaScript regexes it is ASCII-only and does not see a
     // boundary after a Cyrillic word — «владелец:» would never match.
-    const m = rest.match(/^(Devin|DeepSeek|владелец)(?=[\s:·—]|$)/u);
-    return m ? m[1] : null;
+    const m = rest.match(/^(Devin|DeepSeek|владелец)(?=[\s:·—(]|$)/u);
+    if (!m) return null;
+    const agent = m[1];
+    const tail = rest.slice(agent.length).trimStart();
+    if (!tail.startsWith("(")) return { agent, worktree: null };
+    const paren = tail.match(/^\(([^()]*)\)/);
+    if (!paren) return null; // opened but never closed — not a valid marker
+    const leaf = paren[1].trim();
+    if (!leafValidFor(agent, leaf)) return null;
+    return { agent, worktree: leaf };
+}
+
+// Holder: the name right after the dash in the status text, skipping the
+// "1.0 ·" / "после 1.0 ·" prefix when present (decision 116).
+// Returns "Devin" | "DeepSeek" | "владелец" | null.
+// WORKTREES-3: an invalid ownership marker — foreign canonical leaf, wrong
+// track prefix, arbitrary parenthesised text — makes the holder invalid as a
+// whole, so a broken marker never locks a row nor counts as ownership.
+export function holderOf(row) {
+    const parsed = parseHolder(row);
+    return parsed ? parsed.agent : null;
+}
+
+// worktreeOf returns the ownership leaf of the row holder — the track or
+// canonical worktree leaf — or null when the holder is bare (grandfathered)
+// or invalid. WORKTREES-3: check-board.py compares this exact leaf against
+// `git worktree list` entries, never substring matching.
+export function worktreeOf(row) {
+    const parsed = parseHolder(row);
+    return parsed ? parsed.worktree : null;
 }
 
 // "срок DD.MM[.YYYY]" / "к DD.MM[.YYYY]" deadline inside the status text.

@@ -1,24 +1,33 @@
 #!/bin/sh
 # Сторож «одна сессия агента = одна папка» (housekeeping-11, прогон 12.10;
-# идентификатор сессии — по ревью DeepSeek 12.10).
+# идентификатор сессии — по ревью DeepSeek 12.10; check/release-ownership —
+# WORKTREES-3).
 #
 # Сессия при старте и на каждом work-entry вызывает:
-#   sh scripts/session-claim.sh <agents> <session-id>
-# Идентификатор устойчив в пределах сессии: Devin — любая метка, сгенерированная
-# в начале сессии и переиспользуемая при каждом вызове; DeepSeek — имя своей папки
-# (`kg-deepseek-<трек>` — у каждого чата своя).
-# Маркер — файл .session-<agents> в корне worktree (в .gitignore):
+#   sh scripts/ai/session-claim.sh <agent> <session-id>
+# Идентификатор устойчив в пределах сессии и уникален на сеанс у обоих агентов
+# (WORKTREES-3: никакой конвенции «DeepSeek = имя папки»): любая метка,
+# сгенерированная один раз в начале сеанса и переиспользуемая при каждом
+# вызове; сжатие контекста её не меняет, /kg-new-chat — новая метка.
+# Маркер — файл .session-<agent> в корне worktree (в .gitignore):
 #   <unixtime> <ISO-8601> <session-id>
 #
-# exit 0 — маркера нет, он старше TTL или тот же session-id: заявка поставлена/
-#          обновлена.
-# exit 1 — маркер моложе TTL и session-id другой: папку держит другая живая
-#          сессия. Агент не работает здесь: заказывает D:\kg-devin-<трек>
-#          (Devin) / D:\kg-deepseek-<трек> (DeepSeek) файлом-заявкой
-#          <agent>-<имя>.create в .git/agents-folders/ — папку создаёт
-#          планировщик project-agents-folders из origin/$BASE_BRANCH, — или
-#          по подтверждению владельца удаляет протухший .session-<agents>.
-# release — снять заявку по окончании сессии (протухает сама за TTL).
+# Действия:
+#   claim   — поставить/обновить заявку (по умолчанию).
+#             exit 0 — маркера нет, он старше TTL или тот же session-id.
+#             exit 1 — маркер моложе TTL и session-id другой: папку держит
+#             другая живая сессия. Агент не работает здесь: заказывает
+#             D:\kg-devin-<трек> / D:\kg-deepseek-<трек> файлом-заявкой
+#             <agent>-<имя>.create в .git/agents-folders/ — папку создаёт
+#             планировщик project-agents-folders из origin/$BASE_BRANCH.
+#   check   — неизменяющее чтение для дерева решений /kg-work (WORKTREES-3):
+#             ничего не пишет — ни маркер, ни замок, ни пробные файлы.
+#             exit 0 — каталог свободен (нет маркера / TTL истёк) или маркер
+#             этой же сессии; exit 1 — живой чужой маркер.
+#   release — снять заявку по окончании сессии, ТОЛЬКО при совпадении
+#             session-id (WORKTREES-3): чужой release не снимает маркер и
+#             возвращает ненулевой exit. Маркера нет — exit 0, снимать нечего.
+#             Форма: session-claim.sh <agent> <session-id> release.
 #
 # TTL 90 минут: покрывает паузу между вызовами work-entry; мёртвый маркер сам
 # снимается без ручной чистки. Длинной сессии стоит обновлять заявку на work-entry.
@@ -28,11 +37,13 @@ BASE_BRANCH="${KG_BASE_BRANCH:-ai-agents}"  # до перехода на main �
 AGENT="${1:-}"
 SID="${2:-nosid}"
 ACTION="${3:-claim}"
-# совместимость: session-claim.sh <agents> release
+# совместимость: session-claim.sh <agent> release — двухаргументная форма
+# разрешается владельцем маркера «nosid»; осмысленный release всегда несёт
+# явный session-id третьим действием.
 [ "$SID" = "release" ] && { ACTION="release"; SID="nosid"; }
 TTL=5400  # 90 минут
 
-[ -n "$AGENT" ] || { echo "usage: session-claim.sh <agents> [session-id] [claim|release]" >&2; exit 2; }
+[ -n "$AGENT" ] || { echo "usage: session-claim.sh <agent> [session-id] [claim|check|release]" >&2; exit 2; }
 # Маркер — в корне worktree (cwd может быть где угодно)
 ROOT_DIR=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 MARK="$ROOT_DIR/.session-$AGENT"
@@ -54,12 +65,44 @@ if [ "$ACTION" = "claim" ] && [ -n "$GD" ] && [ "$GD" = "$GC" ] \
     exit 1
 fi
 
+if [ "$ACTION" = "check" ]; then
+    # WORKTREES-3: неизменяющее чтение для дерева решений /kg-work — ничего
+    # не пишет: ни маркер, ни замок, ни пробные файлы. 0 — каталог свободен
+    # (нет маркера / TTL истёк) или маркер этой же сессии; 1 — живой чужой.
+    if [ -f "$MARK" ]; then
+        ts=$(awk '{print $1; exit}' "$MARK")
+        mid=$(awk '{print $3; exit}' "$MARK")
+        case "$ts" in
+            ''|*[!0-9]*) age=999999 ;;
+            *) age=$(( $(date -u +%s) - ts )) ;;
+        esac
+        if [ "$age" -lt "$TTL" ] && [ "$mid" != "$SID" ]; then
+            iso=$(awk '{print $2; exit}' "$MARK")
+            echo "session-claim: занято — $AGENT ($mid) держит каталог с ${iso:-?} (TTL 90 мин)"
+            exit 1
+        fi
+    fi
+    exit 0
+fi
+
 if [ "$ACTION" = "release" ]; then
+    # WORKTREES-3: ownership-safe release — маркер снимается только при
+    # совпадении session-id; чужой release возвращает ненулевой exit и маркер
+    # не трогает. Маркера нет — снимать нечего, это не ошибка.
+    if [ ! -f "$MARK" ]; then
+        echo "session-claim: маркера нет — снимать нечего"
+        exit 0
+    fi
+    mid=$(awk '{print $3; exit}' "$MARK")
+    if [ "$mid" != "$SID" ]; then
+        echo "session-claim: release отклонён — маркер держит другая сессия ($mid), не $SID" >&2
+        exit 1
+    fi
     rm -f "$MARK"
     echo "session-claim: заявка $AGENT снята"
     exit 0
 fi
-[ "$ACTION" = "claim" ] || { echo "usage: session-claim.sh <agents> [session-id] [claim|release]" >&2; exit 2; }
+[ "$ACTION" = "claim" ] || { echo "usage: session-claim.sh <agent> [session-id] [claim|check|release]" >&2; exit 2; }
 
 # М12 (hk-50, К2): git-dir вне доступа (песочница DSH) — git пишет туда index.lock и
 # FETCH_HEAD: коммит и синхронизация недоступны. Проверка — пробный файл в git-dir;

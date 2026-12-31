@@ -14,7 +14,7 @@ skills:
 
 rules:
   - Read .windsurfrules first
-  - Run node scripts/testing/board-status.mjs . on every session start (board summary from origin/ai-agents); read docs/AI_AGENT_PROTOCOL.md
+  - Run node scripts/testing/board-status.mjs . on every session start (board summary from origin/ai-agents); read docs/AI_AGENT_PROTOCOL.md and docs/agents/WORKTREES.md
   - Always run relevant tests after code changes
   - Follow existing patterns in the codebase
 
@@ -24,3 +24,4 @@ hooks:
     - read .devin/skills/knowledge-graph/SKILL.md
     - run node scripts/testing/board-status.mjs .
     - read docs/AI_AGENT_PROTOCOL.md
+    - read docs/agents/WORKTREES.md

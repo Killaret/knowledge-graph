@@ -314,12 +314,52 @@ expect 0 "session-claim: первая заявка ставится (exit 0)" "$
 expect 0 "session-claim: та же сессия обновляет заявку (exit 0)" "$?"
 ( cd "$CLAIM_DIR" && env -u GIT_DIR -u GIT_WORK_TREE sh "$ROOT/scripts/ai/session-claim.sh" AgentA s2 >/dev/null 2>&1 )
 expect 1 "session-claim: другая сессия отклоняется — папка занята (exit 1)" "$?"
-( cd "$CLAIM_DIR" && env -u GIT_DIR -u GIT_WORK_TREE sh "$ROOT/scripts/ai/session-claim.sh" AgentA release >/dev/null 2>&1 \
+( cd "$CLAIM_DIR" && env -u GIT_DIR -u GIT_WORK_TREE sh "$ROOT/scripts/ai/session-claim.sh" AgentA s1 release >/dev/null 2>&1 \
     && env -u GIT_DIR -u GIT_WORK_TREE sh "$ROOT/scripts/ai/session-claim.sh" AgentA s2 >/dev/null 2>&1 )
-expect 0 "session-claim: после release заявка снова ставится (exit 0)" "$?"
+expect 0 "session-claim: после release своим session-id заявка снова ставится (exit 0)" "$?"
 grep -q 'session' "$ROOT/.gitignore" 2>/dev/null
 expect 0 ".session-* в .gitignore — маркер не коммитится" "$?"
 rm -rf "$CLAIM_DIR"
+
+echo "== WORKTREES-3: session-claim check и ownership-safe release =="
+
+# check — неизменяющее чтение: коды по занятости, ничего не пишет
+CLAIM_DIR="$(mktemp -d)"
+( cd "$CLAIM_DIR" && env -u GIT_DIR -u GIT_WORK_TREE sh "$ROOT/scripts/ai/session-claim.sh" AgentA s1 >/dev/null 2>&1 )
+BEFORE="$(cd "$CLAIM_DIR" && ls -a | sort | tr '\n' ' ') $(cat "$CLAIM_DIR/.session-AgentA" 2>/dev/null)"
+( cd "$CLAIM_DIR" && env -u GIT_DIR -u GIT_WORK_TREE sh "$ROOT/scripts/ai/session-claim.sh" AgentA s1 check >/dev/null 2>&1 )
+expect 0 "session-claim check: свой маркер — exit 0 (каталог своей сессии)" "$?"
+( cd "$CLAIM_DIR" && env -u GIT_DIR -u GIT_WORK_TREE sh "$ROOT/scripts/ai/session-claim.sh" AgentA s2 check >/dev/null 2>&1 )
+expect 1 "session-claim check: живой чужой маркер — exit 1" "$?"
+AFTER="$(cd "$CLAIM_DIR" && ls -a | sort | tr '\n' ' ') $(cat "$CLAIM_DIR/.session-AgentA" 2>/dev/null)"
+[ "$BEFORE" = "$AFTER" ]
+expect 0 "session-claim check: ничего не пишет — маркер и набор файлов не изменились" "$?"
+EMPTY_DIR="$(mktemp -d)"
+( cd "$EMPTY_DIR" && env -u GIT_DIR -u GIT_WORK_TREE sh "$ROOT/scripts/ai/session-claim.sh" AgentA s9 check >/dev/null 2>&1 )
+expect 0 "session-claim check: свободный каталог без маркера — exit 0" "$?"
+[ ! -e "$EMPTY_DIR/.session-AgentA" ]
+expect 0 "session-claim check: в свободном каталоге маркер не появился" "$?"
+rm -rf "$EMPTY_DIR"
+
+# release — только своим session-id
+( cd "$CLAIM_DIR" && env -u GIT_DIR -u GIT_WORK_TREE sh "$ROOT/scripts/ai/session-claim.sh" AgentA s2 release >/dev/null 2>&1 )
+expect 1 "session-claim release: чужой session-id — отказ (exit 1)" "$?"
+[ -f "$CLAIM_DIR/.session-AgentA" ]
+expect 0 "session-claim release: чужой release не снял маркер" "$?"
+( cd "$CLAIM_DIR" && env -u GIT_DIR -u GIT_WORK_TREE sh "$ROOT/scripts/ai/session-claim.sh" AgentA s1 release >/dev/null 2>&1 )
+expect 0 "session-claim release: свой session-id снимает заявку (exit 0)" "$?"
+[ ! -f "$CLAIM_DIR/.session-AgentA" ]
+expect 0 "session-claim release: маркер удалён после своего release" "$?"
+( cd "$CLAIM_DIR" && env -u GIT_DIR -u GIT_WORK_TREE sh "$ROOT/scripts/ai/session-claim.sh" AgentA s1 release >/dev/null 2>&1 )
+expect 0 "session-claim release: без маркера — exit 0, снимать нечего" "$?"
+rm -rf "$CLAIM_DIR"
+
+echo "== WORKTREES-3: board-parse — грамматика маркера держателя =="
+
+OUT="$(node "$ROOT/scripts/ai/tests/board-parse-holder.test.mjs" 2>&1)"
+echo "$OUT" | grep -q '^board-parse-holder: проверено 20 случаев, упало 0$' \
+    && echo "ok   board-parse holder: маркер <agent> (<leaf>) — валидные и невалидные формы" \
+    || { echo "FAIL board-parse holder: $OUT"; FAIL=1; }
 
 # право удаления — session-claim предупреждает, когда пробный файл не удаляется
 CLAIM_DIR="$(mktemp -d)"
@@ -431,13 +471,15 @@ for d in kg-deepseek kg-devin kg-deepseek-beta kg-devin-gamma project-legacy-alp
     G -C "$T7/repo" worktree add -q --detach "$T7/$d" HEAD
 done
 OUT="$(python scripts/ai/check-board.py --repo "$T7/repo" --board-file "$T7/repo/board.md" 2>&1)"
-[ "$(echo "$OUT" | grep -c 'нет строки на доске')" = 2 ] \
-    && echo "$OUT" | grep -q 'kg-deepseek-beta: нет строки на доске' \
-    && echo "$OUT" | grep -q 'kg-devin-gamma: нет строки на доске' \
+# WORKTREES-3: строка доски без маркера «(<leaf>)» worktree не покрывает — обе
+# трековые папки предупреждают как кандидаты на уборку; корневые и чужие — нет.
+[ "$(echo "$OUT" | grep -c 'кандидат на уборку')" = 2 ] \
+    && echo "$OUT" | grep -q 'worktree kg-deepseek-beta: нет активной строки с маркером' \
+    && echo "$OUT" | grep -q 'worktree kg-devin-gamma: нет активной строки с маркером' \
     && ! echo "$OUT" | grep -q 'worktree kg-deepseek:' \
     && ! echo "$OUT" | grep -q 'project-legacy-alpha' \
     && ! echo "$OUT" | grep -q 'worktree kg-devin:' \
-    && echo "ok   check-board: worktree — корневые папки агентов пропускаются, трековые проверяются" \
+    && echo "ok   check-board: worktree — корневые папки агентов пропускаются, трековые проверяются по маркеру" \
     || { echo "FAIL check-board: сверка worktree неверна — $OUT"; FAIL=1; }
 rm -rf "$T7"
 # Журнал пишется сверху: запись в конец файла или правка старой — отказ в папке агента.
@@ -617,6 +659,111 @@ python scripts/ai/check-board.py --repo "$TS" --board-file "$TS/board.md" >/dev/
 expect 0 "spec-author: без полей — предупреждение, не отказ" "$?"
 
 rm -rf "$TS"
+
+echo "== WORKTREES-3: board-lock — гонка претендентов и fencing nonce =="
+
+# Временный контур: bare remote + клоны Alice/Bob/Charlie. Настоящая доска
+# и настоящий origin не трогаются.
+BL="$(mktemp -d)"
+# Клоны создаются ПОСЛЕ первого коммита в remote: у клона пустого репозитория
+# HEAD нерождённый, и rev-parse HEAD внутри board-lock падает ещё до логики.
+( cd "$BL" && env -u GIT_DIR -u GIT_WORK_TREE git init -q --bare remote.git \
+    && env -u GIT_DIR -u GIT_WORK_TREE git clone -q remote.git seed 2>/dev/null )
+( cd "$BL/seed" && git config user.name s && git config user.email s@t \
+    && env -u GIT_DIR -u GIT_WORK_TREE git commit -q --allow-empty -m init \
+    && env -u GIT_DIR -u GIT_WORK_TREE git push -q origin HEAD:refs/heads/master 2>/dev/null )
+( cd "$BL" && env -u GIT_DIR -u GIT_WORK_TREE git clone -q remote.git alice 2>/dev/null \
+    && env -u GIT_DIR -u GIT_WORK_TREE git clone -q remote.git bob 2>/dev/null \
+    && env -u GIT_DIR -u GIT_WORK_TREE git clone -q remote.git charlie 2>/dev/null )
+rm -rf "$BL/seed"
+for c in alice bob charlie; do
+    git -C "$BL/$c" config user.name "${c}" && git -C "$BL/$c" config user.email "${c}@t"
+done
+BLock() { ( cd "$BL/$1" && shift && env -u GIT_DIR -u GIT_WORK_TREE sh "$ROOT/scripts/ai/board-lock.sh" "$@" >/dev/null 2>&1 ); }
+
+BLock alice acquire Alice
+expect 0 "board-lock: первый претендент занимает lock (exit 0)" "$?"
+BLock bob acquire Bob
+expect 1 "board-lock: второй претендент на живой lock — отказ, уходит в очередь (exit 1)" "$?"
+BLock alice release
+expect 0 "board-lock: держатель освобождает своим nonce (exit 0)" "$?"
+BLock bob acquire Bob
+expect 0 "board-lock: после release следующий претендент проходит (exit 0)" "$?"
+BLock bob release
+expect 0 "board-lock: второй держатель тоже освобождает (exit 0)" "$?"
+
+# Fencing: Alice захватывает → TTL истекает → Bob перехватывает → поздний
+# release Alice обязан вернуть ошибку и не снять lock Bob; Charlie при живом
+# lock Bob получает отказ.
+BLock alice acquire Alice
+expect 0 "board-lock fencing: Alice занимает lock" "$?"
+( cd "$BL/bob" && env -u GIT_DIR -u GIT_WORK_TREE BOARD_LOCK_TTL_MIN=0 sh "$ROOT/scripts/ai/board-lock.sh" acquire Bob >/dev/null 2>&1 )
+expect 0 "board-lock fencing: после TTL lock перехватывает Bob (exit 0)" "$?"
+BLock alice release
+expect 1 "board-lock fencing: поздний release Alice — ошибка lock lost (exit 1)" "$?"
+TAGMSG="$( cd "$BL/bob" && env -u GIT_DIR -u GIT_WORK_TREE git fetch -q origin refs/tags/board-lock:refs/tags/board-lock 2>/dev/null; env -u GIT_DIR -u GIT_WORK_TREE git tag -l board-lock --format='%(contents)' | head -1 )"
+case "$TAGMSG" in Bob\|*) true ;; *) false ;; esac
+expect 0 "board-lock fencing: lock Bob пережил поздний release Alice — на remote всё ещё захват Bob" "$?"
+BLock charlie acquire Charlie
+expect 1 "board-lock fencing: Charlie при живом lock Bob — отказ (exit 1)" "$?"
+BLock bob release
+expect 0 "board-lock fencing: Bob освобождает — контур чист" "$?"
+rm -rf "$BL"
+
+echo "== WORKTREES-3: check-board — track-worktree по holder-маркеру =="
+
+WT="$(mktemp -d)"
+WTBASE="$(mktemp -d)"
+( cd "$WT" && env -u GIT_DIR -u GIT_WORK_TREE git init -q . \
+    && git config user.name t && git config user.email t@t.t \
+    && git commit -q --allow-empty -m init \
+    && env -u GIT_DIR -u GIT_WORK_TREE git worktree add -q --detach "$WTBASE/kg-devin-wt1" >/dev/null 2>&1 )
+
+wt_board() { printf '## На Devin\n\n| Что | Где | Статус | Обновлено |\n|---|---|---|---|\n| **T** | [t.md](t.md) | %s | 2026-12-13 |\n' "$1"; }
+mkdir -p "$WT/docs/tasks" && printf '**Автор:** DeepSeek\n**Исполнитель:** Devin\n' > "$WT/docs/tasks/t.md"
+
+wt_board '**в работе** — Devin (kg-devin-wt1): x' > "$WT/board.md"
+OUT="$(python scripts/ai/check-board.py --repo "$WT" --board-file "$WT/board.md" 2>&1)"
+echo "$OUT" | grep -q "worktree kg-devin-wt1" \
+    && { echo "FAIL check-worktrees: активная строка с маркером, а предупреждение есть"; FAIL=1; } \
+    || echo "ok   check-worktrees: track-worktree с holder-маркером в активной строке — без предупреждения"
+
+wt_board '**в работе** — Devin: x' > "$WT/board.md"
+OUT="$(python scripts/ai/check-board.py --repo "$WT" --board-file "$WT/board.md" 2>&1)"
+echo "$OUT" | grep -q "worktree kg-devin-wt1" \
+    && echo "ok   check-worktrees: track-worktree без маркера в строке — предупреждение кандидата на уборку" \
+    || { echo "FAIL check-worktrees: строка без маркера, а предупреждения нет: $OUT"; FAIL=1; }
+
+wt_board '**бэклог** — Devin (kg-devin-wt1): x' > "$WT/board.md"
+OUT="$(python scripts/ai/check-board.py --repo "$WT" --board-file "$WT/board.md" 2>&1)"
+echo "$OUT" | grep -q "worktree kg-devin-wt1" \
+    && echo "ok   check-worktrees: маркер в неактивной (бэклог) строке worktree не покрывает" \
+    || { echo "FAIL check-worktrees: бэклог-маркер не должен покрывать worktree"; FAIL=1; }
+
+( cd "$WT" && env -u GIT_DIR -u GIT_WORK_TREE git worktree remove --force "$WTBASE/kg-devin-wt1" >/dev/null 2>&1 )
+rm -rf "$WT" "$WTBASE"
+
+echo "== WORKTREES-3: husky — активация hooks в свежем контуре =="
+
+# Контур минимальной фикстуры (только husky — та же версия, что в корневом
+# lock): свежий «worktree» красный до активации, зелёный после npm ci + prepare.
+HK="$(mktemp -d)"
+cp "$ROOT/scripts/ai/tests/fixtures/husky-fresh/package.json" "$ROOT/scripts/ai/tests/fixtures/husky-fresh/package-lock.json" "$HK/"
+cp -R "$ROOT/.husky" "$HK/.husky" && rm -rf "$HK/.husky/_"
+mkdir -p "$HK/scripts/testing" && cp "$ROOT/scripts/testing/check-hooks-active.mjs" "$HK/scripts/testing/"
+( cd "$HK" && env -u GIT_DIR -u GIT_WORK_TREE git init -q . )
+( cd "$HK" && env -u GIT_DIR -u GIT_WORK_TREE node scripts/testing/check-hooks-active.mjs . >/dev/null 2>&1 )
+expect 1 "husky: свежий контур до активации — check-hooks-active красный (exit 1)" "$?"
+( cd "$HK" && env -u GIT_DIR -u GIT_WORK_TREE npm ci --ignore-scripts --no-audit --no-fund >/dev/null 2>&1 \
+    && env -u GIT_DIR -u GIT_WORK_TREE npm run prepare >/dev/null 2>&1 )
+expect 0 "husky: npm ci --ignore-scripts + npm run prepare в контуре отрабатывают" "$?"
+( cd "$HK" && env -u GIT_DIR -u GIT_WORK_TREE node scripts/testing/check-hooks-active.mjs . >/dev/null 2>&1 )
+expect 0 "husky: после активации — check-hooks-active зелёный (exit 0)" "$?"
+grep -q "\.githooks" "$ROOT/.husky/pre-commit" 2>/dev/null
+expect 1 "husky: .husky/pre-commit не вызывает .githooks" "$?"
+grep -q "\.githooks" "$ROOT/.husky/pre-push" 2>/dev/null
+expect 1 "husky: .husky/pre-push не вызывает .githooks" "$?"
+rm -rf "$HK"
 
 echo
 [ "$FAIL" = 0 ] && echo "Все проверки прошли." || echo "Есть упавшие проверки."

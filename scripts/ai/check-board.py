@@ -570,6 +570,68 @@ def check_log(repo, warnings):
                 "старые секции удаляются — они в git-истории (модель владельца)")
 
 
+# WORKTREES-3: грамматика маркера владения «<агент> (<leaf>)» — зеркало
+# scripts/testing/lib/board-parse.mjs. Держать синхронно: две реализации
+# проверяют одну доску.
+TRACK_LEAF_RE = re.compile(r"^kg-(devin|deepseek)-[a-z0-9][a-z0-9-]{0,39}$")
+CANONICAL_LEAF = {
+    "Devin": "knowledge-graph-ai-agents",
+    "DeepSeek": "knowledge-graph-review",
+}
+HOLDER_NAME_RE = re.compile(r"^(Devin|DeepSeek|владелец)(?=[\s:·—(]|$)")
+HOLDER_PREFIX_RE = re.compile(r"^(после\s+)?1\.0\s*·\s*")
+
+
+def holder_leaf_of(cells):
+    """Leaf маркера держателя строки или None (нет маркера / невалиден).
+    Невалидный маркер — чужой канонический leaf, чужой track-префикс,
+    произвольный текст в скобках — владением не считается вовсе."""
+    if len(cells) < 3:
+        return None
+    cell = cells[2].replace("**", "")
+    dash = cell.find("—")
+    if dash == -1:
+        return None
+    rest = HOLDER_PREFIX_RE.sub("", cell[dash + 1:].strip())
+    m = HOLDER_NAME_RE.match(rest)
+    if not m:
+        return None
+    agent = m.group(1)
+    tail = rest[m.end():].lstrip()
+    if not tail.startswith("("):
+        return None
+    pm = re.match(r"^\(([^()]*)\)", tail)
+    if not pm:
+        return None
+    leaf = pm.group(1).strip()
+    if CANONICAL_LEAF.get(agent) == leaf:
+        return leaf
+    tm = TRACK_LEAF_RE.match(leaf)
+    if not tm:
+        return None
+    prefix_agent = "Devin" if tm.group(1) == "devin" else "DeepSeek"
+    return leaf if prefix_agent == agent else None
+
+
+# Нетерминальные статусы рабочих секций — строка держит работу, её worktree жив.
+ACTIVE_STATUSES = ("в работе", "на ревью", "отклонено")
+
+
+def active_holder_leaves(board_text):
+    """Множество leaf-ов маркеров держателей активных строк доски."""
+    leaves = set()
+    for _, _, cells, header in iter_table_rows(board_text):
+        if header or len(cells) < 4:
+            continue
+        status_word = cells[2].split(" —")[0].strip().strip("*").strip()
+        if status_word not in ACTIVE_STATUSES:
+            continue
+        leaf = holder_leaf_of(cells)
+        if leaf:
+            leaves.add(leaf)
+    return leaves
+
+
 def check_worktrees(repo, board_text, warnings):
     try:
         out = subprocess.run(
@@ -579,11 +641,14 @@ def check_worktrees(repo, board_text, warnings):
     except Exception:
         return
     # М11 (hk-50): сверка всех папок агентов. Корневые папки
-    # без суффикса «-<трек>» (project-agenta, project-agentb) трека не имеют —
-    # пропускаются, иначе «нет строки на доске» предупреждает каждый прогон вечно
-    # (ревью AgentA, круг 2, 🟢1).
+    # без суффикса «-<трек>» трека не имеют — пропускаются.
+    # WORKTREES-3: соответствие — по holder-маркеру активной строки
+    # (точный leaf), а не по случайной подстроке текста доски; worktree без
+    # такой строки — кандидат на уборку. Канонические каталоги
+    # knowledge-graph-ai-agents/-review — постоянные дома агентов, строки
+    # на доске не требуют.
     AGENT_WT = ("kg-devin-", "kg-deepseek-")
-    TRACK_ALIASES = {"infra": ["инфраструктура"]}
+    leaves = active_holder_leaves(board_text)
     for line in out.splitlines():
         if not line.startswith("worktree "):
             continue
@@ -591,12 +656,10 @@ def check_worktrees(repo, board_text, warnings):
         prefix = next((p for p in AGENT_WT if name.startswith(p)), None)
         if not prefix:
             continue
-        tail = name[len(prefix):]
-        # Соответствие суффикса папки словам трека на доске — конфигурация проекта
-        # (в проекте-источнике, например: "feature-flags" -> ["feature-flags", "фича-флаг"]).
-        aliases = TRACK_ALIASES.get(tail, [tail])
-        if not any(a in board_text for a in aliases):
-            warnings.append(f"worktree {name}: нет строки на доске")
+        if name not in leaves:
+            warnings.append(
+                f"worktree {name}: нет активной строки с маркером «({name})» на доске — "
+                "кандидат на уборку (AGENT-WORKTREE-CLEANUP-1)")
 
 
 def main():
