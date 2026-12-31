@@ -2,6 +2,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/svelte";
 import LayoutTestWrapper from "./LayoutTestWrapper.svelte";
 import { page } from "$app/state";
+import {
+  announceExclusiveOverlay,
+  EXCLUSIVE_OVERLAY_EVENT,
+  overlayEventId,
+} from "$shared/utils/exclusive-overlay";
 
 vi.mock("$shared/stores/auth.svelte.js", () => ({
   initAuth: vi.fn(),
@@ -85,6 +90,49 @@ describe("root layout global search shortcut", () => {
       expect(screen.queryByTestId("global-search-overlay")).not.toBeInTheDocument()
     );
     expect(button).toHaveFocus();
+  });
+
+  it("participates in the exclusive overlay model in both directions", async () => {
+    const seen: string[] = [];
+    const listener = (event: Event) => {
+      const id = overlayEventId(event);
+      if (id) seen.push(id);
+    };
+    window.addEventListener(EXCLUSIVE_OVERLAY_EVENT, listener);
+
+    render(LayoutTestWrapper);
+    dispatchCtrlF();
+
+    expect(await screen.findByTestId("global-search-overlay")).toBeInTheDocument();
+    expect(seen).toContain("global-search");
+
+    announceExclusiveOverlay("notifications");
+
+    await waitFor(() =>
+      expect(screen.queryByTestId("global-search-overlay")).not.toBeInTheDocument()
+    );
+    window.removeEventListener(EXCLUSIVE_OVERLAY_EVENT, listener);
+  });
+
+  it("keeps Escape in another editable field but lets the overlay search input close its own dialog", async () => {
+    render(LayoutTestWrapper);
+    dispatchCtrlF();
+    expect(await screen.findByTestId("global-search-overlay")).toBeInTheDocument();
+
+    const external = document.createElement("input");
+    document.body.appendChild(external);
+    external.focus();
+    await fireEvent.keyDown(external, { key: "Escape" });
+    expect(screen.getByTestId("global-search-overlay")).toBeInTheDocument();
+
+    const ownInput = screen.getByTestId("search-input");
+    ownInput.focus();
+    await fireEvent.keyDown(ownInput, { key: "Escape" });
+
+    await waitFor(() =>
+      expect(screen.queryByTestId("global-search-overlay")).not.toBeInTheDocument()
+    );
+    external.remove();
   });
 
   it("does not intercept Ctrl+F inside an editable field", async () => {

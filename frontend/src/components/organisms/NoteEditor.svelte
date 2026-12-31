@@ -52,9 +52,11 @@
       noteType = note.type || "star";
       isPublic = note.is_public ?? false;
     } catch (err: unknown) {
+      const message = t("noteEditor.loadError");
       apiError = extractApiError(err) || {
         code: "API_ERROR",
-        message: t("noteEditor.loadError"),
+        message,
+        userMessage: message,
       };
     } finally {
       isLoading = false;
@@ -90,9 +92,11 @@
         await goto(`/notes/${newNote.id}`);
       }
     } catch (err: unknown) {
+      const message = t("noteEditor.saveError");
       apiError = extractApiError(err) || {
         code: "API_ERROR",
-        message: t("noteEditor.saveError"),
+        message,
+        userMessage: message,
       };
     } finally {
       isSaving = false;
@@ -111,9 +115,11 @@
       isPublic = updated.is_public ?? nextPublic;
     } catch (err: unknown) {
       target.checked = isPublic;
+      const message = t("noteEditor.publicToggleError");
       apiError = extractApiError(err) || {
         code: "API_ERROR",
-        message: t("noteEditor.publicToggleError"),
+        message,
+        userMessage: message,
       };
     } finally {
       isTogglingPublic = false;

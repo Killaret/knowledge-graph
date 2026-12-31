@@ -1,9 +1,15 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { LinkType, GraphMode } from "$entities";
   import { graphStore } from "$shared/stores/graph.svelte";
   import { graphView, type GraphViewMode } from "$shared/stores/graph-view.svelte";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
+  import {
+    announceExclusiveOverlay,
+    EXCLUSIVE_OVERLAY_EVENT,
+    shouldCloseExclusiveOverlay,
+  } from "$shared/utils/exclusive-overlay";
   import { getSmartCreateAvailability } from "$shared/api/import";
   import { isGraph3DEnabled } from "$shared/config/config";
   import GraphStats from "$features/graph-ui/GraphStats.svelte";
@@ -163,13 +169,24 @@
     const wasOpen = typeDropdownOpen;
     closeDropdowns();
     typeDropdownOpen = !wasOpen;
+    if (typeDropdownOpen) announceExclusiveOverlay("type-filter-dropdown");
   }
 
   function toggleLinkDropdown() {
     const wasOpen = linkDropdownOpen;
     closeDropdowns();
     linkDropdownOpen = !wasOpen;
+    if (linkDropdownOpen) announceExclusiveOverlay("link-types-dropdown");
   }
+
+  onMount(() => {
+    const closeForOtherOverlay = (event: Event) => {
+      if (shouldCloseExclusiveOverlay("type-filter-dropdown", event)) typeDropdownOpen = false;
+      if (shouldCloseExclusiveOverlay("link-types-dropdown", event)) linkDropdownOpen = false;
+    };
+    window.addEventListener(EXCLUSIVE_OVERLAY_EVENT, closeForOtherOverlay);
+    return () => window.removeEventListener(EXCLUSIVE_OVERLAY_EVENT, closeForOtherOverlay);
+  });
 
   function handleTypeSelect(type: string) {
     typeDropdownOpen = false;
@@ -575,10 +592,24 @@
         </button>
       {/if}
     {/if}
+
+    {#if isAuthenticated}
+      <div
+        class="notifications-space"
+        data-testid="notifications-layout-space"
+        aria-hidden="true"
+      ></div>
+    {/if}
   </div>
 </div>
 
 <style>
+  .notifications-space {
+    flex: 0 0 48px;
+    width: 48px;
+    height: 1px;
+  }
+
   .graph-top-bar {
     display: flex;
     flex-wrap: nowrap;

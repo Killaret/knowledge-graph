@@ -69,8 +69,8 @@
       setTimeout(() => {
         goto("/auth/login");
       }, 3000);
-    } catch (e) {
-      localError = e instanceof Error ? e.message : t("auth.resetPasswordFailed");
+    } catch {
+      localError = t("auth.resetPasswordFailed");
     } finally {
       isLoading = false;
     }
@@ -135,7 +135,9 @@
     </div>
 
     {#if localError}
-      <ApiErrorDisplay error={{ message: localError, code: "RESET_PASSWORD_ERROR" }} />
+      <ApiErrorDisplay
+        error={{ message: localError, code: "RESET_PASSWORD_ERROR", userMessage: localError }}
+      />
     {/if}
 
     <Button

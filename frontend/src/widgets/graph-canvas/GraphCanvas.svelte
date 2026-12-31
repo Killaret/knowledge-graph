@@ -2,6 +2,11 @@
   import { onMount } from "svelte";
   import { browser } from "$app/env";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
+  import {
+    announceExclusiveOverlay,
+    EXCLUSIVE_OVERLAY_EVENT,
+    shouldCloseExclusiveOverlay,
+  } from "$shared/utils/exclusive-overlay";
   import { graphConfig2D, graphDependencyHighlightDepth } from "$shared/config";
   import type { GraphDeltaData } from "$shared/api/graph";
   import { GraphCanvasOverlay, GraphCanvasModals, LinkTypeLegend } from "$features/graph-ui";
@@ -266,7 +271,7 @@
   let observerCleanup: { disconnect: () => void } | null = null;
   let detachEvents: (() => void) | null = null;
   let legendEl: { getContainer(): HTMLDivElement | null } | null = $state(null);
-  let legendCollapsed = $state(false);
+  let legendCollapsed = $state(true);
   const angles = new Map<string, number>();
   const speeds = new Map<string, number>();
 
@@ -877,9 +882,20 @@
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
 
+    const closeCanvasOverlays = (event: Event) => {
+      if (shouldCloseExclusiveOverlay("graph-search", event) && hotkeysState.showSearchBox) {
+        canvasState.handleCloseSearch(hotkeysState, redraw);
+      }
+      if (shouldCloseExclusiveOverlay("node-context-menu", event) && contextMenu.visible) {
+        contextMenu = { ...contextMenu, visible: false };
+      }
+    };
+    window.addEventListener(EXCLUSIVE_OVERLAY_EVENT, closeCanvasOverlays);
+
     return () => {
       mounted = false; // $state
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener(EXCLUSIVE_OVERLAY_EVENT, closeCanvasOverlays);
       detachEvents?.();
       detachEvents = null;
       observerCleanup?.disconnect();
@@ -1307,6 +1323,7 @@
     get onNodeContextMenu() {
       return (node: { id: string; title: string; type?: string }, x: number, y: number) => {
         contextMenu = { visible: true, x, y, node };
+        announceExclusiveOverlay("node-context-menu");
       };
     },
     get onNoteDelete() {
@@ -1400,7 +1417,11 @@
   data-testid="auto-links-toggle"
   aria-pressed={graphStore.showAutoLinks}
   title={graphStore.showAutoLinks ? t("graph.autoLinks.hide") : t("graph.autoLinks.show")}
-  onclick={() => graphStore.toggleAutoLinks()}
+  onclick={() => {
+    const enabling = !graphStore.showAutoLinks;
+    graphStore.toggleAutoLinks();
+    if (enabling) announceExclusiveOverlay("model-suggestions");
+  }}
 >
   ✦ {t("graph.autoLinks.toggle")}
 </button>

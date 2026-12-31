@@ -24,6 +24,11 @@
   import { mode, getMessage } from "$shared/stores/lexicon-settings";
   import { Theme } from "$entities";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
+  import {
+    announceExclusiveOverlay,
+    EXCLUSIVE_OVERLAY_EVENT,
+    shouldCloseExclusiveOverlay,
+  } from "$shared/utils/exclusive-overlay";
   import { isPublicRoute } from "$shared/utils/route-match";
   import {
     setInAppNotificationsArrivalHandler,
@@ -71,14 +76,20 @@
     }
 
     showGlobalSearch = true;
+    announceExclusiveOverlay("global-search");
   }
 
   // Initialize auth once on mount
   onMount(() => {
     initAuth();
+    const closeForOtherOverlay = (event: Event) => {
+      if (shouldCloseExclusiveOverlay("global-search", event)) showGlobalSearch = false;
+    };
     window.addEventListener("keydown", handleGlobalSearchKeydown);
+    window.addEventListener(EXCLUSIVE_OVERLAY_EVENT, closeForOtherOverlay);
     return () => {
       window.removeEventListener("keydown", handleGlobalSearchKeydown);
+      window.removeEventListener(EXCLUSIVE_OVERLAY_EVENT, closeForOtherOverlay);
     };
   });
 
@@ -230,8 +241,9 @@
 
   .skip-auth-badge {
     position: fixed;
-    top: 10px;
-    right: 10px;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
     z-index: 9999;
     background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
     color: #78350f;

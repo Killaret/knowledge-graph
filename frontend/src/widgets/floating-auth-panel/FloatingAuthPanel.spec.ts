@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/svelte";
 import FloatingAuthPanel from "./FloatingAuthPanel.svelte";
 import { login } from "$shared/stores/auth.svelte";
+import { en as authEn, ru as authRu } from "$shared/utils/i18n/messages/auth";
 
 // Mock navigation
 vi.mock("$app/navigation", () => ({
@@ -47,6 +48,11 @@ describe("FloatingAuthPanel", () => {
 
     expect(screen.getByText("Authentication")).toBeInTheDocument();
     expect(screen.queryByText("auth.authTitle")).not.toBeInTheDocument();
+  });
+
+  it("defines the canonical auth.authTitle key in both locales", () => {
+    expect(authEn["auth.authTitle"]).toBe("Authentication");
+    expect(authRu["auth.authTitle"]).toBe("Авторизация");
   });
 
   it("renders login tab by default", () => {
@@ -108,6 +114,18 @@ describe("FloatingAuthPanel", () => {
     await fireEvent.keyDown(window, { key: "Escape" });
 
     expect(baseProps.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not close on Escape while a form field has focus", async () => {
+    render(FloatingAuthPanel, { props: baseProps });
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    input.focus();
+
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+
+    expect(baseProps.onClose).not.toHaveBeenCalled();
+    input.remove();
   });
 
   it("provides a draggable header", async () => {

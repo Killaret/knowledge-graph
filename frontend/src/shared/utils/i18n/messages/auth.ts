@@ -19,7 +19,7 @@ export const en: Record<string, string> = {
   "yandex.signingIn": "Signing in with Yandex...",
   "yandex.backToLogin": "Back to login",
   // Modal
-  "auth.floatingAuthTitle": "Authentication",
+  "auth.authTitle": "Authentication",
   "auth.dragHandle": "Drag to move",
   // YandexLoginButton
   "yandex.authUrlError": "Failed to get authorization URL",
@@ -104,7 +104,7 @@ export const ru: Record<string, string> = {
   "yandex.signingIn": "Вход через Яндекс...",
   "yandex.backToLogin": "Вернуться ко входу",
   // Modal
-  "auth.floatingAuthTitle": "Авторизация",
+  "auth.authTitle": "Авторизация",
   "auth.dragHandle": "Перетащить",
   // YandexLoginButton
   "yandex.authUrlError": "Не удалось получить URL авторизации",

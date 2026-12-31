@@ -55,7 +55,8 @@
         return err.response.data;
       }
     }
-    return { code: "API_ERROR", message: t(fallbackKey) };
+    const message = t(fallbackKey);
+    return { code: "API_ERROR", message, userMessage: message };
   };
 
   // Subscribe to mode changes
@@ -111,7 +112,7 @@
     e.preventDefault();
     if (!title.trim()) {
       const msg = await getMessage("error", "validation", "title");
-      apiError = { code: "VALIDATION_ERROR", message: msg };
+      apiError = { code: "VALIDATION_ERROR", message: msg, userMessage: msg };
       return;
     }
 

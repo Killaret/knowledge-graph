@@ -100,14 +100,15 @@ describe("CosmicCockpitLayout — first-person Escape hotkey", () => {
   });
 });
 
-describe("CosmicCockpitLayout — selectedNodeId opens/closes the right panel", () => {
+describe("CosmicCockpitLayout — selectedNodeId does not auto-open the right panel", () => {
   afterEach(() => {
     cockpitStore.setFirstPerson(false);
     cockpitStore.closePanel("right");
+    cockpitStore.setPanel("right", { pinned: false });
     cleanup();
   });
 
-  it("opens the right panel when selectedNodeId becomes non-null (e.g. from a canvas click)", () => {
+  it("keeps the right panel closed when selectedNodeId becomes non-null", () => {
     const { rerender } = render(CosmicCockpitLayout, {
       props: { isAuthenticated: false, selectedNodeId: null },
     });
@@ -116,14 +117,28 @@ describe("CosmicCockpitLayout — selectedNodeId opens/closes the right panel", 
 
     rerender({ isAuthenticated: false, selectedNodeId: "note-1" });
 
-    expect(cockpitStore.panels.right.open).toBe(true);
+    expect(cockpitStore.panels.right.open).toBe(false);
   });
 
-  it("closes the right panel when selectedNodeId goes back to null", () => {
+  it("does not close a manually opened right panel when the selection changes between nodes", () => {
     const { rerender } = render(CosmicCockpitLayout, {
       props: { isAuthenticated: false, selectedNodeId: "note-1" },
     });
 
+    cockpitStore.openPanel("right");
+    expect(cockpitStore.panels.right.open).toBe(true);
+
+    rerender({ isAuthenticated: false, selectedNodeId: "note-2" });
+
+    expect(cockpitStore.panels.right.open).toBe(true);
+  });
+
+  it("still closes unpinned panels when the selection is explicitly cleared", () => {
+    const { rerender } = render(CosmicCockpitLayout, {
+      props: { isAuthenticated: false, selectedNodeId: "note-1" },
+    });
+
+    cockpitStore.openPanel("right");
     expect(cockpitStore.panels.right.open).toBe(true);
 
     rerender({ isAuthenticated: false, selectedNodeId: null });
@@ -131,10 +146,13 @@ describe("CosmicCockpitLayout — selectedNodeId opens/closes the right panel", 
     expect(cockpitStore.panels.right.open).toBe(false);
   });
 
-  it("keeps the right panel open past the dwell delay while a node is selected (UX-6.4)", async () => {
-    const { rerender } = render(CosmicCockpitLayout, {
+  it("keeps a manually opened right panel open past the dwell delay while a node is selected (UX-6.4)", async () => {
+    render(CosmicCockpitLayout, {
       props: { isAuthenticated: false, selectedNodeId: "note-1" },
     });
+
+    expect(cockpitStore.panels.right.open).toBe(false);
+    cockpitStore.openPanel("right");
 
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
@@ -143,20 +161,27 @@ describe("CosmicCockpitLayout — selectedNodeId opens/closes the right panel", 
       await fireEvent.mouseLeave(panel);
       vi.advanceTimersByTime(COCKPIT_CLOSE_DELAY + 2000);
       expect(cockpitStore.panels.right.open).toBe(true);
-
-      // Deselecting returns the panel to ordinary auto-collapse.
-      await rerender({ isAuthenticated: false, selectedNodeId: null });
-      cockpitStore.setPanel("right", { open: true });
-      await fireEvent.mouseEnter(panel);
-      await fireEvent.mouseLeave(panel);
-      vi.advanceTimersByTime(COCKPIT_CLOSE_DELAY + 2000);
-      expect(cockpitStore.panels.right.open).toBe(false);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("exits first-person mode when a node gets selected while in first-person", () => {
+  it("opens the right panel when the user explicitly picks a note in the left tree", async () => {
+    render(CosmicCockpitLayout, {
+      props: {
+        isAuthenticated: true,
+        selectedNodeId: null,
+        notes: [{ id: "note-1", title: "Explicit note", type: "star" }],
+      },
+    });
+
+    expect(cockpitStore.panels.right.open).toBe(false);
+    await fireEvent.click(screen.getByText("Explicit note"));
+
+    expect(cockpitStore.panels.right.open).toBe(true);
+  });
+
+  it("exits first-person mode on selection without opening the right panel", () => {
     const { rerender } = render(CosmicCockpitLayout, {
       props: { isAuthenticated: false, selectedNodeId: null },
     });
@@ -167,7 +192,7 @@ describe("CosmicCockpitLayout — selectedNodeId opens/closes the right panel", 
     rerender({ isAuthenticated: false, selectedNodeId: "note-1" });
 
     expect(cockpitStore.firstPerson).toBe(false);
-    expect(cockpitStore.panels.right.open).toBe(true);
+    expect(cockpitStore.panels.right.open).toBe(false);
   });
 });
 

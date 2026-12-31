@@ -5,7 +5,8 @@ import { goto } from "$app/navigation";
 import * as authApi from "$shared/api/auth";
 import * as usersApi from "$shared/api/users";
 import { clearPreloadCache, preloadAuthenticatedGraph } from "$shared/services/PreloadService";
-import { setLocale, type Locale } from "$shared/utils/i18n";
+import { formatMessage, getCurrentLocale, setLocale, type Locale } from "$shared/utils/i18n";
+import { HTTPError } from "ky";
 import type { User } from "$shared/types";
 import {
   authState,
@@ -37,6 +38,14 @@ export {
 let initAuthPromise: Promise<void> | null = null;
 
 const API_KEY = "api_key";
+
+function authFlowErrorMessage(e: unknown, expectedKey: string, expectedStatuses: number[]): string {
+  const locale = getCurrentLocale();
+  if (e instanceof HTTPError && expectedStatuses.includes(e.response.status)) {
+    return formatMessage(expectedKey, locale);
+  }
+  return formatMessage("server.error", locale);
+}
 
 /**
  * Apply user settings like locale after login/init.
@@ -244,7 +253,7 @@ export async function login(login: string, password: string): Promise<boolean> {
 
     return true;
   } catch (e) {
-    authState.error = e instanceof Error ? e.message : "Login failed";
+    authState.error = authFlowErrorMessage(e, "auth.invalidCredentials", [400, 401, 403]);
     clearAuthState();
     return false;
   } finally {
@@ -273,7 +282,7 @@ export async function register(login: string, password: string, email?: string):
 
     return true;
   } catch (e) {
-    authState.error = e instanceof Error ? e.message : "Registration failed";
+    authState.error = authFlowErrorMessage(e, "auth.registrationFailed", [400, 409]);
     clearAuthState();
     return false;
   } finally {
@@ -328,7 +337,7 @@ export async function handleYandexCallback(code: string, state: string): Promise
 
     return true;
   } catch (e) {
-    authState.error = e instanceof Error ? e.message : "Yandex authentication failed";
+    authState.error = authFlowErrorMessage(e, "yandex.authFailed", [400, 401, 403]);
     clearAuthState();
     return false;
   } finally {
@@ -354,7 +363,7 @@ export async function loginWithApiKey(key: string): Promise<boolean> {
 
     return true;
   } catch (e) {
-    authState.error = e instanceof Error ? e.message : "Invalid API key";
+    authState.error = authFlowErrorMessage(e, "auth.invalidApiKey", [400, 401, 403]);
     setApiKey(null);
     return false;
   } finally {

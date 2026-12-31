@@ -3,6 +3,7 @@
   import { onMount, type Snippet } from "svelte";
   import { browser } from "$app/env";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
+  import { isEditableKeyboardTarget } from "$shared/utils/editable-target";
 
   const t = (key: string) => formatMessage(key, getCurrentLocale());
 
@@ -35,7 +36,7 @@
   }
 
   function handleKeydown(e: KeyboardEvent) {
-    if (e.key === "Escape" && open) {
+    if (e.key === "Escape" && open && !isEditableKeyboardTarget(e)) {
       handleClose();
     }
   }

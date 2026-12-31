@@ -1,6 +1,13 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
+  import { isEditableKeyboardTarget } from "$shared/utils/editable-target";
+  import {
+    announceExclusiveOverlay,
+    EXCLUSIVE_OVERLAY_EVENT,
+    shouldCloseExclusiveOverlay,
+  } from "$shared/utils/exclusive-overlay";
   import {
     inAppNotifications,
     markInAppNotificationRead,
@@ -32,8 +39,21 @@
     bellEl?.focus();
   }
 
+  function togglePanel() {
+    open = !open;
+    if (open) announceExclusiveOverlay("notifications");
+  }
+
+  onMount(() => {
+    const closeForOtherOverlay = (event: Event) => {
+      if (shouldCloseExclusiveOverlay("notifications", event)) open = false;
+    };
+    window.addEventListener(EXCLUSIVE_OVERLAY_EVENT, closeForOtherOverlay);
+    return () => window.removeEventListener(EXCLUSIVE_OVERLAY_EVENT, closeForOtherOverlay);
+  });
+
   function handleWindowKeydown(event: KeyboardEvent) {
-    if (event.key === "Escape") closePanel();
+    if (event.key === "Escape" && !isEditableKeyboardTarget(event)) closePanel();
   }
 
   async function markRead(event: MouseEvent, id: string) {
@@ -58,7 +78,7 @@
     type="button"
     class="notifications-bell"
     bind:this={bellEl}
-    onclick={() => (open = !open)}
+    onclick={togglePanel}
     aria-expanded={open}
     aria-controls="notifications-panel"
     aria-label={t("notifications.title")}
@@ -126,7 +146,7 @@
 <style>
   .notifications-center {
     position: fixed;
-    top: 44px;
+    top: 7px;
     right: 12px;
     z-index: 9000;
   }

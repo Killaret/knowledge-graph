@@ -86,7 +86,10 @@ describe("LoginForm", () => {
     await fireEvent.input(passwordInput, { target: { value: "password123" } });
     await fireEvent.click(screen.getByRole("button", { name: /^Sign in$/i }));
 
-    expect(screen.getByRole("alert")).toHaveTextContent(/invalid credentials/i);
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(/invalid credentials/i);
+    expect(alert.querySelector(".error-message")?.textContent).not.toContain("AUTH_ERROR");
+    expect(alert.querySelector("details.error-technical-details")).not.toHaveAttribute("open");
   });
 
   it("submits login with valid credentials and navigates on success", async () => {

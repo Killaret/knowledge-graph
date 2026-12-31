@@ -2,6 +2,7 @@
   import { createNote } from "$shared/api/notes";
   import { CelestialBody } from "$entities";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
+  import { isEditableKeyboardTarget } from "$shared/utils/editable-target";
 
   interface Props {
     /** When true, the button is docked to the cockpit frame insets instead of fixed to the viewport. */
@@ -71,12 +72,13 @@
 
   // Handle keyboard shortcuts
   function handleKeydown(e: KeyboardEvent) {
-    // Ctrl+Shift+N to open quick capture
-    if (e.key === "n" && e.ctrlKey && e.shiftKey && !isOpen) {
+    // Ctrl+Shift+N opens quick capture only when the keystroke is not text entry.
+    if (e.key.toLowerCase() === "n" && e.ctrlKey && e.shiftKey && !isOpen) {
+      if (isEditableKeyboardTarget(e)) return;
       e.preventDefault();
       toggle();
     }
-    if (e.key === "Escape" && isOpen) {
+    if (e.key === "Escape" && isOpen && !isEditableKeyboardTarget(e)) {
       toggle();
     }
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && isOpen) {

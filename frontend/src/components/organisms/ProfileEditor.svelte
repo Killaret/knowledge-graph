@@ -132,7 +132,9 @@
   </div>
 
   {#if localError}
-    <ApiErrorDisplay error={{ message: localError, code: "PROFILE_ERROR" }} />
+    <ApiErrorDisplay
+      error={{ message: localError, code: "PROFILE_ERROR", userMessage: localError }}
+    />
   {/if}
 
   <div class="actions">
@@ -168,7 +170,9 @@
       </div>
 
       {#if localError}
-        <ApiErrorDisplay error={{ message: localError, code: "DELETE_ERROR" }} />
+        <ApiErrorDisplay
+          error={{ message: localError, code: "DELETE_ERROR", userMessage: localError }}
+        />
       {/if}
 
       <div class="modal-actions">

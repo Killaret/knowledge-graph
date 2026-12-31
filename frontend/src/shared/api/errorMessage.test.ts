@@ -50,9 +50,10 @@ describe("getApiErrorMessage", () => {
     expect(await getApiErrorMessage(error, "en")).toBe("Please enter a valid email address.");
   });
 
-  it("falls back to the raw backend message for unknown errors", async () => {
+  it("falls back to a localized generic message for unknown backend errors", async () => {
     const error = makeHTTPError(500, { error: "something unexpected happened" });
-    expect(await getApiErrorMessage(error, "en")).toBe("something unexpected happened");
+    expect(await getApiErrorMessage(error, "en")).toBe("Server error. Please try again later.");
+    expect(await getApiErrorMessage(error, "ru")).toBe("Ошибка сервера. Попробуйте позже.");
   });
 
   it("falls back to a generic server error when the body isn't JSON", async () => {

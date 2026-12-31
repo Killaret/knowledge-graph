@@ -1,5 +1,6 @@
 <script lang="ts">
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
+  import { isEditableKeyboardTarget } from "$shared/utils/editable-target";
   import { onMount } from "svelte";
 
   interface Props {
@@ -27,7 +28,7 @@
   }
 
   function handleKeyDown(e: KeyboardEvent) {
-    if (e.key === "Escape") {
+    if (e.key === "Escape" && !isEditableKeyboardTarget(e)) {
       onClose();
     }
   }

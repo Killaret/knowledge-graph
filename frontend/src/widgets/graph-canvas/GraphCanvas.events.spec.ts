@@ -3,6 +3,7 @@ import { render, cleanup, fireEvent } from "@testing-library/svelte";
 import { tick } from "svelte";
 import type { GraphDeltaData, GraphNode, GraphLink } from "$shared/api/graph";
 import { transformRawGraph } from "$shared/services/graphLoader";
+import { graphStore } from "$shared/stores/graph.svelte";
 
 import { getGraphStyle, setGraphStyle } from "$entities/graph-canvas/lib/light/style";
 
@@ -640,6 +641,78 @@ describe("GraphCanvas events", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     await flushMicrotasks();
 
+    expect(container.querySelector('[data-testid="search-box"]')).toBeFalsy();
+  });
+
+  it("keeps only one canvas overlay open: context menu closes graph search", async () => {
+    const { container } = renderResult;
+    const canvas = container.querySelector("canvas") as HTMLCanvasElement;
+    const transform = window.__graphCanvas!.transform;
+    const p1 = getScreenPoint(200, 300, transform);
+
+    fireEvent.keyDown(window, { key: "f" });
+    await flushMicrotasks();
+    expect(container.querySelector('[data-testid="search-box"]')).toBeTruthy();
+
+    canvas.dispatchEvent(
+      new MouseEvent("contextmenu", { clientX: p1.x, clientY: p1.y, bubbles: true })
+    );
+    await flushMicrotasks();
+
+    expect(container.querySelector(".graph-node-context-menu")).toBeTruthy();
+    expect(container.querySelector('[data-testid="search-box"]')).toBeFalsy();
+  });
+
+  it("keeps only one canvas overlay open: graph search closes the context menu", async () => {
+    const { container } = renderResult;
+    const canvas = container.querySelector("canvas") as HTMLCanvasElement;
+    const transform = window.__graphCanvas!.transform;
+    const p1 = getScreenPoint(200, 300, transform);
+
+    canvas.dispatchEvent(
+      new MouseEvent("contextmenu", { clientX: p1.x, clientY: p1.y, bubbles: true })
+    );
+    await flushMicrotasks();
+    expect(container.querySelector(".graph-node-context-menu")).toBeTruthy();
+
+    fireEvent.keyDown(window, { key: "f" });
+    await flushMicrotasks();
+
+    expect(container.querySelector('[data-testid="search-box"]')).toBeTruthy();
+    expect(container.querySelector(".graph-node-context-menu")).toBeFalsy();
+  });
+
+  it("turning model suggestions on closes graph search without hiding the toggle state", async () => {
+    const { container } = renderResult;
+    graphStore.showAutoLinks = false;
+
+    fireEvent.keyDown(window, { key: "f" });
+    await flushMicrotasks();
+    expect(container.querySelector('[data-testid="search-box"]')).toBeTruthy();
+
+    fireEvent.click(container.querySelector('[data-testid="auto-links-toggle"]') as HTMLElement);
+    await flushMicrotasks();
+
+    expect(container.querySelector('[data-testid="search-box"]')).toBeFalsy();
+    expect(container.querySelector('[data-testid="auto-links-toggle"]')).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+  });
+
+  it("starts the link legend collapsed and expanding it closes graph search", async () => {
+    const { container } = renderResult;
+
+    expect(container.querySelector(".link-type-legend .legend-content")).toBeFalsy();
+
+    fireEvent.keyDown(window, { key: "f" });
+    await flushMicrotasks();
+    expect(container.querySelector('[data-testid="search-box"]')).toBeTruthy();
+
+    fireEvent.click(container.querySelector(".link-type-legend .legend-header") as HTMLElement);
+    await flushMicrotasks();
+
+    expect(container.querySelector(".link-type-legend .legend-content")).toBeTruthy();
     expect(container.querySelector('[data-testid="search-box"]')).toBeFalsy();
   });
 

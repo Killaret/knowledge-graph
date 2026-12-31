@@ -16,6 +16,7 @@
   import CockpitFirstPersonButton from "./CockpitFirstPersonButton.svelte";
   import QuickCaptureWidget from "$widgets/quick-capture/QuickCaptureWidget.svelte";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
+  import { isEditableKeyboardTarget } from "$shared/utils/editable-target";
 
   interface NoteItem {
     id: string;
@@ -133,10 +134,11 @@
     panelSizes = { ...panelSizes, [position]: measured };
   }
 
-  function handleNodeSelect(id: string | null) {
-    if (id) {
+  function handleNodeSelect(id: string | null, options: { openDetails?: boolean } = {}) {
+    if (id && options.openDetails) {
       cockpitStore.openPanel("right");
-    } else {
+    }
+    if (!id) {
       // Click on an empty part of the graph dismisses every unpinned panel
       // (UI-PANELS-1), not just the details panel.
       cockpitStore.closeUnpinnedPanels();
@@ -144,12 +146,10 @@
     onNodeSelect?.(id);
   }
 
-  // The graph canvas selects a node by mutating the shared `selectedNodeId`
-  // store/prop directly (not through handleNodeSelect above), so the right
-  // panel needs to react to that prop changing on its own — otherwise
-  // clicking a node on the canvas updates CockpitRightPanel's content but
-  // never actually opens the panel. Also: clicking an object while in
-  // first-person mode should exit first-person and reveal the panel.
+  // UI-I18N-2 / decision 146: selection never opens the details panel by
+  // itself; the user opens it from the right edge when needed. Selection can
+  // still leave first-person mode, and explicitly clearing it keeps the
+  // UI-PANELS-1 empty-click dismissal semantics.
   let previousSelectedNodeId: string | null = null;
   $effect(() => {
     const id = selectedNodeId;
@@ -160,7 +160,6 @@
       if (cockpitStore.firstPerson) {
         cockpitStore.exitFirstPerson();
       }
-      cockpitStore.openPanel("right");
     } else {
       cockpitStore.closeUnpinnedPanels();
     }
@@ -200,19 +199,14 @@
 
   function handleKeyDown(e: KeyboardEvent) {
     if (e.key !== "Escape") return;
+    // UI-PANELS-1/UI-I18N-2: Escape never gets stolen from editable content;
+    // field/browser semantics win over panel dismissal and first-person exit.
+    if (isEditableKeyboardTarget(e)) return;
     if (cockpitStore.firstPerson) {
       cockpitStore.exitFirstPerson();
       e.preventDefault();
       return;
     }
-    // UI-PANELS-1: Escape dismisses unpinned panels — but never steals the
-    // key from a field the user is typing into (blur/ime menus handle it).
-    const target = e.target;
-    if (
-      target instanceof Element &&
-      target.closest("input, textarea, select, [contenteditable=true]")
-    )
-      return;
     cockpitStore.closeUnpinnedPanels();
   }
 
@@ -289,7 +283,7 @@
 
     <CockpitPanel position="left" size={panelSizes.left} title={t("cockpit.panels.operations")}>
       <CockpitLeftPanel
-        onNoteSelect={handleNodeSelect}
+        onNoteSelect={(id) => handleNodeSelect(id, { openDetails: true })}
         {notes}
         {onImport}
         {onExport}

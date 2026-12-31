@@ -4,6 +4,7 @@ import {
   getMouseWorldPosition,
   findNodeAtPosition,
   handleMouseDown,
+  activatePendingNodeDrag,
 } from "./drag-and-drop";
 import { GHOST_NODE_RADIUS } from "$entities/graph-canvas/lib/ghost-node";
 
@@ -81,6 +82,18 @@ describe("drag-and-drop", () => {
       ghostNode,
       () => false,
       callbacks
+    );
+
+    expect(dragDropState.draggedNodeId).toBeNull();
+    expect(dragDropState.pendingNodeId).toBe("n1");
+    expect(dragState.dragging).toBe(false);
+
+    activatePendingNodeDrag(
+      new MouseEvent("mousemove", { clientX: 20, clientY: 10 }),
+      canvas,
+      dragState as any,
+      dragDropState,
+      simNodes as any
     );
 
     expect(dragDropState.draggedNodeId).toBe("n1");

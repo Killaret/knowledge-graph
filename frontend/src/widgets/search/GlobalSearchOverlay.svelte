@@ -2,6 +2,7 @@
   import { browser } from "$app/env";
   import SearchBar from "./SearchBar.svelte";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
+  import { isEditableKeyboardTarget } from "$shared/utils/editable-target";
 
   const locale = getCurrentLocale();
   const t = (key: string) => formatMessage(key, locale);
@@ -26,6 +27,13 @@
 
   function handleKeyDown(event: KeyboardEvent) {
     if (event.key !== "Escape") return;
+    const keyboardTarget = event.target instanceof Element ? event.target : document.activeElement;
+    const ownSearchInput =
+      keyboardTarget instanceof Element &&
+      keyboardTarget.closest(
+        '[data-testid="global-search-overlay"] [data-testid="search-input"]'
+      ) !== null;
+    if (isEditableKeyboardTarget(event) && !ownSearchInput) return;
     event.preventDefault();
     close();
   }

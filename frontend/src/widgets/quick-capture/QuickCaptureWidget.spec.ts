@@ -65,6 +65,28 @@ describe("QuickCaptureWidget", () => {
     });
   });
 
+  it("does not open on Ctrl+Shift+N while typing in another field", async () => {
+    const outsideInput = document.createElement("input");
+    document.body.appendChild(outsideInput);
+    outsideInput.focus();
+
+    const { container } = render(QuickCaptureWidget);
+
+    const event = new KeyboardEvent("keydown", {
+      key: "N",
+      ctrlKey: true,
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    outsideInput.dispatchEvent(event);
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(container.querySelector(".quick-capture-modal")).toBeFalsy();
+    expect(event.defaultPrevented).toBe(false);
+    outsideInput.remove();
+  });
+
   it("does not open on Ctrl+Shift+N when already open", async () => {
     const { container } = render(QuickCaptureWidget);
 

@@ -133,10 +133,13 @@ describe("EditNoteModal", () => {
     await fireEvent.click(saveButton);
     await tick();
 
-    // Проверяем что отображается ошибка валидации (код ошибки вместо сообщения)
+    // Проверяем, что отображается человеческий текст валидации без машинного кода.
     await waitFor(
       () => {
-        expect(screen.getByText("Error: VALIDATION_ERROR")).toBeInTheDocument();
+        const message = document.querySelector(".error-message");
+        expect(message?.textContent?.trim().length).toBeGreaterThan(0);
+        expect(message?.textContent).not.toContain("VALIDATION_ERROR");
+        expect(screen.queryByText("Error: VALIDATION_ERROR")).not.toBeInTheDocument();
       },
       { timeout: 1000 }
     );

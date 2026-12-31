@@ -60,6 +60,17 @@ describe("LinkTargetPicker", () => {
     expect(screen.getByTestId("link-target-empty")).toBeInTheDocument();
   });
 
+  it("does not close on Escape while its search field has focus", async () => {
+    const onClose = vi.fn();
+    renderPicker({ onClose });
+    const input = screen.getByTestId("link-target-search");
+    input.focus();
+
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("calls onSelect with the picked node and closes", async () => {
     const onSelect = vi.fn();
     const onClose = vi.fn();

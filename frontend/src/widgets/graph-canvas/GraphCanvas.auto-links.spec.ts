@@ -95,6 +95,7 @@ vi.mock("d3-force", () => {
 
 import GraphCanvas from "$widgets/graph-canvas/GraphCanvas.svelte";
 import { graphStore } from "$shared/stores/graph.svelte";
+import { en as graphEn, ru as graphRu } from "$shared/utils/i18n/messages/graph";
 
 import { getGraphStyle, setGraphStyle } from "$entities/graph-canvas/lib/light/style";
 
@@ -221,6 +222,14 @@ describe("GraphCanvas — UI-GRAPH-1 auto-links toggle", () => {
     });
     const toggle = getByTestId("auto-links-toggle");
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("uses user-facing toggle labels without implementation wording in either locale", () => {
+    for (const label of [graphEn["graph.autoLinks.toggle"], graphRu["graph.autoLinks.toggle"]]) {
+      expect(label).toBeTruthy();
+      expect(label).not.toMatch(/\(model\)/i);
+      expect(label).not.toMatch(/модели/i);
+    }
   });
 
   it("drops model-suggested links from the simulation when toggled off", async () => {

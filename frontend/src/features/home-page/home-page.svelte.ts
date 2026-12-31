@@ -48,7 +48,8 @@ export function createHomePageState() {
         return err.response.data;
       }
     }
-    return { code: "LOAD_ERROR", message: t("notes.loadError") };
+    const message = t("notes.loadError");
+    return { code: "LOAD_ERROR", message, userMessage: message };
   }
 
   // State module

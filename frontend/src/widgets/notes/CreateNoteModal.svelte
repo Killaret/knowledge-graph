@@ -60,7 +60,8 @@
         return err.response.data;
       }
     }
-    return { code: "API_ERROR", message: t("note.createError") };
+    const message = t("note.createError");
+    return { code: "API_ERROR", message, userMessage: message };
   };
 
   // Subscribe to mode changes
@@ -85,13 +86,13 @@
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
       const msg = await getMessage("error", "validation", "title");
-      apiError = { code: "VALIDATION_ERROR", message: msg };
+      apiError = { code: "VALIDATION_ERROR", message: msg, userMessage: msg };
       return;
     }
 
     if (trimmedTitle.length > MAX_TITLE_LENGTH) {
       const msg = t("note.titleTooLong").replace("{max}", MAX_TITLE_LENGTH.toString());
-      apiError = { code: "VALIDATION_ERROR", message: msg };
+      apiError = { code: "VALIDATION_ERROR", message: msg, userMessage: msg };
       return;
     }
 

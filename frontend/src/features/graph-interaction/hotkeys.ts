@@ -1,5 +1,6 @@
 import type { TransformState, SimulationNode } from "$entities/graph-canvas/lib/types";
 import type { GhostNodeState } from "$entities/graph-canvas/lib";
+import { isEditableKeyboardTarget } from "$shared/utils/editable-target";
 
 export interface HotkeysState {
   showSearchBox: boolean;
@@ -54,14 +55,20 @@ export function handleKeyDownEvent(
   searchInput: HTMLInputElement | null,
   callbacks: HotkeysCallbacks
 ): void {
-  // Ignore hotkeys when typing in a form or search input
-  const active = document.activeElement;
-  const isTyping =
-    active instanceof HTMLInputElement ||
-    active instanceof HTMLTextAreaElement ||
-    active instanceof HTMLSelectElement;
+  // Global graph shortcuts must not reinterpret keystrokes meant for text
+  // entry. The graph search box is the one owned exception: Enter cycles its
+  // results and Escape closes that same box.
+  const isTyping = isEditableKeyboardTarget(e);
+  const keyboardTarget = e.target instanceof Element ? e.target : document.activeElement;
+  const isGraphSearchField =
+    state.showSearchBox &&
+    keyboardTarget instanceof Element &&
+    (keyboardTarget === searchInput ||
+      keyboardTarget.closest('[data-testid="search-box"] input') !== null);
 
   if (e.key === "Escape") {
+    if (isTyping && !isGraphSearchField) return;
+
     if (state.showHelpModal) {
       state.showHelpModal = false;
     } else if (state.showSearchBox) {
@@ -77,7 +84,7 @@ export function handleKeyDownEvent(
     return;
   }
 
-  if (isTyping && !state.showSearchBox) {
+  if (isTyping && !(isGraphSearchField && e.key === "Enter")) {
     return;
   }
 

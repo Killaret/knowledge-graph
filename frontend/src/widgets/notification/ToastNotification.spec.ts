@@ -105,6 +105,25 @@ describe("ToastNotification", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("does not close on Escape while editable content has focus", async () => {
+    const onClose = vi.fn();
+    render(ToastNotification, {
+      props: {
+        message: "Escape guard toast",
+        onClose,
+      },
+    });
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    input.focus();
+
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    vi.advanceTimersByTime(400);
+
+    expect(onClose).not.toHaveBeenCalled();
+    input.remove();
+  });
+
   it("clears timers when unmounted", () => {
     const onClose = vi.fn();
     render(ToastNotification, {

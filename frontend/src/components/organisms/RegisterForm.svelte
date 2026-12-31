@@ -158,7 +158,9 @@
   </div>
 
   {#if localError}
-    <ApiErrorDisplay error={{ message: localError, code: "REGISTER_ERROR" }} />
+    <ApiErrorDisplay
+      error={{ message: localError, code: "REGISTER_ERROR", userMessage: localError }}
+    />
   {/if}
 
   <Button

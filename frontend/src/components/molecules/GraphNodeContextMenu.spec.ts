@@ -125,6 +125,22 @@ describe("GraphNodeContextMenu", () => {
     });
   });
 
+  it("does not close on Escape while editable content has focus", async () => {
+    const onClose = vi.fn();
+
+    render(GraphNodeContextMenu, {
+      props: { x: 100, y: 100, visible: true, node, onClose, onCreateChild: vi.fn() },
+    });
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    input.focus();
+
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+
+    expect(onClose).not.toHaveBeenCalled();
+    input.remove();
+  });
+
   it("closes on click outside the menu", async () => {
     const onClose = vi.fn();
 

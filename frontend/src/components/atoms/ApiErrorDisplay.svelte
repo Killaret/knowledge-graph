@@ -1,7 +1,6 @@
 <script lang="ts">
   import StateIllustration from "./StateIllustration.svelte";
   import type { ErrorResponse } from "$shared/types/errors";
-  import { getMessage } from "$shared/stores/lexicon-settings";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
 
   const locale = getCurrentLocale();
@@ -18,8 +17,6 @@
   }
 
   const { error, onClose, illustrationType }: Props = $props();
-  let displayMessage = $state<string | null>(null);
-  let resolvedIllustrationType = $state<IllustrationType | undefined>(undefined);
 
   const errorIllustrationMap: Record<string, IllustrationType> = {
     NOT_FOUND: "404",
@@ -28,34 +25,36 @@
     CONFLICT: "error",
   };
 
-  $effect(() => {
-    resolvedIllustrationType =
-      illustrationType ?? (error ? errorIllustrationMap[error.code] : undefined);
-  });
+  const resolvedIllustrationType = $derived(
+    illustrationType ?? (error ? errorIllustrationMap[error.code] : undefined)
+  );
 
   function handleClose() {
     onClose?.();
   }
 
-  const codeToLexiconKey: Record<string, { category: string; key: string; params?: unknown[] }> = {
-    connection_exists: { category: "error", key: "connectionExists" },
-    // add mappings as needed
+  const codeToMessageKey: Record<string, string> = {
+    AUTH_ERROR: "auth.invalidCredentials",
+    REGISTER_ERROR: "auth.registrationFailed",
+    RESET_PASSWORD_ERROR: "auth.resetPasswordFailed",
+    FORGOT_PASSWORD_ERROR: "auth.forgotPasswordFailed",
+    VALIDATION_ERROR: "error.validationFailed",
+    INVALID_REQUEST: "error.invalidRequest",
+    INVALID_UUID: "error.invalidRequest",
+    NOT_FOUND: "error.notFound",
+    UNAUTHORIZED: "error.unauthorized",
+    FORBIDDEN: "error.forbidden",
+    CONFLICT: "error.conflict",
+    INTERNAL_ERROR: "error.serverError",
+    NETWORK_ERROR: "error.networkError",
+    DUPLICATE_LINK: "error.duplicateLink",
+    connection_exists: "error.duplicateLink",
   };
 
-  $effect(() => {
-    if (error) {
-      const mapped = codeToLexiconKey[error.code || ""];
-      if (mapped) {
-        getMessage(mapped.category, mapped.key, ...(mapped.params || [])).then(
-          (m) => (displayMessage = m)
-        );
-      } else {
-        // fallback to error.message (server-provided)
-        displayMessage = error.message || t("error.fallback");
-      }
-    } else {
-      displayMessage = null;
-    }
+  const displayMessage = $derived.by(() => {
+    if (!error) return null;
+    if (error.userMessage) return error.userMessage;
+    return t(codeToMessageKey[error.code] ?? "error.generic");
   });
 </script>
 
@@ -78,10 +77,10 @@
 
     <div class="error-header">
       <span class="error-icon" aria-hidden="true">⚠️</span>
-      <span class="error-code">{t("error.codeLabel", { code: error.code })}</span>
+      <span class="error-title">{t("error.title")}</span>
     </div>
 
-    <p class="error-message">{displayMessage || error.message}</p>
+    <p class="error-message">{displayMessage}</p>
 
     {#if error.details && error.details.length > 0}
       <div class="error-details">
@@ -104,6 +103,22 @@
         </ul>
       </div>
     {/if}
+
+    <details class="error-technical-details">
+      <summary>{t("error.technicalDetails")}</summary>
+      <dl class="technical-details-list">
+        <div class="technical-details-row">
+          <dt>{t("error.technicalCode")}</dt>
+          <dd>{error.code}</dd>
+        </div>
+        {#if error.message && error.message !== error.userMessage}
+          <div class="technical-details-row">
+            <dt>{t("error.serverMessage")}</dt>
+            <dd>{error.message}</dd>
+          </div>
+        {/if}
+      </dl>
+    </details>
   </div>
 {/if}
 
@@ -161,12 +176,11 @@
     flex-shrink: 0;
   }
 
-  .error-code {
+  .error-title {
     font-weight: 600;
     font-size: 1rem;
     color: var(--color-danger, #ef4444);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.02em;
   }
 
   .error-message {
@@ -187,6 +201,40 @@
     display: flex;
     justify-content: center;
     margin-bottom: 1rem;
+  }
+
+  .error-technical-details {
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--color-border, rgba(255, 255, 255, 0.1));
+    font-size: 0.8rem;
+    color: var(--color-text-muted, #94a3b8);
+  }
+
+  .error-technical-details summary {
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .technical-details-list {
+    margin: 0.5rem 0 0;
+  }
+
+  .technical-details-row {
+    display: grid;
+    grid-template-columns: minmax(6rem, max-content) 1fr;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+  }
+
+  .technical-details-row dt {
+    font-weight: 600;
+  }
+
+  .technical-details-row dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-family: monospace;
   }
 
   .details-title {

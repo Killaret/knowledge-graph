@@ -196,10 +196,24 @@ export const en: Record<string, string> = {
   "typeSelector.example": "Example",
   // Error display
   "error.fallback": "Error",
+  "error.title": "Error",
   "error.closeAria": "Close error",
   "error.codeLabel": "Error: {{code}}",
   "error.detailsTitle": "Details:",
   "error.received": "(received: {{value}})",
+  "error.technicalDetails": "Technical details",
+  "error.technicalCode": "Code",
+  "error.serverMessage": "Server message",
+  "error.generic": "Something went wrong. Please try again.",
+  "error.validationFailed": "Please check the entered data.",
+  "error.invalidRequest": "The request could not be processed. Check the entered data.",
+  "error.notFound": "The requested item was not found.",
+  "error.unauthorized": "Please sign in again.",
+  "error.forbidden": "You do not have access to this action.",
+  "error.conflict": "The change conflicts with the current state. Refresh the data and try again.",
+  "error.serverError": "Server error. Please try again later.",
+  "error.networkError": "Connection error. Check your internet connection.",
+  "error.duplicateLink": "This link already exists.",
 };
 
 export const ru: Record<string, string> = {
@@ -401,8 +415,23 @@ export const ru: Record<string, string> = {
   "typeSelector.example": "Пример",
   // Error display
   "error.fallback": "Ошибка",
+  "error.title": "Ошибка",
   "error.closeAria": "Закрыть ошибку",
   "error.codeLabel": "Ошибка: {{code}}",
   "error.detailsTitle": "Подробности:",
   "error.received": "(получено: {{value}})",
+  "error.technicalDetails": "Технические подробности",
+  "error.technicalCode": "Код",
+  "error.serverMessage": "Сообщение сервера",
+  "error.generic": "Что-то пошло не так. Попробуйте ещё раз.",
+  "error.validationFailed": "Проверьте введённые данные.",
+  "error.invalidRequest": "Не удалось обработать запрос. Проверьте введённые данные.",
+  "error.notFound": "Запрошенный объект не найден.",
+  "error.unauthorized": "Войдите в систему ещё раз.",
+  "error.forbidden": "У вас нет доступа к этому действию.",
+  "error.conflict":
+    "Изменение конфликтует с текущим состоянием. Обновите данные и попробуйте ещё раз.",
+  "error.serverError": "Ошибка сервера. Попробуйте позже.",
+  "error.networkError": "Ошибка соединения. Проверьте интернет.",
+  "error.duplicateLink": "Такая связь уже существует.",
 };

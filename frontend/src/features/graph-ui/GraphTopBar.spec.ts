@@ -5,6 +5,11 @@ import { graphStore } from "$shared/stores/graph.svelte";
 import { isGraph3DEnabled } from "$shared/config/config";
 import { getSmartCreateAvailability } from "$shared/api/import";
 import { LinkType } from "$entities";
+import {
+  announceExclusiveOverlay,
+  EXCLUSIVE_OVERLAY_EVENT,
+  overlayEventId,
+} from "$shared/utils/exclusive-overlay";
 
 vi.mock("$shared/config/config", async (importOriginal) => ({
   ...(await importOriginal<typeof import("$shared/config/config")>()),
@@ -47,6 +52,22 @@ describe("GraphTopBar", () => {
     expect(screen.getByTestId("view-toggle-graph")).toBeInTheDocument();
     expect(screen.getByTestId("view-toggle-3d")).toBeInTheDocument();
     expect(screen.getByTestId("view-toggle-list")).toBeInTheDocument();
+  });
+
+  it("reserves top-bar layout space for the notifications bell when authenticated", () => {
+    render(GraphTopBar, {
+      props: { isAuthenticated: true, currentView: "graph", onToggleView: vi.fn() },
+    });
+
+    expect(screen.getByTestId("notifications-layout-space")).toBeInTheDocument();
+  });
+
+  it("does not reserve notification space for guests, where the bell is absent", () => {
+    render(GraphTopBar, {
+      props: { isAuthenticated: false, currentView: "graph", onToggleView: vi.fn() },
+    });
+
+    expect(screen.queryByTestId("notifications-layout-space")).not.toBeInTheDocument();
   });
 
   it("FREEZE-3D-1: hides the 3D toggle while frontend.graph.3d.enabled is false", () => {
@@ -196,6 +217,35 @@ describe("GraphTopBar", () => {
 
     await fireEvent.click(showAll);
     expect(graphStore.hiddenLinkTypes).toHaveLength(0);
+  });
+
+  it("coordinates type and link dropdowns with the exclusive overlay model", async () => {
+    const seen: string[] = [];
+    const listener = (event: Event) => {
+      const id = overlayEventId(event);
+      if (id) seen.push(id);
+    };
+    window.addEventListener(EXCLUSIVE_OVERLAY_EVENT, listener);
+
+    render(GraphTopBar, {
+      props: { isAuthenticated: true, currentView: "graph", typeFilters },
+    });
+
+    await fireEvent.click(screen.getByTestId("type-dropdown-toggle"));
+    expect(screen.getByTestId("filter-chip-note")).toBeInTheDocument();
+    expect(seen).toContain("type-filter-dropdown");
+
+    await fireEvent.click(screen.getByTestId("link-dropdown-toggle"));
+    expect(screen.queryByTestId("filter-chip-note")).not.toBeInTheDocument();
+    expect(screen.getByTestId("link-types-show-all")).toBeInTheDocument();
+    expect(seen).toContain("link-types-dropdown");
+
+    announceExclusiveOverlay("graph-search");
+
+    await waitFor(() =>
+      expect(screen.queryByTestId("link-types-show-all")).not.toBeInTheDocument()
+    );
+    window.removeEventListener(EXCLUSIVE_OVERLAY_EVENT, listener);
   });
 
   it("updates min link weight via slider", async () => {

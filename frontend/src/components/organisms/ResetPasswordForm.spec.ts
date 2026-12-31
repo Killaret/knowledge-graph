@@ -127,7 +127,8 @@ describe("ResetPasswordForm", () => {
     await fireEvent.submit(form!);
 
     await waitFor(() => {
-      expect(screen.getByText(/reset failed/i)).toBeInTheDocument();
+      expect(screen.getByText(/failed to reset password/i)).toBeInTheDocument();
     });
+    expect(screen.queryByText(/reset failed/i)).not.toBeInTheDocument();
   });
 });

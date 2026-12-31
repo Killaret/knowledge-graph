@@ -17,9 +17,13 @@ import { isLightStyle } from "$entities/graph-canvas/lib/light/style";
 import { graphConfig2D } from "$shared/config";
 import type { DragDropState } from "$features/graph-interaction/drag-and-drop";
 import {
-  getMouseWorldPosition,
+  activatePendingNodeDrag,
+  clearPendingNodeDrag,
   findNodeAtPosition,
+  getMouseWorldPosition,
   handleMouseDown,
+  LINK_TARGET_HIT_RADIUS,
+  markPanMoved,
 } from "$features/graph-interaction/drag-and-drop";
 import type { HotkeysState } from "$features/graph-interaction/hotkeys";
 import {
@@ -127,6 +131,7 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
   let hoverLinkTimeout: ReturnType<typeof setTimeout> | null = null;
   let hoverCandidateLink: HoveredLinkInfo | null = null;
   let hoverCandidateLinkKey: string | null = null;
+  let suppressClickUntil = 0;
 
   function getLinkKey(
     link:
@@ -223,21 +228,12 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
           }
         },
       },
-      context.readonly
+      context.readonly,
+      context.simState.simLinks
     );
 
     context.getBlackHole().armed =
       context.dragState.dragging && !!context.dragDropState.draggedNodeId;
-    if (context.dragDropState.draggedNodeId) {
-      const node = getSimulationNodes(context.simState).find(
-        (n) => n.id === context.dragDropState.draggedNodeId
-      );
-      if (node && node.x != null && node.y != null) {
-        context.dragDropState.dragStartPosition = { x: node.x, y: node.y };
-        node.fx = node.x;
-        node.fy = node.y;
-      }
-    }
 
     clearNodeHover();
     clearLinkHover();
@@ -255,6 +251,18 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
 
     const blackHole = context.getBlackHole();
     const ghostNode = context.getGhostNode();
+
+    if (
+      activatePendingNodeDrag(
+        e,
+        canvas,
+        context.dragState,
+        context.dragDropState,
+        getSimulationNodes(context.simState)
+      )
+    ) {
+      blackHole.armed = true;
+    }
 
     const canvasRect = canvas.getBoundingClientRect();
     const screenX = e.clientX - canvasRect.left;
@@ -276,7 +284,13 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
         if (!isLightStyle())
           blackHole.hovered = isNodeOverBlackHole(node, blackHole, context.transform);
 
-        const targetNode = findNodeAtPosition(pos.x, pos.y, getSimulationNodes(context.simState));
+        const targetNode = findNodeAtPosition(
+          pos.x,
+          pos.y,
+          getSimulationNodes(context.simState),
+          LINK_TARGET_HIT_RADIUS,
+          context.dragDropState.draggedNodeId ?? undefined
+        );
         if (
           targetNode &&
           targetNode.id !== context.dragDropState.draggedNodeId &&
@@ -299,6 +313,7 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
     }
 
     if (context.dragState.dragging) {
+      markPanMoved(e, context.dragState);
       context.transform.x = e.clientX - context.dragState.dragStart.x;
       context.transform.y = e.clientY - context.dragState.dragStart.y;
       context.redraw();
@@ -402,7 +417,17 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
     if (!canvas) return;
 
     const pos = getMouseWorldPosition(e, canvas, context.transform);
+    activatePendingNodeDrag(
+      e,
+      canvas,
+      context.dragState,
+      context.dragDropState,
+      getSimulationNodes(context.simState)
+    );
+    clearPendingNodeDrag(context.dragDropState);
     const wasDraggingNode = context.dragDropState.draggedNodeId !== null;
+    const wasMovedPan =
+      context.dragState.dragging && !wasDraggingNode && context.dragState.panMoved === true;
 
     if (context.dragDropState.draggedNodeId) {
       const node = getSimulationNodes(context.simState).find(
@@ -417,7 +442,13 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
           node.fx = undefined;
           node.fy = undefined;
 
-          const targetNode = findNodeAtPosition(pos.x, pos.y, getSimulationNodes(context.simState));
+          const targetNode = findNodeAtPosition(
+            pos.x,
+            pos.y,
+            getSimulationNodes(context.simState),
+            LINK_TARGET_HIT_RADIUS,
+            context.dragDropState.draggedNodeId ?? undefined
+          );
           if (
             targetNode &&
             targetNode.id !== context.dragDropState.draggedNodeId &&
@@ -439,6 +470,11 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
     }
 
     context.dragState.dragging = false;
+    context.dragState.panStartClient = null;
+    if (wasDraggingNode || wasMovedPan) {
+      suppressClickUntil = performance.now() + 350;
+    }
+    context.dragState.panMoved = false;
     context.getBlackHole().armed = false;
     canvas.style.cursor = "grab";
     context.getBlackHole().hovered = false;
@@ -455,6 +491,11 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
   }
 
   function onClick(e: MouseEvent) {
+    if (performance.now() < suppressClickUntil) {
+      suppressClickUntil = 0;
+      return;
+    }
+    suppressClickUntil = 0;
     if (context.readonly) return;
     updateActivity(context.hotkeysState, () =>
       showRandomTip(context.hotkeysState, context.getKeyLines())
@@ -504,16 +545,23 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
   function cancelLightDrag() {
     if (!isLightStyle() || !context.getBlackHole().armed) return;
     const drag = context.dragDropState;
+    const wasDraggingNode = drag.draggedNodeId !== null;
     const node = getSimulationNodes(context.simState).find((n) => n.id === drag.draggedNodeId);
     if (node) {
       node.fx = undefined;
       node.fy = undefined;
     }
+    clearPendingNodeDrag(drag);
     drag.draggedNodeId = null;
     drag.isDraggingForLink = false;
     drag.linkTargetNodeId = null;
     drag.linkPreviewTarget = null;
     context.dragState.dragging = false;
+    context.dragState.panStartClient = null;
+    if (wasDraggingNode) {
+      suppressClickUntil = performance.now() + 350;
+    }
+    context.dragState.panMoved = false;
     context.getBlackHole().armed = false;
     context.getBlackHole().hovered = false;
     context.setSingularityHovered(false);
@@ -523,7 +571,7 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
   }
 
   function onWindowMouseUp(e: MouseEvent) {
-    if (!context.dragState.dragging) return;
+    if (!context.dragState.dragging && !context.dragDropState.pendingNodeId) return;
     onMouseUp(e);
   }
 

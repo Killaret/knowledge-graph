@@ -3,6 +3,7 @@
   import { fade, fly } from "svelte/transition";
   import { browser } from "$app/env";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
+  import { isEditableKeyboardTarget } from "$shared/utils/editable-target";
 
   const t = (key: string) => formatMessage(key, getCurrentLocale());
 
@@ -17,7 +18,7 @@
 
   // Handle escape key
   function handleKeydown(e: KeyboardEvent) {
-    if (e.key === "Escape" && show) {
+    if (e.key === "Escape" && show && !isEditableKeyboardTarget(e)) {
       dispatchClose();
     }
   }

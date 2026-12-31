@@ -127,7 +127,7 @@
   {/if}
 
   {#if localError}
-    <ApiErrorDisplay error={{ message: localError, code: "AUTH_ERROR" }} />
+    <ApiErrorDisplay error={{ message: localError, code: "AUTH_ERROR", userMessage: localError }} />
   {/if}
 
   <Button type="submit" variant="primary" disabled={isLoading()}>

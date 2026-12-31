@@ -1,5 +1,6 @@
 import { graphStore } from "$shared/stores/graph.svelte";
 import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
+import { announceExclusiveOverlay } from "$shared/utils/exclusive-overlay";
 
 // Types used only for public API signatures; no runtime dependency on other features or components.
 export interface HotkeysState {
@@ -206,6 +207,7 @@ export function createGraphCanvasState() {
 
   function handleOpenSearch(hotkeysState: HotkeysState) {
     hotkeysState.showSearchBox = true;
+    announceExclusiveOverlay("graph-search");
     hotkeysState.searchQuery = "";
     hotkeysState.searchMatchIds = [];
     hotkeysState.searchCurrentIndex = 0;

@@ -2,6 +2,7 @@
   import { onMount, onDestroy } from "svelte";
   import { Notification } from "$entities";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
+  import { isEditableKeyboardTarget } from "$shared/utils/editable-target";
 
   const locale = getCurrentLocale();
   const t = (key: string) => formatMessage(key, locale);
@@ -66,7 +67,7 @@
   }
 
   function handleKeyDown(event: KeyboardEvent) {
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && !isEditableKeyboardTarget(event)) {
       closeToast();
     }
   }

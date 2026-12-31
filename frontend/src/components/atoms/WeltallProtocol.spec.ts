@@ -34,6 +34,18 @@ describe("WeltallProtocol", () => {
     });
   });
 
+  it("does not close on Escape while editable content has focus", async () => {
+    const { container } = render(WeltallProtocol, { props: { show: true } });
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    input.focus();
+
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+
+    expect(container.querySelector(".protocol-modal")).toBeInTheDocument();
+    input.remove();
+  });
+
   it("closes when overlay is clicked", async () => {
     const { container } = render(WeltallProtocol, { props: { show: true } });
 

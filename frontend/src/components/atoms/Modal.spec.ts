@@ -85,6 +85,26 @@ describe("Modal", () => {
     expect(dialog).toHaveAttribute("aria-labelledby", "modal-title");
   });
 
+  it("does not close on Escape while editable content has focus", async () => {
+    const onClose = vi.fn();
+    render(ModalTestWrapper, {
+      props: {
+        open: true,
+        title: "Test Modal",
+        onClose,
+        content: "Modal content",
+      },
+    });
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    input.focus();
+
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+
+    expect(onClose).not.toHaveBeenCalled();
+    input.remove();
+  });
+
   it("cleans up keydown listener on unmount", () => {
     const addEventListenerSpy = vi.spyOn(document, "addEventListener");
     const removeEventListenerSpy = vi.spyOn(document, "removeEventListener");

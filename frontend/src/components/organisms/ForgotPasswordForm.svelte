@@ -27,8 +27,8 @@
     try {
       await forgotPassword(email.trim());
       isSent = true;
-    } catch (e) {
-      localError = e instanceof Error ? e.message : t("auth.forgotPasswordFailed");
+    } catch {
+      localError = t("auth.forgotPasswordFailed");
     } finally {
       isLoading = false;
     }
@@ -61,7 +61,9 @@
     </div>
 
     {#if localError}
-      <ApiErrorDisplay error={{ message: localError, code: "FORGOT_PASSWORD_ERROR" }} />
+      <ApiErrorDisplay
+        error={{ message: localError, code: "FORGOT_PASSWORD_ERROR", userMessage: localError }}
+      />
     {/if}
 
     <Button type="submit" variant="primary" disabled={isLoading}>

@@ -54,6 +54,12 @@ export interface TransformState {
 export interface DragState {
   dragging: boolean;
   dragStart: { x: number; y: number };
+  /** Screen-space origin of a canvas pan, used to distinguish click from drag. */
+  panStartClient?: { x: number; y: number } | null;
+  /** Whether the current/just-finished pan moved far enough not to be a click. */
+  panMoved?: boolean;
+  /** Timestamp of the last moved pan mouseup; suppresses only the click that follows it. */
+  panEndedAt?: number;
 }
 
 export interface ResizeState {

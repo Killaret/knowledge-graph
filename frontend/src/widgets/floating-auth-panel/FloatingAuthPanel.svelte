@@ -3,6 +3,7 @@
   import LoginForm from "$components/organisms/LoginForm.svelte";
   import RegisterForm from "$components/organisms/RegisterForm.svelte";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
+  import { isEditableKeyboardTarget } from "$shared/utils/editable-target";
 
   const locale = getCurrentLocale();
   const t = (key: string) => formatMessage(key, locale);
@@ -80,7 +81,7 @@
   }
 
   function handleKeyDown(e: KeyboardEvent) {
-    if (e.key === "Escape") {
+    if (e.key === "Escape" && !isEditableKeyboardTarget(e)) {
       onClose();
     }
   }
@@ -108,7 +109,7 @@
     >
       <span class="drag-handle">⠿</span>
       <span id="floating-auth-title" class="panel-title">
-        {t("auth.floatingAuthTitle")}
+        {t("auth.authTitle")}
       </span>
       <button
         type="button"

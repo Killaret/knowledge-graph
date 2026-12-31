@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/svelte";
+import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/svelte";
 import NotificationsCenter from "./NotificationsCenter.svelte";
+import {
+  announceExclusiveOverlay,
+  EXCLUSIVE_OVERLAY_EVENT,
+  overlayEventId,
+} from "$shared/utils/exclusive-overlay";
 
 vi.mock("$app/navigation", () => ({
   goto: vi.fn(),
@@ -118,6 +123,39 @@ describe("NotificationsCenter — COMET-1 in-app reminders", () => {
     const panel = screen.getByTestId("notifications-panel");
     expect(panel.getAttribute("role")).toBe("dialog");
     expect(panel.getAttribute("aria-labelledby")).toBe("notifications-panel-title");
+  });
+
+  it("announces its opening and closes when another overlay opens", async () => {
+    const seen: string[] = [];
+    const listener = (event: Event) => {
+      const id = overlayEventId(event);
+      if (id) seen.push(id);
+    };
+    window.addEventListener(EXCLUSIVE_OVERLAY_EVENT, listener);
+
+    render(NotificationsCenter);
+    await fireEvent.click(screen.getByTestId("notifications-bell"));
+
+    expect(seen).toContain("notifications");
+    expect(screen.getByTestId("notifications-panel")).toBeTruthy();
+
+    announceExclusiveOverlay("graph-search");
+
+    await waitFor(() => expect(screen.queryByTestId("notifications-panel")).toBeNull());
+    window.removeEventListener(EXCLUSIVE_OVERLAY_EVENT, listener);
+  });
+
+  it("does not close on Escape while editable content has focus", async () => {
+    render(NotificationsCenter);
+    await fireEvent.click(screen.getByTestId("notifications-bell"));
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    input.focus();
+
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+
+    expect(screen.getByTestId("notifications-panel")).toBeTruthy();
+    input.remove();
   });
 
   it("FB-10: Escape closes the panel and returns focus to the bell", async () => {

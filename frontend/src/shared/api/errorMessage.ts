@@ -33,7 +33,9 @@ export async function getApiErrorMessage(error: unknown, locale: Locale): Promis
         if (rawMessage.includes("'email' tag") || rawMessage.includes("Email")) {
           return formatMessage("profile.emailInvalid", locale);
         }
-        return rawMessage;
+        // Unknown backend diagnostics stay in logs/technical details; the
+        // primary user-facing text must remain localized and actionable.
+        return formatMessage("server.error", locale);
       }
     } catch {
       // Response body wasn't JSON or already consumed; fall through.

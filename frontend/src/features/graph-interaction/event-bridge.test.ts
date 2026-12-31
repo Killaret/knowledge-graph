@@ -139,8 +139,11 @@ describe("event-bridge", () => {
     expect(bridge.handleKeyDown).toBeTypeOf("function");
   });
 
-  it("handles mouse down on a node and opens link form on drop", () => {
+  it("handles an explicit node drag and opens link form on drop in the target core", () => {
     bridge.onMouseDown(new MouseEvent("mousedown", { clientX: 1, clientY: 11 }));
+    expect(context.dragDropState.draggedNodeId).toBeNull();
+
+    bridge.onMouseMove(new MouseEvent("mousemove", { clientX: 80, clientY: 10 }));
     expect(context.dragDropState.draggedNodeId).toBe("n1");
     expect(context.getBlackHole().armed).toBe(true);
 
@@ -178,12 +181,78 @@ describe("event-bridge", () => {
     expect(context.transform.y).toBe(-250);
   });
 
-  it("drags a node and detects link target", () => {
+  it("drags a node past the activation threshold and detects link target", () => {
     bridge.onMouseDown(new MouseEvent("mousedown", { clientX: 1, clientY: 11 }));
+    bridge.onMouseMove(new MouseEvent("mousemove", { clientX: 80, clientY: 10 }));
+    expect(context.dragDropState.draggedNodeId).toBe("n1");
+
     bridge.onMouseMove(new MouseEvent("mousemove", { clientX: 200, clientY: 10 }));
 
     expect(context.dragDropState.isDraggingForLink).toBe(true);
     expect(context.dragDropState.linkTargetNodeId).toBe("n2");
+  });
+
+  it("pans when the press is in the generous hover ring but outside the node drag core", () => {
+    // n1 is at (0,10); (0,30) is inside the legacy 30px hover hitbox but
+    // outside the visible 16px node core and away from the horizontal link.
+    // This edge press is a pan gesture.
+    bridge.onMouseDown(new MouseEvent("mousedown", { clientX: 0, clientY: 30 }));
+    bridge.onMouseMove(new MouseEvent("mousemove", { clientX: 50, clientY: 80 }));
+
+    expect(context.dragDropState.draggedNodeId).toBeNull();
+    expect(context.transform.x).toBe(50);
+    expect(context.transform.y).toBe(50);
+  });
+
+  it("does not turn a press on a link into canvas panning", () => {
+    // The fixture link runs horizontally at y=10 from x=0 to x=200.
+    bridge.onMouseDown(new MouseEvent("mousedown", { clientX: 100, clientY: 10 }));
+    bridge.onMouseMove(new MouseEvent("mousemove", { clientX: 70, clientY: 40 }));
+
+    expect(context.dragDropState.draggedNodeId).toBeNull();
+    expect(context.transform.x).toBe(0);
+    expect(context.transform.y).toBe(0);
+  });
+
+  it("does not arm node dragging before the activation threshold", () => {
+    bridge.onMouseDown(new MouseEvent("mousedown", { clientX: 1, clientY: 11 }));
+    bridge.onMouseMove(new MouseEvent("mousemove", { clientX: 4, clientY: 12 }));
+
+    expect(context.dragDropState.draggedNodeId).toBeNull();
+    expect(context.dragDropState.isDraggingForLink).toBe(false);
+  });
+
+  it("drops a pending node gesture when the mouse is released outside the canvas", () => {
+    bridge.onMouseDown(new MouseEvent("mousedown", { clientX: 1, clientY: 11 }));
+    bridge.onWindowMouseUp(new MouseEvent("mouseup", { clientX: 900, clientY: 700 }));
+    bridge.onMouseMove(new MouseEvent("mousemove", { clientX: 80, clientY: 10 }));
+
+    expect(context.dragDropState.pendingNodeId).toBeNull();
+    expect(context.dragDropState.draggedNodeId).toBeNull();
+  });
+
+  it("finds the target node in overlapping hit areas when the source is first in simulation order", () => {
+    const nodes = context.simState.simulation.nodes();
+    nodes.reverse();
+    nodes.find((n) => n.id === "n1")!.x = 0;
+    nodes.find((n) => n.id === "n1")!.y = 10;
+    nodes.find((n) => n.id === "n2")!.x = 10;
+    nodes.find((n) => n.id === "n2")!.y = 10;
+
+    bridge.onMouseDown(new MouseEvent("mousedown", { clientX: 1, clientY: 11 }));
+    bridge.onMouseMove(new MouseEvent("mousemove", { clientX: 10, clientY: 10 }));
+    bridge.onMouseUp(new MouseEvent("mouseup", { clientX: 10, clientY: 10 }));
+
+    expect(context.linkFormState.showLinkForm).toBe(true);
+    expect(context.linkFormState.linkTargetNodeId).toBe("n2");
+  });
+
+  it("does not create a link on the outer hover ring of the target node", () => {
+    bridge.onMouseDown(new MouseEvent("mousedown", { clientX: 1, clientY: 11 }));
+    bridge.onMouseMove(new MouseEvent("mousemove", { clientX: 80, clientY: 10 }));
+    bridge.onMouseUp(new MouseEvent("mouseup", { clientX: 224, clientY: 10 }));
+
+    expect(context.linkFormState.showLinkForm).toBe(false);
   });
 
   it("schedules node hover", () => {
@@ -243,6 +312,17 @@ describe("event-bridge", () => {
   it("does not fire onBackgroundClick when a node is hit", () => {
     bridge.onClick(new MouseEvent("click", { clientX: 1, clientY: 11 }));
     expect(context.onBackgroundClick).not.toHaveBeenCalled();
+  });
+
+  it("suppresses the click after a real canvas pan so panels are not closed mid-gesture", () => {
+    bridge.onMouseDown(new MouseEvent("mousedown", { clientX: 400, clientY: 300 }));
+    bridge.onMouseMove(new MouseEvent("mousemove", { clientX: 370, clientY: 270 }));
+    bridge.onMouseUp(new MouseEvent("mouseup", { clientX: 370, clientY: 270 }));
+    bridge.onClick(new MouseEvent("click", { clientX: 370, clientY: 270 }));
+
+    expect(context.transform.x).not.toBe(0);
+    expect(context.onBackgroundClick).not.toHaveBeenCalled();
+    expect(context.setSelectedNodeId).not.toHaveBeenCalledWith(null);
   });
 
   it("handles node context menu", () => {

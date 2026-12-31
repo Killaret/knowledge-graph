@@ -1,8 +1,14 @@
 <script lang="ts">
   /* eslint-disable prefer-const -- Svelte 5 $props() with $bindable requires let */
+  import { onMount } from "svelte";
   import { LinkType, AUTO_LINK_COLOR } from "$entities";
   import { isLightStyle } from "$entities/graph-canvas/lib/light/style";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
+  import {
+    announceExclusiveOverlay,
+    EXCLUSIVE_OVERLAY_EVENT,
+    shouldCloseExclusiveOverlay,
+  } from "$shared/utils/exclusive-overlay";
 
   const locale = getCurrentLocale();
   const t = (key: string, params?: Record<string, string | number>) =>
@@ -64,15 +70,25 @@
     const target = event.target as HTMLInputElement;
     onMinWeightChange?.(Number(target.value));
   }
+
+  function toggleCollapsed() {
+    collapsed = !collapsed;
+    if (!collapsed) announceExclusiveOverlay("link-type-legend");
+  }
+
+  onMount(() => {
+    const closeForOtherOverlay = (event: Event) => {
+      if (collapsible && shouldCloseExclusiveOverlay("link-type-legend", event)) {
+        collapsed = true;
+      }
+    };
+    window.addEventListener(EXCLUSIVE_OVERLAY_EVENT, closeForOtherOverlay);
+    return () => window.removeEventListener(EXCLUSIVE_OVERLAY_EVENT, closeForOtherOverlay);
+  });
 </script>
 
 <div class="link-type-legend" class:collapsed bind:this={legendContainer}>
-  <button
-    type="button"
-    class="legend-header"
-    disabled={!collapsible}
-    onclick={() => (collapsed = !collapsed)}
-  >
+  <button type="button" class="legend-header" disabled={!collapsible} onclick={toggleCollapsed}>
     <span class="legend-title">{t("linkLegend.title")}</span>
     {#if collapsible}
       <span class="legend-toggle">{collapsed ? "▼" : "▲"}</span>
