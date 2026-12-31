@@ -133,6 +133,7 @@
     nodes,
     links,
     onNodeClick,
+    onViewDetails,
     onBackgroundClick,
     onLinkEdit,
     onLinkDelete,
@@ -184,6 +185,7 @@
       last_weight_update?: string;
     }>;
     onNodeClick?: (node: { id: string; title: string; type?: string }) => void;
+    onViewDetails?: (node: { id: string; title: string; type?: string }) => void;
     onBackgroundClick?: () => void;
     onLinkEdit?: (link: {
       id?: string;
@@ -1388,8 +1390,12 @@
         contextMenu = { ...contextMenu, visible: false };
       }}
   onViewDetails={() => {
-    if (contextMenu.node && onNodeClick) {
-      onNodeClick(contextMenu.node);
+    if (contextMenu.node) {
+      if (onViewDetails) {
+        onViewDetails(contextMenu.node);
+      } else if (onNodeClick) {
+        onNodeClick(contextMenu.node);
+      }
       canvasState.selectedNodeId = contextMenu.node.id;
     }
     contextMenu = { ...contextMenu, visible: false };

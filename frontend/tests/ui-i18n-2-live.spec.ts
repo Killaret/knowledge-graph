@@ -295,6 +295,18 @@ test.describe("UI-I18N-2 live graph and auth regressions @auth-real", () => {
     await page.waitForTimeout(300);
     await expect(page.getByTestId("cockpit-handle-right")).toBeVisible();
 
+    await page.mouse.click(nodePoint.x, nodePoint.y, { button: "right" });
+    await expect(page.getByTestId("context-menu-view-details")).toBeVisible();
+    await page.getByTestId("context-menu-view-details").click();
+    await expectRightPanelOpen(page);
+    await expect(page.getByTestId("cockpit-right-panel")).toContainText(title);
+    await page.screenshot({
+      path: `${SCREENSHOT_DIR}/context-menu-view-details.png`,
+      fullPage: false,
+    });
+    await page.getByTestId("cockpit-panel-close-right").click();
+    await expect(page.getByTestId("cockpit-handle-right")).toBeVisible();
+
     await openCockpitPanel(page, "left");
     const treeItem = page.getByTestId("cockpit-note-tree-item").filter({ hasText: title }).first();
     if (!(await treeItem.isVisible().catch(() => false))) {

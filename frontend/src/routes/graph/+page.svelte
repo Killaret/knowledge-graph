@@ -18,6 +18,7 @@
   import StateIllustration from "$components/atoms/StateIllustration.svelte";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
   import { CelestialBody, FilterState } from "$entities";
+  import { cockpitStore } from "$features/cosmic-cockpit";
   import {
     linkDeleteConfirmKey,
     needsLinkDeleteConfirm,
@@ -196,7 +197,10 @@
     };
   });
 
-  function handleNodeSelect(nodeId: string | null) {
+  function handleNodeSelect(nodeId: string | null, options: { openDetails?: boolean } = {}) {
+    if (nodeId && options.openDetails) {
+      cockpitStore.openPanel("right");
+    }
     selectedNodeId = nodeId;
   }
 
@@ -448,6 +452,8 @@
             links={filteredGraphData.links}
             readonly={graphView.mode === "community"}
             onNodeClick={(node: { id: string }) => handleNodeSelect(node.id)}
+            onViewDetails={(node: { id: string }) =>
+              handleNodeSelect(node.id, { openDetails: true })}
             onBackgroundClick={() => handleNodeSelect(null)}
             onNoteDelete={handleDeleteRequest}
             onNoteRestore={handleNoteRestore}

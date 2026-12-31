@@ -296,4 +296,89 @@ describe("GraphCanvas - Interactions", () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByTestId("link-target-picker")).not.toBeInTheDocument();
   });
+
+  it("routes explicit View details to its dedicated callback instead of ordinary selection", async () => {
+    const onNodeClick = vi.fn();
+    const onViewDetails = vi.fn();
+    const { container } = render(GraphCanvas, {
+      props: { nodes: mockNodes, links: mockLinks, onNodeClick, onViewDetails },
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    const node = window.__graphCanvas!.getSimulationNodes()[0];
+    const tr = window.__graphCanvas!.transform;
+    const canvas = container.querySelector("canvas")!;
+    canvas.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        clientX: node.x! * tr.k + tr.x,
+        clientY: node.y! * tr.k + tr.y,
+      })
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    await fireEvent.click(screen.getByTestId("context-menu-view-details"));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(onViewDetails).toHaveBeenCalledTimes(1);
+    expect(onViewDetails).toHaveBeenCalledWith(
+      expect.objectContaining({ id: node.id, title: node.title, type: node.type })
+    );
+    expect(onNodeClick).not.toHaveBeenCalled();
+  });
+
+  it("keeps View details as ordinary selection when no dedicated details callback exists", async () => {
+    const onNodeClick = vi.fn();
+    const { container } = render(GraphCanvas, {
+      props: { nodes: mockNodes, links: mockLinks, onNodeClick },
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    const node = window.__graphCanvas!.getSimulationNodes()[0];
+    const tr = window.__graphCanvas!.transform;
+    const canvas = container.querySelector("canvas")!;
+    canvas.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        clientX: node.x! * tr.k + tr.x,
+        clientY: node.y! * tr.k + tr.y,
+      })
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    await fireEvent.click(screen.getByTestId("context-menu-view-details"));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(onNodeClick).toHaveBeenCalledTimes(1);
+    expect(onNodeClick).toHaveBeenCalledWith(
+      expect.objectContaining({ id: node.id, title: node.title, type: node.type })
+    );
+  });
+
+  it("ordinary node click uses selection only and never the details callback", async () => {
+    const onNodeClick = vi.fn();
+    const onViewDetails = vi.fn();
+    const { container } = render(GraphCanvas, {
+      props: { nodes: mockNodes, links: mockLinks, onNodeClick, onViewDetails },
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    const node = window.__graphCanvas!.getSimulationNodes()[0];
+    const tr = window.__graphCanvas!.transform;
+    const canvas = container.querySelector("canvas")!;
+    canvas.dispatchEvent(
+      new MouseEvent("click", {
+        bubbles: true,
+        clientX: node.x! * tr.k + tr.x,
+        clientY: node.y! * tr.k + tr.y,
+      })
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(onNodeClick).toHaveBeenCalledTimes(1);
+    expect(onViewDetails).not.toHaveBeenCalled();
+  });
 });

@@ -3,6 +3,7 @@
   import { graphStore } from "$shared/stores/graph.svelte";
   import { graphView } from "$shared/stores/graph-view.svelte";
   import { createHomePageState } from "$features/home-page";
+  import { cockpitStore } from "$features/cosmic-cockpit";
   import { GraphPageShell } from "$widgets/graph-page";
   import CreateNoteModal from "$widgets/notes/CreateNoteModal.svelte";
   import SmartCreateModal from "$widgets/notes/SmartCreateModal.svelte";
@@ -132,6 +133,13 @@
     }
   }
 
+  function selectNode(id: string | null, options: { openDetails?: boolean } = {}) {
+    if (id && options.openDetails) {
+      cockpitStore.openPanel("right");
+    }
+    graphStore.selectedNodeId = id;
+  }
+
   /** A click on a card selects the note; in the light style the graph gathers around it. */
   function openFromList(id: string) {
     graphStore.selectedNodeId = id;
@@ -160,7 +168,7 @@
   onFilter={handleFilter}
   onToggleView={toggleView}
   onToggleLayoutProvider={handleToggleLayoutProvider}
-  onNodeSelect={(id) => (graphStore.selectedNodeId = id)}
+  onNodeSelect={selectNode}
   onNoteCreate={() => (homePage.showCreateModal = true)}
   onSmartCreate={() => (homePage.showSmartCreateModal = true)}
   smartCreatePending={homePage.smartCreatePending}
@@ -219,7 +227,8 @@
             nodes={homePage.filteredGraphData.nodes}
             links={homePage.filteredGraphData.links}
             delta={homePage.graphDelta ?? undefined}
-            onNodeClick={(node: { id: string }) => (graphStore.selectedNodeId = node.id)}
+            onNodeClick={(node: { id: string }) => selectNode(node.id)}
+            onViewDetails={(node: { id: string }) => selectNode(node.id, { openDetails: true })}
             onNoteCreate={handleNoteCreate}
             onNoteDelete={handleDeleteRequest}
             onCreateChildNote={handleCreateChildNote}
