@@ -52,8 +52,8 @@
     deltaLinkKey,
   } from "$entities/graph-canvas/lib";
   import { addNodesToSimulation } from "$entities/graph-canvas/lib/incremental";
-  import { getLinkEndpointId, type SimulationLink } from "$entities/graph-canvas/lib/types";
-  import { groupParallelLinks, parallelPairKey } from "$entities/graph-canvas/lib/parallel-links";
+  import { getLinkEndpointId } from "$entities/graph-canvas/lib/types";
+  import { parallelTooltipInfoForLink } from "$entities/graph-canvas/lib/parallel-links";
   import { computeDependencyChain } from "$entities/graph-canvas/lib/dependency-chain";
   import { computeLabeledNodeIds } from "$entities/graph-canvas/lib/labels";
   import {
@@ -311,14 +311,14 @@
   // tooltip lists what the counter merged. Grouped over the same filtered
   // set the simulation draws, so hidden types never inflate the count.
   const hoveredParallelInfo = $derived.by(() => {
-    const l = canvasState.hoveredLink;
-    if (!l) return null;
-    // Prop links carry string endpoints; d3 has not mutated them at this
-    // layer, but structurally they already satisfy the simulation shape.
-    const groups = groupParallelLinks(visibleLinks as unknown as SimulationLink[]);
-    const key = parallelPairKey(getLinkEndpointId(l.source), getLinkEndpointId(l.target));
-    const group = groups.get(key);
-    return group && group.count > 1 ? { count: group.count, types: group.types } : null;
+    // Track the reactive filtered input so filter changes recompute the tooltip,
+    // but group the exact simulation set the renderer draws (including incremental deltas).
+    void visibleLinks;
+    return parallelTooltipInfoForLink(
+      simState.simLinks,
+      canvasState.hoveredLink,
+      (id) => nodes.find((node) => node.id === id)?.title
+    );
   });
 
   // Для отслеживания изменений данных по содержимому (не по ссылке)
@@ -619,6 +619,15 @@
     // Expose for debugging
     window.__graphCanvas = {
       getSimulationNodes: () => getSimulationNodes(simState),
+      getSimulationLinks: () =>
+        simState.simLinks.map((link) => ({
+          id: link.id,
+          source: getLinkEndpointId(link.source),
+          target: getLinkEndpointId(link.target),
+          link_type: link.link_type,
+          weight: link.weight,
+          source_type: link.source_type,
+        })),
       transform,
       getBlackHole: () => blackHole,
       // Test hook: park the sim into the settled/idle state (isRunning=false)

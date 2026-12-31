@@ -4,6 +4,7 @@
   import type { HotkeysState } from "$features/graph-interaction/hotkeys";
   import { CelestialBody } from "$entities";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
+  import type { ParallelTooltipEntry } from "$entities/graph-canvas/lib/parallel-links";
 
   const locale = getCurrentLocale();
   const t = (key: string, params?: Record<string, string | number>) =>
@@ -43,7 +44,7 @@
       last_weight_update?: string;
     } | null;
     /** UX-6.2: merged parallel-edge info for the hovered link's pair. */
-    parallelInfo?: { count: number; types: string[] } | null;
+    parallelInfo?: { count: number; types: string[]; entries?: ParallelTooltipEntry[] } | null;
     tooltipPosition?: { x: number; y: number };
     duplicateWarning?: {
       message: string;
@@ -112,6 +113,7 @@
     lastWeightUpdate={hoveredLink.last_weight_update}
     parallelCount={parallelInfo?.count ?? 1}
     parallelTypes={parallelInfo?.types ?? []}
+    parallelEntries={parallelInfo?.entries ?? []}
     onEdit={onLinkEdit}
     onDelete={onLinkDelete}
     onConfirm={onLinkConfirm}

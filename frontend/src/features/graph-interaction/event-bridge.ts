@@ -13,6 +13,7 @@ import {
   isPointOverBlackHole,
 } from "$entities/graph-canvas/lib";
 import { createGhostNode } from "$entities/graph-canvas/lib/ghost-node";
+import { canonicalParallelRepresentative } from "$entities/graph-canvas/lib/parallel-links";
 import { isLightStyle } from "$entities/graph-canvas/lib/light/style";
 import { graphConfig2D } from "$shared/config";
 import type { DragDropState } from "$features/graph-interaction/drag-and-drop";
@@ -367,31 +368,33 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
     }
 
     if (hovered) {
+      const displayedHovered = canonicalParallelRepresentative(context.simState.simLinks, hovered);
       const sourceNode =
-        typeof hovered.source === "string"
-          ? simNodes.find((n) => n.id === hovered.source)
-          : (hovered.source as SimulationNode);
+        typeof displayedHovered.source === "string"
+          ? simNodes.find((n) => n.id === displayedHovered.source)
+          : (displayedHovered.source as SimulationNode);
       const targetNode =
-        typeof hovered.target === "string"
-          ? simNodes.find((n) => n.id === hovered.target)
-          : (hovered.target as SimulationNode);
+        typeof displayedHovered.target === "string"
+          ? simNodes.find((n) => n.id === displayedHovered.target)
+          : (displayedHovered.target as SimulationNode);
 
       if (sourceNode && targetNode) {
         const linkData: HoveredLinkInfo = {
-          id: (hovered as { id?: string }).id,
+          id: (displayedHovered as { id?: string }).id,
           source:
-            typeof hovered.source === "string"
-              ? hovered.source
-              : (hovered.source as { id: string }).id,
+            typeof displayedHovered.source === "string"
+              ? displayedHovered.source
+              : (displayedHovered.source as { id: string }).id,
           target:
-            typeof hovered.target === "string"
-              ? hovered.target
-              : (hovered.target as { id: string }).id,
-          link_type: hovered.link_type || "related",
-          weight: hovered.weight ?? 0.5,
-          source_type: (hovered as { source_type?: string }).source_type || "user",
-          gamma_origin: (hovered as { gamma_origin?: boolean }).gamma_origin,
-          last_weight_update: (hovered as { last_weight_update?: string }).last_weight_update,
+            typeof displayedHovered.target === "string"
+              ? displayedHovered.target
+              : (displayedHovered.target as { id: string }).id,
+          link_type: displayedHovered.link_type || "related",
+          weight: displayedHovered.weight ?? 0.5,
+          source_type: (displayedHovered as { source_type?: string }).source_type || "user",
+          gamma_origin: (displayedHovered as { gamma_origin?: boolean }).gamma_origin,
+          last_weight_update: (displayedHovered as { last_weight_update?: string })
+            .last_weight_update,
         };
 
         const centerX =

@@ -4,6 +4,7 @@
   import { formatDate } from "$shared/utils/date";
   import Chip from "$components/atoms/Chip.svelte";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
+  import type { ParallelTooltipEntry } from "$entities/graph-canvas/lib/parallel-links";
 
   const locale = getCurrentLocale();
   const t = (key: string, params?: Record<string, string | number>) =>
@@ -21,6 +22,7 @@
     lastWeightUpdate,
     parallelCount = 1,
     parallelTypes = [],
+    parallelEntries = [],
     onEdit,
     onDelete,
     onConfirm,
@@ -37,6 +39,8 @@
     /** UX-6.2: merged parallel-edge info — count above 1 plus every type. */
     parallelCount?: number;
     parallelTypes?: string[];
+    /** UX-6-PAIR-MERGE-1: per-link direction rows for mixed-direction groups. */
+    parallelEntries?: ParallelTooltipEntry[];
     onEdit?: () => void;
     onDelete?: () => void;
     onConfirm?: () => void;
@@ -44,6 +48,13 @@
 
   const resolvedLinkType = $derived(LinkType.fromString(linkType));
   const linkTypeColor = $derived(resolvedLinkType.color);
+  const hasMixedParallelDirections = $derived.by(() => {
+    if (parallelCount <= 1 || parallelEntries.length < 2) return false;
+    const first = parallelEntries[0];
+    return parallelEntries.some(
+      (entry) => entry.sourceId !== first.sourceId || entry.targetId !== first.targetId
+    );
+  });
 
   // Smart positioning to keep tooltip within viewport
   let adjustedX = $derived(x);
@@ -74,6 +85,7 @@
 {#if visible}
   <div
     class="link-tooltip"
+    data-testid="link-tooltip"
     style="left: {adjustedX}px; top: {adjustedY}px; --link-color: {linkTypeColor}; --link-bg: {linkTypeColor}33"
     transition:fade={{ duration: 200 }}
   >
@@ -107,32 +119,59 @@
           <span class="weight-value">{weight.toFixed(2)}</span>
         </span>
       </div>
-      <div class="tooltip-row">
-        <span class="label">{t("linkTooltip.from")}</span>
-        <span class="value">{sourceTitle}</span>
-      </div>
-      <div class="tooltip-row">
-        <span class="label">{t("linkTooltip.to")}</span>
-        <span class="value">{targetTitle}</span>
-      </div>
-      {#if parallelCount > 1}
-        <div class="tooltip-row parallel-row" data-testid="parallel-types">
-          <span class="label">{t("linkTooltip.parallelLinks", { count: parallelCount })}</span>
-          <span class="value parallel-types">
-            {#each parallelTypes as ptype}
-              {@const pResolved = LinkType.fromString(ptype)}
-              <Chip
-                size="sm"
-                color={pResolved.color}
-                borderColor={pResolved.color}
-                background="{pResolved.color}33"
-              >
-                <span class="link-type-icon">{pResolved.icon}</span>
-                <span>{pResolved.label}</span>
-              </Chip>
-            {/each}
-          </span>
+      {#if !hasMixedParallelDirections}
+        <div class="tooltip-row">
+          <span class="label">{t("linkTooltip.from")}</span>
+          <span class="value">{sourceTitle}</span>
         </div>
+        <div class="tooltip-row">
+          <span class="label">{t("linkTooltip.to")}</span>
+          <span class="value">{targetTitle}</span>
+        </div>
+      {/if}
+      {#if parallelCount > 1}
+        {#if hasMixedParallelDirections}
+          <div class="tooltip-row parallel-row">
+            <span class="label">{t("linkTooltip.parallelLinks", { count: parallelCount })}</span>
+          </div>
+          <div class="parallel-directions" data-testid="parallel-directions">
+            {#each parallelEntries as entry}
+              {@const entryType = LinkType.fromString(entry.type)}
+              <div class="parallel-direction-row" data-testid="parallel-direction-row">
+                <span class="direction-titles">
+                  {entry.sourceTitle ?? entry.sourceId} → {entry.targetTitle ?? entry.targetId}
+                </span>
+                <Chip
+                  size="sm"
+                  color={entryType.color}
+                  borderColor={entryType.color}
+                  background="{entryType.color}33"
+                >
+                  <span class="link-type-icon">{entryType.icon}</span>
+                  <span>{entryType.label}</span>
+                </Chip>
+              </div>
+            {/each}
+          </div>
+        {:else}
+          <div class="tooltip-row parallel-row" data-testid="parallel-types">
+            <span class="label">{t("linkTooltip.parallelLinks", { count: parallelCount })}</span>
+            <span class="value parallel-types">
+              {#each parallelTypes as ptype}
+                {@const pResolved = LinkType.fromString(ptype)}
+                <Chip
+                  size="sm"
+                  color={pResolved.color}
+                  borderColor={pResolved.color}
+                  background="{pResolved.color}33"
+                >
+                  <span class="link-type-icon">{pResolved.icon}</span>
+                  <span>{pResolved.label}</span>
+                </Chip>
+              {/each}
+            </span>
+          </div>
+        {/if}
       {/if}
       {#if lastWeightUpdate}
         <div class="tooltip-row last-update">
@@ -207,6 +246,33 @@
     flex-wrap: wrap;
     gap: 4px;
     justify-content: flex-end;
+  }
+
+  .parallel-directions {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  .parallel-direction-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .direction-titles {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: rgba(255, 255, 255, 0.88);
+    font-size: 12px;
   }
 
   .tooltip-row {

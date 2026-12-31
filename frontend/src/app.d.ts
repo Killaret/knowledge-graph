@@ -19,6 +19,14 @@ declare global {
         x?: number;
         y?: number;
       }[];
+      getSimulationLinks?: () => {
+        id?: string;
+        source: string;
+        target: string;
+        link_type?: string;
+        weight?: number;
+        source_type?: string;
+      }[];
       transform: { x: number; y: number; k: number };
       getBlackHole?: () => { x: number; y: number; radius: number } | undefined;
       stopSimulation?: () => void;

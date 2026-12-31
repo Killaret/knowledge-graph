@@ -37,6 +37,99 @@ describe("LinkTooltip parallel groups (UX-6.2)", () => {
     expect(container.textContent).toContain("3");
   });
 
+  it("lists directions and types for a mixed-direction merged group in the DOM", () => {
+    const { container } = render(LinkTooltip, {
+      props: {
+        ...baseProps,
+        parallelCount: 2,
+        parallelTypes: ["parent", "related"],
+        parallelEntries: [
+          {
+            sourceId: "a",
+            targetId: "b",
+            type: "parent",
+            sourceTitle: "Alpha",
+            targetTitle: "Beta",
+          },
+          {
+            sourceId: "b",
+            targetId: "a",
+            type: "related",
+            sourceTitle: "Beta",
+            targetTitle: "Alpha",
+          },
+        ],
+      },
+    });
+
+    const directions = container.querySelector("[data-testid='parallel-directions']");
+    expect(directions).not.toBeNull();
+    expect(directions!.textContent).toContain("Alpha → Beta");
+    expect(directions!.textContent).toContain("Beta → Alpha");
+    expect(directions!.textContent).toContain("Parent");
+    expect(directions!.textContent).toContain("Related");
+  });
+
+  it("does not present representative From/To as the direction of a mixed group", () => {
+    const { container } = render(LinkTooltip, {
+      props: {
+        ...baseProps,
+        parallelCount: 2,
+        parallelTypes: ["parent", "related"],
+        parallelEntries: [
+          {
+            sourceId: "a",
+            targetId: "b",
+            type: "parent",
+            sourceTitle: "Alpha",
+            targetTitle: "Beta",
+          },
+          {
+            sourceId: "b",
+            targetId: "a",
+            type: "related",
+            sourceTitle: "Beta",
+            targetTitle: "Alpha",
+          },
+        ],
+      },
+    });
+
+    expect(container.textContent).not.toContain("From:");
+    expect(container.textContent).not.toContain("To:");
+  });
+
+  it("keeps the compact type list and common From/To for a same-direction group", () => {
+    const { container } = render(LinkTooltip, {
+      props: {
+        ...baseProps,
+        parallelCount: 2,
+        parallelTypes: ["parent", "related"],
+        parallelEntries: [
+          {
+            sourceId: "a",
+            targetId: "b",
+            type: "parent",
+            sourceTitle: "Alpha",
+            targetTitle: "Beta",
+          },
+          {
+            sourceId: "a",
+            targetId: "b",
+            type: "related",
+            sourceTitle: "Alpha",
+            targetTitle: "Beta",
+          },
+        ],
+      },
+    });
+
+    expect(container.querySelector("[data-testid='parallel-directions']")).toBeNull();
+    expect(container.querySelector("[data-testid='parallel-types']")).not.toBeNull();
+    expect(container.textContent).toContain("From:");
+    expect(container.textContent).toContain("To:");
+  });
+
   it("renders no parallel row for a lone edge", () => {
     const { container } = render(LinkTooltip, {
       props: { ...baseProps, parallelCount: 1, parallelTypes: ["parent"] },

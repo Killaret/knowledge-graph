@@ -38,8 +38,6 @@ import {
   drawLink,
   drawParallelCountBadge,
   drawPreviewLink,
-  buildBidirectionalPairSet,
-  BIDIRECTIONAL_LINK_OFFSET,
 } from "./link-renderers";
 import { isNewNode } from "./renderer-utils";
 import { groupParallelLinks, parallelPairKey } from "./parallel-links";
@@ -67,10 +65,10 @@ export function drawAllLinks(
   let skippedCount = 0;
   const light = isLightStyle();
 
-  const bidirectionalPairs = buildBidirectionalPairSet(simLinks);
-  // UX-6.2: same-direction parallel links overlap into one indistinguishable
-  // line — only the strongest edge of each group draws, the rest merge into
-  // its counter badge. Reverse-direction pairs never merge (they curve apart).
+  // UX-6.2 / UX-6-PAIR-MERGE-1: parallel links of one unordered pair overlap
+  // into one indistinguishable line — only the strongest edge of each group
+  // draws, the rest merge into its counter badge. Direction is preserved in
+  // the tooltip and panel, not by drawing competing overlapping edges.
   const parallelGroups = groupParallelLinks(simLinks);
   const resolvedNodeMap = nodeMap ?? new Map<string, SimulationNode>();
   if (!nodeMap) {
@@ -119,12 +117,9 @@ export function drawAllLinks(
     const stableLinkId = `${link.source}-${link.target}-${link.link_type || "related"}`;
     const isHighlighted = highlightedLinkId === stableLinkId;
 
-    // Apply bidirectional curve offset when a reverse link exists
-    const [a, b] = sourceId < targetId ? [sourceId, targetId] : [targetId, sourceId];
-    const isBidirectional = bidirectionalPairs.has(`${a}|${b}`);
-    const curveOffset = isBidirectional
-      ? (sourceId < targetId ? 1 : -1) * BIDIRECTIONAL_LINK_OFFSET
-      : 0;
+    // A merged unordered pair has only one visible edge, so there is no second
+    // reciprocal edge to curve away from. Arc variants remain outside 1.0.
+    const curveOffset = 0;
 
     if (light) {
       // GRAPH-LIGHT-1: threads of light instead of typed strokes.

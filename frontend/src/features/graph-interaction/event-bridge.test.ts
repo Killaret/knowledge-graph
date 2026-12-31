@@ -292,6 +292,34 @@ describe("event-bridge", () => {
     expect(link.gamma_origin).toBe(true);
   });
 
+  it("canonicalizes a merged parallel hover to the strongest visible representative", () => {
+    const strong = {
+      id: "l-strong",
+      source: context.simState.simulation.nodes()[1],
+      target: context.simState.simulation.nodes()[0],
+      link_type: "parent",
+      weight: 0.9,
+      source_type: "user",
+    } as SimulationLink;
+    const weakReverse = {
+      id: "l-weak-reverse",
+      source: context.simState.simulation.nodes()[0],
+      target: context.simState.simulation.nodes()[1],
+      link_type: "related",
+      weight: 0.6,
+      source_type: "user",
+    } as SimulationLink;
+    context.simState.simLinks.splice(0, context.simState.simLinks.length, strong, weakReverse);
+
+    bridge.onMouseMove(new MouseEvent("mousemove", { clientX: 100, clientY: 10 }));
+    vi.advanceTimersByTime(150);
+
+    const link = context.getHoveredLink();
+    expect(link.id).toBe("l-strong");
+    expect(link.link_type).toBe("parent");
+    expect(link.weight).toBe(0.9);
+  });
+
   it("handles node click", () => {
     bridge.onClick(new MouseEvent("click", { clientX: 1, clientY: 11 }));
     expect(context.setSelectedNodeId).toHaveBeenCalledWith("n1");

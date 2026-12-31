@@ -506,14 +506,39 @@ describe("UX-6.2 parallel same-direction links", () => {
     expect(texts).toContain("2");
   });
 
-  it("does not merge reverse-direction links — they are different relationships", () => {
+  it("draws one visual edge and exactly one counter badge for reverse-direction links", () => {
     const ctx = createMockCanvasContext();
     const links: SimulationLink[] = [
       { id: "l1", source: "senkuro", target: "manga", weight: 0.9, link_type: "parent" },
       { id: "l2", source: "manga", target: "senkuro", weight: 0.6, link_type: "related" },
     ] as SimulationLink[];
     drawAllLinks(ctx, links, pairNodes());
-    expect(vi.mocked(ctx.stroke).mock.calls.length).toBe(2);
+    expect(vi.mocked(ctx.stroke).mock.calls.length).toBe(1);
+    const counterTexts = vi
+      .mocked(ctx.fillText)
+      .mock.calls.map((c) => c[0])
+      .filter((text) => text === "2");
+    expect(counterTexts).toHaveLength(1);
+  });
+
+  it("still merges reverse-direction parallels in the light style — the production rendering", () => {
+    const previous = getGraphStyle();
+    setGraphStyle("light");
+    try {
+      const ctx = createMockCanvasContext();
+      const links: SimulationLink[] = [
+        { id: "l1", source: "senkuro", target: "manga", weight: 0.9, link_type: "parent" },
+        { id: "l2", source: "manga", target: "senkuro", weight: 0.6, link_type: "related" },
+      ] as SimulationLink[];
+      drawAllLinks(ctx, links, pairNodes());
+      const counterTexts = vi
+        .mocked(ctx.fillText)
+        .mock.calls.map((c) => c[0])
+        .filter((text) => text === "2");
+      expect(counterTexts).toHaveLength(1);
+    } finally {
+      setGraphStyle(previous);
+    }
   });
 
   it("still merges parallels in the light style — the production rendering", () => {
