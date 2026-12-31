@@ -136,6 +136,8 @@ Added global box-sizing for better responsive behavior:
 
 **Note:** the `.graph-page` / `.graph-container` layout described here earlier was superseded by the cosmic-cockpit redesign — the page now renders `GraphPageShell` (`$widgets/graph-page`) with `graph-cockpit-content` / `graph-view-wrapper` blocks, and the old media queries no longer exist.
 
+**Search, type filter and view handoff (UX-4, 2026-12-31):** the `/graph` top-bar search input and type filter drive the same `FilterState` (`$entities/graph/model/filter-state`) as the home page: the canvas, the node/link counters and the details-link list all render the filtered graph, while the cockpit note tree keeps the unfiltered note list — mirroring `/`. Filtering is client-side substring matching over note titles and content; clearing the query restores the full graph. Clicking the List view toggle on `/graph` writes `graphStore.currentView = "list"` before navigating to `/`, so the home page opens in list mode instead of reloading into the graph. The empty graph state (no notes yet) follows the project empty-state norm — an illustration, what happened, and a "Create your first note" CTA that opens the create-note modal; the CTA is shown only when the user can actually create notes (authenticated personal scope), because a private note does not fill the empty community graph.
+
 ### Note Side Panel
 
 **Location:** `frontend/src/widgets/cosmic-cockpit/CockpitNoteDetails.svelte` (renamed from `NoteSidePanel.svelte` — the cockpit redesign moved it)

@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/svelte";
 import Page from "./+page.svelte";
 import { goto } from "$app/navigation";
 import { graphView } from "$shared/stores/graph-view.svelte";
+import { graphStore } from "$shared/stores/graph.svelte";
 import { authState } from "$shared/stores/auth-session.svelte";
 import { getFullGraphData, getGraphData } from "$shared/api/graph";
 import { getNotes, getNote, createNote, updateNote, deleteNote } from "$shared/api/notes";
@@ -114,7 +115,14 @@ describe("Graph page - Cosmic Cockpit integration", () => {
     });
     vi.mocked(getNoteLinks).mockResolvedValue([]);
     vi.mocked(goto).mockClear();
+    graphStore.currentView = "graph";
   });
+
+  function statsCounts() {
+    const stats = screen.getByTestId("graph-stats");
+    const values = Array.from(stats.querySelectorAll("strong")).map((el) => Number(el.textContent));
+    return { nodes: values[0], links: values[1] };
+  }
 
   it("loads and renders the full graph by default", async () => {
     render(Page);
@@ -292,5 +300,152 @@ describe("Graph page - Cosmic Cockpit integration", () => {
     });
     expect(screen.getByTestId("graph-canvas")).toBeInTheDocument();
     expect(screen.queryByTestId("loading-overlay")).not.toBeInTheDocument();
+  });
+
+  // UX-4.1: the search box on /graph was hardwired to a noop — typing must
+  // filter the rendered graph exactly like it does on the home page.
+  describe("UX-4.1 live search and type filter", () => {
+    const galaxyNode = {
+      id: "n-galaxy",
+      title: "Galaxy research",
+      type: "star",
+      created_at: new Date().toISOString(),
+    };
+    const kitchenNode = {
+      id: "n-kitchen",
+      title: "Kitchen memo",
+      type: "planet",
+      created_at: new Date().toISOString(),
+    };
+
+    function mockTwoNoteGraph() {
+      vi.mocked(getFullGraphData).mockResolvedValue({
+        nodes: [galaxyNode, kitchenNode],
+        links: [],
+      });
+      vi.mocked(getNotes).mockResolvedValue([
+        { ...mockNote, id: "n-galaxy", title: "Galaxy research", type: "star" },
+        { ...mockNote, id: "n-kitchen", title: "Kitchen memo", type: "planet" },
+      ]);
+      // The Knowledge Core node would be injected into the graph as a third
+      // node and blur the counts; keep it out of these filtering tests.
+      vi.mocked(getNote).mockImplementation(async (id: string) => {
+        if (id === KNOWLEDGE_CORE_ID) throw new Error("no knowledge core");
+        return { ...mockNote, id };
+      });
+    }
+
+    it("filters graph nodes by the search query", async () => {
+      mockTwoNoteGraph();
+      render(Page);
+
+      await waitFor(() => expect(statsCounts().nodes).toBe(2), { timeout: 2000 });
+
+      const input = screen.getByTestId("top-bar-search-input");
+      await fireEvent.input(input, { target: { value: "galaxy" } });
+
+      await waitFor(() => expect(statsCounts().nodes).toBe(1), { timeout: 2000 });
+
+      await fireEvent.input(input, { target: { value: "" } });
+      await waitFor(() => expect(statsCounts().nodes).toBe(2), { timeout: 2000 });
+    });
+
+    it("keeps no nodes visible when the query matches nothing", async () => {
+      mockTwoNoteGraph();
+      render(Page);
+
+      await waitFor(() => expect(statsCounts().nodes).toBe(2), { timeout: 2000 });
+
+      const input = screen.getByTestId("top-bar-search-input");
+      await fireEvent.input(input, { target: { value: "no-such-note" } });
+
+      await waitFor(() => expect(statsCounts().nodes).toBe(0), { timeout: 2000 });
+    });
+
+    // Adversarial twin of UX-4.1: the type filter on /graph is wired to the
+    // same noop — a visible control with no effect. Same defect class, fixed
+    // through the same FilterState connection.
+    it("filters graph nodes by the selected type", async () => {
+      mockTwoNoteGraph();
+      render(Page);
+
+      await waitFor(() => expect(statsCounts().nodes).toBe(2), { timeout: 2000 });
+
+      await fireEvent.click(screen.getByTestId("type-dropdown-toggle"));
+      await fireEvent.click(screen.getByTestId("filter-chip-planet"));
+
+      await waitFor(() => expect(statsCounts().nodes).toBe(1), { timeout: 2000 });
+    });
+  });
+
+  // UX-4.2: clicking List on /graph jumped to "/" which opens in graph mode —
+  // the list intent must survive the navigation through the shared view store.
+  it("preserves the list intent when navigating home from the list toggle", async () => {
+    render(Page);
+
+    await waitFor(
+      () => {
+        expect(screen.getByTestId("view-toggle-list")).toBeInTheDocument();
+      },
+      { timeout: 2000 }
+    );
+
+    await fireEvent.click(screen.getByTestId("view-toggle-list"));
+
+    expect(goto).toHaveBeenCalledWith("/");
+    expect(graphStore.currentView).toBe("list");
+  });
+
+  // UX-4.3: the empty graph state said what happened but not what to do —
+  // it must offer the create-note path when the user can create notes.
+  it("shows a create-note CTA in the empty graph state and opens the create modal", async () => {
+    vi.mocked(getFullGraphData).mockResolvedValue({ nodes: [], links: [] });
+    vi.mocked(getNotes).mockResolvedValue([]);
+    vi.mocked(getNote).mockImplementation(async (id: string) => {
+      if (id === KNOWLEDGE_CORE_ID) throw new Error("no knowledge core");
+      return { ...mockNote, id };
+    });
+
+    render(Page);
+
+    await waitFor(
+      () => {
+        expect(screen.getByTestId("graph-empty-state")).toBeInTheDocument();
+      },
+      { timeout: 2000 }
+    );
+
+    const cta = screen.getByTestId("graph-empty-create");
+    await fireEvent.click(cta);
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  // The CTA is honest about what it can fix: a private note does not fill the
+  // empty community graph, so the community empty state offers no create path.
+  it("hides the create-note CTA in the empty community graph", async () => {
+    vi.mocked(getFullGraphData).mockResolvedValue({ nodes: [], links: [] });
+    vi.mocked(getNotes).mockResolvedValue([]);
+    vi.mocked(getNote).mockImplementation(async (id: string) => {
+      if (id === KNOWLEDGE_CORE_ID) throw new Error("no knowledge core");
+      return { ...mockNote, id };
+    });
+
+    render(Page);
+    await waitFor(() => expect(screen.getByTestId("graph-canvas")).toBeInTheDocument(), {
+      timeout: 2000,
+    }).catch(() => {});
+
+    const communityButton = screen.getByTestId("graph-view-community");
+    await fireEvent.click(communityButton);
+
+    await waitFor(
+      () => {
+        expect(screen.getByTestId("graph-empty-state")).toBeInTheDocument();
+      },
+      { timeout: 2000 }
+    );
+
+    expect(screen.queryByTestId("graph-empty-create")).not.toBeInTheDocument();
   });
 });

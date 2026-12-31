@@ -2,8 +2,9 @@
   import { onMount, untrack } from "svelte";
   import { browser } from "$app/env";
   import { goto } from "$app/navigation";
-  import { initAuth } from "$shared/stores/auth.svelte";
+  import { initAuth, isAuthenticated } from "$shared/stores/auth.svelte";
   import { graphView } from "$shared/stores/graph-view.svelte";
+  import { graphStore } from "$shared/stores/graph.svelte";
   import { createNote, deleteNote, restoreNote, type Note } from "$shared/api/notes";
   import { type GraphData } from "$shared/api/graph";
   import { loadGraph } from "$shared/services/graphLoader";
@@ -16,7 +17,7 @@
   import ConfirmModal from "$widgets/confirm/ConfirmModal.svelte";
   import StateIllustration from "$components/atoms/StateIllustration.svelte";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
-  import { CelestialBody } from "$entities";
+  import { CelestialBody, FilterState } from "$entities";
   import {
     linkDeleteConfirmKey,
     needsLinkDeleteConfirm,
@@ -27,7 +28,10 @@
     formatMessage(key, locale, params);
 
   let graphData: GraphData = $state({ nodes: [], links: [] });
+  let allNotes: Note[] = $state([]);
   let knowledgeCore: Note | null = $state(null);
+  let searchQuery = $state("");
+  let selectedType = $state("all");
   let loading = $state(true);
   let error = $state("");
   let selectedNodeId: string | null = $state(null);
@@ -69,6 +73,16 @@
     }),
   ];
 
+  // UX-4.1: the search box and type filter drive the same FilterState as the
+  // home page — before this they were visible controls wired to noops.
+  function getNoteType(note: Note): string {
+    return CelestialBody.fromString(note.type).type;
+  }
+
+  const filterState = $derived(new FilterState({ selectedType, searchQuery }));
+  const filteredGraphData = $derived(filterState.filterGraphData(graphData, allNotes, getNoteType));
+  const canCreateNote = $derived(isAuthenticated() && graphView.mode === "personal");
+
   async function loadGraphData({
     full = showFullGraph,
     nocache = false,
@@ -92,6 +106,7 @@
       if (isCurrent()) {
         knowledgeCore = result.knowledgeCore;
         graphData = result.graph;
+        allNotes = result.notes;
       }
 
       if (import.meta.env.DEV && isCurrent()) {
@@ -162,6 +177,7 @@
 
     untrack(() => {
       graphData = { nodes: [], links: [] };
+      allNotes = [];
       knowledgeCore = null;
       selectedNodeId = null;
       noteToEdit = null;
@@ -390,20 +406,24 @@
 <GraphPageShell
   view="graph"
   layoutProvider="d3"
-  searchQuery=""
-  selectedType="all"
+  {searchQuery}
+  {selectedType}
   typeFilters={graphTypeFilters}
   notes={graphData.nodes.map((n) => ({ id: n.id, title: n.title, type: n.type }))}
-  nodeCount={graphData.nodes.length}
-  linkCount={graphData.links.length}
-  links={graphData.links}
+  nodeCount={filteredGraphData.nodes.length}
+  linkCount={filteredGraphData.links.length}
+  links={filteredGraphData.links}
   selectedNodeId={selectedNodeId ?? null}
   {canvasController}
-  onSearch={() => {}}
-  onFilter={() => {}}
+  onSearch={(query) => (searchQuery = query)}
+  onFilter={(type) => (selectedType = type)}
   onToggleView={(view) => {
-    if (view === "list") goto("/");
-    else if (view === "3d") goto("/graph/3d");
+    // UX-4.2: the home page reads its view mode from the shared store — set it
+    // before navigating or the list intent is lost in a graph-mode reload.
+    if (view === "list") {
+      graphStore.currentView = "list";
+      goto("/");
+    } else if (view === "3d") goto("/graph/3d");
   }}
   onNoteCreate={() => (showCreateModal = true)}
   onSmartCreate={() => (showSmartCreateModal = true)}
@@ -424,8 +444,8 @@
       {#key graphData.nodes.length + "-" + graphData.links.length}
         <div class="graph-view-wrapper">
           <GraphCanvas
-            nodes={graphData.nodes}
-            links={graphData.links}
+            nodes={filteredGraphData.nodes}
+            links={filteredGraphData.links}
             readonly={graphView.mode === "community"}
             onNodeClick={(node: { id: string }) => handleNodeSelect(node.id)}
             onBackgroundClick={() => handleNodeSelect(null)}
@@ -476,9 +496,23 @@
         <button onclick={() => goto("/")}>{t("graph.goHome")}</button>
       </div>
     {:else}
+      <!-- UX-4.3: the empty state must say what happened and what to do —
+           the create CTA is offered only when the user can actually create
+           (a private note does not fill the empty community graph). -->
       <div class="empty" data-testid="graph-empty-state">
         <StateIllustration type="no-links" />
-        <p>{t("graph.noData")}</p>
+        <h2>{t("page.emptyGraphTitle")}</h2>
+        <p>{t("page.emptyGraphNoNotes")}</p>
+        {#if canCreateNote}
+          <button
+            type="button"
+            class="new-note-button"
+            data-testid="graph-empty-create"
+            onclick={() => (showCreateModal = true)}
+          >
+            {t("page.createFirstNote")}
+          </button>
+        {/if}
       </div>
     {/if}
   </div>
@@ -653,6 +687,38 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: 8px;
     color: #94a3b8;
+    text-align: center;
+    padding: 0 24px;
+  }
+
+  .empty h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    color: #e2e8f0;
+  }
+
+  .empty p {
+    margin: 0;
+  }
+
+  .empty .new-note-button {
+    margin-top: 8px;
+    padding: 12px 24px;
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .empty .new-note-button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(59, 130, 246, 0.4);
   }
 </style>
