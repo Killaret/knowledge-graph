@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-31 — f46da6b
-Прочитано: Devin — 2026-12-31 — da756b3
+Прочитано: Devin — 2026-12-31 — f46da6b
 ```
 
 ---
@@ -21,7 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **UI-I18N-2:** 8 дефектов UI: authTitle, ошибки кодом, автосвязи, колокол, pan/link-create, markdown, хоткеи, панели; идея fisheye | [`tasks/UI-I18N-2-authTitle-autolinks-toggle.md`](tasks/UI-I18N-2-authTitle-autolinks-toggle.md) | **отклонено** — 1.0 · Devin: 🔴 «View details» не открывает правую панель; остальное проверено — [разбор](tasks/UI-I18N-2-review-findings.md) | 2026-12-31 |
+| **UI-I18N-2:** 8 дефектов UI: authTitle, ошибки кодом, автосвязи, колокол, pan/link-create, markdown, хоткеи, панели; идея fisheye | [`tasks/UI-I18N-2-authTitle-autolinks-toggle.md`](tasks/UI-I18N-2-authTitle-autolinks-toggle.md) | **в работе** — 1.0 · Devin: доработка ревью №108 — отделить явное «View details» от автоматического выделения, не возвращая автооткрытие панели | 2026-12-31 |
 
 ## На DeepSeek
 
