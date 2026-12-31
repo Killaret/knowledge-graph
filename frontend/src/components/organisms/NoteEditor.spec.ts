@@ -207,6 +207,33 @@ describe("NoteEditor", () => {
       expect(mockGoto).not.toHaveBeenCalled();
     });
 
+
+    it("sends reviewed=true only when the review radio is explicitly selected", async () => {
+      const reviewNote = {
+        ...existingNote,
+        is_imported: true,
+        content_status: "needs_review" as const,
+      };
+      mockGetNote.mockResolvedValueOnce(reviewNote);
+      mockUpdateNote.mockResolvedValueOnce({ ...reviewNote, content_status: null });
+
+      render(NoteEditor, { props: { noteId: "456" } });
+
+      await waitFor(() => {
+        expect(screen.getByTestId("editor-review-fields")).toBeInTheDocument();
+      });
+      expect(screen.getByTestId("editor-review-leave")).toBeChecked();
+      await fireEvent.click(screen.getByTestId("editor-review-verify"));
+      await fireEvent.click(screen.getByTestId("save-button"));
+
+      await waitFor(() => {
+        expect(mockUpdateNote).toHaveBeenCalledWith(
+          "456",
+          expect.objectContaining({ reviewed: true })
+        );
+      });
+    });
+
     it("should show saving state during update", async () => {
       mockGetNote.mockResolvedValueOnce(existingNote);
       let resolveUpdate: (value: any) => void;

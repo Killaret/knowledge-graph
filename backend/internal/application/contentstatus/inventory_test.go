@@ -14,7 +14,7 @@ func idAt(i byte) uuid.UUID {
 }
 
 func row(id uuid.UUID, status, reason string, importShaped bool, bodyRunes int) Row {
-	return Row{NoteID: id, Status: status, Reason: reason, ImportShaped: importShaped, BodyRunes: bodyRunes, Kind: KindTextShim}
+	return Row{NoteID: id, Status: status, Reason: reason, ImportShaped: importShaped, IsImported: importShaped, BodyRunes: bodyRunes, Kind: KindTextShim}
 }
 
 // KindTextShim avoids importing quality in test fixtures just for a string.
@@ -23,7 +23,7 @@ const KindTextShim = "text"
 func TestSummarize_CountsAndGammaMatrix(t *testing.T) {
 	a, b, c, d := idAt(1), idAt(2), idAt(3), idAt(4)
 	rows := []Row{
-		row(a, StatusUnavailable, "thin-body", true, 100),
+		row(a, StatusNeedsReview, "thin-body", true, 100),
 		row(b, StatusUnavailable, "empty-body", true, 0),
 		row(c, StatusNone, "substantial-content", true, 3000),
 		row(d, StatusNone, "manual-note", false, 50),
@@ -37,7 +37,8 @@ func TestSummarize_CountsAndGammaMatrix(t *testing.T) {
 	assert.Equal(t, 4, rep.TotalNotes)
 	assert.Equal(t, 3, rep.ImportNotes)
 	assert.Equal(t, 1, rep.ManualNotes)
-	assert.Equal(t, 2, rep.Unavailable)
+	assert.Equal(t, 1, rep.Unavailable)
+	assert.Equal(t, 1, rep.NeedsReview)
 	assert.Equal(t, 2, rep.Available)
 	assert.Equal(t, 1, rep.ByReason["thin-body"])
 	assert.Equal(t, 1, rep.ByReason["empty-body"])
@@ -63,23 +64,41 @@ func TestSummarize_ReproducibilityHashIsOrderIndependent(t *testing.T) {
 	assert.NotEqual(t, h1, h3)
 }
 
+func TestSummarize_AUTHWALL2_ProvenanceIsPartOfHashAndCounts(t *testing.T) {
+	a := idAt(1)
+	imported := row(a, StatusNone, "substantial-content", true, 900)
+	manual := imported
+	manual.IsImported = false
+	manual.ImportShaped = true // shape diagnostic may remain true; provenance does not
+
+	repImported := Summarize([]Row{imported}, nil)
+	repManual := Summarize([]Row{manual}, nil)
+	assert.Equal(t, 1, repImported.ImportNotes)
+	assert.Equal(t, 0, repManual.ImportNotes)
+	assert.Equal(t, 1, repManual.ManualNotes)
+	assert.NotEqual(t, repImported.ReproducibilitySHA256, repManual.ReproducibilitySHA256)
+}
+
 func TestBorderline_GapZoneOnly(t *testing.T) {
-	assert.True(t, Borderline(Verdict{Status: StatusNone, ImportShaped: true, BodyRunes: 250}))
-	assert.False(t, Borderline(Verdict{Status: StatusNone, ImportShaped: true, BodyRunes: 199}))
-	assert.True(t, Borderline(Verdict{Status: StatusNone, ImportShaped: true, BodyRunes: 600}))
-	assert.False(t, Borderline(Verdict{Status: StatusNone, ImportShaped: true, BodyRunes: 1200}))
-	assert.False(t, Borderline(Verdict{Status: StatusUnavailable, ImportShaped: true, BodyRunes: 250}))
-	assert.False(t, Borderline(Verdict{Status: StatusNone, ImportShaped: false, BodyRunes: 250}))
+	assert.True(t, Borderline(Verdict{Status: StatusNone, IsImported: true, BodyRunes: 250}))
+	assert.False(t, Borderline(Verdict{Status: StatusNone, IsImported: true, BodyRunes: 199}))
+	assert.True(t, Borderline(Verdict{Status: StatusNone, IsImported: true, BodyRunes: 600}))
+	assert.False(t, Borderline(Verdict{Status: StatusNone, IsImported: true, BodyRunes: 1200}))
+	assert.False(t, Borderline(Verdict{Status: StatusUnavailable, IsImported: true, BodyRunes: 250}))
+	assert.False(t, Borderline(Verdict{Status: StatusNone, IsImported: false, ImportShaped: true, BodyRunes: 250}),
+		"manual import-shaped text is diagnostic only, never a review candidate")
 }
 
 func TestRenderMarkdown_IsTextFree(t *testing.T) {
 	rep := Summarize([]Row{
 		{NoteID: idAt(1), Status: StatusUnavailable, Reason: "thin-body", ImportShaped: true, BodyRunes: 100, Domain: "example.com", Kind: "stub"},
+		{NoteID: idAt(2), Status: StatusNeedsReview, Reason: "thin-body", ImportShaped: true, BodyRunes: 100},
 	}, nil)
 	md := RenderMarkdown(rep)
 	assert.Contains(t, md, "thin-body")
 	assert.Contains(t, md, "example.com")
 	assert.Contains(t, md, rep.ReproducibilitySHA256)
+	assert.Contains(t, md, "требует проверки: **1**")
 	// no note ids in the aggregate markdown — ids stay in the local rows file
 	assert.NotContains(t, md, idAt(1).String())
 }

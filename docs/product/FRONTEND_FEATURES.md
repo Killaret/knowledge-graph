@@ -328,3 +328,50 @@ unchanged: the editor still works with the raw Markdown source.
    text without `#`/`*` markers.
 3. Open the editor: the raw Markdown source is still there, unchanged.
 4. A plain-text note without any markup renders exactly as before.
+
+## Imported Content Review
+
+### Overview
+
+URL/document imports keep explicit provenance (`is_imported`). A substantial
+capture behaves like any other note; a short imported capture enters
+`needs_review` and stays outside embeddings and automatic gamma links until the
+owner makes an explicit decision. This is a protective triage state, not an
+error banner: the note itself is already created and editable.
+
+### Surfaces
+
+- **Single bookmarklet result** (`/import`): when the created capture needs
+  review, the success state offers «review now» and «later». «Review now»
+  opens the same one-row review list as mass import; the row also has an
+  «open» link to inspect the note editor in a new tab.
+- **Mass bookmark import** (`/import/bookmarks`): the completion state shows
+  the number of captures awaiting review. The user can open the review list,
+  inspect a capture in a new tab, explicitly tick «reviewed», then verify or
+  reject individual captures — or leave the list for later.
+- **Smart create completion**: the same count and review list are available in
+  the dialog instead of hiding triage inside raw task JSON.
+- **Note editing** (`EditNoteModal`, standalone edit route): a note carrying
+  `needs_review` asks whether the imported content has been reviewed. Saving
+  without a decision preserves the status; choosing «reviewed» clears it;
+  choosing «not usable» marks the capture unavailable. Ordinary notes never see
+  this question.
+
+### Behavior Rules
+
+- Verification is explicit. Editing text alone does not silently clear the
+  state, because the user may only be fixing formatting.
+- The editor sends the server-owned decision as `reviewed`; it never writes
+  `content_status` directly.
+- After verification the backend schedules the normal asynchronous embedding
+  and link-weight pipeline, so graph effects are not immediate frame-by-frame.
+
+### Manual Testing Notes
+
+1. Import a URL with only a few characters of selected text; the completion UI
+   reports one note for review.
+2. Open the review list and use «verify»: the row disappears and the note edit
+   response has `content_status: null`.
+3. Import another thin capture, open edit, change formatting but do not answer
+   the review question: the note remains in review.
+4. Choose «not usable»: the note is shown as unavailable in the API response.

@@ -67,6 +67,7 @@ func TestNoteRepository_Save_Create(t *testing.T) {
 			sqlmock.AnyArg(), // metadata
 			sqlmock.AnyArg(), // creator_id
 			sqlmock.AnyArg(), // is_public
+			sqlmock.AnyArg(), // is_imported — AUTHWALL-2
 			sqlmock.AnyArg(), // content_status — AUTHWALL-1
 			sqlmock.AnyArg(), // due_at — COMET-1
 			sqlmock.AnyArg(), // remind_before_seconds

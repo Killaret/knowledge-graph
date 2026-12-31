@@ -158,6 +158,34 @@ describe("notes API", () => {
       expect(result.id).toBe("1");
       expect(result.created_at).toBe("2024-01-01T00:00:00Z");
     });
+
+    it("serializes the explicit reviewed decision", async () => {
+      let capturedBody: unknown;
+      server.use(
+        http.put("http://localhost:8080/api/v1/notes/1", async ({ request }) => {
+          capturedBody = await request.json();
+          return HttpResponse.json({
+            data: {
+              id: "1",
+              title: "Imported",
+              content: "short",
+              metadata: {},
+              type: "star",
+              content_status: null,
+              is_imported: true,
+              created_at: "2024-01-01T00:00:00Z",
+              updated_at: "2024-01-02T00:00:00Z",
+            },
+          });
+        })
+      );
+
+      await updateNote("1", { reviewed: true });
+      expect(capturedBody).toEqual({ reviewed: true });
+
+      await updateNote("1", { reviewed: false });
+      expect(capturedBody).toEqual({ reviewed: false });
+    });
   });
 
   describe("deleteNote", () => {

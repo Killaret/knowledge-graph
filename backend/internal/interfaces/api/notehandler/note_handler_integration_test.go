@@ -88,6 +88,7 @@ func (s *NoteHandlerIntegrationTestSuite) SetupSuite() {
 
 	// Регистрируем маршруты
 	s.router.POST("/notes", handler.Create)
+	s.router.POST("/notes/import/batch", handler.ImportBatch)
 	s.router.GET("/notes", handler.List)
 	s.router.GET("/notes/:id", handler.Get)
 	s.router.PUT("/notes/:id", handler.Update)
@@ -116,7 +117,6 @@ func (s *NoteHandlerIntegrationTestSuite) SetupTest() {
 	}).Error
 	s.Require().NoError(err, "failed to create test user")
 }
-
 
 // AUTHWALL-1: the machine-readable status is visible in the API and owned by
 // the server — never settable through note write requests.
@@ -188,6 +188,115 @@ func (s *NoteHandlerIntegrationTestSuite) TestContentStatus_SurvivesEditViaPut()
 	s.Require().NoError(s.db.Raw("SELECT content_status FROM notes WHERE id = ?", id).Scan(&raw).Error)
 	s.Require().NotNil(raw)
 	s.Equal("unavailable", *raw)
+}
+
+// AUTHWALL-2: provenance is explicit even when a manual note carries
+// source_url-shaped metadata. Shape alone must not make it an import.
+func (s *NoteHandlerIntegrationTestSuite) TestImportProvenance_ManualSourceURLStaysManual() {
+	reqBody := map[string]interface{}{
+		"title":          "Manual",
+		"content":        "short",
+		"type":           "star",
+		"is_imported":    true,
+		"content_status": "unavailable",
+		"metadata": map[string]interface{}{
+			"source_url": "https://example.com/source",
+		},
+	}
+	jsonBody, _ := json.Marshal(reqBody)
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("POST", "/notes", bytes.NewBuffer(jsonBody))
+	req.Header.Set("Content-Type", "application/json")
+	s.router.ServeHTTP(w, req)
+	s.Require().Equal(201, w.Code)
+	s.Contains(w.Body.String(), `"is_imported":false`, "client-supplied provenance must be ignored on manual create")
+	s.Contains(w.Body.String(), `"content_status":null`, "client-supplied status must be ignored on manual create")
+
+	var imported bool
+	s.Require().NoError(s.db.Raw("SELECT is_imported FROM notes WHERE title = 'Manual'").Scan(&imported).Error)
+	s.False(imported)
+}
+
+// Real API+SQL path: a thin import/batch note is explicit provenance plus
+// needs_review. The Java source-text handler depends on this shared contract.
+func (s *NoteHandlerIntegrationTestSuite) TestImportBatch_ThinImportRoundTripsReviewState() {
+	body := map[string]interface{}{
+		"notes": []map[string]interface{}{{
+			"title":      "Thin import",
+			"content":    "## [Thin](https://example.com/thin)\n\nshort",
+			"type":       "asteroid",
+			"source_url": "https://example.com/thin",
+			"reviewed":   true,
+		}},
+	}
+	jsonBody, _ := json.Marshal(body)
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("POST", "/notes/import/batch", bytes.NewBuffer(jsonBody))
+	req.Header.Set("Content-Type", "application/json")
+	s.router.ServeHTTP(w, req)
+	s.Require().Equal(200, w.Code, w.Body.String())
+	s.Contains(w.Body.String(), `"is_imported":true`)
+	s.Contains(w.Body.String(), `"content_status":"needs_review"`, "a reviewed key inside an import item must not bypass triage")
+	s.Contains(w.Body.String(), `"needs_review":1`)
+
+	var imported bool
+	var status *string
+	s.Require().NoError(s.db.Raw(
+		"SELECT is_imported, content_status FROM notes WHERE title = 'Thin import'",
+	).Row().Scan(&imported, &status))
+	s.True(imported)
+	s.Require().NotNil(status)
+	s.Equal("needs_review", *status)
+}
+
+// The explicit review decision, not arbitrary content_status input, is the
+// only client-controlled transition. This proves the SQL round-trip; queue
+// recomputation is covered in handler unit tests because this suite has no queue.
+func (s *NoteHandlerIntegrationTestSuite) TestReviewedDecision_ClearsAndRejectsThroughRealSQL() {
+	id := s.createTestNote("Imported", "short", "asteroid")
+	s.Require().NoError(s.db.Exec(
+		"UPDATE notes SET is_imported = true, content_status = 'needs_review' WHERE id = ?", id).Error)
+
+	put := func(payload string) *httptest.ResponseRecorder {
+		req, _ := http.NewRequest("PUT", "/notes/"+id, bytes.NewBufferString(payload))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		s.router.ServeHTTP(w, req)
+		return w
+	}
+
+	w := put(`{"reviewed":true}`)
+	s.Require().Equal(200, w.Code, w.Body.String())
+	s.Contains(w.Body.String(), `"content_status":null`)
+	var status *string
+	s.Require().NoError(s.db.Raw("SELECT content_status FROM notes WHERE id = ?", id).Scan(&status).Error)
+	s.Nil(status)
+
+	w = put(`{"reviewed":false}`)
+	s.Require().Equal(200, w.Code, w.Body.String())
+	s.Contains(w.Body.String(), `"content_status":"unavailable"`)
+	s.Require().NoError(s.db.Raw("SELECT content_status FROM notes WHERE id = ?", id).Scan(&status).Error)
+	s.Require().NotNil(status)
+	s.Equal("unavailable", *status)
+}
+
+// Enum/type adversarial case: the decision is a boolean, not a truthy string.
+// A malformed value must fail validation before any note mutation.
+func (s *NoteHandlerIntegrationTestSuite) TestReviewedDecision_RejectsNonBoolean() {
+	id := s.createTestNote("Imported", "short", "asteroid")
+	s.Require().NoError(s.db.Exec(
+		"UPDATE notes SET is_imported = true, content_status = 'needs_review' WHERE id = ?", id).Error)
+
+	req, _ := http.NewRequest("PUT", "/notes/"+id, bytes.NewBufferString(`{"reviewed":"yes"}`))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	s.router.ServeHTTP(w, req)
+	s.Require().Equal(400, w.Code, w.Body.String())
+
+	var status *string
+	s.Require().NoError(s.db.Raw("SELECT content_status FROM notes WHERE id = ?", id).Scan(&status).Error)
+	s.Require().NotNil(status)
+	s.Equal("needs_review", *status)
 }
 
 // createTestNote создает тестовую заметку через API

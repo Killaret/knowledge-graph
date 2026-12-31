@@ -10,6 +10,7 @@
     type SmartImportType,
   } from "$shared/api/import";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
+  import ImportReviewPanel from "$features/import-review/ImportReviewPanel.svelte";
 
   const locale = getCurrentLocale();
   const t = (key: string, params?: Record<string, string | number>) =>
@@ -47,8 +48,16 @@
   let submitError = $state("");
   let taskId = $state<string | null>(null);
   let result = $state<ImportTaskStatus | null>(null);
+  let reviewOpen = $state(false);
+  let reviewLater = $state(false);
 
   const isTerminal = $derived(result?.status === "done" || result?.status === "failed");
+  const reviewNotes = $derived(
+    result?.notes?.filter((n) => n.content_status === "needs_review") ?? []
+  );
+  const needsReviewCount = $derived(
+    Math.max(result?.progress?.needs_review ?? 0, reviewNotes.length)
+  );
   const waiting = $derived(taskId !== null && !isTerminal);
 
   // The task keeps polling while the window is collapsed; a result that lands
@@ -98,6 +107,8 @@
     submitError = "";
     taskId = null;
     result = null;
+    reviewOpen = false;
+    reviewLater = false;
     pending = false;
     unread = false;
   }
@@ -219,6 +230,27 @@
               <li>{note.title || note.id}</li>
             {/each}
           </ul>
+        {/if}
+        {#if needsReviewCount > 0 && !reviewOpen && !reviewLater}
+          <div class="smart-review-notice" data-testid="smart-review-notice">
+            <p>{t("import.needsReviewNotice", { count: needsReviewCount })}</p>
+            <div class="smart-review-actions">
+              <Button onClick={() => (reviewOpen = true)} data-testid="smart-review-now">
+                {t("import.reviewNow")}
+              </Button>
+              <Button variant="secondary" onClick={() => (reviewLater = true)} data-testid="smart-review-later">
+                {t("import.reviewLater")}
+              </Button>
+            </div>
+          </div>
+        {/if}
+        {#if reviewOpen}
+          <ImportReviewPanel notes={reviewNotes} />
+        {/if}
+        {#if reviewLater}
+          <p class="smart-review-postponed" data-testid="smart-review-postponed">
+            {t("import.reviewPostponed")}
+          </p>
         {/if}
         {#if result.raw_chunks_count}
           <p class="smart-raw" data-testid="smart-create-raw">
@@ -349,6 +381,36 @@
     max-height: 200px;
     overflow-y: auto;
     align-self: stretch;
+  }
+
+  .smart-review-notice {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid rgba(45, 212, 191, 0.35);
+    border-radius: 10px;
+    background: rgba(45, 212, 191, 0.07);
+    text-align: left;
+  }
+
+  .smart-review-notice p,
+  .smart-review-postponed {
+    margin: 0;
+    color: var(--carbon-text, #e6e9f0);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .smart-review-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+
+  .smart-review-postponed {
+    width: 100%;
+    color: var(--carbon-text-muted, #9aa3b2);
+    text-align: left;
   }
 
   .smart-raw {

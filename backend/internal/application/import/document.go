@@ -10,7 +10,9 @@ import (
 	"strings"
 	"time"
 
+	"knowledge-graph/internal/application/contentstatus"
 	dcache "knowledge-graph/internal/domain/cache"
+	"knowledge-graph/internal/domain/note"
 
 	"github.com/google/uuid"
 )
@@ -297,6 +299,12 @@ func (s *Service) ApplyDocumentResult(ctx context.Context, payload []byte) {
 	}
 
 	status.Notes = s.resolveNoteRefs(ctx, res.NoteIDs)
+	status.Progress.NeedsReview = 0
+	for _, ref := range status.Notes {
+		if ref.ContentStatus == string(note.ContentStatusNeedsReview) {
+			status.Progress.NeedsReview++
+		}
+	}
 	if err := s.storeStatus(ctx, status); err != nil {
 		log.Printf("[ImportService] failed to store status for document task %s: %v", res.CorrelationID, err)
 	}
@@ -314,6 +322,13 @@ func (s *Service) resolveNoteRefs(ctx context.Context, noteIDs []string) []TaskS
 		if id, err := uuid.Parse(raw); err == nil {
 			if n, err := s.repo.FindByID(ctx, id); err == nil && n != nil {
 				ref.Title = n.Title().String()
+				ref.IsImported = n.IsImported()
+				if n.ContentStatus() != note.ContentStatusNone {
+					ref.ContentStatus = string(n.ContentStatus())
+					sourceURL, _ := n.Metadata().Value()["source_url"].(string)
+					verdict := contentstatus.Classify(n.Title().String(), n.Content().String(), sourceURL, n.IsImported())
+					ref.Reason = verdict.Reason
+				}
 			}
 		}
 		refs = append(refs, ref)

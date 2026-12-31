@@ -103,6 +103,7 @@ type fakeTaskQueue struct {
 	taskID         string
 	items          []byte
 	normalizeCalls []string
+	computeCalls   []string
 }
 
 func (q *fakeTaskQueue) EnqueueBackupToCloud(ctx context.Context, localPath, remoteKey, backupDate string) error {
@@ -118,6 +119,7 @@ func (q *fakeTaskQueue) EnqueueExtractKeywords(ctx context.Context, noteID strin
 }
 
 func (q *fakeTaskQueue) EnqueueComputeEmbedding(ctx context.Context, noteID string) error {
+	q.computeCalls = append(q.computeCalls, noteID)
 	return nil
 }
 
@@ -601,4 +603,53 @@ func TestPreview_ExtractionFields(t *testing.T) {
 	require.Equal(t, []OutlineEntry{{Level: 2, Text: "P"}}, pi.Outline)
 	require.Equal(t, 2, pi.NoiseDropped)
 	require.Empty(t, pi.Error)
+}
+
+func TestProcessImportTask_AUTHWALL2_ShortImportsNeedReviewAndSkipEmbedding(t *testing.T) {
+	ctx := context.Background()
+	userID := uuid.New()
+	repo := newFakeNoteRepo()
+	cache := cachetest.NewFakeCacheClient()
+	queue := &fakeTaskQueue{}
+	svc := NewService(repo, cache, queue, nil)
+
+	items := []Item{
+		{Title: "Short", URL: "https://example.com/short", Text: "short captured body", Type: "asteroid"},
+		{Title: "Substantial", URL: "https://example.com/full", Text: strings.Repeat("content ", 40), Type: "asteroid"},
+	}
+	taskID := uuid.New().String()
+	require.NoError(t, svc.ProcessImportTask(ctx, userID, taskID, items))
+
+	status, err := svc.GetTaskStatus(ctx, taskID)
+	require.NoError(t, err)
+	require.Equal(t, 1, status.Progress.NeedsReview)
+	require.Len(t, status.Notes, 2)
+
+	byTitle := make(map[string]*note.Note)
+	for _, n := range repo.notes {
+		byTitle[n.Title().String()] = n
+	}
+	short := byTitle["Short"]
+	require.NotNil(t, short)
+	require.True(t, short.IsImported())
+	require.Equal(t, note.ContentStatusNeedsReview, short.ContentStatus())
+	require.Equal(t, note.ContentStatusNone, byTitle["Substantial"].ContentStatus())
+
+	var shortRef, fullRef *TaskStatusNote
+	for i := range status.Notes {
+		if status.Notes[i].ID == short.ID().String() {
+			shortRef = &status.Notes[i]
+		}
+		if status.Notes[i].ID == byTitle["Substantial"].ID().String() {
+			fullRef = &status.Notes[i]
+		}
+	}
+	require.NotNil(t, shortRef)
+	require.Equal(t, "needs_review", shortRef.ContentStatus)
+	require.Equal(t, "thin-body", shortRef.Reason)
+	require.NotNil(t, fullRef)
+	require.Empty(t, fullRef.ContentStatus)
+
+	require.Len(t, queue.computeCalls, 1, "only the substantial import may enter embedding")
+	require.Equal(t, byTitle["Substantial"].ID().String(), queue.computeCalls[0])
 }

@@ -94,6 +94,7 @@ services:
       default:
         aliases:
           - kg-backend
+      import-fixture-net:
     ports:
       - "127.0.0.1:18083:8080"
     environment:
@@ -278,6 +279,36 @@ services:
         limits:
           memory: 1G
 
+  # AUTHWALL-2 live tests: a deterministic HTTP fixture behind the real
+  # importer path. It lives on a public-looking /24 because the production
+  # SSRF guard deliberately refuses RFC1918/container-private addresses.
+  # Traffic to this subnet is confined to the isolated Docker bridge; the
+  # fixture is not attached to the default test network.
+  import-fixture:
+    image: nginx:alpine
+    container_name: kg-test-import-fixture
+    volumes:
+      - ./frontend/tests/fixtures/authwall2-site:/usr/share/nginx/html:ro
+    networks:
+      import-fixture-net:
+        aliases:
+          - import-fixture
+        ipv4_address: 11.0.0.10
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/thin-alpha.html >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: "no"
+
 volumes:
   test_postgres_data:
   test_mongodb_data:
+
+networks:
+  import-fixture-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 11.0.0.0/24

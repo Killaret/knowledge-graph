@@ -5,6 +5,7 @@
   import TypeSelector from "$components/molecules/TypeSelector.svelte";
   import ApiErrorDisplay from "$components/atoms/ApiErrorDisplay.svelte";
   import CometFields from "$components/molecules/CometFields.svelte";
+  import ReviewStatusFields from "$components/molecules/ReviewStatusFields.svelte";
   import {
     isoToLocalInput,
     localInputToIso,
@@ -37,6 +38,8 @@
   let customMinutes = $state(60);
   let done = $state(false);
   let doneAtIso = $state<string | null>(null);
+  let contentStatus = $state<"needs_review" | "unavailable" | null>(null);
+  let reviewDecision = $state<"leave" | "verify" | "reject">("leave");
   let loading = $state(false);
   let saving = $state(false);
   let apiError = $state<ErrorResponse | null>(null);
@@ -101,6 +104,8 @@
       customMinutes = r.customMinutes;
       done = note.done_at != null;
       doneAtIso = note.done_at ?? null;
+      contentStatus = note.content_status ?? null;
+      reviewDecision = "leave";
     } catch (err: unknown) {
       apiError = toErrorResponse(err, "note.loadError");
     } finally {
@@ -124,7 +129,10 @@
         title: title.trim(),
         content: content.trim(),
         type: type,
-        metadata: {},
+        // Metadata is not edited in this form: omitting the key preserves
+        // source_url and other import/extraction metadata on the backend.
+        ...(reviewDecision === "verify" ? { reviewed: true } : {}),
+        ...(reviewDecision === "reject" ? { reviewed: false } : {}),
         // COMET-1: у кометы форма владеет полями — шлём явно, null очищает.
         // done=true без сохранённого done_at ставит «сейчас».
         ...(type === "comet"
@@ -200,6 +208,14 @@
           disabled={saving}
           data-testid="edit-content-input"></textarea>
       </div>
+
+      <ReviewStatusFields
+        status={contentStatus}
+        bind:decision={reviewDecision}
+        disabled={saving}
+        name={`edit-review-${noteId}`}
+        testIdPrefix="edit-review"
+      />
 
       <div class="modal-footer">
         <Button variant="secondary" onClick={close} disabled={saving}>

@@ -70,6 +70,7 @@ describe("Import page", () => {
       note_id: "note-1",
       title: "Test",
       type: "star",
+      is_imported: true,
     });
     const Page = (await import("./+page.svelte")).default;
     render(Page);
@@ -99,6 +100,7 @@ describe("Import page", () => {
       note_id: "note-1",
       title: "Test",
       type: "star",
+      is_imported: true,
     });
     const Page = (await import("./+page.svelte")).default;
     render(Page);
@@ -106,4 +108,23 @@ describe("Import page", () => {
     await fireEvent.click(noteButton);
     expect(goto).toHaveBeenCalledWith("/notes/note-1");
   });
+  it("offers review now or later when the bookmarklet capture is short", async () => {
+    setPageUrl("http://localhost/import?title=Test&url=http://example.com&text=short");
+    vi.mocked(createBookmarkletNote).mockResolvedValue({
+      note_id: "note-short",
+      title: "Test",
+      type: "star",
+      is_imported: true,
+      content_status: "needs_review",
+    });
+    const Page = (await import("./+page.svelte")).default;
+    render(Page);
+
+    await waitFor(() => expect(screen.getByTestId("bookmarklet-review-notice")).toBeInTheDocument());
+    await fireEvent.click(screen.getByTestId("bookmarklet-review-now"));
+
+    expect(screen.getByTestId("import-review-panel")).toBeInTheDocument();
+    expect(screen.getByTestId("import-review-check-note-short")).toBeInTheDocument();
+  });
+
 });

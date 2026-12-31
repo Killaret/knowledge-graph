@@ -121,3 +121,46 @@ describe("Import bookmarks page — UI-QUICK-1", () => {
     expect(back.getAttribute("href")).toBe("/graph");
   });
 });
+
+describe("Import bookmarks page — AUTHWALL-2 review handoff", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("shows the needs_review notice and opens the shared review list after import", async () => {
+    const api = await import("$shared/api/import");
+    vi.mocked(api.createBookmarksImport).mockResolvedValue({ task_id: "task-review" });
+    vi.mocked(api.getImportStatus).mockResolvedValue({
+      task_id: "task-review",
+      status: "done",
+      progress: { total: 1, processed: 1, created: 1, skipped: 0, failed: 0, needs_review: 1 },
+      notes: [
+        {
+          id: "short-1",
+          title: "Thin bookmark",
+          is_imported: true,
+          content_status: "needs_review",
+          reason: "thin-body",
+        },
+      ],
+    });
+
+    const Page = (await import("./+page.svelte")).default;
+    render(Page);
+
+    const textarea = (await waitFor(() =>
+      document.getElementById("import-list")
+    )) as HTMLTextAreaElement;
+    await fireEvent.input(textarea, { target: { value: "Example | https://example.com" } });
+    await fireEvent.click(screen.getByTestId("preview-import"));
+    await waitFor(() => expect(screen.getByTestId("start-import")).toBeInTheDocument());
+    await fireEvent.click(screen.getByTestId("start-import"));
+
+    await waitFor(() => expect(screen.getByTestId("mass-review-notice")).toBeInTheDocument());
+    expect(screen.getByTestId("mass-review-notice")).toHaveTextContent("1");
+
+    await fireEvent.click(screen.getByTestId("mass-review-now"));
+    expect(screen.getByTestId("import-review-panel")).toBeInTheDocument();
+    expect(screen.getByTestId("import-review-check-short-1")).toBeInTheDocument();
+  });
+});

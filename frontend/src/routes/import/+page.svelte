@@ -8,6 +8,7 @@
   import { createBookmarkletNote, type BookmarkletResult } from "$shared/api/import";
   import Button from "$components/atoms/Button.svelte";
   import StateIllustration from "$components/atoms/StateIllustration.svelte";
+  import ImportReviewPanel from "$features/import-review/ImportReviewPanel.svelte";
 
   const locale = getCurrentLocale();
   const t = (key: string, params?: Record<string, string | number>) =>
@@ -16,6 +17,22 @@
   let status = $state<"idle" | "loading" | "success" | "error" | "unauthorized">("idle");
   let result = $state<BookmarkletResult | null>(null);
   let errorMessage = $state("");
+  let reviewOpen = $state(false);
+  let reviewLater = $state(false);
+
+  const reviewNotes = $derived(
+    result?.content_status === "needs_review"
+      ? [
+          {
+            id: result.note_id,
+            title: result.title,
+            is_imported: true,
+            content_status: result.content_status,
+            reason: result.reason,
+          },
+        ]
+      : []
+  );
 
   onMount(async () => {
     await initAuth();
@@ -82,6 +99,27 @@
         <StateIllustration type="success" />
         <p class="status success">{t("import.success", { title: result.title })}</p>
       </div>
+      {#if reviewNotes.length > 0 && !reviewOpen && !reviewLater}
+        <div class="bookmarklet-review-notice" data-testid="bookmarklet-review-notice">
+          <p>{t("import.needsReviewNotice", { count: reviewNotes.length })}</p>
+          <div class="review-actions-inline">
+            <Button onClick={() => (reviewOpen = true)} data-testid="bookmarklet-review-now">
+              {t("import.reviewNow")}
+            </Button>
+            <Button variant="secondary" onClick={() => (reviewLater = true)} data-testid="bookmarklet-review-later">
+              {t("import.reviewLater")}
+            </Button>
+          </div>
+        </div>
+      {/if}
+      {#if reviewOpen}
+        <ImportReviewPanel notes={reviewNotes} />
+      {/if}
+      {#if reviewLater}
+        <p class="review-postponed" data-testid="bookmarklet-review-postponed">
+          {t("import.reviewPostponed")}
+        </p>
+      {/if}
       <div class="actions">
         <Button onClick={openGraph} data-testid="import-open-graph">
           {t("import.openInGraph")}
@@ -218,6 +256,35 @@
     to {
       transform: rotate(360deg);
     }
+  }
+
+  .bookmarklet-review-notice {
+    margin: 0 0 1rem;
+    padding: 1rem;
+    border: 1px solid rgba(45, 212, 191, 0.35);
+    border-radius: 10px;
+    background: rgba(45, 212, 191, 0.07);
+    text-align: left;
+  }
+
+  .bookmarklet-review-notice p,
+  .review-postponed {
+    margin: 0;
+    color: var(--carbon-text, #f0f0f5);
+    line-height: 1.45;
+  }
+
+  .review-actions-inline {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-top: 0.75rem;
+  }
+
+  .review-postponed {
+    margin-bottom: 1rem;
+    color: var(--carbon-text-muted, #8b8b9e);
+    text-align: left;
   }
 
   .actions {

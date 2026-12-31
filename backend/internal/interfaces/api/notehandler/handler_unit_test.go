@@ -1218,8 +1218,6 @@ func TestBookmarklet_Success(t *testing.T) {
 			strings.Contains(n.Content().String(), "selected text")
 	})).Return(nil)
 	tq.On("EnqueueExtractKeywords", mock.Anything, mock.AnythingOfType("string"), 10).Return(nil)
-	tq.On("EnqueueComputeEmbedding", mock.Anything, mock.AnythingOfType("string")).Return(nil)
-	tq.On("EnqueueRecalculateLinkWeights", mock.Anything, mock.AnythingOfType("uuid.UUID"), mock.AnythingOfType("time.Duration")).Return(nil)
 
 	body := `{"title":"Example Page","url":"https://example.com","text":"selected text"}`
 	w, c := newContext(t, http.MethodPost, "/import/bookmarklet", body, userID)
@@ -1228,6 +1226,9 @@ func TestBookmarklet_Success(t *testing.T) {
 	assert.Equal(t, http.StatusCreated, c.Writer.Status())
 	assert.Contains(t, w.Body.String(), "Example Page")
 	assert.Contains(t, w.Body.String(), "asteroid")
+	assert.Contains(t, w.Body.String(), `"is_imported":true`)
+	assert.Contains(t, w.Body.String(), `"content_status":"needs_review"`)
+	assert.Contains(t, w.Body.String(), `"reason":"thin-body"`)
 	repo.AssertExpectations(t)
 	tq.AssertExpectations(t)
 	// NLP-4: bookmarklet-created notes go through normalization too.
@@ -1596,4 +1597,135 @@ func TestCalendarICS_BadUUID(t *testing.T) {
 	h.CalendarICS(c)
 
 	assert.Equal(t, http.StatusBadRequest, c.Writer.Status())
+}
+
+func TestCreateNote_AUTHWALL2_ManualSourceURLStaysManual(t *testing.T) {
+	h, repo, tq, _, _, _ := setupUnitHandler(t)
+
+	repo.On("Save", mock.Anything, mock.MatchedBy(func(n *note.Note) bool {
+		return !n.IsImported() && n.ContentStatus() == note.ContentStatusNone
+	})).Return(nil)
+	tq.On("EnqueueExtractKeywords", mock.Anything, mock.AnythingOfType("string"), 10).Return(nil)
+	tq.On("EnqueueComputeEmbedding", mock.Anything, mock.AnythingOfType("string")).Return(nil)
+	tq.On("EnqueueRecalculateLinkWeights", mock.Anything, mock.AnythingOfType("uuid.UUID"), mock.AnythingOfType("time.Duration")).Return(nil)
+
+	body := `{"title":"Manual","content":"short","type":"star","metadata":{"source_url":"https://example.com/source"}}`
+	w, c := newContext(t, http.MethodPost, "/notes", body)
+	h.Create(c)
+
+	assert.Equal(t, http.StatusCreated, c.Writer.Status())
+	assert.Contains(t, w.Body.String(), `"is_imported":false`)
+	assert.Contains(t, w.Body.String(), `"content_status":null`)
+	repo.AssertExpectations(t)
+	tq.AssertExpectations(t)
+}
+
+func TestImportBatch_AUTHWALL2_ThinImportNeedsReviewAndSkipsEmbedding(t *testing.T) {
+	h, repo, tq, _, _, _ := setupUnitHandler(t)
+
+	repo.On("Save", mock.Anything, mock.MatchedBy(func(n *note.Note) bool {
+		return n.IsImported() && n.ContentStatus() == note.ContentStatusNeedsReview
+	})).Return(nil)
+	tq.On("EnqueueExtractKeywords", mock.Anything, mock.AnythingOfType("string"), 10).Return(nil)
+
+	body := `{"notes":[{"title":"Imported","content":"## [Imported](https://example.com/a)\n\nshort","type":"asteroid","metadata":{"source_url":"https://example.com/a"}}]}`
+	w, c := newContext(t, http.MethodPost, "/notes/import/batch", body)
+	h.ImportBatch(c)
+
+	assert.Equal(t, http.StatusOK, c.Writer.Status())
+	assert.Contains(t, w.Body.String(), `"is_imported":true`)
+	assert.Contains(t, w.Body.String(), `"content_status":"needs_review"`)
+	tq.AssertNotCalled(t, "EnqueueComputeEmbedding", mock.Anything, mock.Anything)
+	tq.AssertNotCalled(t, "EnqueueRecalculateLinkWeights", mock.Anything, mock.Anything, mock.Anything)
+	assert.Len(t, tq.normalizeCalls, 1, "keyword/normalization may still run; only embedding/gamma are excluded")
+	repo.AssertExpectations(t)
+	tq.AssertExpectations(t)
+}
+
+func TestUpdateNote_AUTHWALL2_ReviewedTrueClearsStatusAndRecomputes(t *testing.T) {
+	h, repo, tq, _, _, _ := setupUnitHandler(t)
+	n := newTestNote(t, "Imported", "short", "asteroid")
+	require.NoError(t, n.SetContentStatus(note.ContentStatusNeedsReview))
+
+	repo.On("FindByID", mock.Anything, n.ID()).Return(n, nil)
+	repo.On("Save", mock.Anything, mock.MatchedBy(func(saved *note.Note) bool {
+		return saved.ID() == n.ID() && saved.ContentStatus() == note.ContentStatusNone
+	})).Return(nil)
+	tq.On("EnqueueComputeEmbedding", mock.Anything, mock.AnythingOfType("string")).Return(nil)
+	tq.On("EnqueueRecalculateLinkWeights", mock.Anything, mock.AnythingOfType("uuid.UUID"), mock.AnythingOfType("time.Duration")).Return(nil)
+
+	body := `{"reviewed":true}`
+	w, c := newContext(t, http.MethodPut, "/notes/"+n.ID().String(), body)
+	withID(c, n.ID())
+	h.Update(c)
+
+	assert.Equal(t, http.StatusOK, c.Writer.Status())
+	assert.Contains(t, w.Body.String(), `"content_status":null`)
+	tq.AssertCalled(t, "EnqueueComputeEmbedding", mock.Anything, mock.Anything)
+	repo.AssertExpectations(t)
+	tq.AssertExpectations(t)
+}
+
+func TestUpdateNote_AUTHWALL2_OmittedReviewDecisionPreservesStatus(t *testing.T) {
+	h, repo, tq, _, _, _ := setupUnitHandler(t)
+	n := newTestNote(t, "Imported", "short", "asteroid")
+	require.NoError(t, n.SetContentStatus(note.ContentStatusNeedsReview))
+
+	repo.On("FindByID", mock.Anything, n.ID()).Return(n, nil)
+	repo.On("Save", mock.Anything, mock.MatchedBy(func(saved *note.Note) bool {
+		return saved.ContentStatus() == note.ContentStatusNeedsReview
+	})).Return(nil)
+
+	body := `{"type":"moon"}`
+	w, c := newContext(t, http.MethodPut, "/notes/"+n.ID().String(), body)
+	withID(c, n.ID())
+	h.Update(c)
+
+	assert.Equal(t, http.StatusOK, c.Writer.Status())
+	assert.Contains(t, w.Body.String(), `"content_status":"needs_review"`)
+	tq.AssertNotCalled(t, "EnqueueComputeEmbedding", mock.Anything, mock.Anything)
+}
+
+func TestUpdateNote_AUTHWALL2_TextEditWithoutDecisionStaysOutOfGamma(t *testing.T) {
+	h, repo, tq, _, _, _ := setupUnitHandler(t)
+	n := newTestNote(t, "Imported", "short", "asteroid")
+	require.NoError(t, n.SetContentStatus(note.ContentStatusNeedsReview))
+
+	repo.On("FindByID", mock.Anything, n.ID()).Return(n, nil)
+	repo.On("Save", mock.Anything, mock.MatchedBy(func(saved *note.Note) bool {
+		return saved.ContentStatus() == note.ContentStatusNeedsReview
+	})).Return(nil)
+	tq.On("EnqueueExtractKeywords", mock.Anything, mock.AnythingOfType("string"), 10).Return(nil)
+
+	body := `{"content":"the owner edited the text but made no review decision"}`
+	w, c := newContext(t, http.MethodPut, "/notes/"+n.ID().String(), body)
+	withID(c, n.ID())
+	h.Update(c)
+
+	assert.Equal(t, http.StatusOK, c.Writer.Status())
+	assert.Contains(t, w.Body.String(), `"content_status":"needs_review"`)
+	tq.AssertNotCalled(t, "EnqueueComputeEmbedding", mock.Anything, mock.Anything)
+	tq.AssertNotCalled(t, "EnqueueRecalculateLinkWeights", mock.Anything, mock.Anything, mock.Anything)
+	repo.AssertExpectations(t)
+	tq.AssertExpectations(t)
+}
+
+func TestUpdateNote_AUTHWALL2_ReviewedFalseRejectsAsUnavailable(t *testing.T) {
+	h, repo, _, _, _, _ := setupUnitHandler(t)
+	n := newTestNote(t, "Imported", "short", "asteroid")
+	require.NoError(t, n.SetContentStatus(note.ContentStatusNeedsReview))
+
+	repo.On("FindByID", mock.Anything, n.ID()).Return(n, nil)
+	repo.On("Save", mock.Anything, mock.MatchedBy(func(saved *note.Note) bool {
+		return saved.ContentStatus() == note.ContentStatusUnavailable
+	})).Return(nil)
+
+	body := `{"reviewed":false}`
+	w, c := newContext(t, http.MethodPut, "/notes/"+n.ID().String(), body)
+	withID(c, n.ID())
+	h.Update(c)
+
+	assert.Equal(t, http.StatusOK, c.Writer.Status())
+	assert.Contains(t, w.Body.String(), `"content_status":"unavailable"`)
+	repo.AssertExpectations(t)
 }

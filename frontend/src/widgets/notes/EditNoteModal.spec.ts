@@ -184,7 +184,6 @@ describe("EditNoteModal", () => {
         title: "Updated Title",
         content: "Updated content",
         type: "planet",
-        metadata: {},
       });
     });
 
@@ -386,4 +385,99 @@ describe("EditNoteModal", () => {
 
     expect(document.querySelector('[data-testid="edit-comet-fields"]')).toBeNull();
   });
+  it("asks for an explicit review decision on a status-bearing imported note", async () => {
+    const reviewNote = {
+      ...mockNote,
+      is_imported: true,
+      content_status: "needs_review",
+      metadata: { source_url: "https://example.com/source" },
+    };
+    mockGetNote.mockResolvedValueOnce(reviewNote);
+    mockUpdateNote.mockResolvedValueOnce({ ...reviewNote, title: "Updated Title" });
+
+    render(EditNoteModal, { props: { open: true, noteId: "456" } });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("edit-review-fields")).toBeInTheDocument();
+    });
+    expect(screen.getByTestId("edit-review-leave")).toBeChecked();
+
+    const titleInput = screen.getByTestId("edit-title-input") as HTMLInputElement;
+    titleInput.value = "Updated Title";
+    await fireEvent.input(titleInput);
+    await fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() => {
+      expect(mockUpdateNote).toHaveBeenCalledWith("456", {
+        title: "Updated Title",
+        content: "Existing content",
+        type: "planet",
+      });
+    });
+    const payload = mockUpdateNote.mock.calls[0][1];
+    expect(payload).not.toHaveProperty("reviewed");
+    expect(payload).not.toHaveProperty("metadata");
+  });
+
+  it("sends reviewed=true only after the user explicitly verifies the content", async () => {
+    const reviewNote = {
+      ...mockNote,
+      is_imported: true,
+      content_status: "needs_review",
+    };
+    mockGetNote.mockResolvedValueOnce(reviewNote);
+    mockUpdateNote.mockResolvedValueOnce({ ...reviewNote, content_status: null });
+
+    render(EditNoteModal, { props: { open: true, noteId: "456" } });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("edit-review-verify")).toBeInTheDocument();
+    });
+    await fireEvent.click(screen.getByTestId("edit-review-verify"));
+    await fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() => {
+      expect(mockUpdateNote).toHaveBeenCalledWith(
+        "456",
+        expect.objectContaining({ reviewed: true })
+      );
+    });
+  });
+
+  it("sends reviewed=false only after the user explicitly rejects the content", async () => {
+    const reviewNote = {
+      ...mockNote,
+      is_imported: true,
+      content_status: "needs_review",
+    };
+    mockGetNote.mockResolvedValueOnce(reviewNote);
+    mockUpdateNote.mockResolvedValueOnce({ ...reviewNote, content_status: "unavailable" });
+
+    render(EditNoteModal, { props: { open: true, noteId: "456" } });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("edit-review-reject")).toBeInTheDocument();
+    });
+    await fireEvent.click(screen.getByTestId("edit-review-reject"));
+    await fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() => {
+      expect(mockUpdateNote).toHaveBeenCalledWith(
+        "456",
+        expect.objectContaining({ reviewed: false })
+      );
+    });
+  });
+
+  it("does not show the review question for an ordinary note", async () => {
+    mockGetNote.mockResolvedValueOnce(mockNote);
+
+    render(EditNoteModal, { props: { open: true, noteId: "456" } });
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue("Existing Note")).toBeInTheDocument();
+    });
+    expect(screen.queryByTestId("edit-review-fields")).not.toBeInTheDocument();
+  });
+
 });

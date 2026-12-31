@@ -143,22 +143,38 @@ Do **not** set `is_public` in `POST /api/v1/notes` or `PUT /api/v1/notes/{id}` �
 read endpoints described in section 5 only return notes whose `is_public` is
 `true`.
 
-### Content status (AUTHWALL-1)
+### Import provenance and content status (AUTHWALL-1/2)
 
-Note responses carry the server-owned `content_status` field (`null` for normal
-notes). The value `unavailable` marks a note whose capture holds no usable
-content — a login-wall stub, an empty or meta-only extraction. Such notes are
-excluded from gamma/automatic links: no embedding is computed for them and
-existing embedding rows are purged.
+Full note responses carry two server-owned fields:
 
-Like `is_public`, the field is **read-only for clients**: it is absent from the
-create/update request contracts, and a `content_status` sent on `PUT` is silently
-ignored. Unlike metadata it survives ordinary editing — it is a real column
-(migration 042) round-tripped through the domain entity, so `Select("*")` saves
-cannot wipe it. In 1.0 the only writers are the inventory marking tool and
-direct operational SQL; the capture-pipeline detector arrives after 1.0. The
-reduced list/search payloads do not include the field — full indication in the
-UI is post-1.0 scope.
+- `is_imported` — explicit provenance. Notes created through bookmarklet,
+  mass bookmark import, document/smart import or `POST /api/v1/import/batch`
+  are `true`; ordinary
+  manual `POST /notes` and `/notes/batch/create` rows are `false` even when the
+  user stores `metadata.source_url` or pastes an import-looking first line.
+  Clients cannot set the flag directly.
+- `content_status` — `null` for normal notes, `needs_review` for a short
+  imported capture (less than 200 body runes) with no direct evidence of a
+  failed capture, or `unavailable` for direct evidence: the canonical
+  login-wall heuristic, an empty captured body, the owner's «за авторизацией»
+  annotation, or explicit user rejection.
+
+Both status values are excluded from embeddings and gamma/automatic links. No
+embedding is computed while either status is present; a worker that meets such
+a note purges the stale embedding row instead. Clearing `needs_review` is what
+returns the note to the embedding and gamma pipeline.
+
+`content_status` itself remains **read-only for clients**: sending the field on
+`PUT` is ignored. The user decision is the separate optional `reviewed` boolean
+on `PUT /api/v1/notes/{id}`:
+
+- omitted — preserve the current status, even when title/content/metadata change;
+- `reviewed: true` — clear the status and schedule embedding and link-weight
+  recomputation, even if the text itself did not change in the same save;
+- `reviewed: false` — explicitly reject the content as `unavailable`.
+
+The reduced search payload does not include these fields; use the full note or
+import-task response when rendering review state.
 
 ## 10. Graph view: personal and community
 
@@ -201,7 +217,10 @@ POST /api/v1/import/batch         # notes *and* links between them, max 50 each
 
 Two asymmetries are deliberate. `import/batch` accepts links but has **no delete** —
 an external source should not be able to erase. The user-facing `batch/create` accepts
-no links. Links accepted by `import/batch` use the same manual-create semantics as
+no links. `import/batch` marks every created note `is_imported=true`, classifies short
+captures, and returns top-level `needs_review` as the number of created notes waiting
+for owner review; manual `batch/create` remains `is_imported=false`. Links accepted by
+`import/batch` use the same manual-create semantics as
 `POST /api/v1/links`: a live gamma row on the unordered pair is promoted or consumed
 into the manual row instead of coexisting with it, and a live manual row of the same
 type in either direction is a duplicate.
@@ -269,9 +288,14 @@ tasks to their owner only — a foreign task id answers `404`.
 
 The worker drains `import:responses:pending` (§4): `COMPLETED`/`PARTIAL` → `done`
 (PARTIAL also reports `raw_chunks_count`), `FAILED` → `failed` with `errors`. The
-status `notes` field carries `{id, title}` pairs resolved from `note_ids`. A document
-task with no answer after 10 minutes is swept to `failed`/`reason: "timeout"` — the
-timeout is Go-side only, the contract does not define it.
+status `notes` field carries `{id, title, is_imported, content_status, reason}`
+references resolved from `note_ids`, and `progress.needs_review` counts the created
+notes waiting for owner review. Because the Java service creates notes through
+`POST /api/v1/import/batch`, it inherits the same explicit provenance and
+classification contract as Go bookmark imports — it must not implement a parallel
+length heuristic. A document task with no answer after 10 minutes is swept to
+`failed`/`reason: "timeout"` — the timeout is Go-side only, the contract does not
+define it.
 
 ## 12. Note quality and refetch (NOTE-QUALITY-1 stage 1)
 

@@ -1,5 +1,5 @@
 // Command authwall-inventory walks a corpus copy and classifies every live
-// note with the single AUTHWALL-1 classifier. It never writes to the
+// note with the single AUTHWALL-2 classifier. It never writes to the
 // database. Outputs: a text-free JSONL row artifact (ids — local only, never
 // Git) and an aggregate markdown report (the only part that may enter Git).
 //
@@ -63,7 +63,7 @@ func main() {
 	thresholds := quality.DefaultThresholds()
 	rows := make([]contentstatus.Row, 0, len(notes))
 	for _, n := range notes {
-		v := contentstatus.Classify(n.Title, n.Content, n.SourceURL)
+		v := contentstatus.Classify(n.Title, n.Content, n.SourceURL, n.IsImported)
 		sig := quality.ComputeSignals(quality.Input{
 			Title: n.Title, Content: n.Content, SourceURL: n.SourceURL,
 		}, thresholds)
@@ -72,6 +72,7 @@ func main() {
 			Status:       v.Status,
 			Reason:       v.Reason,
 			ImportShaped: v.ImportShaped,
+			IsImported:   n.IsImported,
 			BodyRunes:    v.BodyRunes,
 			Domain:       domainOf(n.SourceURL),
 			Kind:         sig.Kind,
@@ -93,31 +94,33 @@ func main() {
 		log.Fatalf("write report: %v", err)
 	}
 
-	log.Printf("notes=%d unavailable=%d borderline=%d gamma fxF=%d fxC=%d cxC=%d hash=%s",
-		rep.TotalNotes, rep.Unavailable, rep.BorderlineCount,
+	log.Printf("notes=%d needs_review=%d unavailable=%d borderline=%d gamma fxF=%d fxC=%d cxC=%d hash=%s",
+		rep.TotalNotes, rep.NeedsReview, rep.Unavailable, rep.BorderlineCount,
 		rep.GammaCandCand, rep.GammaCandContent, rep.GammaContentContent,
 		rep.ReproducibilitySHA256)
 }
 
 type noteRow struct {
-	ID        uuid.UUID
-	Title     string
-	Content   string
-	SourceURL string
+	ID         uuid.UUID
+	Title      string
+	Content    string
+	SourceURL  string
+	IsImported bool
 }
 
 // loadNotes reads live notes with the metadata source URL. Content never
 // leaves the process: rows and report are text-free.
 func loadNotes(ctx context.Context, database *gorm.DB) ([]noteRow, error) {
 	var raw []struct {
-		ID        uuid.UUID `gorm:"column:id"`
-		Title     string    `gorm:"column:title"`
-		Content   string    `gorm:"column:content"`
-		SourceURL *string   `gorm:"column:source_url"`
+		ID         uuid.UUID `gorm:"column:id"`
+		Title      string    `gorm:"column:title"`
+		Content    string    `gorm:"column:content"`
+		SourceURL  *string   `gorm:"column:source_url"`
+		IsImported bool      `gorm:"column:is_imported"`
 	}
 	err := database.WithContext(ctx).
 		Table("notes").
-		Select("id, title, content, metadata->>'source_url' AS source_url").
+		Select("id, title, content, metadata->>'source_url' AS source_url, is_imported").
 		Where("deleted_at IS NULL").
 		Order("id").
 		Scan(&raw).Error
@@ -126,7 +129,7 @@ func loadNotes(ctx context.Context, database *gorm.DB) ([]noteRow, error) {
 	}
 	out := make([]noteRow, 0, len(raw))
 	for _, r := range raw {
-		n := noteRow{ID: r.ID, Title: r.Title, Content: r.Content}
+		n := noteRow{ID: r.ID, Title: r.Title, Content: r.Content, IsImported: r.IsImported}
 		if r.SourceURL != nil {
 			n.SourceURL = *r.SourceURL
 		}

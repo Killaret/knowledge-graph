@@ -19,6 +19,9 @@ type NoteModel struct {
 	CreatorID    *uuid.UUID     `gorm:"type:uuid;index"`
 	Creator      *UserModel     `gorm:"foreignKey:CreatorID"`
 	IsPublic     bool           `gorm:"column:is_public;default:false;index"`
+	// AUTHWALL-2: explicit import provenance (migration 043). Runtime code
+	// must not infer this flag from source_url or markdown shape.
+	IsImported bool `gorm:"column:is_imported;not null;default:false"`
 	// AUTHWALL-1: server-owned content usability evidence (migration 042).
 	// NULL for normal notes; preserved through edits because Save round-trips
 	// it through the domain entity — never accepted from client write requests.

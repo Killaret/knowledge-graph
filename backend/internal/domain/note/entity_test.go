@@ -505,3 +505,23 @@ func TestContentStatus_IsValid(t *testing.T) {
 	assert.True(t, ContentStatusUnavailable.IsValid())
 	assert.False(t, ContentStatus("bogus").IsValid())
 }
+
+func TestNote_AUTHWALL2_ImportedAndNeedsReviewRoundTrip(t *testing.T) {
+	title, err := NewTitle("Imported")
+	require.NoError(t, err)
+	content, err := NewContent("short")
+	require.NoError(t, err)
+	meta, err := NewMetadata(map[string]interface{}{"source_url": "https://example.com"})
+	require.NoError(t, err)
+
+	n := NewNote(title, content, NewTypeOrUnknown("asteroid"), meta,
+		WithIsImported(true), WithContentStatus(ContentStatusNeedsReview))
+	assert.True(t, n.IsImported())
+	assert.Equal(t, ContentStatusNeedsReview, n.ContentStatus())
+	assert.True(t, ContentStatusNeedsReview.IsValid())
+	assert.True(t, n.ContentStatus().ExcludesFromEmbedding())
+
+	n.ClearContentStatus()
+	assert.Equal(t, ContentStatusNone, n.ContentStatus())
+	assert.False(t, n.ContentStatus().ExcludesFromEmbedding())
+}

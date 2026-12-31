@@ -443,6 +443,7 @@ func toGormNote(n *note.Note) (NoteModel, error) {
 		Metadata:            datatypes.JSON(metadataJSON),
 		CreatorID:           n.CreatorID(),
 		IsPublic:            n.IsPublic(),
+		IsImported:          n.IsImported(),
 		ContentStatus:       contentStatus,
 		DueAt:               n.DueAt(),
 		RemindBeforeSeconds: n.RemindBeforeSeconds(),
@@ -479,6 +480,7 @@ func toDomainNote(m *NoteModel) (*note.Note, error) {
 	}
 	return note.ReconstructNoteWithCreator(m.ID, title, content, noteType, metadata, m.CreatorID, m.CreatedAt, m.UpdatedAt,
 		note.WithIsPublic(m.IsPublic),
+		note.WithIsImported(m.IsImported),
 		note.WithContentStatus(contentStatus),
 		note.WithCometFields(m.DueAt, m.RemindBeforeSeconds, m.DoneAt)), nil
 }

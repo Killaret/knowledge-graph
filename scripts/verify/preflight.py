@@ -14,7 +14,7 @@
 код выхода 0 — стенд готов, 1 — находки, 2 — ошибка самого preflight.
 
 Проверки (постановка §1):
-  containers       — ожидаемые kg-test-* запущены и healthy, без лишних kg-test-*;
+  containers       — ожидаемые kg-test-* (включая import fixture) запущены и healthy, без лишних kg-test-*;
   no-foreign-stack — personal/dev контейнеры не работают (норма: стоп перед прогоном);
   ports            — тестовые порты привязаны именно тестовыми контейнерами;
   health           — /health backend/nlp/graph-service и / frontend отвечают 200 по 127.0.0.1;
@@ -46,6 +46,9 @@ EXPECTED_CONTAINERS = {
     "kg-test-frontend": [3002],
     "kg-test-worker": [],
     "kg-test-nginx": [18086],
+    # Deterministic HTTP fixture of live import tests. Container-only: the
+    # public-looking Docker bridge is part of the SSRF-safe fixture design.
+    "kg-test-import-fixture": [],
 }
 
 HEALTH_ENDPOINTS = {

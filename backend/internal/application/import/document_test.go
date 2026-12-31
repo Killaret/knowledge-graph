@@ -389,3 +389,28 @@ func mustContent(t *testing.T, s string) note.Content {
 	require.NoError(t, err)
 	return content
 }
+
+func TestApplyDocumentResult_AUTHWALL2_NoteRefsCarryReviewState(t *testing.T) {
+	svc, repo, _, _ := newDocumentService()
+	ctx := context.Background()
+	owner := uuid.New()
+
+	title, _ := note.NewTitle("Short import")
+	content, _ := note.NewContent("## [Short import](https://example.com)\n\nshort")
+	meta, _ := note.NewMetadata(map[string]interface{}{"source_url": "https://example.com"})
+	n := note.NewNoteWithCreator(title, content, note.MustType("asteroid"), meta, owner,
+		note.WithIsImported(true), note.WithContentStatus(note.ContentStatusNeedsReview))
+	require.NoError(t, repo.Save(ctx, n))
+
+	taskID, err := svc.SubmitDocument(ctx, owner, "jwt", DocumentInput{Type: "TEXT", Content: "x"})
+	require.NoError(t, err)
+	payload := []byte(`{"correlation_id":"` + taskID + `","status":"COMPLETED","note_ids":["` + n.ID().String() + `"],"errors":[]}`)
+	svc.ApplyDocumentResult(ctx, payload)
+
+	status, err := svc.GetTaskStatus(ctx, taskID)
+	require.NoError(t, err)
+	require.Len(t, status.Notes, 1)
+	require.True(t, status.Notes[0].IsImported)
+	require.Equal(t, "needs_review", status.Notes[0].ContentStatus)
+	require.Equal(t, 1, status.Progress.NeedsReview, "document imports must expose the same review counter as bookmark imports")
+}

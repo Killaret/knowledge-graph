@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"knowledge-graph/internal/application/common"
+	"knowledge-graph/internal/application/contentstatus"
 	dcache "knowledge-graph/internal/domain/cache"
 	"knowledge-graph/internal/domain/note"
 	"knowledge-graph/internal/shared/textutil"
@@ -74,18 +75,22 @@ type PreviewItem struct {
 
 // TaskStatusProgress holds the progress counters for an import task.
 type TaskStatusProgress struct {
-	Total     int `json:"total"`
-	Processed int `json:"processed"`
-	Created   int `json:"created"`
-	Skipped   int `json:"skipped"`
-	Failed    int `json:"failed"`
+	Total       int `json:"total"`
+	Processed   int `json:"processed"`
+	Created     int `json:"created"`
+	Skipped     int `json:"skipped"`
+	Failed      int `json:"failed"`
+	NeedsReview int `json:"needs_review"`
 }
 
 // TaskStatusNote is a created-note reference reported back to the owner of a
 // document import task (SMART-CREATE-1).
 type TaskStatusNote struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
+	ID            string `json:"id"`
+	Title         string `json:"title"`
+	IsImported    bool   `json:"is_imported"`
+	ContentStatus string `json:"content_status,omitempty"`
+	Reason        string `json:"reason,omitempty"`
 }
 
 // TaskStatus represents the current state of an async import task.
@@ -96,7 +101,8 @@ type TaskStatus struct {
 	// SMART-CREATE-1: document tasks carry the owner (status answers include
 	// note titles, so they are served to the owner only), a kind marker for
 	// the timeout sweep, creation time for the deadline check, and the Java
-	// result summary. Bookmark tasks leave them empty.
+	// result summary. Bookmark tasks use the same note references so the UI can
+	// offer immediate review of short imported captures.
 	UserID         string           `json:"user_id,omitempty"`
 	Kind           string           `json:"kind,omitempty"`
 	Notes          []TaskStatusNote `json:"notes,omitempty"`
@@ -595,7 +601,12 @@ func (s *Service) ProcessImportTask(ctx context.Context, userID uuid.UUID, taskI
 			continue
 		}
 
-		newNote := note.NewNoteWithCreator(title, content, noteType, metadata, userID)
+		verdict := contentstatus.Classify(it.Title, contentStr, it.URL, true)
+		opts := []note.NoteOption{note.WithIsImported(true)}
+		if verdict.Status != contentstatus.StatusNone {
+			opts = append(opts, note.WithContentStatus(note.ContentStatus(verdict.Status)))
+		}
+		newNote := note.NewNoteWithCreator(title, content, noteType, metadata, userID, opts...)
 		if err := s.repo.Save(ctx, newNote); err != nil {
 			status.Progress.Failed++
 			_ = s.storeStatus(ctx, status)
@@ -603,6 +614,15 @@ func (s *Service) ProcessImportTask(ctx context.Context, userID uuid.UUID, taskI
 		}
 
 		status.Progress.Created++
+		if newNote.ContentStatus() == note.ContentStatusNeedsReview {
+			status.Progress.NeedsReview++
+		}
+		ref := TaskStatusNote{ID: newNote.ID().String(), Title: newNote.Title().String(), IsImported: true}
+		if newNote.ContentStatus() != note.ContentStatusNone {
+			ref.ContentStatus = string(newNote.ContentStatus())
+			ref.Reason = verdict.Reason
+		}
+		status.Notes = append(status.Notes, ref)
 		existing[normalized] = newNote.ID().String()
 		if err := s.storeStatus(ctx, status); err != nil {
 			log.Printf("[ImportService] failed to update status for task %s: %v", taskID, err)
@@ -612,14 +632,18 @@ func (s *Service) ProcessImportTask(ctx context.Context, userID uuid.UUID, taskI
 			if err := s.taskQueue.EnqueueExtractKeywords(ctx, newNote.ID().String(), 10); err != nil {
 				log.Printf("[ImportService] failed to enqueue extract keywords for %s: %v", newNote.ID(), err)
 			}
-			if err := s.taskQueue.EnqueueComputeEmbedding(ctx, newNote.ID().String()); err != nil {
-				log.Printf("[ImportService] failed to enqueue compute embedding for %s: %v", newNote.ID(), err)
+			if !newNote.ContentStatus().ExcludesFromEmbedding() {
+				if err := s.taskQueue.EnqueueComputeEmbedding(ctx, newNote.ID().String()); err != nil {
+					log.Printf("[ImportService] failed to enqueue compute embedding for %s: %v", newNote.ID(), err)
+				}
 			}
 			if err := s.taskQueue.EnqueueNormalizeNote(ctx, newNote.ID().String()); err != nil {
 				log.Printf("[ImportService] failed to enqueue normalize note for %s: %v", newNote.ID(), err)
 			}
-			if err := s.taskQueue.EnqueueRecalculateLinkWeights(ctx, newNote.ID(), 0); err != nil {
-				log.Printf("[ImportService] failed to enqueue link weight recalculation for %s: %v", newNote.ID(), err)
+			if !newNote.ContentStatus().ExcludesFromEmbedding() {
+				if err := s.taskQueue.EnqueueRecalculateLinkWeights(ctx, newNote.ID(), 0); err != nil {
+					log.Printf("[ImportService] failed to enqueue link weight recalculation for %s: %v", newNote.ID(), err)
+				}
 			}
 		}
 	}

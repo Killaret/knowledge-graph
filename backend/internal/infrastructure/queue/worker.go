@@ -248,13 +248,14 @@ func (w *Worker) HandleComputeEmbedding(ctx context.Context, t *asynq.Task) erro
 		log.Printf("HandleComputeEmbedding: note %s not found", noteID)
 		return nil
 	}
-	if n.ContentStatus() == note.ContentStatusUnavailable {
-		// AUTHWALL-1: a content-unavailable note carries no usable signal —
-		// its embedding would measure the stub template. Same shape as the
-		// empty-text path below: purge any stale row (it was computed before
-		// the marking) and stop. No gamma links follow because generation
-		// hangs off the embedding write that never happens.
-		log.Printf("HandleComputeEmbedding: note %s is content-unavailable, purging stale embedding", noteID)
+	if n.ContentStatus().ExcludesFromEmbedding() {
+		// AUTHWALL-1/2: unavailable and needs-review notes carry no verified
+		// usable signal — their embeddings would measure an authwall template or
+		// an unchecked thin capture. Same shape as the empty-text path below:
+		// purge any stale row (it was computed before the status) and stop. No
+		// gamma links follow because generation hangs off the embedding write
+		// that never happens.
+		log.Printf("HandleComputeEmbedding: note %s has content status %q, purging stale embedding", noteID, n.ContentStatus())
 		return w.embeddingRepo.Delete(ctx, noteID)
 	}
 	log.Printf("HandleComputeEmbedding: found note %s, processing...", noteID)

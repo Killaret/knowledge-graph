@@ -15,7 +15,7 @@ vi.mock("$shared/api/import", () => ({
 const doneStatus = {
   task_id: "task-1",
   status: "done" as const,
-  progress: { total: 0, processed: 0, created: 0, skipped: 0, failed: 0 },
+  progress: { total: 0, processed: 0, created: 0, skipped: 0, failed: 0, needs_review: 0 },
   notes: [
     { id: "n1", title: "Alpha" },
     { id: "n2", title: "Beta" },
@@ -30,7 +30,7 @@ describe("SmartCreateModal", () => {
     vi.mocked(getImportStatus).mockResolvedValue({
       task_id: "task-1",
       status: "pending",
-      progress: { total: 0, processed: 0, created: 0, skipped: 0, failed: 0 },
+      progress: { total: 0, processed: 0, created: 0, skipped: 0, failed: 0, needs_review: 0 },
     });
   });
 
@@ -94,7 +94,7 @@ describe("SmartCreateModal", () => {
     vi.mocked(getImportStatus).mockResolvedValue({
       task_id: "task-1",
       status: "failed",
-      progress: { total: 0, processed: 0, created: 0, skipped: 0, failed: 0 },
+      progress: { total: 0, processed: 0, created: 0, skipped: 0, failed: 0, needs_review: 0 },
       errors: ["parse failed"],
     });
     const first = render(SmartCreateModal, { props: { open: true } });
@@ -109,7 +109,7 @@ describe("SmartCreateModal", () => {
     vi.mocked(getImportStatus).mockResolvedValue({
       task_id: "task-2",
       status: "failed",
-      progress: { total: 0, processed: 0, created: 0, skipped: 0, failed: 0 },
+      progress: { total: 0, processed: 0, created: 0, skipped: 0, failed: 0, needs_review: 0 },
       reason: "timeout",
     });
     render(SmartCreateModal, { props: { open: true } });
@@ -132,4 +132,58 @@ describe("SmartCreateModal", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(onClose).toHaveBeenCalled();
   });
+  it("offers Review now or Later for short imported notes and opens the review list", async () => {
+    vi.mocked(getImportStatus).mockResolvedValue({
+      ...doneStatus,
+      progress: { ...doneStatus.progress, needs_review: 1 },
+      notes: [
+        {
+          id: "short-1",
+          title: "Thin import",
+          is_imported: true,
+          content_status: "needs_review",
+          reason: "thin-body",
+        },
+      ],
+    });
+    render(SmartCreateModal, { props: { open: true } });
+
+    await fireEvent.input(screen.getByTestId("smart-create-text"), { target: { value: "t" } });
+    await fireEvent.click(screen.getByTestId("smart-create-submit"));
+
+    await waitFor(() => expect(screen.getByTestId("smart-review-notice")).toBeInTheDocument());
+    expect(screen.getByTestId("smart-review-notice")).toHaveTextContent("1");
+
+    await fireEvent.click(screen.getByTestId("smart-review-now"));
+    expect(screen.getByTestId("import-review-panel")).toBeInTheDocument();
+    expect(screen.getByTestId("import-review-check-short-1")).toBeInTheDocument();
+  });
+
+  it("Later keeps needs_review notes excluded without opening the review list", async () => {
+    vi.mocked(getImportStatus).mockResolvedValue({
+      ...doneStatus,
+      progress: { ...doneStatus.progress, needs_review: 1 },
+      notes: [
+        {
+          id: "short-1",
+          title: "Thin import",
+          is_imported: true,
+          content_status: "needs_review",
+          reason: "thin-body",
+        },
+      ],
+    });
+    render(SmartCreateModal, { props: { open: true } });
+
+    await fireEvent.input(screen.getByTestId("smart-create-text"), { target: { value: "t" } });
+    await fireEvent.click(screen.getByTestId("smart-create-submit"));
+
+    await waitFor(() => expect(screen.getByTestId("smart-review-notice")).toBeInTheDocument());
+    await fireEvent.click(screen.getByTestId("smart-review-later"));
+
+    expect(screen.queryByTestId("import-review-panel")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("smart-review-notice")).not.toBeInTheDocument();
+    expect(screen.getByTestId("smart-review-postponed")).toBeInTheDocument();
+  });
+
 });

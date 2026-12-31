@@ -42,6 +42,11 @@ export const en: Record<string, string> = {
   "note.createError": "Failed to create note",
   "note.updateError": "Failed to update note",
   "note.loadError": "Failed to load note",
+  "note.reviewQuestion": "Has the imported content been reviewed?",
+  "note.reviewHint": "The status is never cleared silently: choose what to do with it.",
+  "note.reviewLeave": "Do not decide now — keep the current status",
+  "note.reviewVerify": "Yes — the content is usable",
+  "note.reviewReject": "No — the content is unavailable",
   // COMET-1: поля кометы и «Ближайшие дела»
   "comet.dueLabel": "Due date",
   "comet.remindLabel": "Remind",
@@ -240,6 +245,11 @@ export const ru: Record<string, string> = {
   "note.createError": "Не удалось создать заметку",
   "note.updateError": "Не удалось обновить заметку",
   "note.loadError": "Не удалось загрузить заметку",
+  "note.reviewQuestion": "Содержимое импортной заметки проверено?",
+  "note.reviewHint": "Статус не снимается молча: выберите, что с ним делать.",
+  "note.reviewLeave": "Не решать сейчас — оставить текущий статус",
+  "note.reviewVerify": "Да — содержимое пригодно",
+  "note.reviewReject": "Нет — содержимое недоступно",
   // COMET-1: поля кометы и «Ближайшие дела»
   "comet.dueLabel": "Дата дела",
   "comet.remindLabel": "Напомнить",

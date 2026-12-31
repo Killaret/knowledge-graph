@@ -1,8 +1,8 @@
-// Package contentstatus implements the AUTHWALL-1 machine-readable verdict:
-// whether a note has usable content or its capture is unavailable (login-wall
-// stub, empty or meta-only extraction). The classifier is the single
-// consistent implementation — the inventory, the marking tool and the
-// acceptance fixtures all run through it, and it reuses the canonical signals
+// Package contentstatus implements the AUTHWALL-2 machine-readable verdict:
+// manual/imported provenance plus normal/needs_review/unavailable content
+// usability. The classifier is the single consistent implementation — import
+// creation, the inventory, the marking tool and the acceptance fixtures all
+// run through it, and it reuses the canonical signals
 // (quality.LooksLikeAuthwall, the import shape parser, the refetch stub
 // threshold) instead of growing a second inconsistent classifier.
 package contentstatus
@@ -19,6 +19,7 @@ import (
 const (
 	StatusNone        = ""
 	StatusUnavailable = "unavailable"
+	StatusNeedsReview = "needs_review"
 )
 
 // thinBodyRunes is the stub threshold of the refetch pipeline
@@ -44,22 +45,25 @@ type Verdict struct {
 	Status       string
 	Reason       string
 	ImportShaped bool
+	IsImported   bool
 	BodyRunes    int
 }
 
-// Classify decides whether a note's content is usable. Manual notes (no
-// source_url, no import first-line) are outside the classifier entirely —
-// the acceptance fixture "an ordinary short note never becomes a stub" is
-// structural, not a tune.
-func Classify(title, content, sourceURL string) Verdict {
+// Classify decides whether a note's content is usable. Provenance is explicit:
+// isImported comes from notes.is_imported, not from the shape of the content.
+// Manual notes are outside the classifier even when the user happened to store
+// a source URL or paste an import-looking first line. ImportShaped remains a
+// diagnostic for inventory rows, but it is never the ownership decision.
+func Classify(title, content, sourceURL string, isImported bool) Verdict {
 	body, hadLink := quality.SplitImportBody(content)
 	importShaped := sourceURL != "" || hadLink
 	trimmed := strings.TrimSpace(body)
 	v := Verdict{
 		ImportShaped: importShaped,
+		IsImported:   isImported,
 		BodyRunes:    utf8.RuneCountInString(trimmed),
 	}
-	if !importShaped {
+	if !isImported {
 		v.Status, v.Reason = StatusNone, "manual-note"
 		return v
 	}
@@ -79,7 +83,7 @@ func Classify(title, content, sourceURL string) Verdict {
 		return v
 	}
 	if v.BodyRunes < thinBodyRunes {
-		v.Status, v.Reason = StatusUnavailable, "thin-body"
+		v.Status, v.Reason = StatusNeedsReview, "thin-body"
 		return v
 	}
 	v.Status, v.Reason = StatusNone, "substantial-content"

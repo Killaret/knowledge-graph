@@ -10,6 +10,10 @@ export interface Note {
   metadata: Record<string, unknown>;
   type?: string;
   is_public?: boolean;
+  /** AUTHWALL-2: explicit import provenance; undefined only in old test fixtures. */
+  is_imported?: boolean;
+  /** Server-owned review state: null/undefined means normal verified content. */
+  content_status?: "needs_review" | "unavailable" | null;
   // COMET-1: поля планирования — null, когда не заданы
   due_at?: string | null;
   remind_before_seconds?: number | null;
@@ -98,8 +102,16 @@ export async function downloadCometIcs(id: string): Promise<Blob> {
   return api.get(`v1/notes/${id}/calendar.ics`).blob();
 }
 
-// Обновить существующую заметку
-export async function updateNote(id: string, data: Partial<Note>): Promise<Note> {
+// Обновить существующую заметку. Server-owned provenance/status, identity and
+// timestamps are deliberately omitted: the only client-controlled review input
+// is the explicit `reviewed` decision, never content_status itself.
+type UpdatableNoteFields = Omit<Note, "id" | "created_at" | "updated_at" | "is_imported" | "content_status">;
+export type UpdateNoteInput = Partial<UpdatableNoteFields> & {
+  /** Explicit AUTHWALL-2 review decision: true verifies, false rejects as unavailable. */
+  reviewed?: boolean;
+};
+
+export async function updateNote(id: string, data: UpdateNoteInput): Promise<Note> {
   // Same envelope as createNote — see UX-6.5.
   const response = await api.put(`v1/notes/${id}`, { json: data }).json<{ data: Note }>();
   notifyNotesChanged();

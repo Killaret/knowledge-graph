@@ -121,6 +121,48 @@ describe("Edit note page", () => {
     });
   });
 
+
+  it("sends the explicit review decision for a status-bearing imported note", async () => {
+    vi.mocked(getNote).mockResolvedValue({
+      id: "note-1",
+      title: "Imported",
+      content: "short",
+      metadata: {},
+      is_imported: true,
+      content_status: "needs_review",
+      created_at: "2025-01-01T00:00:00Z",
+      updated_at: "2025-01-01T00:00:00Z",
+    } as Note);
+    vi.mocked(updateNote).mockResolvedValue({
+      id: "note-1",
+      title: "Imported",
+      content: "short",
+      metadata: {},
+      is_imported: true,
+      content_status: null,
+      created_at: "2025-01-01T00:00:00Z",
+      updated_at: "2025-01-01T00:00:00Z",
+    } as Note);
+    const Page = (await import("./+page.svelte")).default;
+    const { container } = render(Page);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("page-review-fields")).toBeInTheDocument();
+    });
+    expect(screen.getByTestId("page-review-leave")).toBeChecked();
+    await fireEvent.click(screen.getByTestId("page-review-verify"));
+
+    const form = container.querySelector("form") as HTMLFormElement;
+    await fireEvent.submit(form);
+
+    await waitFor(() => {
+      expect(updateNote).toHaveBeenCalledWith(
+        "note-1",
+        expect.objectContaining({ reviewed: true })
+      );
+    });
+  });
+
   it("shows an error when update fails", async () => {
     vi.mocked(getNote).mockResolvedValue({
       id: "note-1",

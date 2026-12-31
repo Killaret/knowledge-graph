@@ -12,6 +12,9 @@ export interface BookmarkletResult {
   note_id: string;
   title: string;
   type: string;
+  is_imported: boolean;
+  content_status?: "needs_review" | "unavailable" | null;
+  reason?: string;
 }
 
 export interface ImportItem {
@@ -57,11 +60,15 @@ export interface ImportTaskProgress {
   created: number;
   skipped: number;
   failed: number;
+  needs_review: number;
 }
 
 export interface ImportTaskStatusNote {
   id: string;
   title: string;
+  is_imported?: boolean;
+  content_status?: "needs_review" | "unavailable" | null;
+  reason?: string;
 }
 
 export interface ImportTaskStatus {

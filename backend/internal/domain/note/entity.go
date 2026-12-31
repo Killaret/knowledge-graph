@@ -8,10 +8,11 @@ import (
 )
 
 // ContentStatus is the durable machine-readable evidence about a note's
-// content usability (AUTHWALL-1). Server-owned: written by the inventory
-// marking and (post-1.0) the capture pipeline, never accepted from note
-// create/update requests, preserved verbatim through ordinary edits. The zero
-// value is a normal note — the column stays NULL for it.
+// content usability (AUTHWALL-1/2). Server-owned: written by import creation,
+// inventory marking and the explicit reviewed decision. The raw value is never
+// accepted from note create/update requests and is preserved verbatim through
+// ordinary edits; only reviewed=true/false may transition it. The zero value is
+// a normal note — the column stays NULL for it.
 type ContentStatus string
 
 const (
@@ -21,12 +22,22 @@ const (
 	// content — login-wall stubs, empty or meta-only extractions. They are
 	// excluded from gamma/automatic links.
 	ContentStatusUnavailable ContentStatus = "unavailable"
+	// ContentStatusNeedsReview marks short imported captures that may be
+	// useful but have no direct evidence of an unavailable capture. They are
+	// excluded from embeddings/gamma until the user explicitly verifies them.
+	ContentStatusNeedsReview ContentStatus = "needs_review"
 )
 
 // IsValid reports whether the value belongs to the 1.0 vocabulary. The
 // database CHECK constraint is the real guard; this serves write paths.
 func (s ContentStatus) IsValid() bool {
-	return s == ContentStatusNone || s == ContentStatusUnavailable
+	return s == ContentStatusNone || s == ContentStatusUnavailable || s == ContentStatusNeedsReview
+}
+
+// ExcludesFromEmbedding is the single domain predicate for statuses whose
+// content must not feed embeddings or gamma/automatic links.
+func (s ContentStatus) ExcludesFromEmbedding() bool {
+	return s == ContentStatusUnavailable || s == ContentStatusNeedsReview
 }
 
 type Note struct {
@@ -37,6 +48,7 @@ type Note struct {
 	metadata            Metadata
 	creatorID           *uuid.UUID
 	isPublic            bool
+	isImported          bool
 	contentStatus       ContentStatus
 	dueAt               *time.Time
 	remindBeforeSeconds *int64
@@ -55,6 +67,15 @@ func WithIsPublic(isPublic bool) NoteOption {
 	}
 }
 
+// WithIsImported records explicit import provenance. Manual CRUD never sets
+// it; import pipelines set it at creation time instead of inferring provenance
+// later from source_url or content shape.
+func WithIsImported(isImported bool) NoteOption {
+	return func(n *Note) {
+		n.isImported = isImported
+	}
+}
+
 // WithID sets a specific id on a newly created note.
 // Used by importers that generate note IDs ahead of time so links can reference them.
 func WithID(id uuid.UUID) NoteOption {
@@ -63,9 +84,9 @@ func WithID(id uuid.UUID) NoteOption {
 	}
 }
 
-// WithContentStatus restores the server-owned content status when
-// reconstructing a note. There is no client write path in 1.0 — the status is
-// carried so that edit round-trips preserve it, not so that callers set it.
+// WithContentStatus sets or restores the server-owned content status. It is
+// for trusted server paths (import creation, repository reconstruction and
+// operational marking); clients still cannot write the raw field directly.
 func WithContentStatus(status ContentStatus) NoteOption {
 	return func(n *Note) {
 		n.contentStatus = status
@@ -200,6 +221,30 @@ func (n *Note) IsPublic() bool {
 // zero value for normal notes.
 func (n *Note) ContentStatus() ContentStatus {
 	return n.contentStatus
+}
+
+// IsImported reports explicit import provenance. It is orthogonal to content
+// shape: a manual note may carry source_url and remains manual.
+func (n *Note) IsImported() bool {
+	return n.isImported
+}
+
+// SetContentStatus applies an explicit server-side review decision. Ordinary
+// client edits never call it; the user-review path uses ContentStatusNone to
+// verify a note or ContentStatusUnavailable to reject it.
+func (n *Note) SetContentStatus(status ContentStatus) error {
+	if !status.IsValid() {
+		return fmt.Errorf("invalid content status %q", status)
+	}
+	n.contentStatus = status
+	n.updatedAt = time.Now()
+	return nil
+}
+
+// ClearContentStatus marks the note verified by an explicit user decision.
+func (n *Note) ClearContentStatus() {
+	n.contentStatus = ContentStatusNone
+	n.updatedAt = time.Now()
 }
 
 // IsOwnedBy reports whether userID matches the note's creator. It is a

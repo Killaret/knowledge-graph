@@ -22,7 +22,7 @@ describe("import API", () => {
       text: "Body",
       type: "star",
     };
-    const response = { note_id: "n1", title: "Title", type: "star" };
+    const response = { note_id: "n1", title: "Title", type: "star", is_imported: true, content_status: null };
 
     server.use(
       http.post("http://localhost:8080/api/v1/import/bookmarklet", () =>
@@ -66,7 +66,7 @@ describe("import API", () => {
     const response = {
       task_id: "t1",
       status: "done" as const,
-      progress: { total: 10, processed: 10, created: 10, skipped: 0, failed: 0 },
+      progress: { total: 10, processed: 10, created: 10, skipped: 0, failed: 0, needs_review: 1 },
     };
 
     server.use(

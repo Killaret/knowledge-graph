@@ -2,6 +2,7 @@
   import { goto } from "$app/navigation";
   import { createNote, updateNote, getNote, publishNote, unpublishNote } from "$shared/api/notes";
   import ApiErrorDisplay from "$components/atoms/ApiErrorDisplay.svelte";
+  import ReviewStatusFields from "$components/molecules/ReviewStatusFields.svelte";
   import type { ErrorResponse } from "$shared/types/errors";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
 
@@ -25,6 +26,8 @@
   let isTogglingPublic = $state(false);
   let apiError = $state<ErrorResponse | null>(null);
   let titleError = $state<string | null>(null);
+  let contentStatus = $state<"needs_review" | "unavailable" | null>(null);
+  let reviewDecision = $state<"leave" | "verify" | "reject">("leave");
 
   function extractApiError(err: unknown): ErrorResponse | undefined {
     if (typeof err !== "object" || err === null || !("response" in err)) return undefined;
@@ -51,6 +54,8 @@
       content = note.content || "";
       noteType = note.type || "star";
       isPublic = note.is_public ?? false;
+      contentStatus = note.content_status ?? null;
+      reviewDecision = "leave";
     } catch (err: unknown) {
       const message = t("noteEditor.loadError");
       apiError = extractApiError(err) || {
@@ -83,6 +88,8 @@
         title: title.trim(),
         content: content.trim(),
         type: noteType,
+        ...(reviewDecision === "verify" ? { reviewed: true } : {}),
+        ...(reviewDecision === "reject" ? { reviewed: false } : {}),
       };
 
       if (noteId) {
@@ -183,6 +190,14 @@
       </div>
 
       {#if noteId}
+        <ReviewStatusFields
+          status={contentStatus}
+          bind:decision={reviewDecision}
+          disabled={isSaving}
+          name={`editor-review-${noteId}`}
+          testIdPrefix="editor-review"
+        />
+
         <div class="field field--inline">
           <label for="is-public" class="toggle-label">
             <input

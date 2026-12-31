@@ -21,7 +21,7 @@ def ps_row(name, status="Up 5 minutes (healthy)", ports=""):
 
 
 def healthy_probe():
-    """Полностью зелёный стенд: 9 контейнеров, порты, health, модель, seed, изоляция."""
+    """Полностью зелёный стенд: 10 контейнеров, порты, health, модель, seed, изоляция."""
     rows = [
         ps_row("kg-test-postgres", ports="127.0.0.1:15434->5432/tcp"),
         ps_row("kg-test-redis", ports="127.0.0.1:16381->6379/tcp"),
@@ -32,6 +32,7 @@ def healthy_probe():
         ps_row("kg-test-frontend", ports="127.0.0.1:3002->3000/tcp"),
         ps_row("kg-test-worker", ports=""),
         ps_row("kg-test-nginx", ports="127.0.0.1:18086->8080/tcp"),
+        ps_row("kg-test-import-fixture", ports=""),
     ]
     env_backend = {
         "DATABASE_URL": "postgresql://kb_user:kb_password@postgres-test:5432/knowledge_test?sslmode=disable",

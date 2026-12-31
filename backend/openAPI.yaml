@@ -2663,17 +2663,24 @@ components:
           type: object
         is_public:
           type: boolean
+        is_imported:
+          type: boolean
+          description: >-
+            Explicit import provenance (AUTHWALL-2). True only for notes
+            created through an import contract; manual create/update requests
+            never set it, even when metadata contains source_url.
         content_status:
           type: string
-          enum: [unavailable]
+          enum: [unavailable, needs_review]
           nullable: true
           description: >-
-            Server-owned content usability evidence (AUTHWALL-1). `unavailable`
-            marks notes whose capture carries no usable content (login-wall
-            stubs, empty or meta-only extractions); such notes are excluded
-            from gamma/automatic links. Read-only: absent from create/update
-            request contracts and never accepted from clients; null for normal
-            notes.
+            Server-owned content usability evidence. `unavailable` marks
+            direct evidence of an unusable capture or explicit user rejection;
+            `needs_review` marks a short imported capture awaiting the user's
+            decision. Both are excluded from embeddings and gamma/automatic
+            links until `needs_review` is explicitly cleared. Read-only: clients
+            cannot set this field directly; `PUT /notes/{id}` accepts only the
+            explicit `reviewed` decision. Null for normal notes.
         due_at:
           type: string
           format: date-time
@@ -2756,6 +2763,8 @@ components:
         - note_id
         - title
         - type
+        - is_imported
+        - content_status
       properties:
         note_id:
           type: string
@@ -2764,6 +2773,17 @@ components:
           type: string
         type:
           type: string
+        is_imported:
+          type: boolean
+          description: Always true for bookmarklet-created notes.
+        content_status:
+          type: string
+          enum: [unavailable, needs_review]
+          nullable: true
+          description: Null for a substantial capture; needs_review for a short imported capture.
+        reason:
+          type: string
+          description: Machine-readable classifier reason (for example thin-body or substantial-content).
 
     ImportBookmarksItem:
       type: object
@@ -2918,6 +2938,7 @@ components:
             - created
             - skipped
             - failed
+            - needs_review
           properties:
             total:
               type: integer
@@ -2929,6 +2950,9 @@ components:
               type: integer
             failed:
               type: integer
+            needs_review:
+              type: integer
+              description: Number of created imported notes currently waiting for the owner's content review.
         # SMART-CREATE-1: document-import tasks (kind=document) additionally
         # report owner, created-note refs, raw fragment count and errors.
         user_id:
@@ -2940,11 +2964,21 @@ components:
           type: array
           items:
             type: object
+            required: [id, title, is_imported]
             properties:
               id:
                 type: string
               title:
                 type: string
+              is_imported:
+                type: boolean
+              content_status:
+                type: string
+                enum: [unavailable, needs_review]
+                nullable: true
+              reason:
+                type: string
+                description: Machine-readable classifier reason (for example thin-body), when a status is present.
         raw_chunks_count:
           type: integer
         errors:
@@ -2984,6 +3018,14 @@ components:
           format: date-time
           nullable: true
           description: When the task was marked done.
+        reviewed:
+          type: boolean
+          description: >-
+            Explicit human review decision for AUTHWALL-2. `true` clears
+            content_status and schedules embedding/gamma recomputation;
+            `false` marks the note unavailable. Omitting the key preserves the
+            current status even when title, content or metadata change.
+          nullable: true
 
     DeleteBatchRequest:
       type: object
@@ -3137,6 +3179,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BatchItemError'
+        needs_review:
+          type: integer
+          description: Number of created notes waiting for explicit owner review because their imported body is short.
 
     Link:
       type: object

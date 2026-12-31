@@ -5,6 +5,7 @@
   import { getNote, updateNote } from "$shared/api/notes";
   import type { Note } from "$shared/api/notes";
   import { formatMessage, getCurrentLocale } from "$shared/utils/i18n";
+  import ReviewStatusFields from "$components/molecules/ReviewStatusFields.svelte";
 
   const locale = getCurrentLocale();
   const t = (key: string) => formatMessage(key, locale);
@@ -15,6 +16,7 @@
   let saving = $state(false);
   let error = $state("");
   let loading = $state(true);
+  let reviewDecision = $state<"leave" | "verify" | "reject">("leave");
 
   function getRouteId(): string {
     const id = page.params.id;
@@ -28,6 +30,7 @@
       note = await getNote(id);
       title = note.title;
       content = note.content;
+      reviewDecision = "leave";
     } catch {
       error = t("note.notFoundShort");
     } finally {
@@ -45,7 +48,12 @@
     saving = true;
     error = "";
     try {
-      await updateNote(id, { title, content });
+      await updateNote(id, {
+        title,
+        content,
+        ...(reviewDecision === "verify" ? { reviewed: true } : {}),
+        ...(reviewDecision === "reject" ? { reviewed: false } : {}),
+      });
       goto(`/notes/${id}`);
     } catch {
       error = t("note.updateError");
@@ -71,6 +79,13 @@
       required
     />
     <textarea name="content" bind:value={content} rows="15"></textarea>
+    <ReviewStatusFields
+      status={note?.content_status ?? null}
+      bind:decision={reviewDecision}
+      disabled={saving}
+      name={`page-review-${note?.id ?? "note"}`}
+      testIdPrefix="page-review"
+    />
     <button type="submit" disabled={saving}>
       {saving ? t("noteEditor.saving") : t("noteEditor.update")}
     </button>

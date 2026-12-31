@@ -33,6 +33,7 @@ The test stack is fully isolated from dev and personal stacks:
 | graph-service-test | kg-test-graph-service | 29090/29091 | Test graph analytics service |
 | nginx-test | kg-test-nginx | 18086 | Test public API/graph-service perimeter |
 | frontend-test | kg-test-frontend | 3002 (override with `FRONTEND_PORT`) | Test frontend |
+| import-fixture | kg-test-import-fixture | container-only | Deterministic HTTP pages for live import tests |
 
 ### Configuration
 
@@ -60,6 +61,13 @@ honest. The narrowing lifts when CLOUD-CI-1 cloud live-stack CI lands.
 - **Backend API:** http://127.0.0.1:18083 (direct access for health/setup)
 - **Graph Service (HTTP):** http://127.0.0.1:29091
 - **nginx public perimeter:** http://127.0.0.1:18086
+
+`import-fixture` is intentionally reachable only inside Docker as `http://import-fixture`.
+The live AUTHWALL-2 import test uses it to exercise the production fetch/extraction path
+without depending on the public internet. The fixture sits on a public-looking
+Docker-only `/24` (`11.0.0.0/24`, fixture `11.0.0.10`) because the production SSRF guard
+correctly refuses RFC1918/container-private addresses; that subnet is confined to the
+isolated bridge network and must not be reused for real services.
 
 ### Health Checks
 
@@ -793,7 +801,7 @@ first observed object of a run is the stand, and a run against an unproven stand
 proves nothing about the system.
 
 **Preflight.** `python scripts/verify/preflight.py --out <dir> [--contour synthetic|copy]
-[--expect-skip-auth true]` checks the test stand before the run starts: all nine
+[--expect-skip-auth true]` checks the test stand before the run starts: all ten
 `kg-test-*` containers healthy and no personal/dev containers running, host ports
 listening, health endpoints of backend/NLP/graph-service answering, the NLP control
 embedding (384 dimensions), the seeded `testuser`, version hashes of seed/compose/init

@@ -148,27 +148,31 @@ func TestWorker_ComputeEmbeddingCreatesGammaLinks(t *testing.T) {
 	require.Equal(t, len(links), gotLinks)
 }
 
-
 // ---------- AUTHWALL-1: content-unavailable exclusion ----------
 
 // markUnavailable applies the status exactly the way the 1.0 marking tool
 // does — direct SQL, no domain write path by design.
 func markUnavailable(t *testing.T, database *gorm.DB, ids ...uuid.UUID) {
 	t.Helper()
+	markContentStatus(t, database, "unavailable", ids...)
+}
+
+func markContentStatus(t *testing.T, database *gorm.DB, status string, ids ...uuid.UUID) {
+	t.Helper()
 	for _, id := range ids {
 		require.NoError(t, database.Exec(
-			"UPDATE notes SET content_status = 'unavailable' WHERE id = ?", id).Error)
+			"UPDATE notes SET content_status = ? WHERE id = ?", status, id).Error)
 	}
 }
 
-// Acceptance fixture: a note carrying the status gets no new gamma links —
+// Acceptance fixture: a note carrying either excluded status gets no new gamma links —
 // even with a stale embedding row left over from before the marking, the
 // hardest case. Content notes keep linking: the counterweight proving the
 // fixture exercises a live path. Every identical vector here has cosine 1.0
 // with every other, so without the status filter the stub×stub pair would be
 // the strongest candidate in the corpus — that is the mutation the spec
 // demands stay red.
-func TestWorker_ContentUnavailableExcludedFromGamma(t *testing.T) {
+func TestWorker_ExcludedContentStatusesExcludedFromGamma(t *testing.T) {
 	database, cleanup := testutil.SetupTestVectorDB(t)
 	defer cleanup()
 
@@ -194,6 +198,9 @@ func TestWorker_ContentUnavailableExcludedFromGamma(t *testing.T) {
 	stub1 := saveNote("stub one")
 	stub2 := saveNote("stub two")
 	stubFresh := saveNote("stub fresh")
+	review1 := saveNote("review one")
+	review2 := saveNote("review two")
+	reviewFresh := saveNote("review fresh")
 	content1 := saveNote("content one")
 	content2 := saveNote("content two")
 	contentFresh := saveNote("content fresh")
@@ -204,16 +211,19 @@ func TestWorker_ContentUnavailableExcludedFromGamma(t *testing.T) {
 	// must stay invisible while the content one is picked up — the pair of
 	// assertions that keeps the missing-model predicate honest.
 	vec := pgvector.NewVector(identicalVec(0.1))
-	for _, n := range []*note.Note{stub1, stub2, content1, content2} {
+	for _, n := range []*note.Note{stub1, stub2, review1, review2, content1, content2} {
 		require.NoError(t, embeddingRepo.Upsert(ctx, n.ID(), vec))
 	}
 	markUnavailable(t, database, stub1.ID(), stub2.ID(), stubFresh.ID())
+	markContentStatus(t, database, "needs_review", review1.ID(), review2.ID(), reviewFresh.ID())
 
 	// The regeneration corpus excludes the flagged notes…
 	corpus, err := embeddingRepo.FindNoteIDsWithModel(ctx)
 	require.NoError(t, err)
 	assert.NotContains(t, corpus, stub1.ID())
 	assert.NotContains(t, corpus, stub2.ID())
+	assert.NotContains(t, corpus, review1.ID())
+	assert.NotContains(t, corpus, review2.ID())
 	assert.Contains(t, corpus, content1.ID())
 	assert.Contains(t, corpus, content2.ID())
 
@@ -225,10 +235,10 @@ func TestWorker_ContentUnavailableExcludedFromGamma(t *testing.T) {
 	require.NoError(t, err)
 	for source, links := range planned {
 		for _, l := range links {
-			assert.NotEqual(t, stub1.ID(), l.SourceNoteID())
-			assert.NotEqual(t, stub1.ID(), l.TargetNoteID())
-			assert.NotEqual(t, stub2.ID(), l.SourceNoteID())
-			assert.NotEqual(t, stub2.ID(), l.TargetNoteID())
+			for _, flaggedID := range []uuid.UUID{stub1.ID(), stub2.ID(), review1.ID(), review2.ID()} {
+				assert.NotEqual(t, flaggedID, l.SourceNoteID())
+				assert.NotEqual(t, flaggedID, l.TargetNoteID())
+			}
 			_ = source
 		}
 	}
@@ -253,14 +263,17 @@ func TestWorker_ContentUnavailableExcludedFromGamma(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, missing, stub1.ID())
 	assert.NotContains(t, missing, stub2.ID())
-	assert.NotContains(t, missing, stubFresh.ID(), "unembedded flagged note must stay invisible to recompute")
+	assert.NotContains(t, missing, review1.ID())
+	assert.NotContains(t, missing, review2.ID())
+	assert.NotContains(t, missing, stubFresh.ID(), "unembedded unavailable note must stay invisible to recompute")
+	assert.NotContains(t, missing, reviewFresh.ID(), "unembedded needs-review note must stay invisible to recompute")
 	assert.Contains(t, missing, contentFresh.ID(), "unembedded content note MUST be picked up — the counterweight")
 }
 
-// Acceptance fixture on the worker path: a compute-embedding task for a
-// flagged note purges the stale embedding and never calls the NLP service —
+// Acceptance fixture on the worker path: a compute-embedding task for either
+// flagged status purges the stale embedding and never calls the NLP service —
 // so no gamma generation can follow.
-func TestWorker_ComputeEmbeddingSkipsContentUnavailable(t *testing.T) {
+func TestWorker_ComputeEmbeddingSkipsExcludedContentStatuses(t *testing.T) {
 	database, cleanup := testutil.SetupTestVectorDB(t)
 	defer cleanup()
 
@@ -279,10 +292,16 @@ func TestWorker_ComputeEmbeddingSkipsContentUnavailable(t *testing.T) {
 	md, _ := note.NewMetadata(nil)
 	flagged := note.NewNote(tv, cv, note.MustType("star"), md)
 	require.NoError(t, noteRepo.Save(ctx, flagged))
+	reviewTv, _ := note.NewTitle("review thin import")
+	reviewCv, _ := note.NewContent("short imported capture")
+	review := note.NewNote(reviewTv, reviewCv, note.MustType("star"), md)
+	require.NoError(t, noteRepo.Save(ctx, review))
 
-	// stale pre-marking embedding — the purge must remove exactly this row
+	// stale pre-marking embeddings — the purge must remove exactly these rows
 	require.NoError(t, embeddingRepo.Upsert(ctx, flagged.ID(), pgvector.NewVector(identicalVec(0.1))))
+	require.NoError(t, embeddingRepo.Upsert(ctx, review.ID(), pgvector.NewVector(identicalVec(0.1))))
 	markUnavailable(t, database, flagged.ID())
+	markContentStatus(t, database, "needs_review", review.ID())
 
 	nlpCalls := 0
 	nlpServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -296,16 +315,18 @@ func TestWorker_ComputeEmbeddingSkipsContentUnavailable(t *testing.T) {
 	gammaGen := recommendation.NewGammaLinkGenerator(embeddingRepo, linkRepo, 2, 0.6)
 	w := NewWorker(noteRepo, nil, embeddingRepo, nlpClient, nil, nil, gammaGen, nil, 0, nil, false, "")
 
-	payload, err := json.Marshal(ComputeEmbeddingTaskPayload{NoteID: flagged.ID().String()})
-	require.NoError(t, err)
-	require.NoError(t, w.HandleComputeEmbedding(ctx, asynq.NewTask(TypeComputeEmbedding, payload)))
+	for _, flaggedID := range []uuid.UUID{flagged.ID(), review.ID()} {
+		payload, err := json.Marshal(ComputeEmbeddingTaskPayload{NoteID: flaggedID.String()})
+		require.NoError(t, err)
+		require.NoError(t, w.HandleComputeEmbedding(ctx, asynq.NewTask(TypeComputeEmbedding, payload)))
+	}
 
-	assert.Zero(t, nlpCalls, "NLP must not be invoked for a content-unavailable note")
+	assert.Zero(t, nlpCalls, "NLP must not be invoked for unavailable or needs-review notes")
 
 	var rows int64
 	require.NoError(t, database.Raw(
-		"SELECT count(*) FROM note_embeddings WHERE note_id = ?", flagged.ID()).Scan(&rows).Error)
-	assert.Zero(t, rows, "stale embedding row must be purged")
+		"SELECT count(*) FROM note_embeddings WHERE note_id IN ?", []uuid.UUID{flagged.ID(), review.ID()}).Scan(&rows).Error)
+	assert.Zero(t, rows, "stale embedding rows must be purged for both excluded statuses")
 
 	links, err := linkRepo.FindBySourceType(ctx, "gamma")
 	require.NoError(t, err)

@@ -17,6 +17,7 @@
   } from "$shared/api/import";
   import Button from "$components/atoms/Button.svelte";
   import StateIllustration from "$components/atoms/StateIllustration.svelte";
+  import ImportReviewPanel from "$features/import-review/ImportReviewPanel.svelte";
 
   const locale = getCurrentLocale();
   const t = (key: string, params?: Record<string, string | number>) =>
@@ -55,6 +56,8 @@
   let taskStatus = $state<ImportTaskStatus | null>(null);
   let errorMessage = $state("");
   let pollInterval = $state<ReturnType<typeof setInterval> | null>(null);
+  let reviewOpen = $state(false);
+  let reviewLater = $state(false);
 
   onMount(async () => {
     await initAuth();
@@ -140,6 +143,8 @@
 
     status = "importing";
     taskIds = [];
+    reviewOpen = false;
+    reviewLater = false;
 
     const batches = chunk(items, MAX_IMPORT_BATCH_SIZE);
     for (let i = 0; i < batches.length; i++) {
@@ -165,8 +170,9 @@
         created: acc.created + s.progress.created,
         skipped: acc.skipped + s.progress.skipped,
         failed: acc.failed + s.progress.failed,
+        needs_review: acc.needs_review + (s.progress.needs_review ?? 0),
       }),
-      { total: 0, processed: 0, created: 0, skipped: 0, failed: 0 }
+      { total: 0, processed: 0, created: 0, skipped: 0, failed: 0, needs_review: 0 }
     );
 
     const allFinal = statuses.every((s) => s.status === "done" || s.status === "failed");
@@ -183,6 +189,7 @@
       task_id: statuses.map((s) => s.task_id).join(","),
       status: overallStatus,
       progress,
+      notes: statuses.flatMap((s) => s.notes ?? []),
     };
   }
 
@@ -251,6 +258,8 @@
     previewItems = [];
     taskIds = [];
     taskStatus = null;
+    reviewOpen = false;
+    reviewLater = false;
     errorMessage = "";
     if (pollInterval) clearInterval(pollInterval);
   }
@@ -262,6 +271,12 @@
   );
 
   const importableCount = $derived(previewItems.filter(isImportable).length);
+  const reviewNotes = $derived(
+    taskStatus?.notes?.filter((n) => n.content_status === "needs_review") ?? []
+  );
+  const needsReviewCount = $derived(
+    Math.max(taskStatus?.progress?.needs_review ?? 0, reviewNotes.length)
+  );
 </script>
 
 <div class="import-page">
@@ -502,6 +517,30 @@
             <span>{t("import.failed")}: <strong>{taskStatus.progress.failed}</strong></span>
           </div>
         </div>
+      {/if}
+
+      {#if status === "done" && needsReviewCount > 0 && !reviewOpen && !reviewLater}
+        <div class="mass-review-notice" data-testid="mass-review-notice">
+          <p>{t("import.needsReviewNotice", { count: needsReviewCount })}</p>
+          <div class="mass-review-actions">
+            <Button onClick={() => (reviewOpen = true)} data-testid="mass-review-now">
+              {t("import.reviewNow")}
+            </Button>
+            <Button variant="secondary" onClick={() => (reviewLater = true)} data-testid="mass-review-later">
+              {t("import.reviewLater")}
+            </Button>
+          </div>
+        </div>
+      {/if}
+      {#if status === "done" && reviewOpen}
+        <div class="mass-review-panel">
+          <ImportReviewPanel notes={reviewNotes} />
+        </div>
+      {/if}
+      {#if status === "done" && reviewLater}
+        <p class="review-postponed" data-testid="mass-review-postponed">
+          {t("import.reviewPostponed")}
+        </p>
       {/if}
 
       {#if status === "done"}
@@ -939,6 +978,39 @@
 
   .progress-value.error {
     color: var(--carbon-glow-red, #ff3a2f);
+  }
+
+  .mass-review-notice {
+    width: 100%;
+    padding: 1rem;
+    border: 1px solid rgba(45, 212, 191, 0.35);
+    border-radius: 10px;
+    background: rgba(45, 212, 191, 0.07);
+    text-align: left;
+  }
+
+  .mass-review-notice p,
+  .review-postponed {
+    margin: 0;
+    color: var(--carbon-text, #f0f0f5);
+    line-height: 1.45;
+  }
+
+  .mass-review-actions {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-top: 0.75rem;
+  }
+
+  .mass-review-panel {
+    width: 100%;
+  }
+
+  .review-postponed {
+    width: 100%;
+    color: var(--carbon-text-muted, #8b8b9e);
+    text-align: left;
   }
 
   .progress-counters {

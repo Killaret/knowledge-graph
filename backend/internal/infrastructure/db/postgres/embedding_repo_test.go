@@ -705,3 +705,129 @@ func TestEmbeddingRepository_OwnerIsolation(t *testing.T) {
 		}
 	}
 }
+
+// AUTHWALL-2: the SQL exclusion is tri-state. Both unavailable and
+// needs_review must stay invisible even when stale embedding rows exist —
+// otherwise identical legacy vectors become the strongest false neighbours.
+// The ordinary content notes are the counterweight proving the queries still
+// exercise a live similarity path.
+func TestEmbeddingRepository_ContentReviewStatusesExcluded(t *testing.T) {
+	db, cleanup := testutil.SetupTestVectorDB(t)
+	defer cleanup()
+
+	db.Exec("CREATE EXTENSION IF NOT EXISTS vector")
+	if err := db.AutoMigrate(&UserModel{}, &NoteModel{}, &NoteEmbeddingModel{}); err != nil {
+		t.Fatalf("failed to migrate models: %v", err)
+	}
+
+	repo := NewEmbeddingRepository(db, "all-MiniLM-L6-v2")
+	noteRepo := NewNoteRepository(db, nil)
+	ctx := context.Background()
+
+	createNote := func(title string) *note.Note {
+		titleV, _ := note.NewTitle(title)
+		content, _ := note.NewContent("content")
+		metadata, _ := note.NewMetadata(nil)
+		n := note.NewNote(titleV, content, note.MustType("star"), metadata)
+		if err := noteRepo.Save(ctx, n); err != nil {
+			t.Fatalf("Save note failed: %v", err)
+		}
+		return n
+	}
+
+	source := createNote("source content")
+	contentNeighbour := createNote("content neighbour")
+	unavailable := createNote("stale unavailable")
+	needsReview := createNote("stale needs review")
+	contentFresh := createNote("fresh content")
+	unavailableFresh := createNote("fresh unavailable")
+	reviewFresh := createNote("fresh needs review")
+
+	vecValues := make([]float32, 384)
+	for i := range vecValues {
+		vecValues[i] = 0.01
+	}
+	vec := pgvector.NewVector(vecValues)
+	for _, n := range []*note.Note{source, contentNeighbour, unavailable, needsReview} {
+		if err := repo.Upsert(ctx, n.ID(), vec); err != nil {
+			t.Fatalf("Upsert %s failed: %v", n.ID(), err)
+		}
+	}
+	for _, tc := range []struct {
+		id     uuid.UUID
+		status string
+	}{
+		{unavailable.ID(), "unavailable"},
+		{needsReview.ID(), "needs_review"},
+		{unavailableFresh.ID(), "unavailable"},
+		{reviewFresh.ID(), "needs_review"},
+	} {
+		if err := db.Exec("UPDATE notes SET content_status = ? WHERE id = ?", tc.status, tc.id).Error; err != nil {
+			t.Fatalf("mark %s failed: %v", tc.status, err)
+		}
+	}
+
+	similar, err := repo.FindSimilarNotes(ctx, source.ID(), 10)
+	if err != nil {
+		t.Fatalf("FindSimilarNotes failed: %v", err)
+	}
+	ids := make([]uuid.UUID, 0, len(similar))
+	for _, s := range similar {
+		ids = append(ids, s.NoteID)
+	}
+	if len(ids) != 1 || ids[0] != contentNeighbour.ID() {
+		t.Fatalf("single similar search must keep only the content neighbour, got %v", ids)
+	}
+
+	batch, err := repo.FindSimilarNotesBatch(ctx, []uuid.UUID{source.ID()}, 10)
+	if err != nil {
+		t.Fatalf("FindSimilarNotesBatch failed: %v", err)
+	}
+	batchIDs := make([]uuid.UUID, 0, len(batch[source.ID()]))
+	for _, s := range batch[source.ID()] {
+		batchIDs = append(batchIDs, s.NoteID)
+	}
+	if len(batchIDs) != 1 || batchIDs[0] != contentNeighbour.ID() {
+		t.Fatalf("batch similar search must keep only the content neighbour, got %v", batchIDs)
+	}
+
+	corpus, err := repo.FindNoteIDsWithModel(ctx)
+	if err != nil {
+		t.Fatalf("FindNoteIDsWithModel failed: %v", err)
+	}
+	for _, id := range []uuid.UUID{unavailable.ID(), needsReview.ID()} {
+		for _, got := range corpus {
+			if got == id {
+				t.Fatalf("regeneration corpus leaked flagged note %s", id)
+			}
+		}
+	}
+
+	missing, err := repo.FindNoteIDsMissingModel(ctx)
+	if err != nil {
+		t.Fatalf("FindNoteIDsMissingModel failed: %v", err)
+	}
+	assertContainsUUID043(t, missing, contentFresh.ID(), "ordinary unembedded note must remain recomputable")
+	for _, id := range []uuid.UUID{unavailableFresh.ID(), reviewFresh.ID()} {
+		assertNotContainsUUID043(t, missing, id, "unembedded flagged note must stay invisible to recompute")
+	}
+}
+
+func assertContainsUUID043(t *testing.T, ids []uuid.UUID, want uuid.UUID, msg string) {
+	t.Helper()
+	for _, id := range ids {
+		if id == want {
+			return
+		}
+	}
+	t.Fatalf("%s: %s not in %v", msg, want, ids)
+}
+
+func assertNotContainsUUID043(t *testing.T, ids []uuid.UUID, unwanted uuid.UUID, msg string) {
+	t.Helper()
+	for _, id := range ids {
+		if id == unwanted {
+			t.Fatalf("%s: %s unexpectedly in %v", msg, unwanted, ids)
+		}
+	}
+}

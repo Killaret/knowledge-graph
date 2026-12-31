@@ -15,6 +15,7 @@ import (
 	appcache "knowledge-graph/internal/application/cache"
 	"knowledge-graph/internal/application/comet"
 	"knowledge-graph/internal/application/common"
+	"knowledge-graph/internal/application/contentstatus"
 	importer "knowledge-graph/internal/application/import"
 	graphQueries "knowledge-graph/internal/application/queries/graph"
 	"knowledge-graph/internal/application/recommendation"
@@ -274,6 +275,7 @@ type importBatchResponse struct {
 	CreatedLinks []importBatchLinkResponse `json:"created_links"`
 	FailedNotes  []batchItemError          `json:"failed_notes"`
 	FailedLinks  []batchItemError          `json:"failed_links"`
+	NeedsReview  int                       `json:"needs_review"`
 }
 
 type noteResponse struct {
@@ -283,6 +285,7 @@ type noteResponse struct {
 	Type                string                 `json:"type"`
 	Metadata            map[string]interface{} `json:"metadata"`
 	IsPublic            bool                   `json:"is_public"`
+	IsImported          bool                   `json:"is_imported"`
 	ContentStatus       *string                `json:"content_status"`
 	DueAt               *time.Time             `json:"due_at"`
 	RemindBeforeSeconds *int64                 `json:"remind_before_seconds"`
@@ -410,14 +413,18 @@ func (h *Handler) Create(c *gin.Context) {
 		if err := h.taskQueue.EnqueueExtractKeywords(c.Request.Context(), noteID, 10); err != nil {
 			log.Printf("Failed to enqueue extract keywords: %v", err)
 		}
-		if err := h.taskQueue.EnqueueComputeEmbedding(c.Request.Context(), noteID); err != nil {
-			log.Printf("Failed to enqueue compute embedding: %v", err)
+		if !newNote.ContentStatus().ExcludesFromEmbedding() {
+			if err := h.taskQueue.EnqueueComputeEmbedding(c.Request.Context(), noteID); err != nil {
+				log.Printf("Failed to enqueue compute embedding: %v", err)
+			}
 		}
 		if err := h.taskQueue.EnqueueNormalizeNote(c.Request.Context(), noteID); err != nil {
 			log.Printf("Failed to enqueue normalize note: %v", err)
 		}
-		if err := h.taskQueue.EnqueueRecalculateLinkWeights(c.Request.Context(), newNote.ID(), h.taskDelay); err != nil {
-			log.Printf("Failed to enqueue link weight recalculation: %v", err)
+		if !newNote.ContentStatus().ExcludesFromEmbedding() {
+			if err := h.taskQueue.EnqueueRecalculateLinkWeights(c.Request.Context(), newNote.ID(), h.taskDelay); err != nil {
+				log.Printf("Failed to enqueue link weight recalculation: %v", err)
+			}
 		}
 	} else {
 		log.Println("taskQueue is nil, tasks not enqueued")
@@ -453,6 +460,7 @@ func noteResponseData(n *note.Note) gin.H {
 		"type":                  n.Type(),
 		"metadata":              n.Metadata().Value(),
 		"is_public":             n.IsPublic(),
+		"is_imported":           n.IsImported(),
 		"content_status":        contentStatusJSON(n),
 		"due_at":                n.DueAt(),
 		"remind_before_seconds": n.RemindBeforeSeconds(),
@@ -471,6 +479,7 @@ func toNoteResponse(n *note.Note) noteResponse {
 		Type:                n.Type(),
 		Metadata:            n.Metadata().Value(),
 		IsPublic:            n.IsPublic(),
+		IsImported:          n.IsImported(),
 		ContentStatus:       contentStatusJSON(n),
 		DueAt:               n.DueAt(),
 		RemindBeforeSeconds: n.RemindBeforeSeconds(),
@@ -481,8 +490,8 @@ func toNoteResponse(n *note.Note) noteResponse {
 }
 
 // contentStatusJSON renders the server-owned content status as the API value:
-// nil for normal notes, the status string otherwise. Read-only — create and
-// update requests do not carry the field, so there is no client write path.
+// nil for normal notes, the status string otherwise. The raw field is read-only;
+// update requests may carry only the separate explicit reviewed decision.
 func contentStatusJSON(n *note.Note) *string {
 	if n.ContentStatus() == note.ContentStatusNone {
 		return nil
@@ -569,7 +578,11 @@ func buildImportNote(item importBatchNoteItem, userID *uuid.UUID) (*note.Note, [
 		return nil, []apicommon.FieldError{apicommon.NewFieldErrorWithValue("metadata", apicommon.ReasonInvalidValue, err.Error(), mergedMetadata)}
 	}
 
-	opts := []note.NoteOption{note.WithIsPublic(item.IsPublic)}
+	opts := []note.NoteOption{note.WithIsPublic(item.IsPublic), note.WithIsImported(true)}
+	verdict := contentstatus.Classify(item.Title, item.Content, item.SourceURL, true)
+	if verdict.Status != contentstatus.StatusNone {
+		opts = append(opts, note.WithContentStatus(note.ContentStatus(verdict.Status)))
+	}
 	if item.ID != "" {
 		id, err := uuid.Parse(item.ID)
 		if err != nil {
@@ -592,14 +605,18 @@ func (h *Handler) postprocessCreatedNote(c *gin.Context, n *note.Note) {
 		if err := h.taskQueue.EnqueueExtractKeywords(c.Request.Context(), noteID, 10); err != nil {
 			log.Printf("[NoteHandler] Failed to enqueue extract keywords for batch: %v", err)
 		}
-		if err := h.taskQueue.EnqueueComputeEmbedding(c.Request.Context(), noteID); err != nil {
-			log.Printf("[NoteHandler] Failed to enqueue compute embedding for batch: %v", err)
+		if !n.ContentStatus().ExcludesFromEmbedding() {
+			if err := h.taskQueue.EnqueueComputeEmbedding(c.Request.Context(), noteID); err != nil {
+				log.Printf("[NoteHandler] Failed to enqueue compute embedding for batch: %v", err)
+			}
 		}
 		if err := h.taskQueue.EnqueueNormalizeNote(c.Request.Context(), noteID); err != nil {
 			log.Printf("[NoteHandler] Failed to enqueue normalize note for batch: %v", err)
 		}
-		if err := h.taskQueue.EnqueueRecalculateLinkWeights(c.Request.Context(), n.ID(), h.taskDelay); err != nil {
-			log.Printf("[NoteHandler] Failed to enqueue link weight recalculation for batch: %v", err)
+		if !n.ContentStatus().ExcludesFromEmbedding() {
+			if err := h.taskQueue.EnqueueRecalculateLinkWeights(c.Request.Context(), n.ID(), h.taskDelay); err != nil {
+				log.Printf("[NoteHandler] Failed to enqueue link weight recalculation for batch: %v", err)
+			}
 		}
 	}
 
@@ -722,6 +739,7 @@ func (h *Handler) ImportBatch(c *gin.Context) {
 	failedNotes := make([]batchItemError, 0)
 	failedLinks := make([]batchItemError, 0)
 	createdNoteIDs := make(map[uuid.UUID]bool)
+	needsReview := 0
 
 	// First pass: create notes.
 	for i, item := range req.Notes {
@@ -751,6 +769,9 @@ func (h *Handler) ImportBatch(c *gin.Context) {
 
 		h.postprocessCreatedNote(c, n)
 		createdNoteIDs[n.ID()] = true
+		if n.ContentStatus() == note.ContentStatusNeedsReview {
+			needsReview++
+		}
 		createdNotes = append(createdNotes, toNoteResponse(n))
 	}
 
@@ -857,6 +878,7 @@ func (h *Handler) ImportBatch(c *gin.Context) {
 		CreatedLinks: createdLinks,
 		FailedNotes:  failedNotes,
 		FailedLinks:  failedLinks,
+		NeedsReview:  needsReview,
 	}, apicommon.MsgResourceCreated)
 }
 
@@ -868,9 +890,12 @@ type bookmarkletRequest struct {
 }
 
 type bookmarkletResponse struct {
-	NoteID string `json:"note_id"`
-	Title  string `json:"title"`
-	Type   string `json:"type"`
+	NoteID        string  `json:"note_id"`
+	Title         string  `json:"title"`
+	Type          string  `json:"type"`
+	IsImported    bool    `json:"is_imported"`
+	ContentStatus *string `json:"content_status"`
+	Reason        string  `json:"reason,omitempty"`
 }
 
 // Bookmarklet creates a note from a captured web page.
@@ -944,7 +969,12 @@ func (h *Handler) Bookmarklet(c *gin.Context) {
 		return
 	}
 
-	newNote := note.NewNoteWithCreator(title, contentVO, noteType, metadata, userID)
+	verdict := contentstatus.Classify(req.Title, content, req.URL, true)
+	opts := []note.NoteOption{note.WithIsImported(true)}
+	if verdict.Status != contentstatus.StatusNone {
+		opts = append(opts, note.WithContentStatus(note.ContentStatus(verdict.Status)))
+	}
+	newNote := note.NewNoteWithCreator(title, contentVO, noteType, metadata, userID, opts...)
 
 	if err := h.repo.Save(c.Request.Context(), newNote); err != nil {
 		apicommon.InternalErrorWithMessage(c, apicommon.MsgFailedSaveNote)
@@ -956,14 +986,18 @@ func (h *Handler) Bookmarklet(c *gin.Context) {
 		if err := h.taskQueue.EnqueueExtractKeywords(c.Request.Context(), noteID, 10); err != nil {
 			log.Printf("Failed to enqueue extract keywords: %v", err)
 		}
-		if err := h.taskQueue.EnqueueComputeEmbedding(c.Request.Context(), noteID); err != nil {
-			log.Printf("Failed to enqueue compute embedding: %v", err)
+		if !newNote.ContentStatus().ExcludesFromEmbedding() {
+			if err := h.taskQueue.EnqueueComputeEmbedding(c.Request.Context(), noteID); err != nil {
+				log.Printf("Failed to enqueue compute embedding: %v", err)
+			}
 		}
 		if err := h.taskQueue.EnqueueNormalizeNote(c.Request.Context(), noteID); err != nil {
 			log.Printf("Failed to enqueue normalize note: %v", err)
 		}
-		if err := h.taskQueue.EnqueueRecalculateLinkWeights(c.Request.Context(), newNote.ID(), h.taskDelay); err != nil {
-			log.Printf("Failed to enqueue link weight recalculation: %v", err)
+		if !newNote.ContentStatus().ExcludesFromEmbedding() {
+			if err := h.taskQueue.EnqueueRecalculateLinkWeights(c.Request.Context(), newNote.ID(), h.taskDelay); err != nil {
+				log.Printf("Failed to enqueue link weight recalculation: %v", err)
+			}
 		}
 	}
 
@@ -977,9 +1011,12 @@ func (h *Handler) Bookmarklet(c *gin.Context) {
 	}
 
 	c.JSON(201, bookmarkletResponse{
-		NoteID: newNote.ID().String(),
-		Title:  newNote.Title().String(),
-		Type:   newNote.Type(),
+		NoteID:        newNote.ID().String(),
+		Title:         newNote.Title().String(),
+		Type:          newNote.Type(),
+		IsImported:    newNote.IsImported(),
+		ContentStatus: contentStatusJSON(newNote),
+		Reason:        verdict.Reason,
 	})
 }
 
@@ -1179,6 +1216,10 @@ type updateNoteRequest struct {
 	DueAt               nullableTime           `json:"due_at"`
 	RemindBeforeSeconds nullableInt64          `json:"remind_before_seconds"`
 	DoneAt              nullableTime           `json:"done_at"`
+	// Reviewed is the explicit human review decision for a status-bearing
+	// imported note. A nil pointer means "no decision": the status is preserved
+	// even when title/content/type change in the same save.
+	Reviewed *bool `json:"reviewed"`
 }
 
 func (h *Handler) Update(c *gin.Context) {
@@ -1301,6 +1342,21 @@ func (h *Handler) Update(c *gin.Context) {
 		changedFields = append(changedFields, "type")
 	}
 
+	reviewCleared := false
+	if req.Reviewed != nil {
+		if *req.Reviewed {
+			reviewCleared = existing.ContentStatus() != note.ContentStatusNone
+			existing.ClearContentStatus()
+		} else if err := existing.SetContentStatus(note.ContentStatusUnavailable); err != nil {
+			h.emitNoteUpdateRejected(c.Request.Context(), id.String(), "validation", []string{"reviewed"})
+			apicommon.BadRequest(c, []apicommon.FieldError{
+				apicommon.NewFieldErrorWithValue("reviewed", apicommon.ReasonInvalidValue, err.Error(), *req.Reviewed),
+			})
+			return
+		}
+		changedFields = append(changedFields, "reviewed")
+	}
+
 	// COMET-1: merge semantics — an absent key keeps the stored value, null or
 	// "" clears it. remind_before merged against the resulting due_at.
 	if req.DueAt.present || req.RemindBeforeSeconds.present || req.DoneAt.present {
@@ -1331,12 +1387,19 @@ func (h *Handler) Update(c *gin.Context) {
 		return
 	}
 
-	if textChanged && h.taskQueue != nil {
+	if h.taskQueue != nil {
 		noteID := existing.ID().String()
-		_ = h.taskQueue.EnqueueExtractKeywords(c.Request.Context(), noteID, 10)
-		_ = h.taskQueue.EnqueueComputeEmbedding(c.Request.Context(), noteID)
-		_ = h.taskQueue.EnqueueNormalizeNote(c.Request.Context(), noteID)
-		_ = h.taskQueue.EnqueueRecalculateLinkWeights(c.Request.Context(), existing.ID(), h.taskDelay)
+		if textChanged {
+			_ = h.taskQueue.EnqueueExtractKeywords(c.Request.Context(), noteID, 10)
+			_ = h.taskQueue.EnqueueNormalizeNote(c.Request.Context(), noteID)
+		}
+		// Explicit verification is itself a recompute trigger even when the text
+		// did not change in the same save. While any exclusion status remains,
+		// silence must not enqueue embedding/gamma work.
+		if (textChanged || reviewCleared) && !existing.ContentStatus().ExcludesFromEmbedding() {
+			_ = h.taskQueue.EnqueueComputeEmbedding(c.Request.Context(), noteID)
+			_ = h.taskQueue.EnqueueRecalculateLinkWeights(c.Request.Context(), existing.ID(), h.taskDelay)
+		}
 	}
 
 	h.enqueueRecommendationTasks(c.Request.Context(), existing.ID())

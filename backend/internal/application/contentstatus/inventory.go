@@ -19,6 +19,7 @@ type Row struct {
 	Status       string    `json:"status"`
 	Reason       string    `json:"reason"`
 	ImportShaped bool      `json:"import_shaped"`
+	IsImported   bool      `json:"is_imported"`
 	BodyRunes    int       `json:"body_runes"`
 	Domain       string    `json:"domain,omitempty"`
 	Kind         string    `json:"kind"`
@@ -36,12 +37,13 @@ type Row struct {
 // their status but are listed for review.
 const borderlineBodyRunes = 1000
 
-// Borderline reports whether an available import-shaped row sits in the
-// evidence gap zone — candidates for the owner-review skip list, never
-// auto-flagged. Conflicting evidence cannot exist by construction: heuristic
-// or annotation evidence already makes the row unavailable.
+// Borderline reports whether an available imported row sits in the evidence
+// gap zone — candidates for the owner-review skip list, never auto-flagged.
+// Provenance is explicit here too: a manual note that merely looks import-shaped
+// is not a review candidate. Conflicting evidence cannot exist by construction:
+// heuristic or annotation evidence already makes the row unavailable.
 func Borderline(v Verdict) bool {
-	if v.Status != StatusNone || !v.ImportShaped {
+	if v.Status != StatusNone || !v.IsImported {
 		return false
 	}
 	return v.BodyRunes >= thinBodyRunes && v.BodyRunes < borderlineBodyRunes
@@ -53,6 +55,7 @@ type Report struct {
 	ImportNotes           int            `json:"import_notes"`
 	ManualNotes           int            `json:"manual_notes"`
 	Unavailable           int            `json:"unavailable"`
+	NeedsReview           int            `json:"needs_review"`
 	Available             int            `json:"available"`
 	BorderlineCount       int            `json:"borderline"`
 	ByReason              map[string]int `json:"by_reason"`
@@ -78,12 +81,13 @@ func Summarize(rows []Row, gammaPairs [][2]uuid.UUID) Report {
 	flagged := map[uuid.UUID]bool{}
 	for _, r := range rows {
 		rep.TotalNotes++
-		if r.ImportShaped {
+		if r.IsImported {
 			rep.ImportNotes++
 		} else {
 			rep.ManualNotes++
 		}
-		if r.Status == StatusUnavailable {
+		switch r.Status {
+		case StatusUnavailable:
 			rep.Unavailable++
 			flagged[r.NoteID] = true
 			rep.ByReason[r.Reason]++
@@ -94,7 +98,14 @@ func Summarize(rows []Row, gammaPairs [][2]uuid.UUID) Report {
 			if r.HasEmbedding {
 				rep.EmbeddingOnFlagged++
 			}
-		} else {
+		case StatusNeedsReview:
+			rep.NeedsReview++
+			flagged[r.NoteID] = true
+			rep.ByReason[r.Reason]++
+			if r.HasEmbedding {
+				rep.EmbeddingOnFlagged++
+			}
+		default:
 			rep.Available++
 		}
 		if r.Borderline {
@@ -123,7 +134,7 @@ func Summarize(rows []Row, gammaPairs [][2]uuid.UUID) Report {
 func reproducibilityHash(rows []Row) string {
 	fps := make([]string, 0, len(rows))
 	for _, r := range rows {
-		fps = append(fps, fmt.Sprintf("%s|%s|%s|%d", r.NoteID, r.Status, r.Reason, r.BodyRunes))
+		fps = append(fps, fmt.Sprintf("%s|%s|%s|%d|%t", r.NoteID, r.Status, r.Reason, r.BodyRunes, r.IsImported))
 	}
 	sort.Strings(fps)
 	h := sha256.New()
@@ -138,11 +149,11 @@ func reproducibilityHash(rows []Row) string {
 // domains, hashes. Domain names are part of the spec-mandated distribution.
 func RenderMarkdown(rep Report) string {
 	var b strings.Builder
-	b.WriteString("# AUTHWALL-1 — инвентарь стабов корпуса (агрегаты)\n\n")
+	b.WriteString("# AUTHWALL-2 — инвентарь импортного контента корпуса (агрегаты)\n\n")
 	b.WriteString("Воспроизводимый отчёт инструмента `cmd/authwall-inventory`. Только агрегаты: ")
 	b.WriteString("id и контент остаются в локальном артефакте вне Git.\n\n")
 	fmt.Fprintf(&b, "- заметок живых: **%d** (импортных %d, ручных %d)\n", rep.TotalNotes, rep.ImportNotes, rep.ManualNotes)
-	fmt.Fprintf(&b, "- контент недоступен: **%d**; содержательные: %d; пограничные (разбор владельца): %d\n", rep.Unavailable, rep.Available, rep.BorderlineCount)
+	fmt.Fprintf(&b, "- контент недоступен: **%d**; требует проверки: **%d**; содержательные/ручные без пометки: %d; пограничные (разбор владельца): %d\n", rep.Unavailable, rep.NeedsReview, rep.Available, rep.BorderlineCount)
 	fmt.Fprintf(&b, "- с embedding-вектором из помеченных: %d\n", rep.EmbeddingOnFlagged)
 	fmt.Fprintf(&b, "- воспроизводимость SHA256: `%s`\n\n", rep.ReproducibilitySHA256)
 	b.WriteString("## По причинам\n\n")
