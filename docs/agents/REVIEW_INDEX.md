@@ -107,8 +107,10 @@
 | 105 | AUTHWALL-1 | 2026-12-31 | DeepSeek | [`../tasks/AUTHWALL-1-review-findings.md`](../tasks/AUTHWALL-1-review-findings.md) |
 | 106 | UX-4 | 2026-12-31 | DeepSeek | [`../tasks/UX-4-review-findings.md`](../tasks/UX-4-review-findings.md) |
 | 107 | UX-6 | 2026-12-31 | DeepSeek | [`../tasks/UX-6-review-findings.md`](../tasks/UX-6-review-findings.md) |
+| 108 | UI-I18N-2 | 2026-12-31 | DeepSeek | [`../tasks/UI-I18N-2-review-findings.md`](../tasks/UI-I18N-2-review-findings.md) |
+| 109 | UX-6-PAIR-MERGE-1 | 2026-12-31 | DeepSeek | [`../tasks/UX-6-PAIR-MERGE-1-review-findings.md`](../tasks/UX-6-PAIR-MERGE-1-review-findings.md) |
 
-Следующий свободный номер: **108**.
+Следующий свободный номер: **110**.
 
 ## Исторические исключения
 
