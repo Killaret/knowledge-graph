@@ -21,6 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
+| **UI-I18N-2:** 8 дефектов UI: authTitle, ошибки кодом, автосвязи, колокол, pan/link-create, markdown, хоткеи, панели; идея fisheye | [`tasks/UI-I18N-2-authTitle-autolinks-toggle.md`](tasks/UI-I18N-2-authTitle-autolinks-toggle.md) | **в работе** — 1.0 · Devin: реализация дефектов 1–5, 7, 8; markdown закрыт (решение 164) | 2026-12-31 |
 
 ## На DeepSeek
 
@@ -73,7 +74,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **DEFECT-BACKLOG-1:** реестр найденных дефектов и рисков — продукт, обвязка, доказательства | [`tasks/DEFECT-BACKLOG-1-found-defects-and-risks.md`](tasks/DEFECT-BACKLOG-1-found-defects-and-risks.md) | **бэклог** — после 1.0 · Devin: разбирать находки; FB-22 — высокая, ждёт решения владельца/постановки | 2026-12-13 |
 | **GRAPH-FALLBACK-1:** семантика fallback graph-service → notes при пустой проекции | [`tasks/GRAPH-FALLBACK-1-notes-fallback-semantics.md`](tasks/GRAPH-FALLBACK-1-notes-fallback-semantics.md) | **бэклог** — после 1.0 · Devin: fallback оставить + сигнал, отличать пустоту от сбоя, 3D потом (решение 140) | 2026-12-13 |
 | **SKIP-AUTH-1:** сужение skip-auth до dev-only; e2e/CI на API-login; убрать build-time `VITE_SKIP_AUTH` из образов | [`tasks/SKIP-AUTH-1-reduce-to-dev-only.md`](tasks/SKIP-AUTH-1-reduce-to-dev-only.md) | **бэклог** — после 1.0 · **Devin: постановка готова (DeepSeek) — реализация** | 2026-12-13 |
-| **UI-I18N-2:** 8 дефектов UI: authTitle, ошибки кодом, автосвязи, колокол, pan/link-create, markdown, хоткеи, панели; идея fisheye | [`tasks/UI-I18N-2-authTitle-autolinks-toggle.md`](tasks/UI-I18N-2-authTitle-autolinks-toggle.md) | **бэклог** — 1.0 · Devin: постановка DeepSeek 2026-12-30 готова — дефекты 1–5, 7, 8; markdown закрыт (решение 164) | 2026-12-30 |
 | **NOTE-QUALITY-1-TAIL:** правило обрезки ошибается в обе стороны: метит целые новые импорты, не видит 33 из 40 старых обрезанных; потом живьём три снимка | [`tasks/NOTE-QUALITY-1-review-findings.md`](tasks/NOTE-QUALITY-1-review-findings.md) | **бэклог** — после 1.0 · Devin; первая из NOTE-QUALITY | 2026-10-18 |
 | **NOTE-QUALITY-1 (этап 1б):** выход из `enrich`: 3 попытки, сырая заметка, одна загрузка для ссылки без текста, первичная версия, сокращённая по бюджету — `create` | [`tasks/NOTE-QUALITY-1-quality-loop.md`](tasks/NOTE-QUALITY-1-quality-loop.md) | **бэклог** — после 1.0 · Devin; после NOTE-QUALITY-1-TAIL (решения 77, 90) | 2026-09-29 |
 | **NOTE-HEALTH-1:** здоровье заметки: техническое и пользовательское раздельно; этап 0 — скрыть «HEALTH», «Качество» → «Обработка» | [`tasks/NOTE-HEALTH-1-technical-and-user-health.md`](tasks/NOTE-HEALTH-1-technical-and-user-health.md) | **бэклог** — после 1.0 · Devin: этапы 1–2 после этапа 2 NOTE-QUALITY-1; этап 0 принят 15.11 (ревью №12) | 2026-11-15 |
