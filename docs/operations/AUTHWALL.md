@@ -38,7 +38,7 @@ are never auto-flagged — they are the owner-review list.
 ## Running the inventory
 
 Against a COPY of the corpus (never the personal stack; restore procedure as
-in `docs/verify/authwall-inventory-2026-12-31/README.md`):
+in [docs/verify/authwall-inventory-2026-12-31/README.md](../verify/authwall-inventory-2026-12-31/README.md)):
 
 ```bash
 cd backend
@@ -69,5 +69,5 @@ automatic graph without the flagged notes.
 
 ## Evidence
 
-`docs/verify/authwall-inventory-2026-12-31/README.md` — inventory validation,
+[docs/verify/authwall-inventory-2026-12-31/README.md](../verify/authwall-inventory-2026-12-31/README.md) — inventory validation,
 mutations, and the full regeneration delta control on the corpus copy.
