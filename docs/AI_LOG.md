@@ -10,6 +10,7 @@
 
 | Дата | Агент | Задача | Статус | Коммит |
 |---|---|---|---|---|
+| 2026-12-31 | Devin | AUTHWALL-1 — дополнение в объём ревью: `ac526f4` обновляет раздел Automatic (Gamma) Links в ARCHITECTURE_SUMMARY.md (end-to-end исключение content-unavailable, оговорка в регенерации); поведение не менялось, правка только документации | на ревью | [`verify/authwall-inventory-2026-12-31/README.md`](verify/authwall-inventory-2026-12-31/README.md) |
 | 2026-12-30 | Devin | UX-5 — шесть багов живого использования на ревью DeepSeek: `/notes`, живая панель комет, гонки поиска, Ctrl+F, i18n панелей/authTitle; unit 1789/1789, production build, real-auth e2e 4/4 со скриншотами; adversarial и мутации в отчёте | на ревью | `8441181`, `0d64e50` |
 | 2026-12-30 | Devin | AUTHWALL-1 — стабы за авторизацией взяты в работу (первая строка очереди, решения 134/165): урезанный объём 1.0 — воспроизводимый инвентарь стабов на копии корпуса, машиночитаемый статус «контент недоступен», исключение из gamma/автосвязей; сначала разведка существующих сигналов refetch `authwall_suspected` и quality `KindStub` | в работе | [`tasks/AUTHWALL-1-login-wall-stub-notes.md`](tasks/AUTHWALL-1-login-wall-stub-notes.md) |
 | 2026-12-30 | Devin | UX-5 — баги живого использования взяты в работу по приоритету владельца: шесть пунктов постановки 2026-12-30 (/notes список, обновление комет, гонка поиска, Ctrl+F, i18n панелей и authTitle); сначала красные регрессии, e2e для 5.1/5.2/5.4 | в работе | [`tasks/UX-5-live-use-bugs.md`](tasks/UX-5-live-use-bugs.md) |
