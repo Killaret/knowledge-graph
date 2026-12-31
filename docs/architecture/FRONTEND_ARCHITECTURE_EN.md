@@ -380,7 +380,7 @@ Svelte 5 runes (no `writable` stores for graph state):
 
 ### Global Search Shortcut
 
-Outside editable fields (`input`, `textarea`, `select`, active `contenteditable`), `Ctrl+F` and `Ctrl+K` are handled by the application instead of the browser find dialog. The shortcut opens `GlobalSearchOverlay` with a focused search field; submitting the query navigates to `/search?q=...`, `Escape` closes the overlay and returns focus to the invoking element. On `/search` the shortcut focuses the existing page search input rather than opening a duplicate overlay. Inside editable fields the browser/native behavior is left untouched.
+Outside editable fields (`input`, `textarea`, `select`, active `contenteditable`), `Ctrl+F` and `Ctrl+K` are handled by the application instead of the browser find dialog. The shortcut opens `GlobalSearchOverlay` with a focused search field; submitting the query navigates to `/search?q=...`, `Escape` closes the overlay and returns focus to the invoking element. On `/search` the shortcut focuses the existing page search input rather than opening a duplicate overlay. Inside editable fields the browser/native behavior is left untouched. The shared `editable-target` guard is also used by graph hotkeys, quick capture and Escape-driven chrome so application-level shortcuts do not fire while the user is typing.
 
 ### Navigation Flow
 

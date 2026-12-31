@@ -25,6 +25,7 @@
      * the dwell-timer close; explicit close, pin and ordinary hover arming
      * are unaffected. */
     disableAutoClose?: boolean;
+    reserveNotificationsSpace?: boolean;
     children?: import("svelte").Snippet;
   }
 
@@ -39,6 +40,7 @@
     onSizeChange,
     onClose,
     disableAutoClose = false,
+    reserveNotificationsSpace = false,
     children,
   }: Props = $props();
 
@@ -278,6 +280,7 @@
     bind:this={panelRef}
     class="cockpit-panel cockpit-panel--{position}"
     class:first-person={cockpitStore.firstPerson}
+    class:reserve-notifications-space={reserveNotificationsSpace}
     style="--panel-full:{size}px;--panel-visible:{visibleSize}px;--panel-handle-size:{handleSize}px;{getPanelStyle()} transition:{getTransition()};"
     onmouseenter={handleEnter}
     onmouseleave={handleLeave}
@@ -594,6 +597,10 @@
     align-items: center;
     gap: 6px;
     margin-left: auto;
+  }
+
+  .cockpit-panel.reserve-notifications-space .panel-actions {
+    margin-right: 56px;
   }
 
   .panel-actions--no-title {

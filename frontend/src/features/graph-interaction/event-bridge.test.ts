@@ -367,6 +367,32 @@ describe("event-bridge", () => {
     expect(context.onSingularityDrop).not.toHaveBeenCalled();
   });
 
+  it("prefers an explicit target node over the singularity drop zone", () => {
+    context.isOverSingularity.mockReturnValue(true);
+    bridge.onMouseDown(new MouseEvent("mousedown", { clientX: 1, clientY: 11 }));
+    bridge.onMouseMove(new MouseEvent("mousemove", { clientX: 200, clientY: 10 }));
+    bridge.onMouseUp(new MouseEvent("mouseup", { clientX: 200, clientY: 10 }));
+
+    expect(context.linkFormState.showLinkForm).toBe(true);
+    expect(context.linkFormState.linkSourceNodeId).toBe("n1");
+    expect(context.linkFormState.linkTargetNodeId).toBe("n2");
+    expect(context.onSingularityDrop).not.toHaveBeenCalled();
+  });
+
+  it("does not advertise the singularity while an explicit target node wins", () => {
+    const blackHole = context.getBlackHole();
+    const target = context.simState.simulation.nodes().find((node) => node.id === "n2")!;
+    target.x = blackHole.x;
+    target.y = blackHole.y;
+
+    bridge.onMouseDown(new MouseEvent("mousedown", { clientX: 1, clientY: 11 }));
+    bridge.onMouseMove(new MouseEvent("mousemove", { clientX: blackHole.x, clientY: blackHole.y }));
+
+    expect(context.dragDropState.linkTargetNodeId).toBe("n2");
+    expect(blackHole.hovered).toBe(false);
+    expect(context.setSingularityHovered).toHaveBeenLastCalledWith(false);
+  });
+
   it("zooms on double click", () => {
     bridge.onDblClick(new MouseEvent("dblclick", { clientX: 400, clientY: 300 }));
     expect(context.transform.k).toBeGreaterThan(1);

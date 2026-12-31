@@ -685,6 +685,8 @@ docker compose -f docker-compose.test.yml down -v
    docker compose -f docker-compose.test.yml build --build-arg VITE_API_URL=http://127.0.0.1:18083 frontend-test
    ```
 
+   On Windows Git Bash, prefix manual `docker build --build-arg VITE_API_URL=/api ...` commands with `MSYS_NO_PATHCONV=1` (or use the compose files, where the value is already encoded). Otherwise MSYS rewrites `/api` into a Windows path such as `C:/Program Files/Git/api`; the image still builds, but browser API calls become `file:///...` URLs and the graph page reports "Failed to load graph data".
+
 ### Dev/personal PostgreSQL password mismatch
 
 **Issue:** Backend fails with `password authentication failed for user "kb_user"` or `"personal"` after restoring dev/personal stacks.

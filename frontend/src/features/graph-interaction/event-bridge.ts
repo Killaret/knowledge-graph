@@ -296,6 +296,8 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
           targetNode.id !== context.dragDropState.draggedNodeId &&
           !context.isTechnicalNode(targetNode.id)
         ) {
+          blackHole.hovered = false;
+          context.setSingularityHovered(false);
           context.dragDropState.isDraggingForLink = true;
           context.dragDropState.linkTargetNodeId = targetNode.id;
           context.dragDropState.linkPreviewTarget = {
@@ -434,34 +436,34 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
         (n) => n.id === context.dragDropState.draggedNodeId
       );
       if (node) {
-        if (context.isOverSingularity(e.clientX, e.clientY)) {
+        const targetNode = findNodeAtPosition(
+          pos.x,
+          pos.y,
+          getSimulationNodes(context.simState),
+          LINK_TARGET_HIT_RADIUS,
+          context.dragDropState.draggedNodeId ?? undefined
+        );
+        if (
+          targetNode &&
+          targetNode.id !== context.dragDropState.draggedNodeId &&
+          !context.isTechnicalNode(targetNode.id)
+        ) {
+          node.fx = undefined;
+          node.fy = undefined;
+          openLinkForm(
+            context.linkFormState,
+            context.dragDropState.draggedNodeId,
+            targetNode.id,
+            e.clientX,
+            e.clientY
+          );
+        } else if (context.isOverSingularity(e.clientX, e.clientY)) {
           node.x = context.dragDropState.dragStartPosition.x;
           node.y = context.dragDropState.dragStartPosition.y;
           context.onSingularityDrop?.(node.id);
         } else {
           node.fx = undefined;
           node.fy = undefined;
-
-          const targetNode = findNodeAtPosition(
-            pos.x,
-            pos.y,
-            getSimulationNodes(context.simState),
-            LINK_TARGET_HIT_RADIUS,
-            context.dragDropState.draggedNodeId ?? undefined
-          );
-          if (
-            targetNode &&
-            targetNode.id !== context.dragDropState.draggedNodeId &&
-            !context.isTechnicalNode(targetNode.id)
-          ) {
-            openLinkForm(
-              context.linkFormState,
-              context.dragDropState.draggedNodeId,
-              targetNode.id,
-              e.clientX,
-              e.clientY
-            );
-          }
         }
       }
       context.dragDropState.draggedNodeId = null;

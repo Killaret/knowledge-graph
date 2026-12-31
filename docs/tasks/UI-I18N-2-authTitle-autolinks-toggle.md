@@ -134,3 +134,96 @@ UX-5.6; остальные воспроизводятся по коду.
 - Оба языка проверены; сырой ключ/код не виден пользователю; существующие i18n-паритетные
   тесты и проверка фронта зелёные.
 - Нет регрессий панелей, уведомлений, поиска и жестов канваса.
+---
+
+## Отчёт исполнения (Devin, 2026-12-31)
+
+Основная реализация ушла коммитом `8e4f79a fix(ui-i18n-2): localize errors and repair canvas
+interaction guards`; после adversarial-фазы добавлены исправления пересечения колокола с
+кнопками кокпита и приоритета явной цели связи над зоной удаления.
+
+### Матрица дефектов
+
+| Пункт | Что изменено | Доказательство |
+|---|---|---|
+| 1. `auth.authTitle` | Ключ добавлен в en/ru, панель входа показывает локализованный заголовок. Системный зазор закрыт скан-тестом используемых статических ключей `t()/formatMessage()` по production-источникам: ключ обязан существовать в обеих локалях. | `FloatingAuthPanel.spec.ts` (заголовок и обе локали), `shared/utils/i18n.test.ts` (`used key completeness`), полный unit 1865/1865. |
+| 2. Кнопка автосвязей | Видимая подпись — `Suggested links` / «Подсказанные связи» без `(model)`/«модели»; состояние остаётся на `aria-pressed` и активном стиле, show/hide — в tooltip. Поведение фильтрации не менялось. | `GraphCanvas.auto-links.spec.ts`; live e2e проверяет `aria-pressed`; на live-скриншотах видна пользовательская подпись. |
+| 3. Машинный код ошибки | `ApiErrorDisplay` больше не делает `ERROR: <CODE>` заголовком. Известные коды отображаются локализованными сообщениями en/ru, неизвестные — локализованным общим текстом; код/сырое серверное сообщение доступны только в свёрнутых технических деталях. Формы передают action-specific `userMessage`, и компонент его не переопределяет. | `ApiErrorDisplay.spec.ts`, `errorMessage.test.ts`; live real-auth тест неверного пароля: виден `Invalid credentials`, нет `ERROR: AUTH_ERROR`, technical details свёрнуты. |
+| 4. Колокол | `GraphTopBar` резервирует место под фиксированный колокол; верхняя и правая cockpit-панели в authenticated layout дополнительно резервируют правый strip для pin/close. Колокол остаётся кнопкой и доступен с клавиатуры. | Live bounding-box проверка без пересечений с канвасом, top-bar controls, pin/close на 1440×900, 390×844, scrolled top panel и открытой правой панели. Скриншоты ниже. |
+| 5. Жесты и правая панель | Панорамирование пустого места и широкого hover-ring не превращается в link-create; старт explicit node gesture — только ядро узла; нажатие на связь не запускает pan. Выделение узла и открытие формы связи не открывают правую панель; явный выбор заметки в левом дереве открывает её. Дополнительно закрыта коллизия: при пересечении узла-цели и зоны чёрной дыры цель выигрывает, а зона удаления не подсвечивается как ожидаемый исход. | `drag-and-drop.test.ts`, `event-bridge.test.ts`, cockpit specs; live e2e: pan меняет transform без формы/панели, click не открывает панель, tree selection открывает, explicit node-to-node drag открывает только link form. |
+| 7. Хоткеи в полях | Добавлен общий `editable-target` guard для input/textarea/select/contenteditable. Графовые хоткеи, QuickCapture, глобальный поиск и Escape-driven chrome не срабатывают из редактируемого контента; поле собственного graph search сохраняет Enter/Escape-семантику. | `editable-target.test.ts`, `hotkeys.test.ts`, быстрозахват/layout/modal/context-menu/link-picker/toast specs; live e2e вводит `n` и Ctrl+Shift+N в graph search без QuickCapture/ghost form. |
+| 8. Одна шторка | Добавлена общая шина `exclusive-overlay` (`kg:exclusive-overlay-opened`). Global search, notifications, graph search, node context menu, type filter, link types, legend и model suggestions закрывают конкурентов того же уровня; модальные подтверждения и pinned cockpit panels не участвуют. Легенда типов связи стартует свёрнутой. | `exclusive-overlay.test.ts` и компонентные specs; live e2e последовательности search → context menu → search → notifications → legend → auto-links. |
+
+### Adversarial-фаза
+
+Проверки намеренно строились так, чтобы ломать реальный путь, а не вспомогательную обёртку.
+Зафиксированные красные доказательства (мутации откачены восстановлением копии, не `git checkout`):
+
+- `mutation-hotkey-exit=1`: ослабление editable-target guard позволило `onSearchOpen` сработать
+  из редактируемого контента.
+- `mutation-overlap-exit=1`: удаление исключения dragged node/overlap path вернуло регрессию,
+  где источник поглощает собственный drop.
+- `mutation-overlay-exit=1`: ослабление exclusive overlay оставило context menu открытым при
+  открытии graph search.
+- `mutation-error-exit=1`: ослабление `userMessage`/localized fallback вернуло утечку сырой
+  серверной диагностики вместо пользовательского текста.
+- `mutation-cockpit-exit=1`: удаление explicit tree-open path закрыло правую панель даже при
+  явном выборе заметки в дереве.
+
+Adversarial-находки после первого зелёного прогона:
+
+1. **Колокол перекрывал close верхней cockpit-панели.** Усиленный geometric live-тест был
+   born-red: `expected []`, received `["cockpit-panel-close-top: ✕"]` на 1440×900. Причина —
+   колокол глобальный и fixed, GraphTopBar резервировал место только внутри себя, а header
+   cockpit-панели о нём не знал. Исправлено резервированием strip в authenticated top/right
+   cockpit panels; финальный bounding-box зелёный.
+2. **Зона чёрной дыры перехватывала явную цель связи.** Live e2e один раз завершился не link
+   form, а диалогом `Delete this note?`, потому что target node оказался внутри catch-area
+   singularity. Unit был born-red (`showLinkForm=false` при `isOverSingularity=true`); затем
+   второй born-red показал, что UI ещё и подсвечивал singularity как ожидаемый исход
+   (`blackHole.hovered=true`) в момент, когда drop реально создавал бы связь. Исправлены оба
+   слоя: explicit valid target выигрывает и визуально, и в drop-resolution; пустая часть зоны
+   удаления продолжает работать.
+3. **Инфраструктурная ловушка прогона, не дефект продукта.** Ручной `docker build` из Git Bash
+   без `MSYS_NO_PATHCONV=1` переписал build-arg `/api` в `C:/Program Files/Git/api`; image
+   собрался, но браузер обращался к `file:///...`, и граф не загружался. Это объяснение
+   промежуточного красного live-прогона, а не регрессия кода. Предупреждение добавлено в
+   `docs/operations/TESTING.md`; финальный образ собран с `MSYS_NO_PATHCONV=1` и диагностика
+   показала HTTP 200 на `/api` и `/graph-service/api` через SvelteKit proxy.
+
+### Проверка
+
+- `npm run test:unit` — **180 файлов / 1865 тестов зелёные** (финальный прогон после всех
+  правок; шум `AbortError` happy-dom при teardown без failing-тестов сохраняется).
+- `npm run check` — **0 errors, 0 warnings**; существующие warnings SvelteKit о deprecated
+  alias/tsconfig не являются diagnostics кода.
+- `npm run lint -- --no-cache` — чисто.
+- `npm run check:circular` — циклов нет, 265 файлов проверено.
+- Docker production build `kg-devin-ux5-frontend-test` — зелёный, финальный image
+  `sha256:4d7e0c612f73e5afc4b2e0a5279f4fd3be7354eb58127e33d9ef864d2134e433`; контейнер
+  пересоздан с `SKIP_AUTH=false`, health `healthy`.
+- Live real-auth Playwright `frontend/tests/ui-i18n-2-live.spec.ts` на изолированном стенде
+  `kg-devin-ux5` (`frontend 127.0.0.1:3102`, `backend 127.0.0.1:19083`) — **5/5 passed в
+  15.2s**. Покрыты: bounding-box колокола на desktop/narrow/scrolled/right-panel states,
+  pan/click/tree-selection, explicit node-to-node drag, exclusivity overlays+hotkeys, неверный
+  пароль без машинного заголовка.
+
+Скриншоты доказательства:
+
+- `docs/agents/screenshots/ui-i18n-2/bell-layout-desktop.png` — desktop: колокол в отдельном
+  верхнем правом месте, pin/close и graph controls не перекрыты.
+- `docs/agents/screenshots/ui-i18n-2/bell-layout-narrow.png` — узкий viewport: колокол не
+  пересекается с cockpit controls; top-bar остаётся плотным/скроллящимся, но пересечений с
+  колоколом нет.
+- `docs/agents/screenshots/ui-i18n-2/gestures-explicit-details.png` — правая панель открыта
+  только после явного выбора в дереве; колокол не перекрывает pin/close/details actions.
+- `docs/agents/screenshots/ui-i18n-2/exclusive-overlays.png` — конечное состояние live
+  последовательности шторок; assertions в spec проверяют промежуточные взаимные закрытия.
+
+Наблюдаемые документы обновлены: `docs/product/FRONTEND_FEATURES.md` (graph chrome, gestures,
+exclusive overlays, API errors), `docs/architecture/FRONTEND_ARCHITECTURE_EN.md` (общий
+editable-target guard), `docs/operations/TESTING.md` (MSYS build-arg trap).
+
+Остаточные рамки: большой редизайн кнопки автосвязей и fisheye не входили; markdown-дефект 6
+уже был закрыт ранее. Новых нерешённых дефектов в объёме 1–5, 7, 8 после перечисленных атак не
+осталось.

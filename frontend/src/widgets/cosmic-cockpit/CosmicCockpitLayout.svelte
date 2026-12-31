@@ -246,6 +246,7 @@
       maxSize={sizeBounds.top?.max}
       onSizeChange={(s) => handlePanelSizeChange("top", s)}
       title={t("cockpit.panels.navigation")}
+      reserveNotificationsSpace={true}
     >
       <GraphTopBar
         {isAuthenticated}
@@ -298,6 +299,7 @@
       title={t("cockpit.panels.details")}
       onClose={() => handleNodeSelect(null)}
       disableAutoClose={selectedNodeId != null}
+      reserveNotificationsSpace={true}
     >
       <CockpitRightPanel
         nodeId={selectedNodeId}
