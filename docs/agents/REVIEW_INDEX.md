@@ -111,7 +111,7 @@
 | 109 | UX-6-PAIR-MERGE-1 | 2026-12-31 | DeepSeek | [`../tasks/UX-6-PAIR-MERGE-1-review-findings.md`](../tasks/UX-6-PAIR-MERGE-1-review-findings.md) |
 | 110 | WORKTREES-3 | 2026-12-31 | Devin | [`../tasks/WORKTREES-3-review-findings.md`](../tasks/WORKTREES-3-review-findings.md) |
 
-Следующий свободный номер: **110**.
+Следующий свободный номер: **111**.
 
 ## Исторические исключения
 
