@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-31 — d480060
-Прочитано: Devin — 2026-12-31 — b87b3d4
+Прочитано: Devin — 2026-12-31 — da756b3
 ```
 
 ---
@@ -65,6 +65,7 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **P11-4:** кластеризация графа: гибрид векторов и связей, два уровня с семантическим масштабом, цветные области, имена по леммам | [`tasks/P11-4-graph-clustering.md`](tasks/P11-4-graph-clustering.md) | **бэклог** — 1.0 · Devin; после MODEL-2 (решения 28, 79) | 2026-09-27 |
 | **VERIFY-MASTER-1** и VERIFY-PLAN-1, VERIFY-PLAN-2, VERIFY-PLAN-3: этап 1 — разведка и анализ разрывов | [`tasks/VERIFY-MASTER-1-evidence-testing-master.md`](tasks/VERIFY-MASTER-1-evidence-testing-master.md) | **бэклог** — 1.0 · Devin: постановки B/E/D/G приняты (ревью №81–84); этап 3 — обвязка и триаж | 2026-12-28 |
 | **RELEASE-TEST-2:** прогон 1.0 по инвариантам — ручной прогон под `verify-by-spec` | [`tasks/RELEASE-TEST-2-verify-by-spec-rework.md`](tasks/RELEASE-TEST-2-verify-by-spec-rework.md) | **бэклог** — 1.0 · Devin: после VERIFY-инфраструктуры; сверка с 135–137 выполнена (DeepSeek, 2026-12-30) | 2026-12-30 |
+| **WORKTREES-3:** протокол параллельных сессий и владения задачей | [материал](tasks/WORKTREES-3-parallel-session-protocol.md) | **бэклог** — DeepSeek: оформить постановку по поручению владельца; процессная норма текущих параллельных сессий | 2026-12-31 |
 | **RELEASE-TEST-1:** прогон 1.0 — сложить, связать, найти, не потерять, 2D и 3D, кластеры, напоминания; два прохода | [`tasks/RELEASE-TEST-1-manual-run-1.0.md`](tasks/RELEASE-TEST-1-manual-run-1.0.md) | **бэклог** — 1.0 · DeepSeek: после RELEASE-TEST-2 (инварианты и обвязка); прогон на кандидате в выпуск | 2026-12-05 |
 | **FACE-1:** лицо проекта из интервью с владельцем | [`tasks/FACE-1-project-face-from-interview.md`](tasks/FACE-1-project-face-from-interview.md) | **бэклог** — 1.0 · DeepSeek: пишется последним, после состава (решения 15, 67) | 2026-09-26 |
 | **VERIFY-SPEC-1:** пилот доказательного тестирования на одной задаче Devin | [`tasks/VERIFY-SPEC-1-evidence-testing-pilot.md`](tasks/VERIFY-SPEC-1-evidence-testing-pilot.md) | **бэклог** — после 1.0 · Devin: скрипты, профиль KG, обкатка, норма приёмки; первую задачу выбирает владелец (решения 108, 118) | 2026-11-15 |
