@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2026-12-31 — d480060
-Прочитано: Devin — 2026-12-31 — 316665e
+Прочитано: Devin — 2026-12-31 — 53f4645
 ```
 
 ---
@@ -22,6 +22,7 @@
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
 | **UI-I18N-2:** 8 дефектов UI: authTitle, ошибки кодом, автосвязи, колокол, pan/link-create, markdown, хоткеи, панели; идея fisheye | [`tasks/UI-I18N-2-authTitle-autolinks-toggle.md`](tasks/UI-I18N-2-authTitle-autolinks-toggle.md) | **на ревью** — 1.0 · DeepSeek: дефекты 1–5, 7, 8 реализованы; unit 1865/1865, live real-auth 5/5; adversarial закрыл overlap cockpit-close и приоритет target над singularity · отчёт в постановке | 2026-12-31 |
+| **UX-6-PAIR-MERGE-1:** один edge на неупорядоченную пару — общий счётчик и направления в тултипе | [постановка](tasks/UX-6-PAIR-MERGE-1-undirected-parallel-links.md) | **в работе** — 1.0 · Devin: исправить слияние A→B и B→A по ревью №107 | 2026-12-31 |
 
 ## На DeepSeek
 
@@ -55,7 +56,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **UX-6-PAIR-MERGE-1:** один edge на неупорядоченную пару — общий счётчик и направления в тултипе | [постановка](tasks/UX-6-PAIR-MERGE-1-undirected-parallel-links.md) | **бэклог** — 1.0 · Devin: исправить слияние A→B и B→A по ревью №107 | 2026-12-31 |
 | **AUTHWALL-2:** is_imported, needs_review для коротких импортов, явный вопрос при изменении статусной заметки, очередь проверки после импорта | [`tasks/AUTHWALL-2-classifier-scope-and-mark-guard.md`](tasks/AUTHWALL-2-classifier-scope-and-mark-guard.md) | **бэклог** — 1.0 · Devin: постановка DeepSeek 2026-12-31 (решение 166); реализация постановки | 2026-12-31 |
 | **MODEL-2-REGEN-1:** контрольная полная регенерация 242→70 отсекает связи <0.6 при каноническом пороге 0.42 | [`tasks/MODEL-2-REGEN-1-canonical-regeneration.md`](tasks/MODEL-2-REGEN-1-canonical-regeneration.md) | **бэклог** — 1.0 · Devin: расследовать до выпускных ворот; пересчитать AUTHWALL-дельта на каноническом baseline | 2026-12-31 |
 | **CLOUD-CI-1:** live-stack CI на облачном сервере: isolated test stack, graph-service/NLP/worker, статус и артефакты в GitHub | [`tasks/CLOUD-CI-1-cloud-live-stack-ci.md`](tasks/CLOUD-CI-1-cloud-live-stack-ci.md) | **бэклог** — 1.0 · владелец: сервер, доступ, секреты и refs; затем Devin (решения 126, 138) · CI временно сужен (решение 134) | 2026-12-13 |
