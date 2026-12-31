@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	importer "knowledge-graph/internal/application/import"
+	"knowledge-graph/internal/application/quality"
 	"knowledge-graph/internal/domain/note"
 )
 
@@ -214,33 +215,6 @@ func isNotFound(err error) bool {
 	return err != nil && strings.Contains(strings.ToLower(err.Error()), "not found")
 }
 
-func looksLikeAuthwall(title, text string) bool {
-	if len([]rune(text)) > 2000 {
-		return false
-	}
-	haystack := strings.ToLower(title + "\n" + text)
-	patterns := []string{
-		"sign in", "log in", "login", "access denied", "permission denied",
-		"subscribe to continue", "create an account", "authentication required",
-		"войдите", "войти", "авториз", "пароль", "доступ запрещ", "доступ ограничен",
-		"оформите подписку", "нужна подписка",
-	}
-	hits := 0
-	for _, pattern := range patterns {
-		if strings.Contains(haystack, pattern) {
-			hits++
-		}
-	}
-	titleHits := 0
-	lowerTitle := strings.ToLower(title)
-	for _, pattern := range patterns {
-		if strings.Contains(lowerTitle, pattern) {
-			titleHits++
-		}
-	}
-	return hits >= 2 || (titleHits > 0 && hits >= 1)
-}
-
 func sanitizeNLPValidationError(err error) string {
 	if err == nil {
 		return ""
@@ -321,7 +295,7 @@ func (r *BatchRunner) PreviewOne(ctx context.Context, id uuid.UUID) BatchItem {
 	case preview.ExtractedRunes == 0:
 		item.Status, item.Reason = StatusEmptyExtraction, "extractor returned no body text"
 		return item
-	case looksLikeAuthwall(preview.SuggestedTitle, preview.ExtractedText):
+	case quality.LooksLikeAuthwall(preview.SuggestedTitle, preview.ExtractedText):
 		item.Status, item.Reason = StatusAuthwallSuspected, "short extracted text looks like a login/paywall stub"
 		return item
 	case preview.ExtractedRunes < stubExtractionRunes:
@@ -428,7 +402,7 @@ func (r *BatchRunner) ApplyOne(ctx context.Context, repo NoteRepository, item Ba
 		out.Reason = "freshly fetched version differs from reviewed manifest"
 		return out
 	}
-	if looksLikeAuthwall(preview.SuggestedTitle, preview.ExtractedText) {
+	if quality.LooksLikeAuthwall(preview.SuggestedTitle, preview.ExtractedText) {
 		out.Status = StatusAuthwallSuspected
 		out.Reason = "freshly fetched version looks like a login/paywall stub"
 		return out
