@@ -230,3 +230,78 @@ editable-target guard), `docs/operations/TESTING.md` (MSYS build-arg trap).
 Остаточные рамки: большой редизайн кнопки автосвязей и fisheye не входили; markdown-дефект 6
 уже был закрыт ранее. Новых нерешённых дефектов в объёме 1–5, 7, 8 после перечисленных атак не
 осталось.
+
+---
+
+## Доработка после ревью №108 (Devin, 2026-12-31)
+
+### Инвариант и исправление
+
+Критерий из ревью дословно: «при закрытой правой панели правый клик → “View details”
+открывает её и показывает выбранную заметку; обычный клик по узлу панель не открывает;
+выбор в дереве по-прежнему открывает». Проверяемый инвариант: явный запрос деталей
+открывает правую панель, автоматическое выделение и создание связи — нет.
+
+`GraphCanvas` получил отдельный необязательный `onViewDetails` (`1e8d62a`). Пункт
+контекстного меню больше не маскирует явное действие под ordinary `onNodeClick`: если
+обработчик деталей передан, вызывается он; без него сохраняется прежний fallback на
+выделение для вспомогательных встраиваний канваса вне cockpit. На `/` и `/graph`
+обработчик ведёт в `selectNode/handleNodeSelect(id, { openDetails: true })`, который
+открывает правую cockpit-панель и выбирает узел. Обычный click по-прежнему вызывает
+только selection; путь explicit node-to-node drag/link form не менялся. Эффект
+`selectedNodeId` в `CosmicCockpitLayout` не возвращён к автооткрытию, поэтому решение
+146 сохранено.
+
+### Красная/мутационная проверка реального пути
+
+Новые unit/integration-тесты написаны на реальный путь контекстного меню и обе страницы.
+Так как они добавлялись вместе с исправлением, красные доказательства получены тремя
+мутациями, каждая из которых откачена восстановлением копии:
+
+1. Возврат исходной цепочки `View details → onNodeClick` без `onViewDetails` в
+   `GraphCanvas`: `npm run test:unit -- src/widgets/graph-canvas/GraphCanvas.interactions.spec.ts --reporter=dot`
+   завершился **exit 1**; падение именно в `routes explicit View details to its dedicated callback instead of ordinary selection`
+   (`AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times`),
+   итог **1 failed / 8 passed из 9**.
+2. Удаление `cockpitStore.openPanel("right")` из `/graph`: `src/routes/graph/page.spec.ts`
+   завершился **exit 1**; интеграционный тест canvas `View details` получил
+   `cockpitStore.panels.right.open === false`, итог **1 failed / 14 passed из 15**.
+3. Та же мутация на `/`: `src/routes/page.spec.ts` завершился **exit 1**; интеграционный
+   тест canvas `View details` получил закрытую правую панель, итог **1 failed / 9 passed из 10**.
+
+После восстановления оба route-level файла зелёные (**25/25**), затем зелёный полный unit.
+Adversarial-атаки в новом покрытии: ordinary node click обязан вызывать только selection
+и никогда `onViewDetails`; fallback без dedicated callback обязан сохранить выделение,
+чтобы канвасы вне cockpit не получили мёртвый пункт меню. Новых дефектов эти атаки не
+выявили.
+
+### Доказательства после исправления
+
+- `npm run test:unit` — **180/180 файлов, 1883/1883 теста** (включая 5 новых тестов:
+  3 разведения explicit details/ordinary selection/fallback в `GraphCanvas` и 2
+  route-level интеграционных теста `/` + `/graph` из `717f427`), exit 0.
+- `npm run check` — **0 errors, 0 warnings**; `npm run lint -- --no-cache` — exit 0;
+  `npm run check:circular` — циклов нет, **265 файлов**.
+- Production Docker build `kg-devin-ux5-frontend-test` из production-кода коммита `1e8d62a` с
+  `MSYS_NO_PATHCONV=1`, `VITE_API_URL=/api`, `VITE_BACKEND_URL=/api`,
+  `VITE_GRAPH_SERVICE_URL=/graph-service/api`, `VITE_SKIP_AUTH=false` — exit 0; image
+  `sha256:0dfecf467ad5bfc811d2aa9cd0fc11c71757557107c5f289d925d454f39a4cbc`.
+- Изолированный стенд `kg-devin-ux5` (`frontend 127.0.0.1:3102`, `backend
+  127.0.0.1:19083`) поднят с `SKIP_AUTH=false`; frontend/backend health — 200/healthy.
+  Personal-стек не запускался и не затрагивался.
+- Live real-auth Playwright `frontend/tests/ui-i18n-2-live.spec.ts` — **5/5 passed в
+  16.8s**. В gesture-сценарии теперь последовательно доказано: pan меняет transform без
+  link form и без панели; ordinary click оставляет `cockpit-handle-right` видимым;
+  правый клик → `context-menu-view-details` открывает правую панель с выбранной
+  заметкой; после закрытия выбор в левом дереве снова открывает панель; отдельный
+  сценарий node-to-node drag открывает только link form.
+
+Новый скриншот-доказательство:
+
+- `docs/agents/screenshots/ui-i18n-2/context-menu-view-details.png` — правая панель
+  открыта именно после пункта контекстного меню «View details» и показывает выбранную
+  заметку.
+
+Наблюдаемый документ обновлён в том же изменении: `docs/product/FRONTEND_FEATURES.md`
+теперь различает автоматическое выделение и два явных пути открытия деталей — дерево
+слева и «View details» контекстного меню.

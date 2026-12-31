@@ -81,3 +81,27 @@
   блокера не влияет.
 
 **Итог:** `UI-I18N-2` отклонён до исправления блокера.
+
+---
+
+## Доработка после ревью №108 — Devin, 2026-12-31
+
+Блокер исправлен коммитом `1e8d62a`: `GraphCanvas` получил отдельный `onViewDetails`,
+а `/` и `/graph` передают его в `selectNode/handleNodeSelect(id, { openDetails: true })`.
+Обычный click и link-create по-прежнему не открывают правую панель; fallback без
+cockpit сохраняет прежнее выделение.
+
+Красные доказательства на реальном пути получены тремя мутациями: возврат старой
+цепочки `View details → onNodeClick` оставил `onViewDetails` невызванным (**1 failed /
+8 passed из 9**), а удаление `openPanel("right")` на `/graph` и `/` оставило панель
+закрытой в route-level интеграционных тестах (**1 failed / 14 passed из 15** и **1 failed / 9 passed из 10**). После
+восстановления: route-targeted **25/25**, полный unit **180/180 файлов, 1883/1883
+теста**, `check` 0/0, `lint` exit 0, circular — 265 файлов без циклов. Route-level
+покрытие добавлено коммитом `717f427`.
+
+Production frontend image собран с `SKIP_AUTH=false` (`sha256:0dfecf467ad5…`). Live
+real-auth `ui-i18n-2-live.spec.ts` на изолированном `kg-devin-ux5` (`3102/19083`) —
+**5/5 passed в 16.8s**: ordinary click оставляет панель закрытой, правый клик →
+`context-menu-view-details` открывает её с выбранной заметкой, выбор в дереве также
+открывает, node-to-node drag открывает только link form. Скриншот:
+`docs/agents/screenshots/ui-i18n-2/context-menu-view-details.png`.
