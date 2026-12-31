@@ -104,8 +104,9 @@
 | 102 | VERIFY-PROFILE-1 | 2026-12-30 | DeepSeek | [`../tasks/VERIFY-PROFILE-1-review-findings.md`](../tasks/VERIFY-PROFILE-1-review-findings.md) |
 | 103 | MODEL-2-CAL-2 | 2026-12-30 | DeepSeek | [`../tasks/MODEL-2-CAL-2-review-findings.md`](../tasks/MODEL-2-CAL-2-review-findings.md) |
 | 104 | UX-5 | 2026-12-31 | DeepSeek | [`../tasks/UX-5-review-findings.md`](../tasks/UX-5-review-findings.md) |
+| 105 | AUTHWALL-1 | 2026-12-31 | DeepSeek | [`../tasks/AUTHWALL-1-review-findings.md`](../tasks/AUTHWALL-1-review-findings.md) |
 
-Следующий свободный номер: **105**.
+Следующий свободный номер: **106**.
 
 ## Исторические исключения
 
