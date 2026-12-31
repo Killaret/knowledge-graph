@@ -21,6 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
+| **WORKTREES-3:** протокол параллельных сессий и владения задачей — реализация | [постановка](tasks/WORKTREES-3-parallel-session-protocol.md) | **в работе** — Devin (knowledge-graph-ai-agents): постановка принята (ревью №112); маркеры владения, fencing board-lock, дерево `/kg-work`, husky-норма · [разбор](tasks/WORKTREES-3-review-findings.md) | 2027-01-01 |
 
 ## На DeepSeek
 
@@ -59,7 +60,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **HF-CACHE-1:** централизованный HF-кэш: pinned модель/revision, один writer, верификация, протокол версий и завод новых машин | [`tasks/HF-CACHE-1-centralized-model-cache.md`](tasks/HF-CACHE-1-centralized-model-cache.md) | **бэклог** — после 1.0 · Devin: постановка DeepSeek готова; реализация после 1.0 | 2026-12-31 |
 | **AUTHWALL-2-FIX-1:** graph-service status predicate, защита review-решений от повторного `authwall-mark`, legacy-provenance audit и cockpit review question | [`tasks/AUTHWALL-2-FIX-1-followup-boundaries.md`](tasks/AUTHWALL-2-FIX-1-followup-boundaries.md) | **бэклог** — после 1.0 · Devin: постановка DeepSeek готова; реализация после 1.0 | 2027-01-01 |
 | **GITHOOKS-1:** судьба legacy-хуков `.githooks`: перенести проверки в husky или списать; активный путь — husky | [`tasks/GITHOOKS-1-legacy-githooks-disposition.md`](tasks/GITHOOKS-1-legacy-githooks-disposition.md) | **бэклог** — после 1.0 · владелец: решить судьбу legacy-проверок; затем Devin | 2026-12-31 |
-| **WORKTREES-3:** протокол параллельных сессий и владения задачей — реализация | [постановка](tasks/WORKTREES-3-parallel-session-protocol.md) | **бэклог** — Devin: постановка принята (ревью №112); маркеры владения, fencing board-lock, дерево `/kg-work`, husky-норма · [разбор](tasks/WORKTREES-3-review-findings.md) | 2027-01-01 |
 | **UI-UNIFY-1:** единая визуальная стилистика: панели, нижние кнопки и значки обвязки привести к виду канваса и его элементов; большая работа, нужен подбор модели-исполнителя вместе с владельцем | — | **бэклог** — после 1.0 · без держателя (слово владельца 2026-12-13) | 2026-12-13 |
 | **YC-DEPLOY-1:** пробный боевой деплой в Yandex Cloud на бесплатном/trial периоде: VM, Docker, TLS, секреты, бюджет и rollback | — | **бэклог** — после 1.0 · владелец: trial-аккаунт, доступ и бюджет; затем постановка облачного деплоя | 2026-12-12 |
 | **MAIN-SYNC-1:** перемотка `main` в `D:\knowledge-graph` до `origin/main`: разобрать расходящиеся незакоммиченные файлы, затем ff-pull | [`tasks/MAIN-SYNC-1-owner-main-checkout.md`](tasks/MAIN-SYNC-1-owner-main-checkout.md) | **бэклог** — владелец: main отстаёт на 150+ коммитов, окна читают устаревшие конфиги и скиллы | 2026-12-28 |
