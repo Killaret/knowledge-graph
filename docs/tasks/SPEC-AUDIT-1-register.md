@@ -183,6 +183,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | API-1-openapi-contract-and-handover.md | разобран — принято |
 | API-1-review-findings.md | разобран — хвостов нет |
 | AUTHWALL-1-login-wall-stub-notes.md | разобран — урезанный объём 1.0 не сделан; полный объём после 1.0 |
+| AUTHWALL-2-classifier-scope-and-mark-guard.md | не разобран — новая постановка 2026-12-31, бэклог 1.0 |
 | BATCH-1-api-design.md | разобран — реализация принята; дизайн Java-контракта после 1.0 |
 | BATCH-1-review-findings.md | разобран — два открытых хвоста |
 | BATCH-DDD-1-validation.md | разобран — принято |
@@ -413,6 +414,7 @@ node scripts/testing/check-spec-audit-1-register.mjs .
 | MODEL-1B-separation-public.md | разобран в группе MODEL-1B: публичная копия вывода о разделении |
 | MODEL-2-e5-base-migration.md | разобран в группе MODEL-2: миграция выполнена, калибровка/разметка ещё не закрыты |
 | MODEL-2-final-findings.md | разобран в группе MODEL-2: операция Personal и вторая разметка зафиксированы, найдены открытые дефекты |
+| MODEL-2-REGEN-1-canonical-regeneration.md | не разобран — новая постановка 2026-12-31, бэклог 1.0 |
 | MODEL-3-model-choice-on-larger-corpus.md | разобран: не сделано, осознанно после 1.0 |
 | NLP-2-review-findings.md | разобран в группе NLP-2: ревью принято, мутации красные |
 | NLP-2-yake-replace-keybert-lemmatization.md | разобран в группе NLP-2: есть+тест |
