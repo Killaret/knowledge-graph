@@ -303,6 +303,7 @@
       size={panelSizes.right}
       title={t("cockpit.panels.details")}
       onClose={() => handleNodeSelect(null)}
+      disableAutoClose={selectedNodeId != null}
     >
       <CockpitRightPanel
         nodeId={selectedNodeId}
@@ -352,6 +353,7 @@
         size={panelSizes.right}
         title={t("cockpit.panels.details")}
         onClose={() => handleNodeSelect(null)}
+        disableAutoClose={selectedNodeId != null}
       >
         <CockpitRightPanel
           nodeId={selectedNodeId}

@@ -621,7 +621,14 @@
               {@const linkType = getLinkType(link)}
               {@const isEditing = editingLinkId === link.id}
               {@const isBusy = savingLink || deletingLinkId === link.id}
-              <div class="link-item" class:editing={isEditing} class:busy={isBusy}>
+              {@const isOutgoing = link.source_note_id === nodeId}
+              {@const peerId = isOutgoing ? link.target_note_id : link.source_note_id}
+              <div
+                class="link-item"
+                class:editing={isEditing}
+                class:busy={isBusy}
+                data-testid="link-row-{link.id}"
+              >
                 {#if isEditing && editDraft}
                   <div class="link-edit-form">
                     <LinkTypeSelector
@@ -674,6 +681,31 @@
                   </div>
                 {:else}
                   <div class="link-info">
+                    <span
+                      class="link-direction"
+                      data-testid="link-direction"
+                      title={t(
+                        isOutgoing
+                          ? "cockpit.noteDetails.linkOutgoing"
+                          : "cockpit.noteDetails.linkIncoming"
+                      )}
+                      aria-label={t(
+                        isOutgoing
+                          ? "cockpit.noteDetails.linkOutgoing"
+                          : "cockpit.noteDetails.linkIncoming"
+                      )}
+                    >
+                      {isOutgoing ? "→" : "←"}
+                    </span>
+                    <button
+                      type="button"
+                      class="link-peer"
+                      data-testid="link-peer"
+                      title={noteTitle(peerId)}
+                      onclick={() => onNodeSelect?.(peerId)}
+                    >
+                      {noteTitle(peerId)}
+                    </button>
                     <Chip
                       size="sm"
                       color={linkType.color}
@@ -1156,6 +1188,33 @@
     gap: 6px;
     min-width: 0;
     flex: 1;
+  }
+
+  .link-direction {
+    flex-shrink: 0;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.65);
+    width: 14px;
+    text-align: center;
+  }
+
+  .link-peer {
+    max-width: 40%;
+    padding: 1px 7px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    border-radius: 10px;
+    background: rgba(148, 163, 184, 0.1);
+    color: #e2e8f0;
+    font-size: 11px;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: background 0.15s ease;
+  }
+
+  .link-peer:hover {
+    background: rgba(148, 163, 184, 0.28);
   }
 
   .link-type-icon {

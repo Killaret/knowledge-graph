@@ -1,7 +1,12 @@
-import { describe, it, expect, afterEach } from "vitest";
-import { render, cleanup } from "@testing-library/svelte";
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { render, cleanup, fireEvent, screen } from "@testing-library/svelte";
 import CosmicCockpitLayout from "./CosmicCockpitLayout.svelte";
-import { COCKPIT_EDGE_SIZE, COCKPIT_PANEL_GAP, cockpitStore } from "$features/cosmic-cockpit";
+import {
+  COCKPIT_CLOSE_DELAY,
+  COCKPIT_EDGE_SIZE,
+  COCKPIT_PANEL_GAP,
+  cockpitStore,
+} from "$features/cosmic-cockpit";
 
 describe("CosmicCockpitLayout — UI-PANELS-1 defaults", () => {
   it("pins the top panel open by default", () => {
@@ -124,6 +129,31 @@ describe("CosmicCockpitLayout — selectedNodeId opens/closes the right panel", 
     rerender({ isAuthenticated: false, selectedNodeId: null });
 
     expect(cockpitStore.panels.right.open).toBe(false);
+  });
+
+  it("keeps the right panel open past the dwell delay while a node is selected (UX-6.4)", async () => {
+    const { rerender } = render(CosmicCockpitLayout, {
+      props: { isAuthenticated: false, selectedNodeId: "note-1" },
+    });
+
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const panel = screen.getByTestId("cockpit-panel-right");
+      await fireEvent.mouseEnter(panel);
+      await fireEvent.mouseLeave(panel);
+      vi.advanceTimersByTime(COCKPIT_CLOSE_DELAY + 2000);
+      expect(cockpitStore.panels.right.open).toBe(true);
+
+      // Deselecting returns the panel to ordinary auto-collapse.
+      await rerender({ isAuthenticated: false, selectedNodeId: null });
+      cockpitStore.setPanel("right", { open: true });
+      await fireEvent.mouseEnter(panel);
+      await fireEvent.mouseLeave(panel);
+      vi.advanceTimersByTime(COCKPIT_CLOSE_DELAY + 2000);
+      expect(cockpitStore.panels.right.open).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("exits first-person mode when a node gets selected while in first-person", () => {

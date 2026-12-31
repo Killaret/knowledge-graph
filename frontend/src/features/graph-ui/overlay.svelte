@@ -14,6 +14,7 @@
     nodes,
     hoveredNodeId = null,
     hoveredLink = null,
+    parallelInfo = null,
     tooltipPosition = { x: 0, y: 0 },
     duplicateWarning = null,
     focusMode = false,
@@ -41,6 +42,8 @@
       source_type: string;
       last_weight_update?: string;
     } | null;
+    /** UX-6.2: merged parallel-edge info for the hovered link's pair. */
+    parallelInfo?: { count: number; types: string[] } | null;
     tooltipPosition?: { x: number; y: number };
     duplicateWarning?: {
       message: string;
@@ -107,6 +110,8 @@
     sourceTitle={sourceNode?.title || t("common.unknown")}
     targetTitle={targetNode?.title || t("common.unknown")}
     lastWeightUpdate={hoveredLink.last_weight_update}
+    parallelCount={parallelInfo?.count ?? 1}
+    parallelTypes={parallelInfo?.types ?? []}
     onEdit={onLinkEdit}
     onDelete={onLinkDelete}
     onConfirm={onLinkConfirm}

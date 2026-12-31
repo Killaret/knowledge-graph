@@ -167,6 +167,7 @@ export const en: Record<string, string> = {
   "linkTypeSelector.example": "Example",
   // LinkTooltip
   "linkTooltip.recommended": "Recommended",
+  "linkTooltip.parallelLinks": "{{count}} merged links:",
   "linkTooltip.weight": "Weight:",
   "linkTooltip.from": "From:",
   "linkTooltip.to": "To:",
@@ -406,6 +407,7 @@ export const ru: Record<string, string> = {
   "linkTypeSelector.example": "Пример",
   // LinkTooltip
   "linkTooltip.recommended": "Рекомендуется",
+  "linkTooltip.parallelLinks": "Связей объединено: {{count}}",
   "linkTooltip.weight": "Вес:",
   "linkTooltip.from": "От:",
   "linkTooltip.to": "К:",

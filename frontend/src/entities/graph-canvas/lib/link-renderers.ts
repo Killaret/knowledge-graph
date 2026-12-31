@@ -299,6 +299,53 @@ export function drawLink(
 }
 
 /**
+ * UX-6.2: counter badge for a merged parallel-link group. Sits on the edge at
+ * the quadratic bezier midpoint — the same curve math the edge itself uses,
+ * so the badge tracks bidirectional curvature instead of floating off-line.
+ * Filled circle plus digit; deliberately no `stroke()` so stroke counting in
+ * tests keeps meaning "edges drawn".
+ */
+export function drawParallelCountBadge(
+  ctx: CanvasRenderingContext2D,
+  source: { x?: number; y?: number },
+  target: { x?: number; y?: number },
+  curveOffset: number,
+  count: number
+): void {
+  const sx = source.x!;
+  const sy = source.y!;
+  const tx = target.x!;
+  const ty = target.y!;
+
+  const dx = tx - sx;
+  const dy = ty - sy;
+  const len = Math.sqrt(dx * dx + dy * dy) || 1;
+  const midX = (sx + tx) / 2;
+  const midY = (sy + ty) / 2;
+  const perpX = (-dy / len) * curveOffset;
+  const perpY = (dx / len) * curveOffset;
+  const cx = midX + perpX;
+  const cy = midY + perpY;
+
+  // Quadratic bezier at t=0.5: 0.25·S + 0.5·C + 0.25·T — the true curve point,
+  // not the control point.
+  const bx = 0.25 * sx + 0.5 * cx + 0.25 * tx;
+  const by = 0.25 * sy + 0.5 * cy + 0.25 * ty;
+
+  const radius = 9;
+  ctx.beginPath();
+  ctx.arc(bx, by, radius, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+  ctx.fill();
+
+  ctx.fillStyle = "rgba(226, 232, 240, 0.95)";
+  ctx.font = "bold 10px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(String(count), bx, by);
+}
+
+/**
  * Draw a preview link during drag-and-drop
  */
 export function drawPreviewLink(

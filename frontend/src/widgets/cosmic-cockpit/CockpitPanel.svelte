@@ -21,6 +21,10 @@
     maxSize?: number;
     onSizeChange?: (size: number) => void;
     onClose?: () => void;
+    /** UX-6.4: content being read (open note details) exempts the panel from
+     * the dwell-timer close; explicit close, pin and ordinary hover arming
+     * are unaffected. */
+    disableAutoClose?: boolean;
     children?: import("svelte").Snippet;
   }
 
@@ -34,6 +38,7 @@
     maxSize,
     onSizeChange,
     onClose,
+    disableAutoClose = false,
     children,
   }: Props = $props();
 
@@ -125,10 +130,14 @@
 
   function scheduleClose() {
     if (!cockpitStore.autoCollapse || panel.pinned) return;
+    if (disableAutoClose) return;
     if (closeTimer) clearTimeout(closeTimer);
     closeTimer = setTimeout(() => {
       closeTimer = null;
       if (panel.pinned || panel.hovering) return;
+      // The exemption is re-read at fire time: details may have opened while
+      // the timer was pending.
+      if (disableAutoClose) return;
       // Do not hide while the user is interacting inside: an open dropdown
       // or a focused input keeps the panel up (UI-PANELS-1).
       const active = document.activeElement;

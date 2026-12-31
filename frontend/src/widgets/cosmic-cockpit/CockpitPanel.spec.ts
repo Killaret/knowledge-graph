@@ -222,6 +222,67 @@ describe("CockpitPanel", () => {
     expect(cockpitStore.panels.right.open).toBe(false);
   });
 
+  // UX-6.4: a panel hosting open note details must not fold while the owner
+  // reads — the dwell timer is for passive chrome, not for content being read.
+  it("does not auto-close after the dwell delay while disableAutoClose is set", () => {
+    cockpitStore.setPanel("right", { open: true });
+    render(CockpitPanel, {
+      props: { position: "right", size: 300, title: "Right", disableAutoClose: true },
+    });
+
+    const panel = screen.getByTestId("cockpit-panel-right");
+    fireEvent.mouseEnter(panel);
+    fireEvent.mouseLeave(panel);
+
+    vi.advanceTimersByTime(COCKPIT_CLOSE_DELAY + 2000);
+    expect(cockpitStore.panels.right.open).toBe(true);
+  });
+
+  it("keeps ordinary auto-close when disableAutoClose is not set", () => {
+    cockpitStore.setPanel("right", { open: true });
+    render(CockpitPanel, { props: { position: "right", size: 300, title: "Right" } });
+
+    const panel = screen.getByTestId("cockpit-panel-right");
+    fireEvent.mouseEnter(panel);
+    fireEvent.mouseLeave(panel);
+
+    vi.advanceTimersByTime(COCKPIT_CLOSE_DELAY + 2000);
+    expect(cockpitStore.panels.right.open).toBe(false);
+  });
+
+  it("still closes explicitly when disableAutoClose is set", async () => {
+    cockpitStore.setPanel("right", { open: true });
+    const onClose = vi.fn();
+    render(CockpitPanel, {
+      props: { position: "right", size: 300, title: "Right", disableAutoClose: true, onClose },
+    });
+
+    const closeBtn = screen.getByTestId("cockpit-panel-close-right");
+    await fireEvent.click(closeBtn);
+
+    expect(cockpitStore.panels.right.open).toBe(false);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("stays open when details open while the close timer is already pending", async () => {
+    // The owner leaves the panel, then clicks a node within the dwell window:
+    // the exemption must be re-read when the timer fires, not only when armed.
+    cockpitStore.setPanel("right", { open: true });
+    const { rerender } = render(CockpitPanel, {
+      props: { position: "right", size: 300, title: "Right", disableAutoClose: false },
+    });
+
+    const panel = screen.getByTestId("cockpit-panel-right");
+    fireEvent.mouseEnter(panel);
+    fireEvent.mouseLeave(panel);
+
+    // Details open mid-window.
+    await rerender({ position: "right", size: 300, title: "Right", disableAutoClose: true });
+
+    vi.advanceTimersByTime(COCKPIT_CLOSE_DELAY + 2000);
+    expect(cockpitStore.panels.right.open).toBe(true);
+  });
+
   it("opens the panel after the configured hover delay", () => {
     render(CockpitPanel, { props: { position: "right", size: 300, title: "Right" } });
 

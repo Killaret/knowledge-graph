@@ -474,3 +474,77 @@ describe("renderer-orchestrator performance regressions", () => {
     expect(transform.y).toBe(0);
   });
 });
+
+describe("UX-6.2 parallel same-direction links", () => {
+  function pairNodes(): SimulationNode[] {
+    return [
+      { id: "senkuro", title: "Senkuro", type: "planet", x: 0, y: 0 },
+      { id: "manga", title: "Manga", type: "moon", x: 100, y: 0 },
+    ] as SimulationNode[];
+  }
+
+  function parallelLinks(): SimulationLink[] {
+    // The owner's case: manual parent + gamma related, both Senkuro → manga.
+    return [
+      { id: "l-parent", source: "senkuro", target: "manga", weight: 0.9, link_type: "parent" },
+      { id: "l-gamma", source: "senkuro", target: "manga", weight: 0.6, link_type: "related" },
+    ] as SimulationLink[];
+  }
+
+  it("draws one visual edge for two same-direction links of one pair", () => {
+    const ctx = createMockCanvasContext();
+    drawAllLinks(ctx, parallelLinks(), pairNodes());
+    // parent weight 0.9 and related weight 0.6 both have empty dash arrays —
+    // one stroke per drawn edge. Two overlapping edges were two strokes.
+    expect(vi.mocked(ctx.stroke).mock.calls.length).toBe(1);
+  });
+
+  it("draws the parallel counter on the merged edge", () => {
+    const ctx = createMockCanvasContext();
+    drawAllLinks(ctx, parallelLinks(), pairNodes());
+    const texts = vi.mocked(ctx.fillText).mock.calls.map((c) => c[0]);
+    expect(texts).toContain("2");
+  });
+
+  it("does not merge reverse-direction links — they are different relationships", () => {
+    const ctx = createMockCanvasContext();
+    const links: SimulationLink[] = [
+      { id: "l1", source: "senkuro", target: "manga", weight: 0.9, link_type: "parent" },
+      { id: "l2", source: "manga", target: "senkuro", weight: 0.6, link_type: "related" },
+    ] as SimulationLink[];
+    drawAllLinks(ctx, links, pairNodes());
+    expect(vi.mocked(ctx.stroke).mock.calls.length).toBe(2);
+  });
+
+  it("still merges parallels in the light style — the production rendering", () => {
+    // The skip and the badge live at the drawAllLinks loop level, before the
+    // style branch — but the light thread renderer is different code, so the
+    // merge must be observed in the style production actually uses.
+    const previous = getGraphStyle();
+    setGraphStyle("light");
+    try {
+      const ctx = createMockCanvasContext();
+      drawAllLinks(ctx, parallelLinks(), pairNodes());
+      const texts = vi.mocked(ctx.fillText).mock.calls.map((c) => c[0]);
+      expect(texts).toContain("2");
+    } finally {
+      setGraphStyle(previous);
+    }
+  });
+
+  it("does not merge links of different pairs", () => {
+    const ctx = createMockCanvasContext();
+    const nodes = [
+      ...pairNodes(),
+      { id: "other", title: "Other", type: "star", x: 200, y: 0 } as SimulationNode,
+    ];
+    const links: SimulationLink[] = [
+      { id: "l1", source: "senkuro", target: "manga", weight: 0.9, link_type: "parent" },
+      { id: "l2", source: "senkuro", target: "other", weight: 0.6, link_type: "related" },
+    ] as SimulationLink[];
+    drawAllLinks(ctx, links, nodes);
+    expect(vi.mocked(ctx.stroke).mock.calls.length).toBe(2);
+    const texts = vi.mocked(ctx.fillText).mock.calls.map((c) => c[0]);
+    expect(texts).not.toContain("2");
+  });
+});

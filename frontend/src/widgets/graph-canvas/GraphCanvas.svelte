@@ -47,7 +47,8 @@
     deltaLinkKey,
   } from "$entities/graph-canvas/lib";
   import { addNodesToSimulation } from "$entities/graph-canvas/lib/incremental";
-  import { getLinkEndpointId } from "$entities/graph-canvas/lib/types";
+  import { getLinkEndpointId, type SimulationLink } from "$entities/graph-canvas/lib/types";
+  import { groupParallelLinks, parallelPairKey } from "$entities/graph-canvas/lib/parallel-links";
   import { computeDependencyChain } from "$entities/graph-canvas/lib/dependency-chain";
   import { computeLabeledNodeIds } from "$entities/graph-canvas/lib/labels";
   import {
@@ -300,6 +301,20 @@
       return typeMatch && weightMatch && autoMatch;
     })
   );
+
+  // UX-6.2: merged parallel-edge info for the hovered link's pair — the
+  // tooltip lists what the counter merged. Grouped over the same filtered
+  // set the simulation draws, so hidden types never inflate the count.
+  const hoveredParallelInfo = $derived.by(() => {
+    const l = canvasState.hoveredLink;
+    if (!l) return null;
+    // Prop links carry string endpoints; d3 has not mutated them at this
+    // layer, but structurally they already satisfy the simulation shape.
+    const groups = groupParallelLinks(visibleLinks as unknown as SimulationLink[]);
+    const key = parallelPairKey(getLinkEndpointId(l.source), getLinkEndpointId(l.target));
+    const group = groups.get(key);
+    return group && group.count > 1 ? { count: group.count, types: group.types } : null;
+  });
 
   // Для отслеживания изменений данных по содержимому (не по ссылке)
   let lastDataKey = "";
@@ -1429,6 +1444,7 @@
   {nodes}
   hoveredNodeId={canvasState.hoveredNodeId}
   hoveredLink={canvasState.hoveredLink}
+  parallelInfo={hoveredParallelInfo}
   tooltipPosition={canvasState.tooltipPosition}
   duplicateWarning={canvasState.duplicateWarning}
   focusMode={canvasState.focusMode}

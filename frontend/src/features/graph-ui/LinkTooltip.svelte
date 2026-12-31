@@ -19,6 +19,8 @@
     sourceTitle,
     targetTitle,
     lastWeightUpdate,
+    parallelCount = 1,
+    parallelTypes = [],
     onEdit,
     onDelete,
     onConfirm,
@@ -32,6 +34,9 @@
     sourceTitle: string;
     targetTitle: string;
     lastWeightUpdate?: string;
+    /** UX-6.2: merged parallel-edge info — count above 1 plus every type. */
+    parallelCount?: number;
+    parallelTypes?: string[];
     onEdit?: () => void;
     onDelete?: () => void;
     onConfirm?: () => void;
@@ -110,6 +115,25 @@
         <span class="label">{t("linkTooltip.to")}</span>
         <span class="value">{targetTitle}</span>
       </div>
+      {#if parallelCount > 1}
+        <div class="tooltip-row parallel-row" data-testid="parallel-types">
+          <span class="label">{t("linkTooltip.parallelLinks", { count: parallelCount })}</span>
+          <span class="value parallel-types">
+            {#each parallelTypes as ptype}
+              {@const pResolved = LinkType.fromString(ptype)}
+              <Chip
+                size="sm"
+                color={pResolved.color}
+                borderColor={pResolved.color}
+                background="{pResolved.color}33"
+              >
+                <span class="link-type-icon">{pResolved.icon}</span>
+                <span>{pResolved.label}</span>
+              </Chip>
+            {/each}
+          </span>
+        </div>
+      {/if}
       {#if lastWeightUpdate}
         <div class="tooltip-row last-update">
           <span class="label">{t("linkTooltip.lastWeightUpdate")}</span>
@@ -176,6 +200,13 @@
     flex-direction: column;
     gap: 6px;
     margin-bottom: 10px;
+  }
+
+  .parallel-types {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    justify-content: flex-end;
   }
 
   .tooltip-row {

@@ -36,11 +36,13 @@ import {
 import {
   drawAnimatedLink,
   drawLink,
+  drawParallelCountBadge,
   drawPreviewLink,
   buildBidirectionalPairSet,
   BIDIRECTIONAL_LINK_OFFSET,
 } from "./link-renderers";
 import { isNewNode } from "./renderer-utils";
+import { groupParallelLinks, parallelPairKey } from "./parallel-links";
 import { chainDepthOpacity, type DependencyChain } from "./dependency-chain";
 
 /**
@@ -66,6 +68,10 @@ export function drawAllLinks(
   const light = isLightStyle();
 
   const bidirectionalPairs = buildBidirectionalPairSet(simLinks);
+  // UX-6.2: same-direction parallel links overlap into one indistinguishable
+  // line — only the strongest edge of each group draws, the rest merge into
+  // its counter badge. Reverse-direction pairs never merge (they curve apart).
+  const parallelGroups = groupParallelLinks(simLinks);
   const resolvedNodeMap = nodeMap ?? new Map<string, SimulationNode>();
   if (!nodeMap) {
     for (const node of nodes) {
@@ -80,6 +86,12 @@ export function drawAllLinks(
     const sourceId = getLinkEndpointId(link.source);
     const targetId = getLinkEndpointId(link.target);
     if (visibleNodeIds && !visibleNodeIds.has(sourceId) && !visibleNodeIds.has(targetId)) {
+      skippedCount++;
+      return;
+    }
+
+    const parallelGroup = parallelGroups.get(parallelPairKey(sourceId, targetId));
+    if (parallelGroup && parallelGroup.representative !== link) {
       skippedCount++;
       return;
     }
@@ -139,6 +151,9 @@ export function drawAllLinks(
         hoveredNeighborIds,
         depChain
       );
+    }
+    if (parallelGroup && parallelGroup.count > 1) {
+      drawParallelCountBadge(ctx, sourceNode, targetNode, curveOffset, parallelGroup.count);
     }
     drawnCount++;
   });

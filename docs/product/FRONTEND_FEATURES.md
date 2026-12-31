@@ -147,6 +147,8 @@ Added global box-sizing for better responsive behavior:
 - Panel content uses `height: 100%` with `overflow: hidden` on `.note-details` (current code, 2026-09-30; the earlier `max-height: 100vh` rule no longer exists)
 - Prevents overflow issues on smaller screens
 
+**Links list, panel persistence and parallel edges (UX-6, 2026-12-31):** every row of the note's links list leads with a direction arrow (`→` outgoing, `←` incoming) and the clickable counterparty title — clicking it selects the linked note — before the type chip, weight bar and the gamma "recommended" badge; the row is anonymous no longer. A cockpit panel hosting open note details is exempt from the dwell-timer auto-close (`disableAutoClose` on the right `CockpitPanel`, driven by `selectedNodeId`): reading with a still cursor no longer folds the note away, while explicit close, Escape-driven deselect and ordinary panels keep the previous auto-collapse. On the 2D canvas, parallel same-direction links between one pair of nodes render as a single edge — the strongest one — with a counter badge at its midpoint; the merged types are listed in the link tooltip, reverse-direction pairs never merge (they already curve apart), and every link stays individually visible and editable in the note panel.
+
 ### Benefits
 
 1. **Better Mobile Experience**
