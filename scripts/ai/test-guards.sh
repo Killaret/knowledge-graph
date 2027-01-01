@@ -752,12 +752,12 @@ cp "$ROOT/scripts/ai/tests/fixtures/husky-fresh/package.json" "$ROOT/scripts/ai/
 cp -R "$ROOT/.husky" "$HK/.husky" && rm -rf "$HK/.husky/_"
 mkdir -p "$HK/scripts/testing" && cp "$ROOT/scripts/testing/check-hooks-active.mjs" "$HK/scripts/testing/"
 ( cd "$HK" && env -u GIT_DIR -u GIT_WORK_TREE git init -q . )
-( cd "$HK" && env -u GIT_DIR -u GIT_WORK_TREE node scripts/testing/check-hooks-active.mjs . >/dev/null 2>&1 )
+( cd "$HK" && env -u CI -u GIT_DIR -u GIT_WORK_TREE node scripts/testing/check-hooks-active.mjs . >/dev/null 2>&1 )
 expect 1 "husky: свежий контур до активации — check-hooks-active красный (exit 1)" "$?"
 ( cd "$HK" && env -u GIT_DIR -u GIT_WORK_TREE npm ci --ignore-scripts --no-audit --no-fund >/dev/null 2>&1 \
     && env -u GIT_DIR -u GIT_WORK_TREE npm run prepare >/dev/null 2>&1 )
 expect 0 "husky: npm ci --ignore-scripts + npm run prepare в контуре отрабатывают" "$?"
-( cd "$HK" && env -u GIT_DIR -u GIT_WORK_TREE node scripts/testing/check-hooks-active.mjs . >/dev/null 2>&1 )
+( cd "$HK" && env -u CI -u GIT_DIR -u GIT_WORK_TREE node scripts/testing/check-hooks-active.mjs . >/dev/null 2>&1 )
 expect 0 "husky: после активации — check-hooks-active зелёный (exit 0)" "$?"
 grep -q "\.githooks" "$ROOT/.husky/pre-commit" 2>/dev/null
 expect 1 "husky: .husky/pre-commit не вызывает .githooks" "$?"
