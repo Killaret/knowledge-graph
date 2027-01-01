@@ -116,8 +116,9 @@
 | 114 | WORKTREES-3 | 2027-01-01 | DeepSeek | [`../tasks/WORKTREES-3-review-findings.md`](../tasks/WORKTREES-3-review-findings.md) |
 | 115 | WORKTREES-3 | 2027-01-01 | Devin | [`../tasks/WORKTREES-3-review-findings.md`](../tasks/WORKTREES-3-review-findings.md) |
 | 116 | MODEL-2-REGEN-1 | 2027-01-01 | DeepSeek | [`../tasks/MODEL-2-REGEN-1-review-findings.md`](../tasks/MODEL-2-REGEN-1-review-findings.md) |
+| 117 | P11-4 | 2027-01-01 | DeepSeek | [`../tasks/P11-4-review-findings.md`](../tasks/P11-4-review-findings.md) |
 
-Следующий свободный номер: **117**.
+Следующий свободный номер: **118**.
 
 ## Исторические исключения
 
