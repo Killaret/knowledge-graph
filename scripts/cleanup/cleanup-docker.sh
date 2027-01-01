@@ -6,8 +6,8 @@
 # Statuses and the exit code are honest: every step registers its real exit
 # code, the script exits non-zero when any step failed, and a failed step
 # prints the command's stderr. --dry-run previews each step and changes
-# nothing. Steps that can touch volumes (6, 7) refuse without a fresh
-# non-empty Personal-stack backup - the rule lives in
+# nothing. Steps 6 and 7 use the same fresh non-empty Personal-stack backup
+# gate in dry-run and real mode - the rule lives in
 # scripts/devops/check-personal-backup.sh and backup-policy.env, the same
 # policy the guard-personal-data.py hook enforces.
 
@@ -180,20 +180,19 @@ echo "6.  Volume cleanup..."
 if [ "$REMOVE_VOLUMES" != true ]; then
     register_phase "volume-cleanup" 0 1 "default safe mode"
 else
-    backup_ok=true
     if [ "$DRY_RUN" = true ]; then
         echo "  (dry-run: nothing will be removed)"
-        if ! "$BACKUP_CHECK"; then
-            echo "  A real --remove-volumes run would stop here"
-            backup_ok=false
-        fi
-    else
-        if ! "$BACKUP_CHECK"; then
-            register_phase "volume-cleanup" 1
-            backup_ok=false
-        fi
     fi
-    if [ "$backup_ok" = true ]; then
+    backup_ok=true
+    if ! "$BACKUP_CHECK"; then
+        backup_ok=false
+    fi
+    if [ "$backup_ok" != true ]; then
+        if [ "$DRY_RUN" = true ]; then
+            echo "  Backup gate failed; dry-run stops here and will not list deletion candidates."
+        fi
+        register_phase "volume-cleanup" 1
+    else
         protected_volumes=$(docker volume ls --filter "label=com.knowledgegraph.protected=true" --format "{{.Name}}" 2>&1)
         ls_code=$?
         dangling_volumes=$(docker volume ls --filter "dangling=true" --format "{{.Name}}" 2>&1)
@@ -221,7 +220,9 @@ $dangling_volumes
 EOF
             if [ "$DRY_RUN" = true ]; then
                 echo "  Would remove ${#eligible[@]} anonymous dangling volume(s):"
-                printf '    %s\n' "${eligible[@]}"
+                if [ "${#eligible[@]}" -gt 0 ]; then
+                    printf '    %s\n' "${eligible[@]}"
+                fi
                 echo "  Kept (named / personal / protected): $kept"
                 register_phase "volume-cleanup" 0 1 "dry-run"
             else
@@ -260,13 +261,17 @@ if [ "$FULL_CLEANUP" = true ]; then
         echo "  Cost: $image_count image(s) will be removed (no containers remain after steps 1+3)"
         docker system df 2>/dev/null | sed 's/^/    /'
         if [ "$DRY_RUN" = true ]; then
+            echo "  (dry-run: nothing will be removed)"
+        fi
+        if ! "$BACKUP_CHECK"; then
+            if [ "$DRY_RUN" = true ]; then
+                echo "  Backup gate failed; dry-run stops here."
+            fi
+            register_phase "full-cleanup" 1
+        elif [ "$DRY_RUN" = true ]; then
             register_phase "full-cleanup" 0 1 "dry-run"
         else
-            if ! "$BACKUP_CHECK"; then
-                register_phase "full-cleanup" 1
-            else
-                run_docker_step "full-cleanup" docker system prune -af
-            fi
+            run_docker_step "full-cleanup" docker system prune -af
         fi
     fi
 else
@@ -279,7 +284,8 @@ if [ "$OPTIMIZE_DOCKER" = true ]; then
     echo "8.  Optimizing Docker disk space..."
 
     if [ "$DRY_RUN" = true ]; then
-        register_phase "optimize-disk" 0 1 "dry-run"
+        echo "  (dry-run: on Linux a real run would stop the Docker daemon with systemctl/service, use fstrim, and start it again; no service action is performed)"
+        register_phase "optimize-disk" 0 1 "dry-run; no service action performed"
     elif ! docker info >/dev/null 2>&1; then
         register_phase "optimize-disk" 1
     elif [ "$(uname)" != "Linux" ]; then

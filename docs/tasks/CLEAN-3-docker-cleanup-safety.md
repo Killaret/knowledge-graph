@@ -156,6 +156,41 @@ VHD после такого завершения — усугубить риск
 7. Документация очистки не обещает автоматическую остановку/перезапуск
    Docker Desktop и не противоречит новому поведению.
 
+## Разбор исполнения Devin (2027-01-01)
+
+### Что изменено
+
+- `scripts/cleanup/cleanup-docker.ps1`: из шага `-WslOptimize` удалены принудительное завершение процессов Docker Desktop, автоматическое завершение всего WSL и последующий автоматический запуск Docker/WSL. Перед compaction проверяются процессы `com.docker.backend`, `Docker Desktop`, `com.docker.build` и работающие дистрибутивы `docker-desktop`/`docker-desktop-data`; любой из них даёт `[FAIL] optimize-disk` с инструкцией остановить Docker Desktop вручную и повторить запуск. Эта проверка стоит до поиска VHD, эксклюзивного открытия и `diskpart`.
+- Проверка блокировки VHD сохранена: `diskpart` запускается только после успешного эксклюзивного `[System.IO.File]::Open(..., 'ReadWrite', 'None')`; если файл остался заблокированным, фаза завершается ненулевым кодом. После compaction скрипт только сообщает, что Docker Desktop/WSL можно запустить вручную.
+- `cleanup-docker.ps1` и `cleanup-docker.sh`: `-RemoveVolumes` и `-Full` теперь используют один и тот же backup-gate в dry-run и реальном режиме. При ошибке гейта фаза регистрируется ненулевым кодом, общий выход ненулевой, кандидаты не перечисляются. При свежем бэкапе dry-run по-прежнему только перечисляет кандидатов и ничего не удаляет.
+- `cleanup-docker.sh`: dry-run шага optimize теперь явно описывает, что реальный Linux-путь остановил бы демон штатными `systemctl`/`service`, применил бы `fstrim` и снова запустил демон, а dry-run не выполняет service-действий.
+- Найден и исправлен смежный дефект в `scripts/devops/check-personal-backup.sh`: raw-архивы `personal-volumes-raw-*` сравнивались с полным путём, поэтому ветка `personal-volumes-raw-*` никогда не срабатывала для абсолютного пути. Сравнение переведено на basename (`${f##*/}`); политика не изменена и не ослаблена — это восстановление уже задокументированного правила, а не новый способ засчитывать бэкап.
+- `scripts/testing/test-cleanup-honesty.ps1` расширен до 43 проверок: статические запреты, parity PS/shell, отсутствующий и просроченный бэкап, свежий бэкап, `-Full`, реальный не-dry-run без бэкапа, безопасный `-DryRun -WslOptimize` и shell-сценарии. Docker всегда заглушен; реальные тома, VHD, WSL и Personal-данные тест не трогает.
+- `COMMANDS.md` приведён к новому поведению: перед compaction владелец вручную выходит из Docker Desktop и ждёт остановки distro, после compaction запускает окружение сам; dry-run с ошибкой backup-gate считается ошибкой и не показывает кандидатов.
+
+### Проверки
+
+- `pwsh -NoProfile -File scripts/testing/test-cleanup-honesty.ps1` — **ALL PASSED**, 43/43.
+- `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/testing/test-cleanup-honesty.ps1` — **ALL PASSED**, 43/43; `cleanup-docker.ps1` также токенизируется Windows PowerShell без ошибок.
+- `bash -n scripts/cleanup/cleanup-docker.sh` — синтаксис зелёный.
+- Фактический безопасный прогон на машине владельца, только чтение Docker-состояния: `pwsh -NoProfile -File scripts/cleanup/cleanup-docker.ps1 -DryRun -RemoveVolumes` — exit `1`; свежайший raw-бэкап был возрастом 65.0 ч при пороге 24 ч, напечатаны `[ERROR]` гейта, `Backup gate failed; dry-run stops here and will not list deletion candidates`, `[FAIL] volume-cleanup`, `TEST CYCLE FAILED`; кандидаты не перечислялись и команды удаления не выполнялись.
+- Тот же фактический прогон shell-версии `bash scripts/cleanup/cleanup-docker.sh --dry-run --remove-volumes` — exit `1`, возраст бэкапа 65.1 ч, `[FAIL] volume-cleanup`, `TEST CYCLE FAILED`, кандидатов нет.
+- Фактический безопасный `pwsh -NoProfile -File scripts/cleanup/cleanup-docker.ps1 -DryRun -WslOptimize` на машине владельца — exit `1`; детектор увидел процессы `com.docker.backend`, `com.docker.build`, `Docker Desktop` и работающий дистрибутив `docker-desktop`, напечатал требование остановить окружение вручную, `diskpart` и воздействие на VHD не достигались.
+- Ветки «свежий бэкап» на реальных данных не исполнялись: свежего бэкапа на машине не было, а делать его или поднимать Personal-стек ради этой задачи нельзя. Положительная ветка доказана изолированными временными raw-бэкапами и docker-заглушкой в тесте.
+
+### Мутационные проверки
+
+Каждая мутация ставилась на реальный исполняемый путь, прогонялась полным `test-cleanup-honesty.ps1`, затем файл восстанавливался из заранее сохранённой копии исправленной версии.
+
+| Мутация | Результат |
+|---|---|
+| PS: backup-gate ослаблен до `($backupCode -ne 0) -and (-not $DryRun)` в ветке `-RemoveVolumes` | тест красный, exit `1`, `CLEAN honesty test: 6 FAILED`: dry-run без бэкапа вышел `0`, кандидаты протекли, фаза и итог стали зелёными; просроченный бэкап повторил то же |
+| shell: отказ backup-gate ограничен условием `[ "$DRY_RUN" != true ]` | тест красный, exit `1`, `2 FAILED`: dry-run без бэкапа вышел `0` и напечатал кандидата |
+| PS: в реальный не-dry-run путь перед ожиданием VHD возвращена строка `Stop-Process -Force` для `Docker Desktop` | тест красный, exit `1`, `1 FAILED`: статическая проверка `ps1 has no forced process termination` |
+| shell backup-checker: исправление basename для `personal-volumes-raw-*` откачено | тест красный, exit `1`, `2 FAILED`: свежая временная пара raw-бэкапов перестала засчитываться, ветки `--remove-volumes` и `--full` с fresh backup упали |
+
+Новых дефектов после перечисленных атак не осталось: все мутации были красными, после восстановления исправленной версии полный тест снова зелёный.
+
 ## Связи
 
 - [`CLEAN-1`](CLEAN-1-docker-cleanup-honesty.md) — честность шагов и

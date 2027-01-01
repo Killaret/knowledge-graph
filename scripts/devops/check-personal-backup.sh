@@ -95,11 +95,13 @@ mongo_dump_has_namespace() {
 backup_has_data() {
     local f="$1"
     [ -f "$f" ] && [ -s "$f" ] || return 1
+    case "${f##*/}" in
+        personal-volumes-raw-*) return 0 ;;
+    esac
     case "$f" in
         *.sql|*.sql.gz) sql_dump_has_notes "$f" ;;
         *.dump)         custom_dump_has_tables "$f" ;;
         *.mongo.gz)     mongo_dump_has_namespace "$f" ;;
-        personal-volumes-raw-*) return 0 ;;
         *) return 1 ;;
     esac
 }
