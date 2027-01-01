@@ -765,6 +765,13 @@ grep -q "\.githooks" "$ROOT/.husky/pre-push" 2>/dev/null
 expect 1 "husky: .husky/pre-push не вызывает .githooks" "$?"
 rm -rf "$HK"
 
+echo "== WORKTREES-3 FIX-1: board-lock — сетевой отказ и гонка stale-перехвата =="
+if sh "$ROOT/scripts/ai/tests/board-lock-regression.sh"; then
+    :
+else
+    FAIL=1
+fi
+
 echo
 [ "$FAIL" = 0 ] && echo "Все проверки прошли." || echo "Есть упавшие проверки."
 exit "$FAIL"

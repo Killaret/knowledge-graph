@@ -365,3 +365,25 @@ JAVA-ARCH-REVIEW-1, AI_LOG > 400, сироты `kg-devin-agent-protocol` и
 до решения владельца.
 
 **Итог:** `WORKTREES-3` (реализация) отклонён до исправления блокеров 1–2.
+
+---
+
+### Исправление блокеров ревью №114 — DeepSeek, 2027-01-01
+
+По поручению владельца исправлены оба блокера `board-lock`:
+
+- `scripts/ai/board-lock.sh`: `fetch_lock` различает отказ `ls-remote`/`fetch`
+  (возвращает ошибку, не удаляет локальный тег) и отсутствие тега на remote;
+  `acquire`, `status`, `release` при сетевом отказе останавливаются с ненулевым
+  кодом, а `release` сохраняет локальный токен.
+- Перехват протухшего lock выполняется через compare-and-delete
+  `git push --force-with-lease="$LOCK_REF:$old_obj" origin ":$LOCK_REF"`; при
+  гонке перехват получает отказ и не снимает свежий lock конкурента.
+- Добавлен `scripts/ai/tests/board-lock-regression.sh` (вызывается из
+  `test-guards.sh`): release при недоступном origin; stale-гонка
+  Alice→Bob/Charlie с задержкой удаления.
+
+Проверено: `sh scripts/ai/test-guards.sh` — exit 0, «Все проверки прошли»;
+новый regression — 3/3; мутации (возврат сетевого `|| true` и возврат
+безусловного удаления в stale-перехвате) — красные, файлы восстановлены.
+Исправление передано Devin на ревью; вердикт и номер ревью — за Devin.

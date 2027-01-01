@@ -27,14 +27,16 @@ cmd=${1:-status}
 # существующий локальный тег на новый объект и не убирает его, когда remote-тег
 # уже снят, — без обоих шагов читается протухшая локальная копия и acquire
 # видит давно освобождённый lock живым. Источник истины — ls-remote; тега нет
-# на remote — локальная копия удаляется. Ошибка сети от «тега нет» неотличима,
-# но безопасна: acquire упирается в non-fast-forward push чужого тега.
+# на remote — локальная копия удаляется. Сетевой отказ ls-remote — это не
+# «тега нет»: возвращаем ошибку и не трогаем локальный тег/токен.
 fetch_lock() {
-    if [ -n "$(git ls-remote origin "$LOCK_REF" 2>/dev/null)" ]; then
-        git fetch -q origin "+$LOCK_REF:$LOCK_REF" 2>/dev/null || true
+    remote_refs=$(git ls-remote origin "$LOCK_REF" 2>/dev/null) || return 1
+    if [ -n "$remote_refs" ]; then
+        git fetch -q origin "+$LOCK_REF:$LOCK_REF" 2>/dev/null || return 1
     else
         git tag -d board-lock >/dev/null 2>&1 || true
     fi
+    return 0
 }
 
 lock_info() {
@@ -61,7 +63,10 @@ nonce_of() {
 
 case "$cmd" in
 status)
-    fetch_lock
+    if ! fetch_lock; then
+        echo "board-lock: remote недоступен — состояние lock неизвестно" >&2
+        exit 2
+    fi
     info=$(lock_info)
     if [ -z "$info" ]; then
         echo "board-lock: свободно"
@@ -72,7 +77,10 @@ status)
     ;;
 acquire)
     who=${2:-${GIT_AUTHOR_NAME:-unknown}}
-    fetch_lock
+    if ! fetch_lock; then
+        echo "board-lock: remote недоступен — acquire отменён, lock не проверен" >&2
+        exit 1
+    fi
     info=$(lock_info)
     if [ -n "$info" ]; then
         age=$(lock_age_min "$info")
@@ -81,7 +89,16 @@ acquire)
             exit 1
         fi
         echo "board-lock: зависший lock (${age} мин или нечитаемое время > $TTL_MIN) — снимаю"
-        git push -q origin ":$LOCK_REF" 2>/dev/null || true
+        old_obj=$(git rev-parse -q --verify "$LOCK_REF" 2>/dev/null || echo "")
+        if [ -z "$old_obj" ]; then
+            echo "board-lock: не удалось получить объект протухшего lock — перехват отменён" >&2
+            exit 1
+        fi
+        if ! git push -q --force-with-lease="$LOCK_REF:$old_obj" origin ":$LOCK_REF" 2>/dev/null; then
+            fetch_lock || true
+            echo "board-lock: перехват не удался — lock уже сменился; повтори acquire" >&2
+            exit 1
+        fi
         git tag -d board-lock >/dev/null 2>&1 || true
     fi
     now_iso=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -114,7 +131,10 @@ release)
         exit 1
     fi
     my_nonce=$(cat "$tp")
-    fetch_lock
+    if ! fetch_lock; then
+        echo "board-lock: remote недоступен — release не выполнен, токен сохранён" >&2
+        exit 1
+    fi
     info=$(lock_info)
     if [ -z "$info" ]; then
         rm -f "$tp"
