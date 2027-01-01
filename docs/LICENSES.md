@@ -106,6 +106,7 @@
 | @types/node | npm | MIT | package.json/license |
 | @types/three | npm | MIT | package.json/license |
 | @vitest/coverage-v8 | npm | MIT | package.json/license |
+| axe-core | npm | MPL-2.0 | LICENSE пакета 4.14.1; dev-only a11y scanner |
 | cross-env | npm | MIT | package.json/license |
 | d3-force | npm | ISC | package.json/license |
 | d3-force-3d | npm | MIT | package.json/license |
