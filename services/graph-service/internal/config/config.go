@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"knowledge-graph-graph-service/internal/engine"
 )
 
 // ── JSON Config Structure (matches knowledge-graph.config.json) ────
@@ -35,6 +37,26 @@ type JSONConfig struct {
 		StreamChunkSize                      int `json:"stream_chunk_size"`
 		EventTrackingTTLHours                int `json:"event_tracking_ttl_hours"`
 		UnprocessedEventCheckIntervalMinutes int `json:"unprocessed_event_check_interval_minutes"`
+		Clustering                           struct {
+			Alpha             *float64 `json:"alpha"`
+			Beta              *float64 `json:"beta"`
+			SemanticThreshold *float64 `json:"semantic_threshold"`
+			SemanticNeighbors *int     `json:"semantic_neighbors"`
+			Seed              *uint64  `json:"seed"`
+			LinkTypeBase      struct {
+				Related    *float64 `json:"related"`
+				Dependency *float64 `json:"dependency"`
+				Parent     *float64 `json:"parent"`
+				Child      *float64 `json:"child"`
+			} `json:"link_type_base"`
+			SourceTypeOrigin struct {
+				User  *float64 `json:"user"`
+				Gamma *float64 `json:"gamma"`
+				Auto  *float64 `json:"auto"`
+			} `json:"source_type_origin"`
+			DefaultLinkTypeBase     *float64 `json:"default_link_type_base"`
+			DefaultSourceTypeOrigin *float64 `json:"default_source_type_origin"`
+		} `json:"clustering"`
 	} `json:"graph_service"`
 }
 
@@ -81,6 +103,9 @@ type Config struct {
 
 	// NLP
 	NLPModelName string
+
+	// Clustering engine
+	Clustering engine.ClusteringParams
 }
 
 // ── Load ───────────────────────────────────────────────────────────
@@ -129,6 +154,10 @@ func Load() (*Config, error) {
 
 		// NLP (env only)
 		NLPModelName: getEnv("NLP_MODEL_NAME", "paraphrase-multilingual-MiniLM-L12-v2"),
+
+		// Clustering (JSON-only in slice 1; calibration is repository configuration,
+		// not a per-container secret or port-like deployment override)
+		Clustering: loadClusteringParams(jsonCfg),
 	}
 
 	return cfg, nil
@@ -166,6 +195,59 @@ func loadJSONConfig() *JSONConfig {
 		return nil
 	}
 	return &fullCfg
+}
+
+// loadClusteringParams applies graph_service.clustering over the engine's
+// explicit starting values. Pointer fields distinguish «missing» from an
+// intentional zero; zero alpha/beta or k=0 are valid calibration values.
+func loadClusteringParams(j *JSONConfig) engine.ClusteringParams {
+	params := engine.DefaultClusteringParams()
+	if j == nil {
+		return params
+	}
+	if j.GraphService.Clustering.Alpha != nil {
+		params.Alpha = *j.GraphService.Clustering.Alpha
+	}
+	if j.GraphService.Clustering.Beta != nil {
+		params.Beta = *j.GraphService.Clustering.Beta
+	}
+	if j.GraphService.Clustering.SemanticThreshold != nil {
+		params.SemanticThreshold = *j.GraphService.Clustering.SemanticThreshold
+	}
+	if j.GraphService.Clustering.SemanticNeighbors != nil {
+		params.SemanticNeighbors = *j.GraphService.Clustering.SemanticNeighbors
+	}
+	if j.GraphService.Clustering.Seed != nil {
+		params.Seed = *j.GraphService.Clustering.Seed
+	}
+	if j.GraphService.Clustering.LinkTypeBase.Related != nil {
+		params.LinkTypeBase["related"] = *j.GraphService.Clustering.LinkTypeBase.Related
+	}
+	if j.GraphService.Clustering.LinkTypeBase.Dependency != nil {
+		params.LinkTypeBase["dependency"] = *j.GraphService.Clustering.LinkTypeBase.Dependency
+	}
+	if j.GraphService.Clustering.LinkTypeBase.Parent != nil {
+		params.LinkTypeBase["parent"] = *j.GraphService.Clustering.LinkTypeBase.Parent
+	}
+	if j.GraphService.Clustering.LinkTypeBase.Child != nil {
+		params.LinkTypeBase["child"] = *j.GraphService.Clustering.LinkTypeBase.Child
+	}
+	if j.GraphService.Clustering.SourceTypeOrigin.User != nil {
+		params.SourceTypeOrigin["user"] = *j.GraphService.Clustering.SourceTypeOrigin.User
+	}
+	if j.GraphService.Clustering.SourceTypeOrigin.Gamma != nil {
+		params.SourceTypeOrigin["gamma"] = *j.GraphService.Clustering.SourceTypeOrigin.Gamma
+	}
+	if j.GraphService.Clustering.SourceTypeOrigin.Auto != nil {
+		params.SourceTypeOrigin["auto"] = *j.GraphService.Clustering.SourceTypeOrigin.Auto
+	}
+	if j.GraphService.Clustering.DefaultLinkTypeBase != nil {
+		params.DefaultLinkTypeBase = *j.GraphService.Clustering.DefaultLinkTypeBase
+	}
+	if j.GraphService.Clustering.DefaultSourceTypeOrigin != nil {
+		params.DefaultSourceTypeOrigin = *j.GraphService.Clustering.DefaultSourceTypeOrigin
+	}
+	return params
 }
 
 // ── Helpers ────────────────────────────────────────────────────────

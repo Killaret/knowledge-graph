@@ -982,6 +982,26 @@ The `graph-service` is a separate gRPC microservice for layout computation and g
       "3d_z_step": 5.0,
       "default_node_size": 1.0
     },
+    "clustering": {
+      "alpha": 0.8,
+      "beta": 0.2,
+      "semantic_threshold": 0.7,
+      "semantic_neighbors": 12,
+      "seed": 42,
+      "link_type_base": {
+        "related": 0.5,
+        "dependency": 0.7,
+        "parent": 0.9,
+        "child": 0.9
+      },
+      "source_type_origin": {
+        "user": 1.0,
+        "gamma": 0.2,
+        "auto": 0.2
+      },
+      "default_link_type_base": 0.5,
+      "default_source_type_origin": 0.2
+    },
     "stream_chunk_size": 100,
     "event_tracking_ttl_hours": 24,
     "unprocessed_event_check_interval_minutes": 5
@@ -1014,6 +1034,29 @@ The `graph-service` is a separate gRPC microservice for layout computation and g
 | `3d_radius` | Helix radius for 3D layout | `120.0` |
 | `3d_z_step` | Vertical step between nodes in 3D | `5.0` |
 | `default_node_size` | Base node size | `1.0` |
+
+### Clustering Engine Parameters (P11-4, slice 1)
+
+`graph_service.clustering` configures the pure clustering engine inside graph-service. In slice 1 the engine is internal: cluster IDs are not yet emitted through `/graph/full`, deltas, or the UI. These keys are JSON-only repository calibration values; no env overrides are defined.
+
+| Key | Description | Default |
+|-----|-------------|---------|
+| `graph_service.clustering.alpha` | Weight of the semantic component in `w(i,j) = alpha·sem(i,j) + beta·rel(i,j)` | `0.8` |
+| `graph_service.clustering.beta` | Weight of the structural link component | `0.2` |
+| `graph_service.clustering.semantic_threshold` | Inclusive raw cosine threshold `tau` for embedding neighbours. This is the raw vector cosine, not the NLP `/similarity` endpoint's `(cos+1)/2` scale | `0.7` |
+| `graph_service.clustering.semantic_neighbors` | Number `k` of nearest above-threshold embedding neighbours considered per note; an undirected pair is semantic when either endpoint selects it | `12` |
+| `graph_service.clustering.seed` | Fixed seed for deterministic Louvain traversal order | `42` |
+| `graph_service.clustering.link_type_base.related` | Base structural contribution of a `related` link | `0.5` |
+| `graph_service.clustering.link_type_base.dependency` | Base structural contribution of a `dependency` link | `0.7` |
+| `graph_service.clustering.link_type_base.parent` | Base structural contribution of a `parent` link | `0.9` |
+| `graph_service.clustering.link_type_base.child` | Base structural contribution of a `child` link | `0.9` |
+| `graph_service.clustering.source_type_origin.user` | Origin multiplier for a manual (`source_type='user'`) link | `1.0` |
+| `graph_service.clustering.source_type_origin.gamma` | Origin multiplier for a gamma-generated link | `0.2` |
+| `graph_service.clustering.source_type_origin.auto` | Origin multiplier for a generic automatic link | `0.2` |
+| `graph_service.clustering.default_link_type_base` | Fallback base for an unknown link type | `0.5` |
+| `graph_service.clustering.default_source_type_origin` | Fallback origin multiplier for an unknown non-user source type | `0.2` |
+
+`links.weight` is deliberately not part of `w(i,j)`: it is another copy of semantic similarity, not independent structural evidence.
 
 ### Cache TTL Behavior
 

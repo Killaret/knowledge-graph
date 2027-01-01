@@ -4,6 +4,8 @@ import (
 	"os"
 	"testing"
 
+	"knowledge-graph-graph-service/internal/engine"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -48,4 +50,45 @@ func TestLimitHelperPrecedence(t *testing.T) {
 	jsonCfg.GraphService.FullLimit = 7
 	assert.Equal(t, 7, getIntEnv("CONFIG_AUDIT_TEST_LIMIT", getJSONInt(jsonCfg, func(j *JSONConfig) int { return j.GraphService.FullLimit }, 3)))
 	assert.Equal(t, 3, getIntEnv("CONFIG_AUDIT_TEST_LIMIT", getJSONInt(nil, func(j *JSONConfig) int { return j.GraphService.FullLimit }, 3)))
+}
+
+func TestClusteringDefaultsComeFromEngineAndRepoJSON(t *testing.T) {
+	cfg, err := Load()
+	require.NoError(t, err)
+	assert.Equal(t, engine.DefaultClusteringParams(), cfg.Clustering)
+
+	jsonCfg := loadJSONConfig()
+	require.NotNil(t, jsonCfg, "knowledge-graph.config.json must load in tests")
+	require.NotNil(t, jsonCfg.GraphService.Clustering.Alpha, "repo config must pin clustering.alpha")
+	assert.InDelta(t, engine.DefaultClusteringParams().Alpha, *jsonCfg.GraphService.Clustering.Alpha, 1e-9)
+}
+
+func TestLoadClusteringParamsPartialJSONKeepsDefaultsAndHonorsZero(t *testing.T) {
+	alpha := 0.0
+	neighbors := 0
+	jsonCfg := &JSONConfig{}
+	jsonCfg.GraphService.Clustering.Alpha = &alpha
+	jsonCfg.GraphService.Clustering.SemanticNeighbors = &neighbors
+
+	params := loadClusteringParams(jsonCfg)
+
+	assert.Equal(t, 0.0, params.Alpha, "explicit zero is a calibration value, not a missing key")
+	assert.Equal(t, 0, params.SemanticNeighbors)
+	assert.Equal(t, engine.DefaultClusteringParams().Beta, params.Beta, "missing keys keep engine defaults")
+	assert.Equal(t, engine.DefaultClusteringParams().LinkTypeBase, params.LinkTypeBase)
+}
+
+func TestLoadClusteringParamsFixedTypeAndOriginValues(t *testing.T) {
+	dependency := 0.91
+	gamma := 0.17
+	jsonCfg := &JSONConfig{}
+	jsonCfg.GraphService.Clustering.LinkTypeBase.Dependency = &dependency
+	jsonCfg.GraphService.Clustering.SourceTypeOrigin.Gamma = &gamma
+
+	params := loadClusteringParams(jsonCfg)
+
+	assert.Equal(t, dependency, params.LinkTypeBase["dependency"])
+	assert.Equal(t, gamma, params.SourceTypeOrigin["gamma"])
+	assert.Equal(t, engine.DefaultClusteringParams().LinkTypeBase["related"], params.LinkTypeBase["related"])
+	assert.Equal(t, engine.DefaultClusteringParams().SourceTypeOrigin["user"], params.SourceTypeOrigin["user"])
 }

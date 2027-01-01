@@ -246,6 +246,15 @@ stateDiagram-v2
 - Threshold `0.6` and degree `2` are the cautious start of the W-1-recommended range (0.55–0.6 cosine, degree 2–3) — derived from the autolink precision curve on the `folder_path` ground truth, see `docs/tasks/W-1-eval-findings.md`. Recalibration on a real corpus is part of MODEL-1 follow-up.
 - Regeneration after a model change: `go run ./cmd/gamma-links-regenerate --dry-run` reports how many gamma links would be deleted and created and how many candidates were discarded by recorded rejections; without the flag it deletes only `source_type='gamma'` rows and regenerates for notes that have an embedding for the current model and carry neither `unavailable` nor `needs_review`.
 
+## Graph Clustering Engine (P11-4, slice 1)
+
+- `services/graph-service/internal/engine` contains a pure in-memory clustering core. Slice 1 does not wire it into layout responses, Redis snapshots, the forced-recompute command, or the UI; those are later P11-4 slices.
+- Edge weight is `w(i,j) = alpha · sem(i,j) + beta · rel(i,j)`. `sem` is the **raw cosine** of note embeddings (not the NLP `/similarity` endpoint's `(cos+1)/2` scale), restricted to positive similarities at or above `tau` and to each note's `k` nearest neighbours; an undirected pair is semantic when either endpoint selects it. `links.weight` is excluded because the link-weight pipeline derives it from text similarity too.
+- `rel = base(link_type) · origin(source_type)`. Multiple rows on one unordered pair contribute only the strongest value (maximum, not a sum), direction is ignored, and legacy `reference`/`custom` rows normalize to `related`. A manual link (`source_type='user'`, including a gamma proposal later confirmed by the user) may create an edge without semantic support. A gamma/auto/unknown non-user link alone cannot create one; it only strengthens a semantic or manual edge. Classification uses `source_type`, never the broader gamma-origin metadata.
+- Louvain is implemented locally and deterministically: notes/edges are canonicalized by id, parallel edges are summed in a fixed order, neighbour and community traversal is sorted, node order is a local xorshift permutation of the configured seed, and there is no wall-clock or global randomness. The first Louvain layer is the subcluster level and the second layer is the cluster level — the “previous layer of the same calculation” relation in P11-4. If the graph cannot aggregate, the two product levels legitimately degenerate to the same partition.
+- Exactly two product levels are emitted. Every subcluster is wholly contained in its parent cluster; the grouping code enforces that invariant even if a future Louvain change breaks nesting upstream.
+- Cluster and subcluster ids are inherited independently by one-to-one largest note-set overlap with deterministic tie-breaking. Unmatched groups receive deterministic UUID-shaped ids derived from SHA-256 over the level namespace and sorted member ids. Persistence of the previous partition is a later integration slice.
+
 ## NLP Embedding Pipeline (CHUNK-1)
 
 - `nlp-service/app/core/chunking.py` is a pure module (no FastAPI/model/I/O):

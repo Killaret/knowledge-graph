@@ -248,6 +248,26 @@
       "3d_z_step": 5,
       "default_node_size": 1
     },
+    "clustering": {
+      "alpha": 0.8,
+      "beta": 0.2,
+      "semantic_threshold": 0.7,
+      "semantic_neighbors": 12,
+      "seed": 42,
+      "link_type_base": {
+        "related": 0.5,
+        "dependency": 0.7,
+        "parent": 0.9,
+        "child": 0.9
+      },
+      "source_type_origin": {
+        "user": 1,
+        "gamma": 0.2,
+        "auto": 0.2
+      },
+      "default_link_type_base": 0.5,
+      "default_source_type_origin": 0.2
+    },
     "stream_chunk_size": 100,
     "event_tracking_ttl_hours": 24,
     "unprocessed_event_check_interval_minutes": 5

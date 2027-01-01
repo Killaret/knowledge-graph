@@ -1548,3 +1548,19 @@ interfaces/api/  → Gin handlers, middleware, DTOs
   v1 архивная и не удаляет сообщения вслед за источником. Документ — `docs/agents/AGENT_MEMORY.md`.
 
 **Статус:** на ревью у DeepSeek.
+
+## 43. P11-4 slice 1 — ядро кластеризации graph-service (2027-01-01)
+
+- В `services/graph-service/internal/engine` появилось чистое ядро кластеризации: вес
+  `w(i,j)=alpha·sem+beta·rel`, локальный детерминированный Louvain, два продуктовых уровня
+  (первый слой — подкластеры, второй — кластеры) и наследование id по наибольшему пересечению.
+- Важные ловушки записаны в `ARCHITECTURE_SUMMARY.md`: `links.weight` не является независимым
+  доказательством; promoted gamma классифицируется только по `source_type='user'`; автосвязь
+  сама ребро не создаёт; `sem` — сырой косинус, а не шкала NLP `/similarity` `(cos+1)/2`.
+- Конфигурация — `graph_service.clustering.*` в JSON, без env override; реальные ru/en векторы
+  финальной модели лежат в engine testdata. Slice 1 намеренно не меняет layout/API/Redis/UI —
+  это следующие slices.
+- Доказательства и шесть красных мутаций реального пути — в
+  [`tasks/P11-4-slice1-implementation-report.md`](tasks/P11-4-slice1-implementation-report.md).
+
+**Статус:** на ревью у DeepSeek.

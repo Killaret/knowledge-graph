@@ -724,6 +724,26 @@ def get_embedding_model():
       "3d_z_step": 5.0,
       "default_node_size": 1.0
     },
+    "clustering": {
+      "alpha": 0.8,
+      "beta": 0.2,
+      "semantic_threshold": 0.7,
+      "semantic_neighbors": 12,
+      "seed": 42,
+      "link_type_base": {
+        "related": 0.5,
+        "dependency": 0.7,
+        "parent": 0.9,
+        "child": 0.9
+      },
+      "source_type_origin": {
+        "user": 1.0,
+        "gamma": 0.2,
+        "auto": 0.2
+      },
+      "default_link_type_base": 0.5,
+      "default_source_type_origin": 0.2
+    },
     "stream_chunk_size": 100,
     "event_tracking_ttl_hours": 24,
     "unprocessed_event_check_interval_minutes": 5
@@ -746,6 +766,29 @@ def get_embedding_model():
 | `stream_chunk_size` | Размер чанка при потоковой передаче узлов |
 | `event_tracking_ttl_hours` | TTL отслеживания обработанных событий |
 | `unprocessed_event_check_interval_minutes` | Интервал проверки необработанных событий |
+
+### Параметры кластеризации (`graph_service.clustering`, P11-4 slice 1)
+
+Раздел настраивает чистый движок кластеризации внутри graph-service. В slice 1 он внутренний: id кластеров ещё не отдаются через `/graph/full`, дельту или UI. Это JSON-only калибровка репозитория; env-override для ключей нет.
+
+| Ключ | Описание | По умолчанию |
+|------|----------|--------------|
+| `graph_service.clustering.alpha` | Вес семантической компоненты в `w(i,j) = alpha·sem(i,j) + beta·rel(i,j)` | `0.8` |
+| `graph_service.clustering.beta` | Вес структурной компоненты связей | `0.2` |
+| `graph_service.clustering.semantic_threshold` | Включительный порог `tau` для сырого косинуса эмбеддингов. Это не шкала `(cos+1)/2` метода NLP `/similarity` | `0.7` |
+| `graph_service.clustering.semantic_neighbors` | Число `k` ближайших соседей выше порога для каждой заметки; пара становится семантическим ребром, если её выбрал хотя бы один конец | `12` |
+| `graph_service.clustering.seed` | Фиксированное зерно порядка обхода Louvain | `42` |
+| `graph_service.clustering.link_type_base.related` | Базовый структурный вклад связи `related` | `0.5` |
+| `graph_service.clustering.link_type_base.dependency` | Базовый структурный вклад связи `dependency` | `0.7` |
+| `graph_service.clustering.link_type_base.parent` | Базовый структурный вклад связи `parent` | `0.9` |
+| `graph_service.clustering.link_type_base.child` | Базовый структурный вклад связи `child` | `0.9` |
+| `graph_service.clustering.source_type_origin.user` | Множитель происхождения ручной связи (`source_type='user'`) | `1.0` |
+| `graph_service.clustering.source_type_origin.gamma` | Множитель происхождения gamma-связи | `0.2` |
+| `graph_service.clustering.source_type_origin.auto` | Множитель происхождения обобщённой автосвязи | `0.2` |
+| `graph_service.clustering.default_link_type_base` | Запасной базовый вклад неизвестного типа связи | `0.5` |
+| `graph_service.clustering.default_source_type_origin` | Запасной множитель неизвестного не-user происхождения | `0.2` |
+
+`links.weight` намеренно не входит в `w(i,j)`: это вторая копия семантического сходства, а не независимое структурное доказательство.
 
 ---
 
