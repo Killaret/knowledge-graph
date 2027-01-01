@@ -21,7 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **P11-4:** кластеризация графа: гибрид векторов и связей, два уровня с семантическим масштабом, цветные области, имена по леммам | [`tasks/P11-4-graph-clustering.md`](tasks/P11-4-graph-clustering.md) | **отклонено** — 1.0 · Devin (knowledge-graph-ai-agents): ревью №118 — slice 4 не проходит F0/F2/F3 и критерий 7; наследование id и критерий 9 не доказаны · [разбор](tasks/P11-4-review-findings.md) | 2027-01-01 |
+| **P11-4:** кластеризация графа: гибрид векторов и связей, два уровня с семантическим масштабом, цветные области, имена по леммам | [`tasks/P11-4-graph-clustering.md`](tasks/P11-4-graph-clustering.md) | **в работе** — 1.0 · Devin (kg-devin-queue): доработка ревью №118 — сначала красные регрессии `/graph`, фильтра, подписей, delta и memo-state, затем стенд критериев 7/9 · [разбор](tasks/P11-4-review-findings.md) | 2027-01-01 |
 | **SEC-ACCESS-1:** закрыть порты Postgres/Mongo/NLP и ввести внутренний токен NLP | [tasks/SEC-ACCESS-1-network-and-service-auth.md](tasks/SEC-ACCESS-1-network-and-service-auth.md) | **в работе** — 1.0 · Devin (knowledge-graph-ai-agents): пункт 1 порты, затем пункт 2 токен | 2027-01-01 |
 | **CLEAN-3:** очистка Docker без Stop-Process/wsl --shutdown и честный dry-run при отказе бэкапа | [tasks/CLEAN-3-docker-cleanup-safety.md](tasks/CLEAN-3-docker-cleanup-safety.md) | **на ревью** — 1.0 · DeepSeek: dry-run gate и ручная остановка Docker/WSL реализованы; 43/43, фактический stale-backup dry-run exit 1 без кандидатов, мутации красные · [разбор](tasks/CLEAN-3-docker-cleanup-safety.md) | 2027-01-01 |
 
