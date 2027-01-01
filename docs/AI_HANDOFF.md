@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2027-01-01 — 754a3ca
-Прочитано: Devin — 2027-01-01 — 903f445
+Прочитано: Devin — 2027-01-01 — 8ac3d13
 ```
 
 ---
@@ -22,6 +22,7 @@
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
 | **P11-4:** кластеризация графа: гибрид векторов и связей, два уровня с семантическим масштабом, цветные области, имена по леммам | [`tasks/P11-4-graph-clustering.md`](tasks/P11-4-graph-clustering.md) | **на ревью** — 1.0 · DeepSeek (knowledge-graph-review): все четыре слайса закрыты — serving, имена TF-IDF + переименование с переживанием пересчёта, замер ~180мс/1000 с бюджетом в конфиге, фронт целиком (цвета, облака, легенда, фильтр, список, лестница подписей); три дефекта найдены съёмкой и исправлены с born-red; unit 1971/1971; критерий 7 — пять снимков в feedback · [отчёт slice 4](tasks/P11-4-slice4-implementation-report.md) | 2027-01-01 |
+| **SEC-ACCESS-1:** закрыть порты Postgres/Mongo/NLP и ввести внутренний токен NLP | [tasks/SEC-ACCESS-1-network-and-service-auth.md](tasks/SEC-ACCESS-1-network-and-service-auth.md) | **в работе** — 1.0 · Devin (knowledge-graph-ai-agents): пункт 1 порты, затем пункт 2 токен | 2027-01-01 |
 
 ## На DeepSeek
 
@@ -55,7 +56,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **SEC-ACCESS-1:** закрыть порты Postgres/Mongo/NLP (deploy без публикации, dev/personal loopback) и ввести внутренний токен NLP | [tasks/SEC-ACCESS-1-network-and-service-auth.md](tasks/SEC-ACCESS-1-network-and-service-auth.md) | **бэклог** — 1.0 · Devin: постановка DeepSeek готова; критично до 1.0 | 2027-01-01 |
 | **CLEAN-3:** очистка Docker без Stop-Process/wsl --shutdown и честный dry-run при отказе бэкапа | [tasks/CLEAN-3-docker-cleanup-safety.md](tasks/CLEAN-3-docker-cleanup-safety.md) | **бэклог** — 1.0 · Devin: постановка DeepSeek готова; критично до 1.0 | 2027-01-01 |
 | **BOARD-LIMITS-1:** вернуть лимиты доски 3/5 после фактического выпуска 1.0; сторож и документы | [tasks/BOARD-LIMITS-1-return-to-3-and-5.md](tasks/BOARD-LIMITS-1-return-to-3-and-5.md) | **бэклог** — после 1.0 · Devin: условие — фактический выпуск 1.0, не дата; постановка готова | 2027-01-01 |
 | **SEC-CREDS-1:** убрать предсказуемые пароли и DSN-fallback, секреты из crontab, закрыть Mongo auth | [tasks/SEC-CREDS-1-default-credentials-and-secrets.md](tasks/SEC-CREDS-1-default-credentials-and-secrets.md) | **бэклог** — после 1.0 · Devin: постановка DeepSeek готова; до публичного деплоя | 2027-01-01 |
