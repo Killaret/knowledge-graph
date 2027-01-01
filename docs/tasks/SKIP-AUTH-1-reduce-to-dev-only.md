@@ -90,3 +90,77 @@
 
 **Состав:** не блокирует 1.0, но влияет на детерминизм регрессии — держать рядом с контуром
 1.0, состав решает владелец (в постановке уже отмечено).
+
+## Дополнение 2027-01-01: SKIP_AUTH в graph-service без проверки APP_ENV
+
+**Автор дополнения:** DeepSeek
+**Проверено по коду:** 2027-01-01
+
+### Находка (высокая)
+
+Backend защищён от случайного `SKIP_AUTH=true` вне теста: в
+`backend/internal/config/config.go` строки 636–637 отказывают в загрузке,
+если `SkipAuth` истинно при `APP_ENV != test`. В graph-service такой
+защиты нет:
+
+- `services/graph-service/internal/config/config.go` строка 159 читает
+  `SkipAuth: getBoolEnv("SKIP_AUTH", false)` и не проверяет `APP_ENV`;
+  поля `AppEnv`/`IsTest` в конфиге нет;
+- `services/graph-service/internal/api/auth.go` строки 36–40 при
+  `cfg.SkipAuth` пропускают любой HTTP-запрос с контекстом `withSkipAuth`
+  (в лог пишется «request allowed without visibility filter»);
+- gRPC-путь ведёт себя так же: `grpc_server.go:41–44` возвращает
+  `skip-auth`, а `grpcFilter` (строки 54–58) при skip-auth возвращает
+  пустой `NotesFilter`;
+- пустой `UserID` в `NotesFilter` означает отсутствие ограничения
+  (`services/graph-service/internal/db/postgres_client.go:63`), а
+  `noteVisibilitySQL` при пустом `UserID` возвращает `TRUE`
+  (строки 259–266).
+
+Следовательно, если в production-контуре (или в контуре с доступом к
+реальным данным) выставить `SKIP_AUTH=true`, graph-service отдаст все
+заметки и связи через HTTP и gRPC без авторизации, в том числе по
+проекциям, которые доступны через nginx/backend. Это не только
+тестовый режим. Тестовый стек сейчас действительно задаёт
+`APP_ENV: test` и `SKIP_AUTH: true` (`docker-compose.test.yml:162–163`);
+проблема в том, что вне теста код не отказывает.
+
+### Что добавить в объём (реализация Devin)
+
+1. Добавить в graph-service конфиг `APP_ENV` и проверку на старте/загрузке:
+   `SkipAuth=true` допустим только при `APP_ENV=test`, иначе сервис не
+   стартует с понятной ошибкой (по образцу backend). Сообщение не должно
+   печатать секреты.
+2. Убедиться, что все тестовые способы включения skip-auth
+   (`graph-service-test`, e2e/BDD, локальные обёртки) явно задают
+   `APP_ENV=test`; дефолт окружения не должен позволять `SKIP_AUTH` в
+   production/development. Для deploy явно закрепить не-тестовое
+   окружение (не полагаться на значение по умолчанию).
+3. Проверить, что при отказе старта не остаётся открытого gRPC/HTTP
+   порта, а здоровье не становится `healthy`. Не ослаблять
+   `AuthMiddleware` и `grpcFilter` для обычного режима.
+4. Добавить тесты graph-service:
+   - `SKIP_AUTH=true` + `APP_ENV=production`/`development`/пустой —
+     загрузка/старт отклоняется;
+   - `SKIP_AUTH=true` + `APP_ENV=test` — тестовый режим работает как
+     раньше (или явно документированное намеренное изменение);
+   - `SKIP_AUTH=false` + `APP_ENV=production` — авторизация и
+     scoping по пользователю в силе;
+   - мутация, снимающая проверку `APP_ENV`, роняет тест.
+   При проверке HTTP/gRPC использовать существующие тесты
+   `services/graph-service/internal/api/auth_test.go` и unit-тесты
+   конфигурации; для интеграции — тестовый стек без реальных данных.
+
+### Критерии приёмки дополнения
+
+5. graph-service не стартует при `SKIP_AUTH=true` и `APP_ENV != test`;
+   ошибка называет конфликт флага и окружения.
+6. При `APP_ENV=test` тестовый режим сохранён и используют его только
+   тестовые конфигурации; deploy-конфигурация не включает skip-auth по
+   умолчанию.
+7. Тесты на отказ, успешный обычный режим и мутацию проверки `APP_ENV`
+   проходят; `go test ./...` и `go vet` в graph-service зелёные.
+
+**Связь с другими задачами:** сетевой доступ к NLP/БД —
+[`SEC-ACCESS-1`](SEC-ACCESS-1-network-and-service-auth.md); границы
+backend-репозитория — [`DATA-SCOPE-1`](DATA-SCOPE-1-note-repository-boundaries.md).
