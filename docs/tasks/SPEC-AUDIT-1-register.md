@@ -941,6 +941,26 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | MODEL-2-V1PLUS-gamma-keyword-scoring.md | не начат (добавлено после сдачи аудита) |
 | MODEL-2-CAL-2-gamma-v1-policy.md | не начат (добавлено после сдачи аудита) |
 | UI-I18N-2-authTitle-autolinks-toggle.md | не начат (добавлено после сдачи аудита) |
+| AUTHWALL-2-FIX-1-followup-boundaries.md | не начат (добавлено после сдачи аудита) |
+| BOARD-LIMITS-1-return-to-3-and-5.md | не начат (добавлено после сдачи аудита) |
+| BUILD-HYGIENE-1-images-and-builds.md | не начат (добавлено после сдачи аудита) |
+| CLEAN-3-docker-cleanup-safety.md | не начат (добавлено после сдачи аудита) |
+| CLOUD-PREP-1-cloud-deploy-blockers.md | не начат (добавлено после сдачи аудита) |
+| DATA-SCOPE-1-note-repository-boundaries.md | не начат (добавлено после сдачи аудита) |
+| GITHOOKS-1-legacy-githooks-disposition.md | не начат (добавлено после сдачи аудита) |
+| MODEL-2-REGEN-1-FIX-1-evidence-and-policy-source.md | не начат (добавлено после сдачи аудита) |
+| MODEL-2-REGEN-1-implementation-report.md | не начат (добавлено после сдачи аудита) |
+| P11-4-TAIL-small-clusters-and-display.md | не начат (добавлено после сдачи аудита) |
+| P11-4-slice1-implementation-report.md | не начат (добавлено после сдачи аудита) |
+| P11-4-slice2-implementation-report.md | не начат (добавлено после сдачи аудита) |
+| P11-4-slice3-implementation-report.md | не начат (добавлено после сдачи аудита) |
+| P11-4-slice4-implementation-report.md | не начат (добавлено после сдачи аудита) |
+| RULES-UNIFY-1-rules-single-source.md | не начат (добавлено после сдачи аудита) |
+| SEC-ACCESS-1-network-and-service-auth.md | не начат (добавлено после сдачи аудита) |
+| SEC-CREDS-1-default-credentials-and-secrets.md | не начат (добавлено после сдачи аудита) |
+| UI-UNIFY-1-VERIFY-ui-unification-verification.md | не начат (добавлено после сдачи аудита) |
+| UI-UNIFY-1-visual-unification.md | не начат (добавлено после сдачи аудита) |
+| WORKTREES-3-implementation-report.md | не начат (добавлено после сдачи аудита) |
 | SKILLS-TEXT-1-skill-text-leftovers.md | разобран в этапе E: принято ревью №36 круг 2 |
 | SKILLS-TEXT-1-review-findings.md | разобран в этапе E: регрессии kg-backup/kg-new-chat красные end-to-end |
 | SPEC-AUDIT-1-specs-vs-code.md | разобран в этапе E: сама текущая постановка; завершение фиксируется этим реестром и будущим review |

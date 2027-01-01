@@ -5,19 +5,19 @@
 //
 // Safety shape:
 //
-//	go run ./cmd/authwall-mark --dsn "postgresql://…" \
-//	    --expect-hash 871d4718…            # default: dry-run, writes nothing
-//	go run ./cmd/authwall-mark --dsn "postgresql://…" \
-//	    --expect-hash 871d4718… --apply    # explicit write
+//		go run ./cmd/authwall-mark --dsn "postgresql://…" \
+//		    --expect-hash 871d4718…            # default: dry-run, writes nothing
+//		go run ./cmd/authwall-mark --dsn "postgresql://…" \
+//		    --expect-hash 871d4718… --apply    # explicit write
 //
-//   - the target DSN must unambiguously identify host and database and must
-//     not look like the Personal stack;
-//   - the classifier is re-run on the target corpus and MUST reproduce the
-//     inventory hash passed in --expect-hash, or the tool refuses even an
-//     explicit --apply: the marking is bound to the reviewed inventory;
-//   - one transaction: content_status update + embedding purge, nothing else.
-//     Note content, metadata and manual links are never touched;
-//   - without --apply the tool is a dry-run even when --dry-run is omitted.
+//	  - the target DSN must unambiguously identify host and database and must
+//	    not look like the Personal stack;
+//	  - the classifier is re-run on the target corpus and MUST reproduce the
+//	    inventory hash passed in --expect-hash, or the tool refuses even an
+//	    explicit --apply: the marking is bound to the reviewed inventory;
+//	  - one transaction: content_status update + embedding purge, nothing else.
+//	    Note content, metadata and manual links are never touched;
+//	  - without --apply the tool is a dry-run even when --dry-run is omitted.
 package main
 
 import (

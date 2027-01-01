@@ -347,6 +347,7 @@ func TestPolicyV1_PlanEqualsGenerate(t *testing.T) {
 	}
 	assert.Equal(t, pairSetOf(plannedFlat), pairSetOf(repo.links))
 }
+
 // W8 (MODEL-2-REGEN-1): пара с score в [0.42, 0.6) и свободными слотами степени
 // обязана войти в граф — канонический порог 0.42 (решение 157), а не исторический 0.6.
 // Контрольная регенерация 2026-12-31 молча шла с эффективным 0.6 и потеряла 68

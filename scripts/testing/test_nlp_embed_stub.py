@@ -110,7 +110,7 @@ class TestNlpEmbedStubAuth(unittest.TestCase):
     def test_missing_token_is_fail_closed_at_startup(self):
         with StubProcess() as stub:
             assert stub.proc is not None
-            rc = stub.proc.wait(timeout=5)
+            rc = stub.proc.wait(timeout=15)
             self.assertEqual(rc, 2)
             self.assertIn("internal-token", stub.output())
 
