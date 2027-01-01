@@ -43,5 +43,5 @@ func Layout3D(notes []*db.Note, links []*db.Link) *LayoutResponse {
 		})
 	}
 
-	return &LayoutResponse{Nodes: nodes, Links: linksOut}
+	return &LayoutResponse{Nodes: nodes, Links: linksOut, Clusters: []*ClusterMetadata{}, Subclusters: []*ClusterMetadata{}}
 }

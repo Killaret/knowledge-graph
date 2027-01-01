@@ -17,6 +17,7 @@ import (
 
 	"knowledge-graph-graph-service/internal/api"
 	"knowledge-graph-graph-service/internal/cache"
+	"knowledge-graph-graph-service/internal/clustering"
 	"knowledge-graph-graph-service/internal/config"
 	"knowledge-graph-graph-service/internal/db"
 	"knowledge-graph-graph-service/internal/subscriber"
@@ -73,6 +74,7 @@ func main() {
 
 	pgClient := db.NewPostgresClient(pgPool, cfg.NLPModelName)
 	cacheClient := cache.NewRedisCacheWithConfig(redisClient, cfg)
+	clusteringSvc := clustering.NewService(pgClient, cacheClient, cfg.Clustering, cfg.FullLimit)
 	service := api.NewGraphService(pgClient, cacheClient, cfg.FullLimit, cfg.DefaultDepth, cfg.StreamChunkSize)
 
 	// Start gRPC server
@@ -88,7 +90,7 @@ func main() {
 
 	// Start HTTP fallback server
 	httpMux := http.NewServeMux()
-	api.RegisterHTTPHandlers(httpMux, service, cfg)
+	api.RegisterHTTPHandlers(httpMux, service, cfg, clusteringSvc)
 
 	// SYNC-1 stage C: SSE endpoint — pushes "graph changed" signals to the
 	// frontend; the client then fetches /api/v1/graph/delta itself.
@@ -96,7 +98,7 @@ func main() {
 	eventsBroker.Start(ctx)
 	httpMux.HandleFunc("/api/v1/graph/events", eventsBroker.SSEHandler(cfg))
 
-	subscriberSvc := subscriber.NewRedisSubscriberWithConfig(redisClient, pgClient, cacheClient, cfg)
+	subscriberSvc := subscriber.NewRedisSubscriberWithConfig(redisClient, pgClient, cacheClient, cfg, clusteringSvc)
 	if err := subscriberSvc.Start(ctx); err != nil {
 		log.Fatalf("failed to start subscriber: %v", err)
 	}

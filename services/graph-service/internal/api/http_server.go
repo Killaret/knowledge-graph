@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"knowledge-graph-graph-service/internal/cache"
+	"knowledge-graph-graph-service/internal/clustering"
 	"knowledge-graph-graph-service/internal/config"
 	"knowledge-graph-graph-service/internal/db"
 	"knowledge-graph-graph-service/internal/engine"
@@ -23,26 +24,31 @@ import (
 
 // HTTPServer handles HTTP requests for the graph service
 type HTTPServer struct {
-	cache        *cache.RedisCache
-	postgres     db.PostgresClient
-	limit        int
-	defaultDepth int
+	cache         *cache.RedisCache
+	postgres      db.PostgresClient
+	limit         int
+	defaultDepth  int
+	clusteringSvc *clustering.Service
 }
 
-// NewHTTPServer creates a new HTTP server
-func NewHTTPServer(postgres db.PostgresClient, cache *cache.RedisCache, limit, defaultDepth int) *HTTPServer {
+// NewHTTPServer creates a new HTTP server. clusteringSvc is required on the
+// production full/public/delta path; tests for unrelated handlers may pass nil.
+func NewHTTPServer(postgres db.PostgresClient, cache *cache.RedisCache, limit, defaultDepth int, clusteringSvc *clustering.Service) *HTTPServer {
 	return &HTTPServer{
-		cache:        cache,
-		postgres:     postgres,
-		limit:        limit,
-		defaultDepth: defaultDepth,
+		cache:         cache,
+		postgres:      postgres,
+		limit:         limit,
+		defaultDepth:  defaultDepth,
+		clusteringSvc: clusteringSvc,
 	}
 }
 
 // GraphData represents the response structure
 type GraphData struct {
-	Nodes []*engine.LayoutNode `json:"nodes"`
-	Links []*engine.LayoutLink `json:"links"`
+	Nodes       []*engine.LayoutNode      `json:"nodes"`
+	Links       []*engine.LayoutLink      `json:"links"`
+	Clusters    []*engine.ClusterMetadata `json:"clusters"`
+	Subclusters []*engine.ClusterMetadata `json:"subclusters"`
 }
 
 // GraphApiResponse wraps the graph data with metadata
@@ -92,34 +98,70 @@ func parseLayout(r *http.Request) string {
 	return "2d"
 }
 
-// computeDataHash is the graph version the client holds: it depends only on the
-// served data (sorted note/link fields), never on computed positions, so a
-// layout recalculation alone cannot roll the version forward.
-func computeDataHash(notes []*db.Note, links []*db.Link) string {
+// computeServedDataHash is the graph version the client holds: it depends
+// only on served data, never on computed positions, so a layout recalculation
+// alone cannot roll the version forward. P11-4 cluster assignments and cluster
+// metadata are served data: if recalculation moves a note, the hash must move
+// with it or delta clients would never learn about the new area.
+func computeServedDataHash(layout *engine.LayoutResponse) string {
 	type nodeRec struct {
-		ID, Title, Type string
+		ID, Title, Type         string
+		ClusterID, SubclusterID string
 	}
 	type linkRec struct {
 		ID, Source, Target, LinkType, SourceType string
 		Weight                                   float64
 		GammaOrigin                              bool
 	}
-	ns := make([]nodeRec, len(notes))
-	for i, n := range notes {
-		ns[i] = nodeRec{ID: n.ID, Title: n.Title, Type: n.Type}
+	type clusterRec struct {
+		ID, ParentID, Name, Color string
+		Size                      int
+	}
+
+	ns := make([]nodeRec, 0, len(layout.Nodes))
+	for _, n := range layout.Nodes {
+		ns = append(ns, nodeRec{ID: n.ID, Title: n.Title, Type: n.Type, ClusterID: n.ClusterID, SubclusterID: n.SubclusterID})
 	}
 	sort.Slice(ns, func(i, j int) bool { return ns[i].ID < ns[j].ID })
-	ls := make([]linkRec, len(links))
-	for i, l := range links {
-		ls[i] = linkRec{ID: l.ID, Source: l.Source, Target: l.Target, LinkType: l.LinkType, Weight: l.Weight, SourceType: l.SourceType, GammaOrigin: l.GammaOrigin}
+
+	ls := make([]linkRec, 0, len(layout.Links))
+	for _, l := range layout.Links {
+		ls = append(ls, linkRec{ID: l.ID, Source: l.Source, Target: l.Target, LinkType: l.LinkType, Weight: l.Weight, SourceType: l.SourceType, GammaOrigin: l.GammaOrigin})
 	}
 	sort.Slice(ls, func(i, j int) bool { return ls[i].ID < ls[j].ID })
+
+	clusterRecords := func(items []*engine.ClusterMetadata) []clusterRec {
+		out := make([]clusterRec, 0, len(items))
+		for _, item := range items {
+			out = append(out, clusterRec{ID: item.ID, ParentID: item.ParentID, Name: item.Name, Color: item.Color, Size: item.Size})
+		}
+		sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+		return out
+	}
+
 	data, _ := json.Marshal(struct {
-		Nodes []nodeRec `json:"n"`
-		Links []linkRec `json:"l"`
-	}{ns, ls})
+		Nodes       []nodeRec    `json:"n"`
+		Links       []linkRec    `json:"l"`
+		Clusters    []clusterRec `json:"c"`
+		Subclusters []clusterRec `json:"s"`
+	}{ns, ls, clusterRecords(layout.Clusters), clusterRecords(layout.Subclusters)})
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
+}
+
+// applyClustering annotates a full-scope layout. Rooted neighbourhood layouts
+// intentionally stay unclustered: a partition computed on a depth-limited
+// induced subgraph would not be the product cluster boundary.
+func (s *HTTPServer) applyClustering(ctx context.Context, scope string, notes []*db.Note, links []*db.Link, layout *engine.LayoutResponse, persist bool) error {
+	if s.clusteringSvc == nil {
+		return nil
+	}
+	result, _, err := s.clusteringSvc.ComputeForGraph(ctx, scope, notes, links, persist)
+	if err != nil {
+		return err
+	}
+	engine.ApplyClustering(layout, result)
+	return nil
 }
 
 // GetNoteGraphHandler handles GET /api/v1/graph/note/:id
@@ -235,25 +277,15 @@ func (s *HTTPServer) GetFullGraphHandler(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	if limit > 0 && len(notes) > limit {
-		notes = notes[:limit]
-	}
-	if limit > 0 && len(notes) < len(links) {
-		limitedNodeIDs := make(map[string]bool)
-		for _, note := range notes {
-			limitedNodeIDs[note.ID] = true
-		}
-		filteredLinks := make([]*db.Link, 0)
-		for _, link := range links {
-			if limitedNodeIDs[link.Source] && limitedNodeIDs[link.Target] {
-				filteredLinks = append(filteredLinks, link)
-			}
-		}
-		links = filteredLinks
-	}
+	notes, links = engine.LimitGraph(notes, links, limit)
 
 	layout := engine.Layout3D(notes, links)
-	hash := computeDataHash(notes, links)
+	if err := s.applyClustering(ctx, cacheUserID, notes, links, layout, canonical); err != nil {
+		log.Printf("[GraphService] Failed to cluster full graph: %v", err)
+		http.Error(w, "Failed to cluster graph", http.StatusInternalServerError)
+		return
+	}
+	hash := computeServedDataHash(layout)
 
 	if canonical {
 		if err := s.cache.SaveFullLayout(ctx, cacheUserID, layout, hash); err != nil {
@@ -299,22 +331,7 @@ func (s *HTTPServer) GetPublicGraphHandler(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	if limit > 0 && len(notes) > limit {
-		notes = notes[:limit]
-	}
-	if limit > 0 && len(notes) < len(links) {
-		limitedNodeIDs := make(map[string]bool)
-		for _, note := range notes {
-			limitedNodeIDs[note.ID] = true
-		}
-		filteredLinks := make([]*db.Link, 0)
-		for _, link := range links {
-			if limitedNodeIDs[link.Source] && limitedNodeIDs[link.Target] {
-				filteredLinks = append(filteredLinks, link)
-			}
-		}
-		links = filteredLinks
-	}
+	notes, links = engine.LimitGraph(notes, links, limit)
 
 	var layout *engine.LayoutResponse
 	if layoutType == "3d" {
@@ -322,7 +339,12 @@ func (s *HTTPServer) GetPublicGraphHandler(w http.ResponseWriter, r *http.Reques
 	} else {
 		layout = engine.Layout2D(notes, links, "")
 	}
-	hash := computeDataHash(notes, links)
+	if err := s.applyClustering(ctx, "public", notes, links, layout, canonical); err != nil {
+		log.Printf("[GraphService] Failed to cluster public graph: %v", err)
+		http.Error(w, "Failed to cluster graph", http.StatusInternalServerError)
+		return
+	}
+	hash := computeServedDataHash(layout)
 
 	if canonical {
 		if err := s.cache.SaveFullLayout(ctx, "public", layout, hash); err != nil {
@@ -381,7 +403,7 @@ func (s *HTTPServer) GetDeltaHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to load current layout", http.StatusInternalServerError)
 		return
 	}
-	currentHash := computeDataHash(notes, links)
+	notes, links = engine.LimitGraph(notes, links, s.limit)
 
 	// Positions in the delta are meaningful only in the same layout kind the
 	// client's snapshot was computed in.
@@ -391,6 +413,12 @@ func (s *HTTPServer) GetDeltaHandler(w http.ResponseWriter, r *http.Request) {
 	} else {
 		current = engine.Layout3D(notes, links)
 	}
+	if err := s.applyClustering(ctx, cacheUserID, notes, links, current, true); err != nil {
+		log.Printf("[GraphService] Failed to cluster current graph: %v", err)
+		http.Error(w, "Failed to cluster graph", http.StatusInternalServerError)
+		return
+	}
+	currentHash := computeServedDataHash(current)
 
 	delta := engine.ComputeDelta(snap.Layout, current)
 	delta.CurrentHash = currentHash
@@ -415,8 +443,10 @@ func (s *HTTPServer) GetDeltaHandler(w http.ResponseWriter, r *http.Request) {
 func (s *HTTPServer) sendGraphData(w http.ResponseWriter, layout *engine.LayoutResponse, hash string) {
 	response := GraphApiResponse{
 		Data: GraphData{
-			Nodes: layout.Nodes,
-			Links: layout.Links,
+			Nodes:       layout.Nodes,
+			Links:       layout.Links,
+			Clusters:    layout.Clusters,
+			Subclusters: layout.Subclusters,
 		},
 		Meta: &struct {
 			TotalNodes int    `json:"total_nodes,omitempty"`
@@ -590,9 +620,9 @@ func (s *HTTPServer) GetRecommendationsHandler(w http.ResponseWriter, r *http.Re
 }
 
 // RegisterHTTPHandlers registers all HTTP handlers
-func RegisterHTTPHandlers(mux *http.ServeMux, srv graphservice.GraphServiceServer, cfg *config.Config) {
+func RegisterHTTPHandlers(mux *http.ServeMux, srv graphservice.GraphServiceServer, cfg *config.Config, clusteringSvc *clustering.Service) {
 	if gs, ok := srv.(*graphService); ok {
-		httpServer := NewHTTPServer(gs.postgres, gs.cache, gs.fullLimit, gs.defaultDepth)
+		httpServer := NewHTTPServer(gs.postgres, gs.cache, gs.fullLimit, gs.defaultDepth, clusteringSvc)
 
 		// Health check (no auth)
 		mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {

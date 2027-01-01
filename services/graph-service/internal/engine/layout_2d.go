@@ -44,5 +44,5 @@ func Layout2D(notes []*db.Note, links []*db.Link, rootID string) *LayoutResponse
 		})
 	}
 
-	return &LayoutResponse{Nodes: nodes, Links: linksOut}
+	return &LayoutResponse{Nodes: nodes, Links: linksOut, Clusters: []*ClusterMetadata{}, Subclusters: []*ClusterMetadata{}}
 }

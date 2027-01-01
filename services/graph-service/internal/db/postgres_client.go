@@ -39,6 +39,16 @@ type Embedding struct {
 	UpdatedAt time.Time
 }
 
+// EmbeddingState is the cheap fingerprint of one embedding row. Version is
+// the row's PostgreSQL xmin transaction id: it changes even when two writes
+// land inside the same updated_at timestamp tick, so clustering does not have
+// to parse the vector on every delta poll just to learn whether it changed.
+type EmbeddingState struct {
+	NoteID    string
+	UpdatedAt time.Time
+	Version   string
+}
+
 // NotesFilter defines the visibility and traversal scope for graph queries.
 type NotesFilter struct {
 	UserID   string // authenticated user id; empty means unscoped/internal/SKIP_AUTH
@@ -66,10 +76,14 @@ type RecommendationCandidate struct {
 type PostgresClient interface {
 	GetNotes(ctx context.Context, filter NotesFilter) ([]*Note, []*Link, error)
 	GetEmbeddings(ctx context.Context, noteIDs []string) (map[string][]float32, error)
+	GetEmbeddingStates(ctx context.Context, noteIDs []string) ([]EmbeddingState, error)
 	GetNoteNeighbors(ctx context.Context, filter NotesFilter, noteID string, depth int) ([]*Neighbor, error)
 	GetShortestPath(ctx context.Context, filter NotesFilter, fromID, toID string) ([]string, int, float64, error)
 	GetRecommendationCandidates(ctx context.Context, filter NotesFilter, noteID string, depth, limit int) ([]*RecommendationCandidate, error)
 	RefreshClosureView(ctx context.Context) error
+	// GetNoteOwnerIDs lists the distinct note owners — the user visibility
+	// scopes a full-graph recalculation command must cover.
+	GetNoteOwnerIDs(ctx context.Context) ([]string, error)
 }
 
 type postgresClient struct {
@@ -290,6 +304,35 @@ func (c *postgresClient) GetEmbeddings(ctx context.Context, noteIDs []string) (m
 	return embeddings, nil
 }
 
+// GetEmbeddingStates returns cheap row fingerprints for the current embedding
+// model. It deliberately does not decode vectors; the expensive vector load
+// happens only after the fingerprinted cluster input hash actually changes.
+func (c *postgresClient) GetEmbeddingStates(ctx context.Context, noteIDs []string) ([]EmbeddingState, error) {
+	if len(noteIDs) == 0 {
+		return []EmbeddingState{}, nil
+	}
+
+	query := `SELECT note_id, updated_at, xmin::text FROM note_embeddings WHERE note_id = ANY($1) AND model_name = $2 ORDER BY note_id`
+	rows, err := c.pool.Query(ctx, query, noteIDs, c.modelName)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	states := make([]EmbeddingState, 0, len(noteIDs))
+	for rows.Next() {
+		var state EmbeddingState
+		if err := rows.Scan(&state.NoteID, &state.UpdatedAt, &state.Version); err != nil {
+			return nil, err
+		}
+		states = append(states, state)
+	}
+	if rows.Err() != nil {
+		return nil, rows.Err()
+	}
+	return states, nil
+}
+
 func parseVectorText(s string) ([]float32, error) {
 	s = strings.TrimSpace(s)
 	if s == "" || s == "NULL" {
@@ -487,6 +530,30 @@ func (c *postgresClient) GetRecommendationCandidates(ctx context.Context, filter
 func (c *postgresClient) RefreshClosureView(ctx context.Context) error {
 	_, err := c.pool.Exec(ctx, "REFRESH MATERIALIZED VIEW CONCURRENTLY note_links_closure")
 	return err
+}
+
+// GetNoteOwnerIDs lists distinct owners of live notes. Automatic (gamma)
+// links carry creator_id NULL, but notes always have an owner — every user
+// scope with at least one note is covered.
+func (c *postgresClient) GetNoteOwnerIDs(ctx context.Context) ([]string, error) {
+	rows, err := c.pool.Query(ctx, `SELECT DISTINCT creator_id::text FROM notes WHERE deleted_at IS NULL AND creator_id IS NOT NULL ORDER BY creator_id::text`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	ids := make([]string, 0)
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	if rows.Err() != nil {
+		return nil, rows.Err()
+	}
+	return ids, nil
 }
 
 func noteVisibilitySQLWithAlias(filter NotesFilter, paramOffset int, alias string) (string, []interface{}) {

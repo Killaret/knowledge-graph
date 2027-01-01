@@ -23,6 +23,10 @@ func (c *depthCapturingClient) GetEmbeddings(ctx context.Context, noteIDs []stri
 	return nil, nil
 }
 
+func (c *depthCapturingClient) GetEmbeddingStates(ctx context.Context, noteIDs []string) ([]db.EmbeddingState, error) {
+	return []db.EmbeddingState{}, nil
+}
+
 func (c *depthCapturingClient) GetNoteNeighbors(ctx context.Context, filter db.NotesFilter, noteID string, depth int) ([]*db.Neighbor, error) {
 	c.depth = depth
 	return nil, nil
@@ -38,6 +42,10 @@ func (c *depthCapturingClient) GetRecommendationCandidates(ctx context.Context, 
 
 func (c *depthCapturingClient) RefreshClosureView(ctx context.Context) error {
 	return nil
+}
+
+func (c *depthCapturingClient) GetNoteOwnerIDs(ctx context.Context) ([]string, error) {
+	return []string{}, nil
 }
 
 // The closure view stores distances only up to maxRecDepth; asking deeper

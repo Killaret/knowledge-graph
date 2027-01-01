@@ -1035,9 +1035,9 @@ The `graph-service` is a separate gRPC microservice for layout computation and g
 | `3d_z_step` | Vertical step between nodes in 3D | `5.0` |
 | `default_node_size` | Base node size | `1.0` |
 
-### Clustering Engine Parameters (P11-4, slice 1)
+### Clustering Engine Parameters (P11-4)
 
-`graph_service.clustering` configures the pure clustering engine inside graph-service. In slice 1 the engine is internal: cluster IDs are not yet emitted through `/graph/full`, deltas, or the UI. These keys are JSON-only repository calibration values; no env overrides are defined.
+`graph_service.clustering` configures the clustering engine inside graph-service. Since slice 2 the partition is served: nodes of `/graph/full`, `/graph/public` and the delta stream carry `cluster_id`/`subcluster_id`, and the response carries the cluster metadata lists — so changing these values changes what clients see (and, because the parameters participate in the input fingerprint, triggers exactly one recomputation per scope). These keys are JSON-only repository calibration values; no env overrides are defined.
 
 | Key | Description | Default |
 |-----|-------------|---------|

@@ -37,6 +37,11 @@ func (m *mockPostgresClient) GetEmbeddings(ctx context.Context, noteIDs []string
 	return args.Get(0).(map[string][]float32), args.Error(1)
 }
 
+func (m *mockPostgresClient) GetEmbeddingStates(ctx context.Context, noteIDs []string) ([]db.EmbeddingState, error) {
+	args := m.Called(ctx, noteIDs)
+	return args.Get(0).([]db.EmbeddingState), args.Error(1)
+}
+
 func (m *mockPostgresClient) GetNoteNeighbors(ctx context.Context, filter db.NotesFilter, noteID string, depth int) ([]*db.Neighbor, error) {
 	args := m.Called(ctx, filter, noteID, depth)
 	return args.Get(0).([]*db.Neighbor), args.Error(1)
@@ -55,6 +60,11 @@ func (m *mockPostgresClient) GetRecommendationCandidates(ctx context.Context, fi
 func (m *mockPostgresClient) RefreshClosureView(ctx context.Context) error {
 	args := m.Called(ctx)
 	return args.Error(0)
+}
+
+func (m *mockPostgresClient) GetNoteOwnerIDs(ctx context.Context) ([]string, error) {
+	args := m.Called(ctx)
+	return args.Get(0).([]string), args.Error(1)
 }
 
 func newTestCache(t *testing.T) (*cache.RedisCache, *miniredis.Miniredis) {
@@ -76,7 +86,7 @@ func TestGetPublicGraphHandler(t *testing.T) {
 	c, mr := newTestCache(t)
 	defer mr.Close()
 
-	server := NewHTTPServer(mockDB, c, 1000, 2)
+	server := NewHTTPServer(mockDB, c, 1000, 2, nil)
 
 	mockDB.On("GetNotes", mock.Anything, db.NotesFilter{IsPublic: true}).Return([]*db.Note{
 		{ID: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11", Title: "Public Note", Type: "star", Public: true},
@@ -100,7 +110,7 @@ func TestGetPublicGraphHandler_LinkIdentityAndGammaOrigin(t *testing.T) {
 	c, mr := newTestCache(t)
 	defer mr.Close()
 
-	server := NewHTTPServer(mockDB, c, 1000, 2)
+	server := NewHTTPServer(mockDB, c, 1000, 2, nil)
 
 	mockDB.On("GetNotes", mock.Anything, db.NotesFilter{IsPublic: true}).Return([]*db.Note{
 		{ID: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11", Title: "A", Type: "star", Public: true},
@@ -156,7 +166,7 @@ func TestGetPublicGraphHandlerNoCache(t *testing.T) {
 			c, mr := newTestCache(t)
 			defer mr.Close()
 
-			server := NewHTTPServer(mockDB, c, 1000, 2)
+			server := NewHTTPServer(mockDB, c, 1000, 2, nil)
 
 			mockDB.On("GetNotes", mock.Anything, db.NotesFilter{IsPublic: true}).Return([]*db.Note{
 				{ID: "old", Title: "Cached Note", Type: "star", Public: true},
@@ -211,7 +221,7 @@ func TestGetNoteGraphHandlerWithUser(t *testing.T) {
 	c, mr := newTestCache(t)
 	defer mr.Close()
 
-	server := NewHTTPServer(mockDB, c, 1000, 2)
+	server := NewHTTPServer(mockDB, c, 1000, 2, nil)
 
 	noteID := "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
 	mockDB.On("GetNotes", mock.Anything, db.NotesFilter{UserID: "user-1", RootID: noteID, Depth: 2}).Return([]*db.Note{
@@ -235,7 +245,7 @@ func TestGetNoteGraphHandlerPublicContext(t *testing.T) {
 	c, mr := newTestCache(t)
 	defer mr.Close()
 
-	server := NewHTTPServer(mockDB, c, 1000, 2)
+	server := NewHTTPServer(mockDB, c, 1000, 2, nil)
 
 	noteID := "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
 	mockDB.On("GetNotes", mock.Anything, db.NotesFilter{IsPublic: true, RootID: noteID, Depth: 2}).Return([]*db.Note{
@@ -266,7 +276,7 @@ func TestGetDeltaHandler_UsesClientSnapshotNotCurrentCache(t *testing.T) {
 	defer rc.Close()
 	ctx := context.Background()
 
-	server := NewHTTPServer(mockDB, c, 1000, 2)
+	server := NewHTTPServer(mockDB, c, 1000, 2, nil)
 
 	noteA := &db.Note{ID: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11", Title: "A", Type: "star"}
 	noteB := &db.Note{ID: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a12", Title: "B", Type: "star"}
@@ -320,7 +330,7 @@ func TestGetDeltaHandler_RemovedLinkReachesClient(t *testing.T) {
 	defer rc.Close()
 	ctx := context.Background()
 
-	server := NewHTTPServer(mockDB, c, 1000, 2)
+	server := NewHTTPServer(mockDB, c, 1000, 2, nil)
 
 	noteA := &db.Note{ID: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11", Title: "A", Type: "star"}
 	noteB := &db.Note{ID: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a12", Title: "B", Type: "star"}
@@ -376,7 +386,7 @@ func TestGetDeltaHandler_LinkIDChangeReachesClient(t *testing.T) {
 	defer rc.Close()
 	ctx := context.Background()
 
-	server := NewHTTPServer(mockDB, c, 1000, 2)
+	server := NewHTTPServer(mockDB, c, 1000, 2, nil)
 
 	noteA := &db.Note{ID: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11", Title: "A", Type: "star"}
 	noteB := &db.Note{ID: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a12", Title: "B", Type: "star"}
@@ -435,7 +445,7 @@ func TestGetDeltaHandler_UnknownSnapshotAnswersResync(t *testing.T) {
 	c, mr := newTestCache(t)
 	defer mr.Close()
 
-	server := NewHTTPServer(mockDB, c, 1000, 2)
+	server := NewHTTPServer(mockDB, c, 1000, 2, nil)
 
 	deltaReq := httptest.NewRequest(http.MethodGet, "/api/v1/graph/delta?last_hash=never-served", nil)
 	deltaReq = deltaReq.WithContext(withUserID(deltaReq.Context(), "user-1"))
@@ -461,7 +471,7 @@ func TestGetFullGraphHandler_LimitDoesNotPoisonCache(t *testing.T) {
 	c, mr := newTestCache(t)
 	defer mr.Close()
 
-	server := NewHTTPServer(mockDB, c, 2, 2)
+	server := NewHTTPServer(mockDB, c, 2, 2, nil)
 
 	three := []*db.Note{
 		{ID: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11", Title: "A"},

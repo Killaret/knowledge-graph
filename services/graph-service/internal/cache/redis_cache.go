@@ -176,19 +176,112 @@ func (c *RedisCache) SaveSnapshot(ctx context.Context, userID, hash, layoutKind 
 	return c.client.Set(ctx, c.snapshotKey(userID, hash), payload, ttl).Err()
 }
 
+// ClusteringStateRecord is the durable previous-partition state used for ID
+// inheritance. Unlike result entries it is not a disposable layout cache:
+// expiry or invalidation would silently rename every cluster after the next
+// recalculation, so the record is stored without a TTL and survives
+// InvalidateAll together with snapshots.
+type ClusteringStateRecord struct {
+	InputHash   string                      `json:"input_hash"`
+	Clusters    []*engine.ClusterMembership `json:"clusters"`
+	Subclusters []*engine.ClusterMembership `json:"subclusters"`
+}
+
+func (c *RedisCache) clusteringResultKey(scope, inputHash string) string {
+	return c.cacheKey("clustering", "result", scope, inputHash)
+}
+
+func (c *RedisCache) clusteringStateKey(scope string) string {
+	return c.cacheKey("clustering", "state", scope)
+}
+
+func (c *RedisCache) LoadClusteringResult(ctx context.Context, scope, inputHash string) (*engine.ClusteringResult, error) {
+	raw, err := c.client.Get(ctx, c.clusteringResultKey(scope, inputHash)).Bytes()
+	if err == redis.Nil {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var result engine.ClusteringResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+func (c *RedisCache) SaveClusteringResult(ctx context.Context, scope, inputHash string, result *engine.ClusteringResult) error {
+	payload, err := json.Marshal(result)
+	if err != nil {
+		return err
+	}
+	ttl := c.snapshotTTL
+	if ttl == 0 {
+		ttl = 15 * time.Minute
+	}
+	return c.client.Set(ctx, c.clusteringResultKey(scope, inputHash), payload, ttl).Err()
+}
+
+func (c *RedisCache) LoadClusteringState(ctx context.Context, scope string) (*ClusteringStateRecord, error) {
+	raw, err := c.client.Get(ctx, c.clusteringStateKey(scope)).Bytes()
+	if err == redis.Nil {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var state ClusteringStateRecord
+	if err := json.Unmarshal(raw, &state); err != nil {
+		return nil, err
+	}
+	return &state, nil
+}
+
+func (c *RedisCache) SaveClusteringState(ctx context.Context, scope string, state *ClusteringStateRecord) error {
+	payload, err := json.Marshal(state)
+	if err != nil {
+		return err
+	}
+	// Zero expiration is intentional: this is previous product state, not a
+	// layout cache entry. Redis persistence/restart handling is a deployment
+	// concern; deleting the key here would defeat stable-ID inheritance.
+	return c.client.Set(ctx, c.clusteringStateKey(scope), payload, 0).Err()
+}
+
 // InvalidateAll clears every cache key except snapshots — historical
 // snapshots are the baseline client deltas are computed against and must
 // outlive cache clears until their own TTL expires.
 func (c *RedisCache) InvalidateAll(ctx context.Context) error {
 	pattern := c.cacheKey("*")
 	snapshotPrefix := c.cacheKey("snapshot") + ":"
+	clusteringStatePrefix := c.cacheKey("clustering", "state") + ":"
 	iter := c.client.Scan(ctx, 0, pattern, 100).Iterator()
 	for iter.Next(ctx) {
 		key := iter.Val()
-		if strings.HasPrefix(key, snapshotPrefix) {
+		if strings.HasPrefix(key, snapshotPrefix) || strings.HasPrefix(key, clusteringStatePrefix) {
 			continue
 		}
 		if err := c.client.Del(ctx, key).Err(); err != nil {
+			return err
+		}
+	}
+	return iter.Err()
+}
+
+// InvalidateScopeLayouts drops the served full-layout pointer and every
+// cached delta of one visibility scope. Snapshot records deliberately stay:
+// a client holding an older version must still get a real delta against the
+// rebuilt layout instead of a silent resync. The subscriber uses this on
+// graph events; the manual clustering-recalc command uses it after a forced
+// recomputation so clients actually receive the fresh partition.
+func (c *RedisCache) InvalidateScopeLayouts(ctx context.Context, scope string) error {
+	if err := c.client.Del(ctx, c.cacheKey("full", scope)).Err(); err != nil {
+		return err
+	}
+	pattern := c.cacheKey("delta", scope, "*")
+	iter := c.client.Scan(ctx, 0, pattern, 100).Iterator()
+	for iter.Next(ctx) {
+		if err := c.client.Del(ctx, iter.Val()).Err(); err != nil {
 			return err
 		}
 	}

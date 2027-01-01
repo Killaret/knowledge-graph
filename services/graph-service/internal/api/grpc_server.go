@@ -165,7 +165,7 @@ func (s *graphService) GetFullLayout(req *graphservice.FullLayoutRequest, stream
 
 	// Generate layout
 	layout := engine.Layout3D(notes, links)
-	hash := computeDataHash(notes, links)
+	hash := computeServedDataHash(layout)
 
 	// Cache the result — only the canonical layout; a truncated one would
 	// poison the snapshot future deltas are computed against.
@@ -269,7 +269,6 @@ func (s *graphService) GetDelta(ctx context.Context, req *graphservice.DeltaRequ
 		log.Printf("[GraphService] Failed to load current layout: %v", err)
 		return nil, status.Errorf(codes.Internal, "failed to load current layout: %v", err)
 	}
-	currentHash := computeDataHash(notes, links)
 
 	var current *engine.LayoutResponse
 	if snap.LayoutKind == "2d" {
@@ -277,6 +276,8 @@ func (s *graphService) GetDelta(ctx context.Context, req *graphservice.DeltaRequ
 	} else {
 		current = engine.Layout3D(notes, links)
 	}
+
+	currentHash := computeServedDataHash(current)
 
 	// Compute delta
 	delta := engine.ComputeDelta(snap.Layout, current)

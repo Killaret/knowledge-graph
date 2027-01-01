@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"sort"
+	"sync"
 	"time"
 
 	"knowledge-graph-graph-service/internal/cache"
+	"knowledge-graph-graph-service/internal/clustering"
 	"knowledge-graph-graph-service/internal/config"
 	"knowledge-graph-graph-service/internal/db"
 
@@ -62,37 +65,63 @@ type RedisSubscriber struct {
 	// layouts under the literal "skip-auth" user key while events carry the
 	// seeded user's id, so that key needs its own invalidation.
 	skipAuth bool
+	// clusteringSvc recomputes P11-4 partitions off the event path; nil in
+	// tests that only exercise cache invalidation.
+	clusteringSvc *clustering.Service
+	// recalcRequests carries clustering-recalculation signals; capacity 1 so
+	// a burst of events coalesces exactly like the closure refresh does.
+	recalcRequests chan struct{}
+	// pendingScopes accumulates the visibility scopes to recalculate while
+	// the debounce window is open.
+	pendingMu     sync.Mutex
+	pendingScopes map[string]bool
+	// clusteringDebounce is the quiet window waited before one recalculation
+	// covers the whole batch of edits (the spec: «пачка правок даёт один
+	// пересчёт»). It is longer than the closure debounce because embedding
+	// computation and gamma-link generation trail the note event by seconds,
+	// and those follow-up events reopen the window — the recalculation then
+	// sees the final inputs instead of the half-enriched graph.
+	clusteringDebounce time.Duration
 }
 
 func NewRedisSubscriber(redisClient *redis.Client, postgres db.PostgresClient, cache *cache.RedisCache, channel string, limit int) *RedisSubscriber {
 	return &RedisSubscriber{
-		redisClient:      redisClient,
-		postgres:         postgres,
-		cache:            cache,
-		channel:          channel,
-		limit:            limit,
-		eventTrackingTTL: 24 * time.Hour,
-		checkInterval:    5 * time.Minute,
-		retryThreshold:   5 * time.Minute,
-		refreshRequests:  make(chan struct{}, 1),
-		closureDebounce:  2 * time.Second,
+		redisClient:        redisClient,
+		postgres:           postgres,
+		cache:              cache,
+		channel:            channel,
+		limit:              limit,
+		eventTrackingTTL:   24 * time.Hour,
+		checkInterval:      5 * time.Minute,
+		retryThreshold:     5 * time.Minute,
+		refreshRequests:    make(chan struct{}, 1),
+		closureDebounce:    2 * time.Second,
+		recalcRequests:     make(chan struct{}, 1),
+		pendingScopes:      make(map[string]bool),
+		clusteringDebounce: 5 * time.Second,
 	}
 }
 
 // NewRedisSubscriberWithConfig creates a subscriber with config-driven TTLs and intervals.
-func NewRedisSubscriberWithConfig(redisClient *redis.Client, postgres db.PostgresClient, cache *cache.RedisCache, cfg *config.Config) *RedisSubscriber {
+// clusteringSvc may be nil; then events only invalidate caches and no partition
+// recalculation is scheduled (unit tests of the invalidation path use that).
+func NewRedisSubscriberWithConfig(redisClient *redis.Client, postgres db.PostgresClient, cache *cache.RedisCache, cfg *config.Config, clusteringSvc *clustering.Service) *RedisSubscriber {
 	return &RedisSubscriber{
-		redisClient:      redisClient,
-		postgres:         postgres,
-		cache:            cache,
-		channel:          cfg.EventChannel,
-		limit:            cfg.FullLimit,
-		eventTrackingTTL: cfg.EventTrackingTTL,
-		checkInterval:    cfg.UnprocessedEventCheckInterval,
-		retryThreshold:   cfg.UnprocessedEventRetryThreshold,
-		refreshRequests:  make(chan struct{}, 1),
-		closureDebounce:  2 * time.Second,
-		skipAuth:         cfg.SkipAuth,
+		redisClient:        redisClient,
+		postgres:           postgres,
+		cache:              cache,
+		channel:            cfg.EventChannel,
+		limit:              cfg.FullLimit,
+		eventTrackingTTL:   cfg.EventTrackingTTL,
+		checkInterval:      cfg.UnprocessedEventCheckInterval,
+		retryThreshold:     cfg.UnprocessedEventRetryThreshold,
+		refreshRequests:    make(chan struct{}, 1),
+		closureDebounce:    2 * time.Second,
+		skipAuth:           cfg.SkipAuth,
+		clusteringSvc:      clusteringSvc,
+		recalcRequests:     make(chan struct{}, 1),
+		pendingScopes:      make(map[string]bool),
+		clusteringDebounce: 5 * time.Second,
 	}
 }
 
@@ -110,6 +139,10 @@ func (s *RedisSubscriber) Start(ctx context.Context) error {
 	// Start the debounced closure-view refresher: link/note events request a
 	// refresh instead of running REFRESH synchronously per event.
 	go s.closureRefreshLoop(ctx)
+
+	// P11-4: partitions recalculate themselves off the same events, debounced
+	// so a batch of edits produces one recomputation per scope.
+	go s.clusteringRecalcLoop(ctx)
 
 	go func() {
 		for {
@@ -206,27 +239,20 @@ func (s *RedisSubscriber) handleNoteEvent(ctx context.Context, event Event) erro
 	noteCacheKey := config.CacheKey("note", "*", payload.NoteID, "*")
 	s.invalidatePattern(ctx, noteCacheKey)
 
-	// Invalidate user's full layout cache
-	fullLayoutKey := config.CacheKey("full", userID)
-	s.redisClient.Del(ctx, fullLayoutKey)
-
-	// Invalidate user's delta cache
-	deltaPattern := config.CacheKey("delta", userID, "*")
-	s.invalidatePattern(ctx, deltaPattern)
-
+	// Invalidate the user's served layouts, the skip-auth test-mode copy and
+	// the public scope — publish/unpublish crosses that boundary without any
+	// public-scoped event of its own. Snapshots stay: clients holding an older
+	// version must still get real deltas.
+	s.invalidateScopeLayouts(ctx, userID)
 	s.invalidateSkipAuthCache(ctx)
-
-	// Publish/unpublish affects the public graph, so invalidate public caches too.
-	publicFullLayoutKey := config.CacheKey("full", "public")
-	s.redisClient.Del(ctx, publicFullLayoutKey)
-
-	publicDeltaPattern := config.CacheKey("delta", "public", "*")
-	s.invalidatePattern(ctx, publicDeltaPattern)
+	s.invalidateScopeLayouts(ctx, "public")
 
 	// Note deletion may cascade to links, so refresh the closure view.
 	if event.Event == "NoteDeleted" {
 		s.requestClosureRefresh()
 	}
+
+	s.requestClusteringRecalc(userID)
 
 	log.Printf("[GraphService] Cache invalidated for note event %s", event.Event)
 	return nil
@@ -245,14 +271,8 @@ func (s *RedisSubscriber) handleLinkEvent(ctx context.Context, event Event) erro
 
 	log.Printf("[GraphService] Handling link event %s for user %s", event.Event, userID)
 
-	// Invalidate user's full layout cache
-	fullLayoutKey := config.CacheKey("full", userID)
-	s.redisClient.Del(ctx, fullLayoutKey)
-
-	// Invalidate user's delta cache
-	deltaPattern := config.CacheKey("delta", userID, "*")
-	s.invalidatePattern(ctx, deltaPattern)
-
+	// Invalidate the user's served layouts and the skip-auth test-mode copy.
+	s.invalidateScopeLayouts(ctx, userID)
 	s.invalidateSkipAuthCache(ctx)
 
 	// Invalidate note-specific caches for both source and target
@@ -270,6 +290,8 @@ func (s *RedisSubscriber) handleLinkEvent(ctx context.Context, event Event) erro
 	// must not block the subscriber on every LinkCreated.
 	s.requestClosureRefresh()
 
+	s.requestClusteringRecalc(userID)
+
 	log.Printf("[GraphService] Cache invalidated for link event %s", event.Event)
 	return nil
 }
@@ -281,8 +303,17 @@ func (s *RedisSubscriber) invalidateSkipAuthCache(ctx context.Context) {
 	if !s.skipAuth {
 		return
 	}
-	s.redisClient.Del(ctx, config.CacheKey("full", "skip-auth"))
-	s.invalidatePattern(ctx, config.CacheKey("delta", "skip-auth", "*"))
+	s.invalidateScopeLayouts(ctx, "skip-auth")
+}
+
+// invalidateScopeLayouts drops one scope's served layouts through the cache
+// abstraction so the key layout lives in exactly one place. Invalidation is
+// best-effort: a failure leaves a stale layout for one TTL instead of
+// breaking event acknowledgment.
+func (s *RedisSubscriber) invalidateScopeLayouts(ctx context.Context, scope string) {
+	if err := s.cache.InvalidateScopeLayouts(ctx, scope); err != nil {
+		log.Printf("[GraphService] Failed to invalidate layouts for scope %s: %v", scope, err)
+	}
 }
 
 // requestClosureRefresh schedules a closure-view refresh without blocking the
@@ -292,6 +323,78 @@ func (s *RedisSubscriber) requestClosureRefresh() {
 	select {
 	case s.refreshRequests <- struct{}{}:
 	default:
+	}
+}
+
+// requestClusteringRecalc schedules a partition recalculation for the event's
+// user scope plus the scopes that always share the fallout: publish/unpublish
+// moves notes across the public boundary without any public-scoped event of
+// its own, and the test stack serves everything under skip-auth. Unchanged
+// inputs cost only the cheap fingerprint comparison inside the service, so
+// over-including a scope is far cheaper than missing one.
+func (s *RedisSubscriber) requestClusteringRecalc(userID string) {
+	if s.clusteringSvc == nil {
+		return
+	}
+	s.pendingMu.Lock()
+	s.pendingScopes[userID] = true
+	s.pendingScopes["public"] = true
+	if s.skipAuth {
+		s.pendingScopes["skip-auth"] = true
+	}
+	s.pendingMu.Unlock()
+	select {
+	case s.recalcRequests <- struct{}{}:
+	default:
+	}
+}
+
+// clusteringRecalcLoop mirrors closureRefreshLoop: it waits for recalculation
+// signals, debounces bursts into a single pass, and recalculates every scope
+// accumulated during the quiet window — serialized inside the clustering
+// service, so scopes run one after another off the event path.
+func (s *RedisSubscriber) clusteringRecalcLoop(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-s.recalcRequests:
+			timer := time.NewTimer(s.clusteringDebounce)
+			for quiet := false; !quiet; {
+				select {
+				case <-ctx.Done():
+					timer.Stop()
+					return
+				case <-s.recalcRequests:
+					if !timer.Stop() {
+						select {
+						case <-timer.C:
+						default:
+						}
+					}
+					timer.Reset(s.clusteringDebounce)
+				case <-timer.C:
+					quiet = true
+				}
+			}
+
+			s.pendingMu.Lock()
+			scopes := make([]string, 0, len(s.pendingScopes))
+			for scope := range s.pendingScopes {
+				scopes = append(scopes, scope)
+			}
+			s.pendingScopes = make(map[string]bool)
+			s.pendingMu.Unlock()
+			sort.Strings(scopes)
+
+			for _, scope := range scopes {
+				if err := s.clusteringSvc.RecalculateScope(ctx, scope); err != nil {
+					log.Printf("[GraphService] Clustering recalculation failed for scope %s: %v", scope, err)
+					continue
+				}
+				log.Printf("[GraphService] Clustering recalculated for scope %s", scope)
+			}
+		}
 	}
 }
 

@@ -305,6 +305,10 @@ func (m *stubPostgresClient) RefreshClosureView(ctx context.Context) error {
 	return nil
 }
 
+func (m *stubPostgresClient) GetNoteOwnerIDs(ctx context.Context) ([]string, error) {
+	return []string{}, nil
+}
+
 func TestGRPCIntegrationTestSuite(t *testing.T) {
 	suite.Run(t, new(GRPCIntegrationTestSuite))
 }

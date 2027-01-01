@@ -139,6 +139,20 @@ go run ./cmd/nlp-artifacts-recompute # Бэкфилл nlp_artifacts (-dry-run; N
 go run ./cmd/quality-recompute      # Бэкфилл оценок качества (-dry-run, -export; NOTE-QUALITY-1)
 ```
 
+### Graph-service
+```bash
+cd services/graph-service
+go run ./cmd/clustering-recalc          # Принудительный пересчёт кластеров P11-4 (все области видимости)
+go run ./cmd/clustering-recalc -scope public   # Только одна область (user id, public, skip-auth)
+go run ./cmd/clustering-recalc -force=false    # Дешёвый прогрев: пересчёт только при изменении входа
+```
+
+Пересчёт идёт и сам — по событиям графа с дебаунсом; команда — ручной инструмент
+ремонта: игнорирует мемоизированный результат (по умолчанию `-force=true`), но
+наследует стабильные id кластеров из сохранённого состояния, после чего
+инвалидирует раздаваемые layout пересчитанных областей, чтобы клиенты получили
+свежее разбиение.
+
 ### Тестирование
 ```bash
 cd backend

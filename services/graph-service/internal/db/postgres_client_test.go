@@ -48,6 +48,10 @@ func (m *MockPostgresClient) GetEmbeddings(ctx context.Context, noteIDs []string
 	return make(map[string][]float32), nil
 }
 
+func (m *MockPostgresClient) GetEmbeddingStates(ctx context.Context, noteIDs []string) ([]EmbeddingState, error) {
+	return []EmbeddingState{}, nil
+}
+
 func (m *MockPostgresClient) GetNoteNeighbors(ctx context.Context, filter NotesFilter, noteID string, depth int) ([]*Neighbor, error) {
 	return nil, nil
 }
@@ -62,6 +66,10 @@ func (m *MockPostgresClient) GetRecommendationCandidates(ctx context.Context, fi
 
 func (m *MockPostgresClient) RefreshClosureView(ctx context.Context) error {
 	return nil
+}
+
+func (m *MockPostgresClient) GetNoteOwnerIDs(ctx context.Context) ([]string, error) {
+	return []string{}, nil
 }
 
 func (m *MockPostgresClient) AddNote(note *Note) {

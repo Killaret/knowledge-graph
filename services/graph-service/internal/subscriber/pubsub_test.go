@@ -13,8 +13,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"knowledge-graph-graph-service/internal/cache"
+	"knowledge-graph-graph-service/internal/clustering"
 	"knowledge-graph-graph-service/internal/config"
 	"knowledge-graph-graph-service/internal/db"
+	"knowledge-graph-graph-service/internal/engine"
 )
 
 type mockPostgresClient struct{}
@@ -32,6 +34,10 @@ func (m *mockPostgresClient) GetEmbeddings(ctx context.Context, noteIDs []string
 	return make(map[string][]float32), nil
 }
 
+func (m *mockPostgresClient) GetEmbeddingStates(ctx context.Context, noteIDs []string) ([]db.EmbeddingState, error) {
+	return []db.EmbeddingState{}, nil
+}
+
 func (m *mockPostgresClient) GetNoteNeighbors(ctx context.Context, filter db.NotesFilter, noteID string, depth int) ([]*db.Neighbor, error) {
 	return nil, nil
 }
@@ -46,6 +52,10 @@ func (m *mockPostgresClient) GetRecommendationCandidates(ctx context.Context, fi
 
 func (m *mockPostgresClient) RefreshClosureView(ctx context.Context) error {
 	return nil
+}
+
+func (m *mockPostgresClient) GetNoteOwnerIDs(ctx context.Context) ([]string, error) {
+	return []string{}, nil
 }
 
 // countingPostgresClient records closure refreshes for debounce tests.
@@ -119,6 +129,95 @@ func TestLinkEvents_DebounceClosureRefresh(t *testing.T) {
 	assert.Eventually(t, func() bool {
 		return postgres.count() == 2
 	}, 2*time.Second, 10*time.Millisecond)
+}
+
+// recalcCountingPostgresClient counts canonical graph loads: each debounced
+// recalculation pass loads one scope, so the counter measures passes×scopes.
+type recalcCountingPostgresClient struct {
+	mockPostgresClient
+	mu    sync.Mutex
+	loads int
+}
+
+func (m *recalcCountingPostgresClient) GetNotes(ctx context.Context, filter db.NotesFilter) ([]*db.Note, []*db.Link, error) {
+	m.mu.Lock()
+	m.loads++
+	m.mu.Unlock()
+	return m.mockPostgresClient.GetNotes(ctx, filter)
+}
+
+func (m *recalcCountingPostgresClient) count() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.loads
+}
+
+// P11-4: partitions recalculate themselves off graph events, debounced — the
+// spec's «пачка правок даёт один пересчёт». Ten note events in one burst must
+// produce one pass over the affected scopes (the event's user plus public),
+// not ten.
+func TestNoteEvents_DebounceClusteringRecalc(t *testing.T) {
+	mr := miniredis.RunT(t)
+	redisClient := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	defer redisClient.Close()
+	defer mr.Close()
+
+	postgres := &recalcCountingPostgresClient{}
+	cacheClient := cache.NewRedisCache(redisClient)
+	svc := clustering.NewService(postgres, cacheClient, engine.DefaultClusteringParams(), 100)
+
+	subscriber := NewRedisSubscriber(redisClient, postgres, cacheClient, "test-channel", 100)
+	subscriber.clusteringSvc = svc
+	subscriber.clusteringDebounce = 20 * time.Millisecond
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go subscriber.clusteringRecalcLoop(ctx)
+
+	payloadBytes, err := json.Marshal(NoteEventPayload{NoteID: "note-1", UserID: "user-1"})
+	require.NoError(t, err)
+
+	for i := 0; i < 10; i++ {
+		require.NoError(t, subscriber.processEvent(ctx, Event{
+			EventID: "evt-note-burst",
+			Event:   "NoteCreated",
+			Payload: payloadBytes,
+		}))
+	}
+
+	assert.Eventually(t, func() bool {
+		return postgres.count() == 2
+	}, 2*time.Second, 10*time.Millisecond)
+	assert.Equal(t, 2, postgres.count(), "one burst = one pass over user-1 and public, not ten passes")
+
+	state, err := cacheClient.LoadClusteringState(ctx, "user-1")
+	require.NoError(t, err)
+	assert.NotNil(t, state, "debounced recalculation must persist the user-scope partition")
+	publicState, err := cacheClient.LoadClusteringState(ctx, "public")
+	require.NoError(t, err)
+	assert.NotNil(t, publicState, "publish/unpublish crosses the public boundary without its own event")
+	skipAuthState, err := cacheClient.LoadClusteringState(ctx, "skip-auth")
+	require.NoError(t, err)
+	assert.Nil(t, skipAuthState, "skip-auth is a test-mode scope and must not exist outside SKIP_AUTH")
+
+	// A later event after the quiet window schedules a second pass.
+	require.NoError(t, subscriber.processEvent(ctx, Event{
+		EventID: "evt-note-later",
+		Event:   "NoteUpdated",
+		Payload: payloadBytes,
+	}))
+	assert.Eventually(t, func() bool {
+		return postgres.count() == 4
+	}, 2*time.Second, 10*time.Millisecond)
+}
+
+// A subscriber built for invalidation-only unit tests has no clustering
+// service; recalculation requests must be a no-op instead of panicking.
+func TestNoteEvents_NilClusteringServiceDoesNotPanic(t *testing.T) {
+	subscriber := NewRedisSubscriber(nil, &mockPostgresClient{}, nil, "test-channel", 100)
+	require.NotPanics(t, func() {
+		subscriber.requestClusteringRecalc("user-1")
+	})
 }
 
 func TestEventParsing(t *testing.T) {

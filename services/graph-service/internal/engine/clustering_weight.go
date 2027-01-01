@@ -197,7 +197,7 @@ func addRelationSignals(indexByID map[string]int, links []*db.Link, params Clust
 }
 
 func relationalContribution(link *db.Link, params ClusteringParams) float64 {
-	linkType := normalizeClusterLinkType(link.LinkType)
+	linkType := NormalizeClusterLinkType(link.LinkType)
 	base, ok := params.LinkTypeBase[linkType]
 	if !ok {
 		base = params.DefaultLinkTypeBase
@@ -214,7 +214,11 @@ func relationalContribution(link *db.Link, params ClusteringParams) float64 {
 	return finiteNonNegative(base) * finiteNonNegative(origin)
 }
 
-func normalizeClusterLinkType(linkType string) string {
+// NormalizeClusterLinkType is the canonical form the engine reads: reference
+// and custom links are relationally equivalent to related. It is exported
+// because the input fingerprint must hash exactly what the engine reads — a
+// retype between these spellings must not waste a recomputation.
+func NormalizeClusterLinkType(linkType string) string {
 	normalized := strings.ToLower(strings.TrimSpace(linkType))
 	if normalized == "reference" || normalized == "custom" {
 		return "related"
