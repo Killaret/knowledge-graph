@@ -289,6 +289,10 @@ func (m *stubPostgresClient) GetEmbeddings(ctx context.Context, noteIDs []string
 	return make(map[string][]float32), nil
 }
 
+func (m *stubPostgresClient) GetEmbeddingStates(ctx context.Context, noteIDs []string) ([]db.EmbeddingState, error) {
+	return []db.EmbeddingState{}, nil
+}
+
 func (m *stubPostgresClient) GetNoteNeighbors(ctx context.Context, filter db.NotesFilter, noteID string, depth int) ([]*db.Neighbor, error) {
 	return nil, nil
 }
