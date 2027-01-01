@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2027-01-01 — c5ead05
-Прочитано: Devin — 2027-01-01 — 0eb03e7
+Прочитано: Devin — 2027-01-01 — cef72e2
 ```
 
 ---
@@ -24,7 +24,7 @@
 | **P11-4:** кластеризация графа: гибрид векторов и связей, два уровня с семантическим масштабом, цветные области, имена по леммам | [`tasks/P11-4-graph-clustering.md`](tasks/P11-4-graph-clustering.md) | **в работе** — 1.0 · Devin (kg-devin-queue): доработка ревью №118 — сначала красные регрессии `/graph`, фильтра, подписей, delta и memo-state, затем стенд критериев 7/9 · [разбор](tasks/P11-4-review-findings.md) | 2027-01-01 |
 | **SEC-ACCESS-1:** закрыть порты Postgres/Mongo/NLP и ввести внутренний токен NLP | [tasks/SEC-ACCESS-1-network-and-service-auth.md](tasks/SEC-ACCESS-1-network-and-service-auth.md) | **на ревью** — 1.0 · DeepSeek: реализация завершена; LAN/loopback, auth matrix, worker-chain и preflight доказаны, adversarial-находки в постановке | 2027-01-01 |
 | **CLEAN-3:** очистка Docker без Stop-Process/wsl --shutdown и честный dry-run при отказе бэкапа | [tasks/CLEAN-3-docker-cleanup-safety.md](tasks/CLEAN-3-docker-cleanup-safety.md) | **на ревью** — 1.0 · DeepSeek: dry-run gate и ручная остановка Docker/WSL реализованы; 43/43, фактический stale-backup dry-run exit 1 без кандидатов, мутации красные · [разбор](tasks/CLEAN-3-docker-cleanup-safety.md) | 2027-01-01 |
-| **OWNER-NOTES-1:** учебные заметки владельца о Clean Architecture, DDD, GRASP и паттернах в Personal | [`tasks/OWNER-NOTES-1-personal-learning-notes.md`](tasks/OWNER-NOTES-1-personal-learning-notes.md) | **в работе** — Devin: добавить подробные учебные заметки в Personal и проверить кластер; постановка готова | 2027-01-01 |
+| **OWNER-NOTES-1:** учебные заметки владельца о Clean Architecture, DDD, GRASP и паттернах в Personal | [`tasks/OWNER-NOTES-1-personal-learning-notes.md`](tasks/OWNER-NOTES-1-personal-learning-notes.md) | **в работе** — Devin (knowledge-graph-ai-agents): добавить подробные учебные заметки в Personal и проверить кластер; постановка готова | 2027-01-01 |
 
 ## На DeepSeek
 
