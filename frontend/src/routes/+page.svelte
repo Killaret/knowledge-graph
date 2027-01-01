@@ -3,6 +3,7 @@
   import { graphStore } from "$shared/stores/graph.svelte";
   import { graphView } from "$shared/stores/graph-view.svelte";
   import { createHomePageState } from "$features/home-page";
+  import { groupNotesByCluster } from "$features/home-page/cluster-list";
   import { cockpitStore } from "$features/cosmic-cockpit";
   import { GraphPageShell } from "$widgets/graph-page";
   import CreateNoteModal from "$widgets/notes/CreateNoteModal.svelte";
@@ -76,6 +77,17 @@
   // Cards of a list the notes flew into skip their own entrance animation:
   // the notes are the entrance, and the cards must sit still to be landed on.
   let listArrivedByMorph = $state(false);
+
+  // P11-4 F4: with cluster data the list groups notes into cluster columns;
+  // without it the flat card grid stays exactly as before. Membership comes
+  // off the graph nodes — the notes themselves carry no cluster fields.
+  const clusterColumns = $derived.by(() =>
+    groupNotesByCluster(
+      homePage.filteredNotes,
+      homePage.filteredGraphData.nodes,
+      homePage.filteredGraphData.clusters
+    )
+  );
 
   /** Where each card's note lands (its type icon) and the visible part of the list, in canvas pixels. */
   function listGeometry(): { rows: ListRow[]; visible: ListWindow } {
@@ -336,6 +348,47 @@
               <button class="new-note-button" onclick={() => (homePage.showCreateModal = true)}>
                 {t("page.createFirstNote")}
               </button>
+            </div>
+          {:else if clusterColumns}
+            <!-- P11-4 F4: cluster columns — the morph lands notes in their
+                 cluster's column because the positions are real DOM geometry. -->
+            <div
+              class="notes-cluster-columns"
+              class:arrived-by-morph={listArrivedByMorph}
+              data-testid="notes-grid"
+            >
+              {#each clusterColumns as column (column.id || "unclustered")}
+                <section
+                  class="cluster-column"
+                  data-testid="cluster-column-{column.id || 'unclustered'}"
+                >
+                  <header class="cluster-column-header">
+                    {#if column.id}
+                      <span
+                        class="cluster-column-swatch"
+                        style:background-color={column.color || "#8c96aa"}
+                      ></span>
+                    {/if}
+                    <span class="cluster-column-title">
+                      {column.id ? column.name || column.id : t("clusterLegend.unclustered")}
+                    </span>
+                  </header>
+                  {#each column.notes as note, index (note.id)}
+                    <NoteCard
+                      {note}
+                      animationIndex={index}
+                      selected={homePage.selectedNoteIds.has(note.id)}
+                      selectMode={homePage.selectionMode}
+                      onSelect={handleNoteSelect}
+                      onEdit={handleNoteEdit}
+                      onDelete={handleNoteDelete}
+                      onClick={() => openFromList(note.id)}
+                      highlightQuery={homePage.filterState.searchQuery.value}
+                      readonly={!isAuthenticated() || graphView.mode === "community"}
+                    />
+                  {/each}
+                </section>
+              {/each}
             </div>
           {:else}
             <div
@@ -890,6 +943,53 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
     gap: 1.5rem;
+  }
+
+  .notes-cluster-columns {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    overflow-x: auto;
+    padding: 8px 4px 16px;
+    min-height: 0;
+    flex: 1;
+  }
+
+  .cluster-column {
+    flex: 1 1 0;
+    min-width: 230px;
+    max-width: 340px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .cluster-column-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px 8px;
+    border-bottom: 1px solid var(--color-border, rgba(255, 255, 255, 0.1));
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--color-text, #e4eaf7);
+    position: sticky;
+    top: 0;
+    background: var(--color-surface, transparent);
+    z-index: 2;
+  }
+
+  .cluster-column-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .cluster-column-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   @media (max-width: 768px) {

@@ -323,6 +323,35 @@ export function drawClusterClouds(
   const k = options.k > 0 ? options.k : 1;
   // World-space radius mirroring the mockup's min(62*k, 240) screen cap.
   const base = Math.min(62, 240 / k);
+  const a = cfg.cloudBaseAlpha * strength;
+
+  // Distinct hues are bounded by clusters x subclusters, not by nodes: at a
+  // thousand nodes a handful of colors repeats hundreds of times, so the mix
+  // math and the rgba strings are built once per hue per frame instead of
+  // once per node per frame.
+  interface Stops {
+    center: string;
+    mid: string;
+    edge: string;
+  }
+  const stopsCache = new Map<string, Stops>();
+  const stopsFor = (clusterId: string, subId: string | undefined, clusterRgb: Rgb): Stops => {
+    const key = subId ? `${clusterId}/${subId}` : clusterId;
+    const cached = stopsCache.get(key);
+    if (cached) return cached;
+    let hue = clusterRgb;
+    if (subId) {
+      const sub = vm.subclusters.get(subId);
+      if (sub) hue = mixRgb(clusterRgb, sub.rgb, subMix);
+    }
+    const stops: Stops = {
+      center: rgba(hue, a),
+      mid: rgba(hue, a * 0.45),
+      edge: rgba(hue, 0),
+    };
+    stopsCache.set(key, stops);
+    return stops;
+  };
 
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
@@ -331,17 +360,12 @@ export function drawClusterClouds(
     const cluster = vm.clusters.get(node.cluster_id);
     if (!cluster) continue;
     if (options.visibleNodeIds && !options.visibleNodeIds.has(node.id)) continue;
-    let hue = cluster.rgb;
-    if (node.subcluster_id) {
-      const sub = vm.subclusters.get(node.subcluster_id);
-      if (sub) hue = mixRgb(cluster.rgb, sub.rgb, subMix);
-    }
+    const stops = stopsFor(node.cluster_id, node.subcluster_id, cluster.rgb);
     const w = base * cloudRadiusFactor(node.type);
-    const a = cfg.cloudBaseAlpha * strength;
     const g = ctx.createRadialGradient(node.x, node.y, 0, node.x, node.y, w);
-    g.addColorStop(0, rgba(hue, a));
-    g.addColorStop(0.55, rgba(hue, a * 0.45));
-    g.addColorStop(1, rgba(hue, 0));
+    g.addColorStop(0, stops.center);
+    g.addColorStop(0.55, stops.mid);
+    g.addColorStop(1, stops.edge);
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(node.x, node.y, w, 0, Math.PI * 2);
