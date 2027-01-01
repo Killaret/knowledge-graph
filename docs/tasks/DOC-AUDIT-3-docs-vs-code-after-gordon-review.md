@@ -31,7 +31,7 @@
   [`backend/cmd/server/middleware.go`](../../backend/cmd/server/middleware.go) строки 37–39
   читает только `CORS_ALLOWED_ORIGINS`;
 - строки 55/279: порт Personal graph-service 9092 — только HTTP-хост-публикация
-  (`docker-compose.personal.yml:88`? проверить актуальную строку `127.0.0.1:9092:9091`),
+  (`docker-compose.personal.yml:81` — `"127.0.0.1:9092:9091"`),
   gRPC-хостовой порт не опубликован; таблица должна явно различать HTTP/gRPC;
 - проверить таблицу портов после SEC-ACCESS-1 (Postgres/Mongo/NLP больше не публикуются
   на все интерфейсы; deploy — без host-портов).

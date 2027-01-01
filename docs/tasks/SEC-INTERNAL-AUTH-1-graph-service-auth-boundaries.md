@@ -38,7 +38,7 @@
   `GRAPH_SERVICE_TRUST_USER_HEADER`.
 - Compose-файлы на `997bfcb`:
   `docker-compose.yml:152`, `docker-compose.personal.yml:90`,
-  `docker-compose.deploy.yml:149`, `docker-compose.test.yml:162` — все四点 задают
+  `docker-compose.deploy.yml:149`, `docker-compose.test.yml:162` — все четыре задают
   `GRAPH_SERVICE_TRUST_USER_HEADER: "true"`.
 - Backend-клиент [`backend/internal/infrastructure/graph/client.go`](../../backend/internal/infrastructure/graph/client.go)
   строки 64–69 отправляет `X-Internal-Auth` (сырой токен) и `X-User-Id` из контекста;
