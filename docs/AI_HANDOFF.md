@@ -22,7 +22,7 @@
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
 | **MODEL-2-REGEN-1:** контрольная полная регенерация 242→70 отсекает связи <0.6 при каноническом пороге 0.42 | [`tasks/MODEL-2-REGEN-1-canonical-regeneration.md`](tasks/MODEL-2-REGEN-1-canonical-regeneration.md) | **на ревью** — 1.0 · Devin (knowledge-graph-ai-agents) → DeepSeek: причина 0.6-контроля доказана (конфиг из CWD), каноническая регенерация = 242 побайтово; дельта AUTHWALL пересчитана 242→125; отчёт `tasks/MODEL-2-REGEN-1-implementation-report.md` | 2027-01-01 |
-| **P11-4:** кластеризация графа: гибрид векторов и связей, два уровня с семантическим масштабом, цветные области, имена по леммам | [`tasks/P11-4-graph-clustering.md`](tasks/P11-4-graph-clustering.md) | **в работе** — 1.0 · Devin (knowledge-graph-ai-agents) | 2027-01-01 |
+| **P11-4:** кластеризация графа: гибрид векторов и связей, два уровня с семантическим масштабом, цветные области, имена по леммам | [`tasks/P11-4-graph-clustering.md`](tasks/P11-4-graph-clustering.md) | **в работе** — 1.0 · Devin (knowledge-graph-ai-agents): разведка подтвердила «что есть» постановки (GetEmbeddings, note_keywords lemma+surface, source_type user/gamma, кэш-инфраструктура); следующее — slice 1: модель веса + детерминированный Louvain + два уровня в engine graph-service | 2027-01-01 |
 
 ## На DeepSeek
 
