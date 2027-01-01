@@ -27,7 +27,9 @@
   const selectedIds = $derived(pendingNotes.filter((n) => selected[n.id]).map((n) => n.id));
 
   function reasonText(reason?: string): string {
-    return reason === "thin-body" ? t("import.reviewReasonThin") : (reason ?? t("import.reviewReasonUnknown"));
+    return reason === "thin-body"
+      ? t("import.reviewReasonThin")
+      : (reason ?? t("import.reviewReasonUnknown"));
   }
 
   function toggle(id: string, event: Event) {
@@ -62,37 +64,39 @@
     <p class="review-subtitle">{t("import.reviewListSubtitle")}</p>
 
     {#if pendingNotes.length > 0}
-    <ul class="review-list" data-testid="import-review-list">
-      {#each pendingNotes as note (note.id)}
-        <li class="review-item" data-testid={`import-review-item-${note.id}`}>
-          <div class="review-main">
-            <span class="review-title">{note.title || note.id}</span>
-            <label class="review-check">
-              <input
-                type="checkbox"
-                checked={selected[note.id] ?? false}
-                disabled={busy}
-                onchange={(e) => toggle(note.id, e)}
-                data-testid={`import-review-check-${note.id}`}
-              />
-              <span>{t("import.reviewCheckbox")}</span>
-            </label>
-          </div>
-          <div class="review-side">
-            <a
-              class="review-open"
-              href={`/notes/${note.id}/edit`}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-testid={`import-review-open-${note.id}`}
-            >{t("import.reviewOpen")}</a>
-            <span class="review-reason" data-testid={`import-review-reason-${note.id}`}>
-              {reasonText(note.reason)}
-            </span>
-          </div>
-        </li>
-      {/each}
-    </ul>
+      <ul class="review-list" data-testid="import-review-list">
+        {#each pendingNotes as note (note.id)}
+          <li class="review-item" data-testid={`import-review-item-${note.id}`}>
+            <div class="review-main">
+              <span class="review-title">{note.title || note.id}</span>
+              <label class="review-check">
+                <input
+                  type="checkbox"
+                  checked={selected[note.id] ?? false}
+                  disabled={busy}
+                  onchange={(e) => toggle(note.id, e)}
+                  data-testid={`import-review-check-${note.id}`}
+                />
+                <span>{t("import.reviewCheckbox")}</span>
+              </label>
+            </div>
+            <div class="review-side">
+              <a
+                class="review-open"
+                href={`/notes/${note.id}/edit`}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid={`import-review-open-${note.id}`}
+              >
+                {t("import.reviewOpen")}
+              </a>
+              <span class="review-reason" data-testid={`import-review-reason-${note.id}`}>
+                {reasonText(note.reason)}
+              </span>
+            </div>
+          </li>
+        {/each}
+      </ul>
     {/if}
 
     {#if actionError}
@@ -103,23 +107,23 @@
     {/if}
 
     {#if pendingNotes.length > 0}
-    <div class="review-actions">
-      <Button
-        onClick={() => applyDecision(true)}
-        disabled={busy || selectedIds.length === 0}
-        data-testid="import-review-confirm"
-      >
-        {t("import.reviewConfirmSelected", { count: selectedIds.length })}
-      </Button>
-      <Button
-        variant="secondary"
-        onClick={() => applyDecision(false)}
-        disabled={busy || selectedIds.length === 0}
-        data-testid="import-review-reject"
-      >
-        {t("import.reviewRejectSelected", { count: selectedIds.length })}
-      </Button>
-    </div>
+      <div class="review-actions">
+        <Button
+          onClick={() => applyDecision(true)}
+          disabled={busy || selectedIds.length === 0}
+          data-testid="import-review-confirm"
+        >
+          {t("import.reviewConfirmSelected", { count: selectedIds.length })}
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={() => applyDecision(false)}
+          disabled={busy || selectedIds.length === 0}
+          data-testid="import-review-reject"
+        >
+          {t("import.reviewRejectSelected", { count: selectedIds.length })}
+        </Button>
+      </div>
     {/if}
   </section>
 {/if}

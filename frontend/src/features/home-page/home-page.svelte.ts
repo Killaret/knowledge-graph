@@ -878,6 +878,7 @@ export function createHomePageState() {
     handleToggleView,
     handleToggleLayoutProvider,
     handleImport,
+    refreshAfterMutation,
     clearApiError,
     cancelDelete,
     handleEditSuccess,

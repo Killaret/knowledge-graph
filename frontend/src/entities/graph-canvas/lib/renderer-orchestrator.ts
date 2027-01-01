@@ -26,7 +26,16 @@ import { drawLightBackground } from "./light/background";
 import { drawFunnel, drawGhostStar } from "./light/service-tools";
 import { drawLightLink } from "./light/threads";
 import { captionPriority, drawLightCaptions, type LightCaption } from "./light/labels";
-import { lightCoreRadius, lightTypeColor, rgba } from "./light/palette";
+import { lightCoreRadius, rgba } from "./light/palette";
+import {
+  clusterColorOfNode,
+  clusterGeometryForFrame,
+  drawClusterClouds,
+  drawClusterNames,
+  lightNodeColor,
+  type ClusterLayerConfig,
+} from "./light/clusters";
+import { graphConfigClusters } from "$shared/config";
 import { zoomCompensation } from "./light/glyphs";
 import {
   activeRecommendationIds,
@@ -235,7 +244,8 @@ export function drawNode(
   if (simplified && !focusMode && node.x != null && node.y != null) {
     ctx.beginPath();
     if (isLightStyle()) {
-      // GRAPH-LIGHT-1: far away a note is a point of light in its type colour.
+      // GRAPH-LIGHT-1: far away a note is a point of light in its cluster
+      // colour when clustered, otherwise in its type colour (P11-4 F1).
       ctx.arc(
         node.x,
         node.y,
@@ -243,7 +253,7 @@ export function drawNode(
         0,
         2 * Math.PI
       );
-      ctx.fillStyle = rgba(lightTypeColor(body.type), 1);
+      ctx.fillStyle = rgba(lightNodeColor(node, lightFrame.clusterModel), 1);
     } else {
       ctx.arc(node.x, node.y, r * body.baseRadius, 0, 2 * Math.PI);
       ctx.fillStyle = variation?.glowColor ?? body.glowColor;
@@ -279,6 +289,11 @@ export function drawNode(
     focusMode,
     dueAt: node.due_at,
     doneAt: node.done_at,
+    // P11-4: pass the cluster color only when the node truly belongs to a
+    // cluster; otherwise the glyph keeps its anomaly-aware type fallback.
+    clusterRgb: isLightStyle()
+      ? (clusterColorOfNode(node, lightFrame.clusterModel) ?? undefined)
+      : undefined,
   });
   ctx.shadowBlur = 0;
 }
@@ -598,7 +613,7 @@ export function draw(
 
   // Determine which nodes are visible through viewport and fog culling.
   // Focus mode shows the selected node and its neighborhood, so culling is skipped.
-  const visibleNodeIds = focusMode
+  const fogVisibleNodeIds = focusMode
     ? undefined
     : createFogVisibilitySet(
         nodes,
@@ -610,6 +625,52 @@ export function draw(
         hoveredNodeId,
         nodeMap
       );
+
+  // P11-4: the legend filter hides non-member notes exactly the way fog
+  // culling does — same draw skip, same link skip — without touching data.
+  let visibleNodeIds = fogVisibleNodeIds;
+  if (!focusMode && isLightStyle() && lightFrame.clusterFilterIds) {
+    const filterIds = lightFrame.clusterFilterIds;
+    visibleNodeIds = new Set<string>();
+    for (const node of nodes) {
+      if (!filterIds.has(node.id)) continue;
+      if (fogVisibleNodeIds && !fogVisibleNodeIds.has(node.id)) continue;
+      visibleNodeIds.add(node.id);
+    }
+  }
+
+  // P11-4: soft cluster clouds and names under links and nodes (light style
+  // only; the classic view never changes). Hover/selection focus dims the
+  // layer instead of letting it compete with the lit neighbourhood.
+  if (isLightStyle() && lightFrame.clusterModel && !focusMode) {
+    const focused = hoveredNodeId != null || lightFrame.selectedId != null;
+    const dimMix = focused ? lightFrame.focusMix : 0;
+    const layerCfg: ClusterLayerConfig = {
+      cloudDissolveZ: graphConfigClusters.cloud_dissolve_z,
+      clusterNamesBelowZ: graphConfigClusters.cluster_names_below_z,
+      subclusterNamesAboveZ: graphConfigClusters.subcluster_names_above_z,
+      subclusterNamesBelowZ: graphConfigClusters.subcluster_names_below_z,
+      cloudBaseAlpha: graphConfigClusters.cloud_base_alpha,
+    };
+    const z = lightFrame.zoomZ;
+    drawClusterClouds(ctx, nodes, lightFrame.clusterModel, z, layerCfg, {
+      k: transform.k,
+      focusDimming: 1 - 0.45 * dimMix,
+      layerVisible: lightFrame.clusterLayerVisible,
+      visibleNodeIds,
+    });
+    const geometry = clusterGeometryForFrame(
+      nodes,
+      lightFrame.clusterModel,
+      lightFrame.simulationStable
+    );
+    drawClusterNames(ctx, geometry, lightFrame.clusterModel, z, layerCfg, {
+      k: transform.k,
+      focusDimming: 1 - 0.65 * dimMix,
+      layerVisible: lightFrame.clusterLayerVisible,
+      filterId: lightFrame.clusterFilterId,
+    });
+  }
 
   // Draw links with animation
   drawAllLinks(

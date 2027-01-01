@@ -226,6 +226,8 @@
           <GraphCanvas
             nodes={homePage.filteredGraphData.nodes}
             links={homePage.filteredGraphData.links}
+            clusters={homePage.filteredGraphData.clusters}
+            subclusters={homePage.filteredGraphData.subclusters}
             delta={homePage.graphDelta ?? undefined}
             onNodeClick={(node: { id: string }) => selectNode(node.id)}
             onViewDetails={(node: { id: string }) => selectNode(node.id, { openDetails: true })}
@@ -237,6 +239,7 @@
             progressiveReveal={true}
             underList={graphStore.currentView === "list"}
             readonly={!isAuthenticated() || graphView.mode === "community"}
+            onClusterRenamed={() => void homePage.refreshAfterMutation()}
             bind:controller={canvasController}
           />
         </div>

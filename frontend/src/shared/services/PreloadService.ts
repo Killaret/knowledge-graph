@@ -309,6 +309,38 @@ class PreloadServiceClass {
       linkMap.delete(linkKey(link));
     }
     data.links = Array.from(linkMap.values());
+
+    // P11-4: cluster metadata travels in its own lists — membership is on the
+    // nodes, identity/name/color/size is here. Renames arrive as
+    // updated_clusters and must land without a full reload.
+    const mergeClusters = (
+      current: typeof data.clusters,
+      added: typeof delta.added_clusters,
+      updated: typeof delta.updated_clusters,
+      removed: typeof delta.removed_clusters
+    ): typeof data.clusters => {
+      if (!added?.length && !updated?.length && !removed?.length) return current;
+      const map = new Map((current ?? []).map((c) => [c.id, c]));
+      for (const c of removed ?? []) map.delete(c.id);
+      for (const c of added ?? []) map.set(c.id, c);
+      for (const c of updated ?? []) {
+        const existing = map.get(c.id);
+        map.set(c.id, { ...existing, ...c });
+      }
+      return Array.from(map.values());
+    };
+    data.clusters = mergeClusters(
+      data.clusters,
+      delta.added_clusters,
+      delta.updated_clusters,
+      delta.removed_clusters
+    );
+    data.subclusters = mergeClusters(
+      data.subclusters,
+      delta.added_subclusters,
+      delta.updated_subclusters,
+      delta.removed_subclusters
+    );
   }
 
   /**

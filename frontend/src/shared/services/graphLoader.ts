@@ -85,6 +85,8 @@ function createGraphNodeWithCreatedAt(node: RawNode): GraphNode & { createdAt?: 
     size: node.size,
     due_at: node.due_at,
     done_at: node.done_at,
+    cluster_id: node.cluster_id,
+    subcluster_id: node.subcluster_id,
     createdAt: getNodeCreatedAt(node),
   };
 }

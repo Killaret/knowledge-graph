@@ -6,7 +6,8 @@
  */
 import type { SimulationNode } from "../types";
 import { lightFrame } from "./style";
-import { mixRgb, rgba, RECOMMENDATION, WHITE, lightTypeColor, type Rgb } from "./palette";
+import { mixRgb, rgba, RECOMMENDATION, WHITE, type Rgb } from "./palette";
+import { lightNodeColor } from "./clusters";
 
 /** Dash and gap in world units: a closer match gets denser dashes. */
 export function recommendationDash(score: number): [number, number] {
@@ -62,7 +63,7 @@ export function drawSelectionRing(
   if (node.x == null || node.y == null) return;
   const k = lightFrame.k;
   const ring = Math.max(coreRadius * 2.3, 8 / k);
-  const color: Rgb = mixRgb(lightTypeColor(node.type), WHITE, 0.5);
+  const color: Rgb = mixRgb(lightNodeColor(node, lightFrame.clusterModel), WHITE, 0.5);
   ctx.save();
   ctx.lineWidth = 1.2 / k;
   ctx.strokeStyle = rgba(color, 0.7);

@@ -9,7 +9,12 @@
   } from "$shared/utils/exclusive-overlay";
   import { graphConfig2D, graphDependencyHighlightDepth } from "$shared/config";
   import type { GraphDeltaData } from "$shared/api/graph";
-  import { GraphCanvasOverlay, GraphCanvasModals, LinkTypeLegend } from "$features/graph-ui";
+  import {
+    GraphCanvasOverlay,
+    GraphCanvasModals,
+    LinkTypeLegend,
+    ClusterLegend,
+  } from "$features/graph-ui";
   import GraphNodeContextMenu from "$components/molecules/GraphNodeContextMenu.svelte";
   import LinkTargetPicker from "$components/molecules/LinkTargetPicker.svelte";
   import { graphStore } from "$shared/stores/graph.svelte";
@@ -66,7 +71,16 @@
     setLightRecommendations,
     setLightSelection,
     setLightThreadFade,
+    setLightClusterModel,
+    setLightSimulationStable,
+    setLightZoomZ,
+    setLightClusterFilter,
+    setLightClusterLayerVisible,
   } from "$entities/graph-canvas/lib/light/style";
+  import {
+    buildClusterViewModel,
+    clusterModelEmpty,
+  } from "$entities/graph-canvas/lib/light/clusters";
   import {
     createMorph,
     liftFog,
@@ -103,6 +117,7 @@
     type HotkeysState,
   } from "$features/graph-interaction/hotkeys";
   import { createZoomPanState, type ZoomPanState } from "$features/graph-interaction/zoom-pan";
+  import { graphView } from "$shared/stores/graph-view.svelte";
   import {
     attachEvents,
     type GraphCanvasEventContext,
@@ -132,6 +147,8 @@
   let {
     nodes,
     links,
+    clusters,
+    subclusters,
     onNodeClick,
     onViewDetails,
     onBackgroundClick,
@@ -151,6 +168,7 @@
     progressiveReveal = false,
     underList = false,
     className = "",
+    onClusterRenamed,
     controller = $bindable<
       | {
           focusMode: boolean;
@@ -174,6 +192,25 @@
       type?: string;
       createdAt?: string;
       created_at?: string;
+      cluster_id?: string;
+      subcluster_id?: string;
+    }>;
+    /** P11-4: cluster metadata of the current scope; absent before the
+     * clustering pipeline produces a partition — the light style then keeps
+     * its pre-P11-4 type colors and draws no clouds. */
+    clusters?: Array<{
+      id: string;
+      parent_id?: string;
+      name?: string;
+      color?: string;
+      size?: number;
+    }>;
+    subclusters?: Array<{
+      id: string;
+      parent_id?: string;
+      name?: string;
+      color?: string;
+      size?: number;
     }>;
     links: Array<{
       id?: string;
@@ -227,6 +264,9 @@
     progressiveReveal?: boolean;
     underList?: boolean;
     className?: string;
+    /** P11-4: called after a cluster rename so the host can refresh the graph;
+     * without it the new name arrives only with the next natural reload. */
+    onClusterRenamed?: () => void;
     controller?: {
       focusMode: boolean;
       resetView: () => void;
@@ -244,6 +284,19 @@
     stableRender =
       disableVariation ||
       (browser && new URL(window.location.href).searchParams.get("stableRender") === "true");
+  });
+
+  // P11-4: API-shaped cluster metadata becomes the renderer view-model once
+  // per data change, not per frame.
+  const clusterViewModel = $derived(buildClusterViewModel(clusters, subclusters));
+
+  // P11-4: a cluster metadata change (recalculation, rename) can arrive with
+  // no motion at all — same counts, settled positions — yet the bitmap cache
+  // and the idle gate must not keep the stale frame.
+  $effect(() => {
+    void clusterViewModel;
+    needsRedraw = true;
+    lastCacheKey = "";
   });
 
   // Debug: проверяем типы узлов при изменении (dev only)
@@ -833,6 +886,27 @@
       setLightFocusMix(light ? focusMix : 1);
       setLightAmbient(ambient);
       setLightSelection(light && !listMorph ? canvasState.selectedNodeId : null);
+      // P11-4: publish the cluster frame — model, normalized zoom (fit zoom is
+      // the reference of the semantic zoom), simulation stability for the
+      // geometry cache. During the list morph the layer is not drawn.
+      const clusterVm = clusterModelEmpty(clusterViewModel) ? null : clusterViewModel;
+      setLightClusterModel(listMorph ? null : clusterVm);
+      const fitK = autoFitTransform?.k;
+      setLightZoomZ(fitK && fitK > 0 ? transform.k / fitK : 1);
+      setLightSimulationStable(graphStable);
+      setLightClusterLayerVisible(graphStore.clusterLayerVisible);
+      // P11-4: the legend filter hides non-member notes in place. Member ids
+      // come off the live nodes — the data itself is never filtered.
+      const filterId = clusterVm ? graphStore.clusterFilterId : null;
+      if (filterId && clusterVm?.clusters.has(filterId)) {
+        const memberIds = new Set<string>();
+        for (const n of simNodes) {
+          if (n.cluster_id === filterId) memberIds.add(n.id);
+        }
+        setLightClusterFilter(filterId, memberIds);
+      } else {
+        setLightClusterFilter(null, null);
+      }
       setLightRecommendations(effectiveHoverId, recommendationsFor(effectiveHoverId));
       if (listMorph) {
         const { morph, camera } = listMorph;
@@ -1450,6 +1524,14 @@
     showMinWeight={true}
     onToggle={(type) => graphStore.toggleLinkType(type)}
     onMinWeightChange={(value) => (graphStore.minLinkWeight = value)}
+  />
+{/if}
+
+{#if isLightStyle() && !underList}
+  <ClusterLegend
+    clusters={clusters ?? []}
+    readonly={readonly || graphView.mode === "community"}
+    onRenamed={onClusterRenamed}
   />
 {/if}
 

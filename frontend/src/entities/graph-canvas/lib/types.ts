@@ -17,6 +17,10 @@ export interface SimulationNode extends SimulationNodeDatum {
   /** COMET-1: scheduling fields for the comet metaphor on 2D canvas. */
   due_at?: string | null;
   done_at?: string | null;
+  /** P11-4: stable cluster ids in the current visibility scope; absent when
+   * the backend has not produced a partition or the node is outside it. */
+  cluster_id?: string;
+  subcluster_id?: string;
 }
 
 export interface SimulationLink extends SimulationLinkDatum<SimulationNode> {

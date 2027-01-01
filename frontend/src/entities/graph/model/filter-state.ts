@@ -110,7 +110,13 @@ export class FilterState {
       (l) => filteredNodeIds.has(l.source) && filteredNodeIds.has(l.target)
     );
 
-    return { nodes: filteredNodes, links: filteredLinks };
+    // P11-4: keep hash and cluster metadata — filtering notes must not
+    // strip the clustering layer or break delta versioning.
+    return {
+      ...graphData,
+      nodes: filteredNodes,
+      links: filteredLinks,
+    };
   }
 
   with(props: Partial<FilterStateProps>): FilterState {

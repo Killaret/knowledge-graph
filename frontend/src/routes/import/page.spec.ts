@@ -120,11 +120,12 @@ describe("Import page", () => {
     const Page = (await import("./+page.svelte")).default;
     render(Page);
 
-    await waitFor(() => expect(screen.getByTestId("bookmarklet-review-notice")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByTestId("bookmarklet-review-notice")).toBeInTheDocument()
+    );
     await fireEvent.click(screen.getByTestId("bookmarklet-review-now"));
 
     expect(screen.getByTestId("import-review-panel")).toBeInTheDocument();
     expect(screen.getByTestId("import-review-check-note-short")).toBeInTheDocument();
   });
-
 });

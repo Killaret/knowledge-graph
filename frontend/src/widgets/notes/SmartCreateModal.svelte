@@ -238,7 +238,11 @@
               <Button onClick={() => (reviewOpen = true)} data-testid="smart-review-now">
                 {t("import.reviewNow")}
               </Button>
-              <Button variant="secondary" onClick={() => (reviewLater = true)} data-testid="smart-review-later">
+              <Button
+                variant="secondary"
+                onClick={() => (reviewLater = true)}
+                data-testid="smart-review-later"
+              >
                 {t("import.reviewLater")}
               </Button>
             </div>

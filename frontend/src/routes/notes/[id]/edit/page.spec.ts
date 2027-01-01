@@ -121,7 +121,6 @@ describe("Edit note page", () => {
     });
   });
 
-
   it("sends the explicit review decision for a status-bearing imported note", async () => {
     vi.mocked(getNote).mockResolvedValue({
       id: "note-1",

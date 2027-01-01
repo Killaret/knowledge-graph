@@ -22,6 +22,23 @@ export interface GraphNode {
   /** COMET-1: scheduling fields riding the graph payload for comet nodes. */
   due_at?: string | null;
   done_at?: string | null;
+  /** P11-4: stable cluster ids in the caller's visibility scope. Absent on
+   * rooted neighbourhood responses and before the clustering pipeline has
+   * produced a partition — rendering must treat them as optional. */
+  cluster_id?: string;
+  subcluster_id?: string;
+}
+
+/** P11-4: cluster metadata entry as served by graph-service. `parent_id`
+ * links a subcluster to its cluster (empty for clusters), `color` is the
+ * deterministic hex color derived from the stable id, `name` is the
+ * automatic TF-IDF name or the user's rename. */
+export interface ClusterMetadata {
+  id: string;
+  parent_id?: string;
+  name?: string;
+  color?: string;
+  size?: number;
 }
 
 // Ребро графа – связь между заметками
@@ -42,6 +59,10 @@ export interface GraphData {
   links: GraphLink[];
   // Layout hash returned by graph-service for delta updates
   hash?: string;
+  /** P11-4: flat cluster/subcluster metadata lists; empty until the
+   * clustering pipeline has produced a partition for the scope. */
+  clusters?: ClusterMetadata[];
+  subclusters?: ClusterMetadata[];
 }
 
 /** Normalize a graph node to the canonical shape expected by the UI. */
@@ -56,6 +77,8 @@ export function normalizeNode(node: Partial<GraphNode>): GraphNode {
     size: node.size,
     due_at: node.due_at,
     done_at: node.done_at,
+    cluster_id: node.cluster_id,
+    subcluster_id: node.subcluster_id,
   };
 }
 
@@ -301,6 +324,34 @@ export async function getGraphDelta(lastHash: string): Promise<GraphDeltaData> {
   }
 }
 
+/**
+ * P11-4: rename a cluster in the caller's own visibility scope. The custom
+ * name survives recomputation through the stable inherited cluster id.
+ * Throws with the server-provided message when the scope rejects the write
+ * (public scope, empty or overlong name) — callers must show the error
+ * explicitly rather than swallow it.
+ */
+export async function renameCluster(clusterId: string, name: string): Promise<void> {
+  try {
+    await getGraphApi().put(`v1/graph/clusters/${encodeURIComponent(clusterId)}/name`, {
+      json: { name },
+    });
+  } catch (error) {
+    let serverMessage: string | null = null;
+    if (error instanceof HTTPError) {
+      try {
+        const body = (await error.response.clone().json()) as { error?: string };
+        serverMessage = typeof body.error === "string" ? body.error : null;
+      } catch {
+        serverMessage = null;
+      }
+    }
+    throw new Error(serverMessage ?? formatMessage("graph.renameError", userLocale), {
+      cause: error,
+    });
+  }
+}
+
 // Graph delta structure for incremental updates
 export interface GraphDeltaData {
   added_nodes?: GraphNode[];
@@ -308,6 +359,14 @@ export interface GraphDeltaData {
   updated_nodes?: GraphNode[];
   added_links?: GraphLink[];
   removed_links?: GraphLink[];
+  /** P11-4: cluster metadata changes. Membership itself travels on the
+   * nodes' cluster_id fields; these lists carry identity/name/color/size. */
+  added_clusters?: ClusterMetadata[];
+  removed_clusters?: ClusterMetadata[];
+  updated_clusters?: ClusterMetadata[];
+  added_subclusters?: ClusterMetadata[];
+  removed_subclusters?: ClusterMetadata[];
+  updated_subclusters?: ClusterMetadata[];
   // Hash of the graph version this delta transitions to
   current_hash?: string;
   // Server no longer knows our version — the graph must be reloaded

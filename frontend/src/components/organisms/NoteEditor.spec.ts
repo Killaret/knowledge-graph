@@ -207,7 +207,6 @@ describe("NoteEditor", () => {
       expect(mockGoto).not.toHaveBeenCalled();
     });
 
-
     it("sends reviewed=true only when the review radio is explicitly selected", async () => {
       const reviewNote = {
         ...existingNote,

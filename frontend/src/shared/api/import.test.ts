@@ -22,7 +22,13 @@ describe("import API", () => {
       text: "Body",
       type: "star",
     };
-    const response = { note_id: "n1", title: "Title", type: "star", is_imported: true, content_status: null };
+    const response = {
+      note_id: "n1",
+      title: "Title",
+      type: "star",
+      is_imported: true,
+      content_status: null,
+    };
 
     server.use(
       http.post("http://localhost:8080/api/v1/import/bookmarklet", () =>

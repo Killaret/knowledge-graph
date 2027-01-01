@@ -35,11 +35,13 @@ export const en: Record<string, string> = {
   "import.noiseDropped": "noise blocks removed: {{count}}",
   "import.doneTitle": "Import complete",
   "import.backToGraph": "Back to graph",
-  "import.needsReviewNotice": "{{count}} short imported note(s) need review. They stay out of suggestions and automatic links until you review them.",
+  "import.needsReviewNotice":
+    "{{count}} short imported note(s) need review. They stay out of suggestions and automatic links until you review them.",
   "import.reviewNow": "Review now",
   "import.reviewLater": "Later",
   "import.reviewListTitle": "Imported notes to review: {{count}}",
-  "import.reviewListSubtitle": "Short captures stay out of automatic links until you explicitly confirm them.",
+  "import.reviewListSubtitle":
+    "Short captures stay out of automatic links until you explicitly confirm them.",
   "import.reviewCheckbox": "reviewed",
   "import.reviewOpen": "Open",
   "import.reviewReasonThin": "short imported text",
@@ -48,7 +50,8 @@ export const en: Record<string, string> = {
   "import.reviewRejectSelected": "Mark unavailable ({{count}})",
   "import.reviewDone": "Review decision saved.",
   "import.reviewError": "Failed to save the review decision.",
-  "import.reviewPostponed": "The notes remain excluded from suggestions and automatic links until review.",
+  "import.reviewPostponed":
+    "The notes remain excluded from suggestions and automatic links until review.",
   // Smart create (source-text-handler)
   "import.smartCreateTitle": "Smart note creation",
   "import.smartCreateAria": "Smart note creation from text, link or file",
@@ -105,11 +108,13 @@ export const ru: Record<string, string> = {
   "import.noiseDropped": "вырезано шумовых блоков: {{count}}",
   "import.doneTitle": "Импорт завершён",
   "import.backToGraph": "К графу",
-  "import.needsReviewNotice": "Импортировано коротких заметок: {{count}}. Они не участвуют в подборе и автосвязях, пока вы их не проверите.",
+  "import.needsReviewNotice":
+    "Импортировано коротких заметок: {{count}}. Они не участвуют в подборе и автосвязях, пока вы их не проверите.",
   "import.reviewNow": "Проверить сейчас",
   "import.reviewLater": "Позже",
   "import.reviewListTitle": "Импортные заметки на проверку: {{count}}",
-  "import.reviewListSubtitle": "Короткие захваты не попадают в автоматические связи, пока вы их явно не подтвердите.",
+  "import.reviewListSubtitle":
+    "Короткие захваты не попадают в автоматические связи, пока вы их явно не подтвердите.",
   "import.reviewCheckbox": "проверена",
   "import.reviewOpen": "Открыть",
   "import.reviewReasonThin": "короткий импортный текст",

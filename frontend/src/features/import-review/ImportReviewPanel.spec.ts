@@ -97,7 +97,6 @@ describe("ImportReviewPanel", () => {
     });
   });
 
-
   it("keeps the failed row reviewable while preserving earlier successes", async () => {
     mockUpdateNote.mockImplementation(async (id: string) => {
       if (id === "n2") throw new Error("network failed");

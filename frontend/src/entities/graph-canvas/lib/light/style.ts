@@ -6,6 +6,7 @@
  * runtime (tests, a future settings toggle) without reloading the page.
  */
 import { graphStyle as configuredStyle } from "$shared/config";
+import type { ClusterViewModel } from "./clusters";
 
 export type GraphStyle = "classic" | "light";
 
@@ -73,6 +74,33 @@ export interface LightFrame {
    * on large graphs (see lightAmbient).
    */
   ambient: boolean;
+  /**
+   * P11-4: cluster view-model of the current graph, null when the backend
+   * has not produced a partition — the light style then keeps its pre-P11-4
+   * type colors and draws no clouds.
+   */
+  clusterModel: ClusterViewModel | null;
+  /**
+   * P11-4: zoom normalized by the fit zoom (k/fitK), the unit of the semantic
+   * zoom thresholds. Falls back to k before the first fit.
+   */
+  zoomZ: number;
+  /** P11-4: layer toggle — hides clouds and names, never the data. */
+  clusterLayerVisible: boolean;
+  /**
+   * P11-4: simulation stability published by the canvas — while false, node
+   * positions move every tick and the cloud geometry is rebuilt; once true,
+   * positions freeze and the geometry is reused until the data changes.
+   * Distinct from `stable`, which marks the deterministic snapshot mode.
+   */
+  simulationStable: boolean;
+  /**
+   * P11-4: the legend filter "only this cluster" — the filtered cluster id
+   * and the ids of its member notes. Null means no filtering. The filter
+   * hides notes in place (like fog culling); it never touches the data.
+   */
+  clusterFilterId: string | null;
+  clusterFilterIds: ReadonlySet<string> | null;
 }
 
 export const lightFrame: LightFrame = {
@@ -87,7 +115,43 @@ export const lightFrame: LightFrame = {
   recommendations: [],
   threadFade: null,
   ambient: true,
+  clusterModel: null,
+  zoomZ: 1,
+  clusterLayerVisible: true,
+  simulationStable: false,
+  clusterFilterId: null,
+  clusterFilterIds: null,
 };
+
+/** P11-4: publish the legend filter — or null to show every cluster again. */
+export function setLightClusterFilter(
+  filterId: string | null,
+  memberIds: ReadonlySet<string> | null
+): void {
+  lightFrame.clusterFilterId = filterId;
+  lightFrame.clusterFilterIds = filterId ? memberIds : null;
+}
+
+/** P11-4: publish the simulation stability for the cloud geometry cache. */
+export function setLightSimulationStable(stable: boolean): void {
+  lightFrame.simulationStable = stable;
+}
+
+/** P11-4: publish the cluster view-model of the current graph. Null restores
+ * the pre-P11-4 type colors; passing a model does not mutate the data. */
+export function setLightClusterModel(model: LightFrame["clusterModel"]): void {
+  lightFrame.clusterModel = model;
+}
+
+/** P11-4: publish the normalized zoom for the semantic zoom curves. */
+export function setLightZoomZ(z: number): void {
+  lightFrame.zoomZ = z > 0 && Number.isFinite(z) ? z : 1;
+}
+
+/** P11-4: the layer toggle hides clouds and names only — never the data. */
+export function setLightClusterLayerVisible(visible: boolean): void {
+  lightFrame.clusterLayerVisible = visible;
+}
 
 export function setLightThreadFade(fade: ReadonlyMap<string, number> | null): void {
   lightFrame.threadFade = fade;

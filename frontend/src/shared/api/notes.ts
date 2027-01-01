@@ -105,7 +105,10 @@ export async function downloadCometIcs(id: string): Promise<Blob> {
 // Обновить существующую заметку. Server-owned provenance/status, identity and
 // timestamps are deliberately omitted: the only client-controlled review input
 // is the explicit `reviewed` decision, never content_status itself.
-type UpdatableNoteFields = Omit<Note, "id" | "created_at" | "updated_at" | "is_imported" | "content_status">;
+type UpdatableNoteFields = Omit<
+  Note,
+  "id" | "created_at" | "updated_at" | "is_imported" | "content_status"
+>;
 export type UpdateNoteInput = Partial<UpdatableNoteFields> & {
   /** Explicit AUTHWALL-2 review decision: true verifies, false rejects as unavailable. */
   reviewed?: boolean;

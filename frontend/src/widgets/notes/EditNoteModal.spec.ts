@@ -479,5 +479,4 @@ describe("EditNoteModal", () => {
     });
     expect(screen.queryByTestId("edit-review-fields")).not.toBeInTheDocument();
   });
-
 });

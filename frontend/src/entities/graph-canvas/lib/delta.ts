@@ -351,6 +351,11 @@ function applyIncremental(delta: GraphDelta, options: DeltaUpdateOptions): boole
       if (simNode) {
         simNode.title = updated.title;
         simNode.type = updated.type;
+        // P11-4: cluster membership travels on updated nodes (decision 79);
+        // dropping it here would freeze the cloud and color of every node
+        // that moved between clusters in a recalculation.
+        simNode.cluster_id = updated.cluster_id;
+        simNode.subcluster_id = updated.subcluster_id;
         touched = true;
       }
     });

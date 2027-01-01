@@ -94,13 +94,15 @@ test.describe("AUTHWALL-2 live import review @auth-real", () => {
       timeout: 60_000,
       waitUntil: "networkidle",
     });
-    await page.locator("textarea#import-list").fill(
-      [
-        `Thin alpha | ${IMPORT_FIXTURE_BASE}/thin-alpha.html`,
-        `Thin beta | ${IMPORT_FIXTURE_BASE}/thin-beta.html`,
-        `Substantial | ${IMPORT_FIXTURE_BASE}/substantial.html`,
-      ].join("\n")
-    );
+    await page
+      .locator("textarea#import-list")
+      .fill(
+        [
+          `Thin alpha | ${IMPORT_FIXTURE_BASE}/thin-alpha.html`,
+          `Thin beta | ${IMPORT_FIXTURE_BASE}/thin-beta.html`,
+          `Substantial | ${IMPORT_FIXTURE_BASE}/substantial.html`,
+        ].join("\n")
+      );
     await page.getByTestId("preview-import").click();
 
     await expect(page.locator(".preview-table tbody tr")).toHaveCount(3, { timeout: 30_000 });
@@ -110,7 +112,9 @@ test.describe("AUTHWALL-2 live import review @auth-real", () => {
     await expect(page.getByTestId("mass-review-notice")).toBeVisible({ timeout: 90_000 });
     await expect(page.getByTestId("mass-review-notice")).toContainText("2");
     await expect(page.getByTestId("mass-review-notice")).toContainText("automatic links");
-    await page.getByTestId("mass-review-notice").screenshot({ path: `${SCREENSHOT_DIR}/mass-review-notice.png` });
+    await page
+      .getByTestId("mass-review-notice")
+      .screenshot({ path: `${SCREENSHOT_DIR}/mass-review-notice.png` });
 
     await page.getByTestId("mass-review-now").click();
     const rows = page.locator('[data-testid^="import-review-item-"]');
@@ -124,7 +128,9 @@ test.describe("AUTHWALL-2 live import review @auth-real", () => {
     const alphaRow = rows.filter({ hasText: "Thin Alpha Fixture" });
     await alphaRow.locator('input[type="checkbox"]').check();
     await page.getByTestId("import-review-confirm").click();
-    await expect(rows.filter({ hasText: "Thin Alpha Fixture" })).toHaveCount(0, { timeout: 15_000 });
+    await expect(rows.filter({ hasText: "Thin Alpha Fixture" })).toHaveCount(0, {
+      timeout: 15_000,
+    });
 
     const betaRow = rows.filter({ hasText: "Thin Beta Fixture" });
     await betaRow.locator('input[type="checkbox"]').check();
@@ -169,9 +175,11 @@ test.describe("AUTHWALL-2 live import review @auth-real", () => {
     });
     await expect(page.getByTestId("page-review-fields")).toBeVisible();
     await expect(page.getByTestId("page-review-leave")).toBeChecked();
-    await page.locator('textarea[name="content"]').fill(
-      `## [Direct thin import](${sourceUrl})\n\nshort useful capture\n\nformatting-only edit`
-    );
+    await page
+      .locator('textarea[name="content"]')
+      .fill(
+        `## [Direct thin import](${sourceUrl})\n\nshort useful capture\n\nformatting-only edit`
+      );
     await page.screenshot({ path: `${SCREENSHOT_DIR}/edit-review-default.png`, fullPage: false });
     await page.locator('button[type="submit"]').click();
     await page.waitForURL(new RegExp(`/notes/${imported.id}$`), { timeout: 15_000 });

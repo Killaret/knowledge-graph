@@ -13,7 +13,8 @@ import { seededRand } from "../renderer-utils";
 import { getLinkEndpointId, type SimulationLink, type SimulationNode } from "../types";
 import { halo, disc } from "./glyphs";
 import { lightFrame } from "./style";
-import { CYCLE_RED, GOLD, lightTypeColor, mixRgb, rgba, WHITE } from "./palette";
+import { CYCLE_RED, GOLD, mixRgb, rgba, WHITE } from "./palette";
+import { lightNodeColor } from "./clusters";
 
 /** Opacity of threads outside the hovered neighbourhood. */
 export const LIGHT_DIMMED_THREAD_ALPHA = 0.035;
@@ -121,8 +122,14 @@ export function drawLightLink(
   } else {
     const whiten = kind === "auto" ? 0.4 : 0.22;
     const gradient = ctx.createLinearGradient(x1, y1, x2, y2);
-    gradient.addColorStop(0, rgba(mixRgb(lightTypeColor(source.type), WHITE, whiten), alpha));
-    gradient.addColorStop(1, rgba(mixRgb(lightTypeColor(target.type), WHITE, whiten), alpha));
+    gradient.addColorStop(
+      0,
+      rgba(mixRgb(lightNodeColor(source, lightFrame.clusterModel), WHITE, whiten), alpha)
+    );
+    gradient.addColorStop(
+      1,
+      rgba(mixRgb(lightNodeColor(target, lightFrame.clusterModel), WHITE, whiten), alpha)
+    );
     ctx.strokeStyle = gradient;
   }
   ctx.lineWidth = widthFor(WIDTH_PX[kind] * (lit ? 1.3 : 1));

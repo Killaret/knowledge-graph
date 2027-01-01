@@ -11,7 +11,8 @@ import { CelestialBody } from "$entities";
 import type { SimulationNode } from "../types";
 import { lightFrame, type LightCaptionProbe } from "./style";
 import { zoomCompensation } from "./glyphs";
-import { lightCoreRadius, lightTypeColor, mixRgb, rgba, WHITE } from "./palette";
+import { lightCoreRadius, mixRgb, rgba, WHITE } from "./palette";
+import { lightNodeColor } from "./clusters";
 
 export interface LightCaption {
   node: SimulationNode;
@@ -113,7 +114,10 @@ export function drawLightCaptions(
       probe.placement = placement;
     }
 
-    const color = body.type === "galaxy" ? mixRgb(lightTypeColor(body.type), WHITE, 0.55) : TEXT;
+    const color =
+      body.type === "galaxy"
+        ? mixRgb(lightNodeColor(node, lightFrame.clusterModel), WHITE, 0.55)
+        : TEXT;
     ctx.fillStyle = rgba(color, (broad ? 0.95 : 0.82) * opacity);
     ctx.fillText(text, x, y);
   }

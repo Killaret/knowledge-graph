@@ -185,5 +185,4 @@ describe("SmartCreateModal", () => {
     expect(screen.queryByTestId("smart-review-notice")).not.toBeInTheDocument();
     expect(screen.getByTestId("smart-review-postponed")).toBeInTheDocument();
   });
-
 });

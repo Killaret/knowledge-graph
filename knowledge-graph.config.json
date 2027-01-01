@@ -160,6 +160,13 @@
           "transition_ms": 500,
           "color": "rgba(10, 10, 20, 0.82)",
           "edge_feather": 160
+        },
+        "clusters": {
+          "cloud_dissolve_z": 3.2,
+          "cluster_names_below_z": 1.1,
+          "subcluster_names_above_z": 0.98,
+          "subcluster_names_below_z": 1.82,
+          "cloud_base_alpha": 0.04
         }
       },
       "3d": {

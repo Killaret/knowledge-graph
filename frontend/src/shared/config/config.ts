@@ -76,6 +76,20 @@ export interface Config {
           color: string;
           edge_feather: number;
         };
+        /** P11-4: semantic zoom thresholds and cloud intensity of the cluster
+         * layer. z is the zoom normalized by the fit zoom (k/fitK); values are
+         * calibrated on the test stand and its screenshots, not in components. */
+        clusters: {
+          /** z where clouds reach their faint remainder near the close plane */
+          cloud_dissolve_z: number;
+          /** cluster names show below this z (far plane) */
+          cluster_names_below_z: number;
+          /** subcluster names live inside this z window (middle plane) */
+          subcluster_names_above_z: number;
+          subcluster_names_below_z: number;
+          /** per-node cloud alpha at full strength */
+          cloud_base_alpha: number;
+        };
       };
       "3d": {
         /** FREEZE-3D-1 (решение 82): 3D is frozen until 2D is ready. */
@@ -148,6 +162,8 @@ export const config: Config = configData as Config;
 
 // Convenience exports for common values
 export const graphConfig2D = config.frontend.graph["2d"];
+/** P11-4: cluster layer thresholds of the 2D light style. */
+export const graphConfigClusters = config.frontend.graph["2d"].clusters;
 export const graphLabelHubCount = config.frontend.graph.label_hub_count;
 export const graphDependencyHighlightDepth = config.frontend.graph.dependency_highlight_depth;
 export const graphStyle: "classic" | "light" =

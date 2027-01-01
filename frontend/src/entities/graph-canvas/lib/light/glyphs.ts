@@ -405,8 +405,12 @@ const LIGHT_GLYPHS: ReadonlyArray<[CelestialBody, LightGlyph]> = [
 /** Point every body at its light glyph. */
 export function registerLightDrawers(): void {
   for (const [body, glyph] of LIGHT_GLYPHS) {
-    const color = lightTypeColor(body.isAnomaly ? "unknown" : body.type);
-    body.drawFunction = (ctx, c) =>
+    const typeColor = lightTypeColor(body.isAnomaly ? "unknown" : body.type);
+    body.drawFunction = (ctx, c) => {
+      // P11-4: the cluster color resolved per node wins over the type family
+      // color; the type still reads through the shape of the light.
+      const color = (c.clusterRgb as Rgb | undefined) ?? typeColor;
       glyph(ctx, c, color, lightCoreRadius(body.type, c.r) * zoomCompensation());
+    };
   }
 }

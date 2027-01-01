@@ -27,6 +27,10 @@ export interface CelestialBodyDrawContext {
   /** COMET-1 stage E: scheduling fields for the "approaching" comet metaphor. */
   dueAt?: string | null;
   doneAt?: string | null;
+  /** P11-4: resolved cluster color for this node in the light style. When
+   * present it replaces the type family color of the light body; the type
+   * still reads through shape, size and brightness. */
+  clusterRgb?: readonly [number, number, number];
 }
 
 export type CelestialBodyDrawFunction = (

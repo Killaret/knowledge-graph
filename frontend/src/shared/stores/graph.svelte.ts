@@ -19,6 +19,11 @@ export interface GraphUIState {
   minLinkWeight: number;
   /** Model-suggested (source_type "gamma") links visible. UI-GRAPH-1: one-button toggle. */
   showAutoLinks: boolean;
+  /** P11-4: legend filter "only this cluster" — null shows every cluster.
+   * A view concern only: the filter never removes data anywhere. */
+  clusterFilterId: string | null;
+  /** P11-4: the cluster layer toggle hides clouds and names, never the data. */
+  clusterLayerVisible: boolean;
 }
 
 function createGraphStore(initial: Partial<GraphUIState> = {}) {
@@ -31,6 +36,8 @@ function createGraphStore(initial: Partial<GraphUIState> = {}) {
   let hiddenLinkTypes = $state<string[]>(initial.hiddenLinkTypes ?? []);
   let minLinkWeight = $state(initial.minLinkWeight ?? 0);
   let showAutoLinks = $state(initial.showAutoLinks ?? true);
+  let clusterFilterId = $state<string | null>(initial.clusterFilterId ?? null);
+  let clusterLayerVisible = $state(initial.clusterLayerVisible ?? true);
 
   return {
     get selectedNodeId() {
@@ -103,6 +110,34 @@ function createGraphStore(initial: Partial<GraphUIState> = {}) {
       showAutoLinks = !showAutoLinks;
     },
 
+    get clusterFilterId() {
+      return clusterFilterId;
+    },
+    set clusterFilterId(value: string | null) {
+      clusterFilterId = value;
+    },
+
+    /** P11-4: click a cluster in the legend to isolate it, click again to
+     * release the filter. Never deletes data — the canvas hides the rest. */
+    toggleClusterFilter(id: string) {
+      clusterFilterId = clusterFilterId === id ? null : id;
+    },
+
+    clearClusterFilter() {
+      clusterFilterId = null;
+    },
+
+    get clusterLayerVisible() {
+      return clusterLayerVisible;
+    },
+    set clusterLayerVisible(value: boolean) {
+      clusterLayerVisible = value;
+    },
+
+    toggleClusterLayer() {
+      clusterLayerVisible = !clusterLayerVisible;
+    },
+
     /** Toggle whether a link type is hidden from the graph. */
     toggleLinkType(type: string) {
       if (hiddenLinkTypes.includes(type)) {
@@ -130,6 +165,7 @@ function createGraphStore(initial: Partial<GraphUIState> = {}) {
       hiddenLinkTypes = [];
       minLinkWeight = 0;
       showAutoLinks = true;
+      clusterFilterId = null;
     },
   };
 }
