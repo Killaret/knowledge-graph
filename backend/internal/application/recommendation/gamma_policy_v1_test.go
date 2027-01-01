@@ -347,3 +347,39 @@ func TestPolicyV1_PlanEqualsGenerate(t *testing.T) {
 	}
 	assert.Equal(t, pairSetOf(plannedFlat), pairSetOf(repo.links))
 }
+// W8 (MODEL-2-REGEN-1): пара с score в [0.42, 0.6) и свободными слотами степени
+// обязана войти в граф — канонический порог 0.42 (решение 157), а не исторический 0.6.
+// Контрольная регенерация 2026-12-31 молча шла с эффективным 0.6 и потеряла 68
+// содержательных пар 0.4203…0.5999 — этому тесту такой прогон красен.
+// Мутационная проверка: порог конструктора 0.42 → 0.6 делает тест красным.
+func TestPolicyV1_ThresholdAdmitsSub06Pair(t *testing.T) {
+	ids := gammaTestIDs(4)
+	a, b := ids[0], ids[1]
+	c, d := ids[2], ids[3]
+	emb := &fakeEmbeddingRepo{similar: map[uuid.UUID][]SimilarNote{
+		a: {{NoteID: b, Score: 0.45}},
+		b: {{NoteID: a, Score: 0.45}},
+		c: {{NoteID: d, Score: 0.419}},
+		d: {{NoteID: c, Score: 0.419}},
+	}}
+	repo := &fakeLinkRepo{}
+	gen := NewGammaLinkGenerator(emb, repo, 6, 0.42)
+	created, err := gen.GenerateForNotes(context.Background(), ids)
+	require.NoError(t, err)
+	pairs := map[[2]uuid.UUID]bool{}
+	total := 0
+	for _, ls := range created {
+		for _, l := range ls {
+			pa, pb := link.NormalizePair(l.SourceNoteID(), l.TargetNoteID())
+			pairs[[2]uuid.UUID{pa, pb}] = true
+			total++
+		}
+	}
+	pa, pb := link.NormalizePair(a, b)
+	assert.True(t, pairs[[2]uuid.UUID{pa, pb}],
+		"пара 0.45 со свободными слотами степени обязана войти в граф при каноническом пороге 0.42")
+	pc, pd := link.NormalizePair(c, d)
+	assert.False(t, pairs[[2]uuid.UUID{pc, pd}],
+		"пара 0.419 ниже порога 0.42 входить не должна — граница проверяется с двух сторон")
+	assert.Equal(t, 1, total, "ровно одна пара из двух кандидатских проходит порог")
+}

@@ -136,6 +136,18 @@ already participated in gamma.
 `--dry-run` is still accepted for explicitness, but `--apply --dry-run` is a
 conflict and exits without writing.
 
+**Regeneration runs are evidenced by the policy line (MODEL-2-REGEN-1).** The
+config resolver reads `knowledge-graph.config.json` from the process working
+directory first, so a regeneration launched from a stale checkout can silently
+run a non-canonical threshold — the 2026-12-31 control run of this workflow did
+exactly that (0.6 instead of 0.42) and the error was invisible until pair
+forensics. Before trusting any regeneration result, check the startup journal:
+the `[Config] Loading JSON config from:` line must show the intended absolute
+path, and `Effective gamma policy:` must read `min_score=0.4200` /
+`max_neighbors=6` (or an explicitly intended override) with the expected source.
+A run whose journal lacks these lines or shows a different effective policy is
+not evidence and must be repeated.
+
 **One-time migration boundary.** Run this reclassification only as the planned
 migration step, before users start making AUTHWALL-2 review decisions. The
 inventory hash binds the corpus content; it cannot distinguish a legacy

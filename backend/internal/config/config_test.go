@@ -736,8 +736,8 @@ func TestGammaLinkMinScore(t *testing.T) {
 }
 
 // A loaded JSON config without the gamma_link_min_score key must resolve to
-// the 0.6 default — via the seeded struct for a real load, and via the <=0
-// guard for an explicit non-positive value.
+// the 0.42 default (owner decision 157) — via the seeded struct for a real
+// load, and via the <=0 guard for an explicit non-positive value.
 func TestGammaLinkMinScore_MissingJSONKey(t *testing.T) {
 	original := os.Getenv("GAMMA_LINK_MIN_SCORE")
 	defer func() {

@@ -343,7 +343,14 @@ func loadJSONConfig() *JSONConfig {
 	for _, path := range possiblePaths {
 		data, err = os.ReadFile(path)
 		if err == nil {
-			log.Printf("[Config] Loading JSON config from: %s", path)
+			// MODEL-2-REGEN-1: абсолютный путь — контрольная регенерация 2026-12-31
+			// молча прочитала чужой застывший конфиг из CWD, а относительная форма
+			// «knowledge-graph.config.json» в логе не позволяла это увидеть.
+			display := path
+			if abs, absErr := filepath.Abs(path); absErr == nil {
+				display = abs
+			}
+			log.Printf("[Config] Loading JSON config from: %s", display)
 			break
 		}
 	}

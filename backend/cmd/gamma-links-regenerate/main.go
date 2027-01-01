@@ -10,6 +10,8 @@ import (
 	"context"
 	"flag"
 	"log"
+	"os"
+	"runtime/debug"
 	"time"
 
 	"github.com/google/uuid"
@@ -27,6 +29,32 @@ import (
 
 const gammaSourceType = "gamma"
 
+// buildRevision returns the VCS revision stamped into the binary by the Go
+// toolchain (module builds since Go 1.18), or "unknown" for builds without
+// module provenance — reproducibility evidence for regeneration journals.
+func buildRevision() string {
+	bi, ok := debug.ReadBuildInfo()
+	if !ok {
+		return "unknown"
+	}
+	rev, modified := "", false
+	for _, s := range bi.Settings {
+		switch s.Key {
+		case "vcs.revision":
+			rev = s.Value
+		case "vcs.modified":
+			modified = s.Value == "true"
+		}
+	}
+	if rev == "" {
+		return "unknown"
+	}
+	if modified {
+		return rev + "-dirty"
+	}
+	return rev
+}
+
 func main() {
 	dryRun := flag.Bool("dry-run", false, "Print how many gamma links would be deleted and created without writing")
 	flag.Parse()
@@ -39,8 +67,24 @@ func main() {
 		log.Printf("FATAL: Failed to load configuration: %v", err)
 		return
 	}
-	log.Printf("Configuration loaded: Model=%s, Database=%s, Redis=%s, MinScore=%.2f",
-		cfg.NLPModelName, recompute.DBLocation(cfg.DatabaseURL), cfg.RedisURL, cfg.GammaLinkMinScore)
+	log.Printf("Configuration loaded: Model=%s, Database=%s, Redis=%s",
+		cfg.NLPModelName, recompute.DBLocation(cfg.DatabaseURL), cfg.RedisURL)
+
+	// MODEL-2-REGEN-1: эффективная gamma-политика логируется целиком и с полной
+	// точностью — контрольная регенерация 2026-12-31 молча шла с порогом 0.6
+	// вместо канонических 0.42/6 и потеряла 172 пары графа. Источник значения
+	// (env/config) и коммит сборки фиксируются, чтобы прогон был воспроизводим
+	// по журналу, а расхождение порога было видно до первой записи в базу.
+	minScoreSource := "config/default"
+	if os.Getenv("GAMMA_LINK_MIN_SCORE") != "" {
+		minScoreSource = "env GAMMA_LINK_MIN_SCORE"
+	}
+	maxNeighborsSource := "config/default"
+	if os.Getenv("GAMMA_LINK_MAX_NEIGHBORS") != "" {
+		maxNeighborsSource = "env GAMMA_LINK_MAX_NEIGHBORS"
+	}
+	log.Printf("Effective gamma policy: min_score=%.4f (%s), max_neighbors=%d (%s), build=%s",
+		cfg.GammaLinkMinScore, minScoreSource, cfg.GammaLinkMaxNeighbors, maxNeighborsSource, buildRevision())
 
 	database, err := db.Connect(cfg.DatabaseURL)
 	if err != nil {

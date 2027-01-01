@@ -21,7 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **MODEL-2-REGEN-1:** контрольная полная регенерация 242→70 отсекает связи <0.6 при каноническом пороге 0.42 | [`tasks/MODEL-2-REGEN-1-canonical-regeneration.md`](tasks/MODEL-2-REGEN-1-canonical-regeneration.md) | **в работе** — 1.0 · Devin (knowledge-graph-ai-agents): расследовать до выпускных ворот; пересчитать AUTHWALL-дельта на каноническом baseline | 2027-01-01 |
+| **MODEL-2-REGEN-1:** контрольная полная регенерация 242→70 отсекает связи <0.6 при каноническом пороге 0.42 | [`tasks/MODEL-2-REGEN-1-canonical-regeneration.md`](tasks/MODEL-2-REGEN-1-canonical-regeneration.md) | **на ревью** — 1.0 · Devin (knowledge-graph-ai-agents) → DeepSeek: причина 0.6-контроля доказана (конфиг из CWD), каноническая регенерация = 242 побайтово; дельта AUTHWALL пересчитана 242→125; отчёт `tasks/MODEL-2-REGEN-1-implementation-report.md` | 2027-01-01 |
 | **WORKTREES-3:** протокол параллельных сессий и владения задачей — реализация | [постановка](tasks/WORKTREES-3-parallel-session-protocol.md) | **на ревью** — 1.0 · Devin (knowledge-graph-ai-agents): ревью исправления DeepSeek по блокерам №114 — stale acquire compare-and-delete, сетевой release без ложного успеха, регрессии 3/3 и test-guards зелёные · [разбор](tasks/WORKTREES-3-review-findings.md) | 2027-01-01 |
 
 ## На DeepSeek
