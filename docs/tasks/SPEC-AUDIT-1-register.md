@@ -1004,6 +1004,7 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | RECO-DEDUP-1-refresh-task-dedup-semantics.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
 | DOC-AUDIT-3-docs-vs-code-after-gordon-review.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
 | TAGS-SCOPE-1-global-tag-ownership.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
+| OWNER-NOTES-1-personal-learning-notes.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
 
 
 ### Этап E — процесс, обвязка, VERIFY и открытые управленческие работы
