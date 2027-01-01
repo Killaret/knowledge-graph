@@ -21,6 +21,7 @@
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
+| **MODEL-2-REGEN-1:** контрольная полная регенерация 242→70 отсекает связи <0.6 при каноническом пороге 0.42 | [`tasks/MODEL-2-REGEN-1-canonical-regeneration.md`](tasks/MODEL-2-REGEN-1-canonical-regeneration.md) | **в работе** — 1.0 · Devin (knowledge-graph-ai-agents): расследовать до выпускных ворот; пересчитать AUTHWALL-дельта на каноническом baseline | 2027-01-01 |
 | **WORKTREES-3:** протокол параллельных сессий и владения задачей — реализация | [постановка](tasks/WORKTREES-3-parallel-session-protocol.md) | **отклонено** — 1.0 · Devin (knowledge-graph-ai-agents): ревью №114 — 🔴 board-lock: stale acquire удаляет свежий lock, release при недоступном origin даёт ложный успех; test-guards 136/136, но этих путей нет · [разбор](tasks/WORKTREES-3-review-findings.md) | 2027-01-01 |
 
 ## На DeepSeek
@@ -55,7 +56,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
-| **MODEL-2-REGEN-1:** контрольная полная регенерация 242→70 отсекает связи <0.6 при каноническом пороге 0.42 | [`tasks/MODEL-2-REGEN-1-canonical-regeneration.md`](tasks/MODEL-2-REGEN-1-canonical-regeneration.md) | **бэклог** — 1.0 · Devin: расследовать до выпускных ворот; пересчитать AUTHWALL-дельта на каноническом baseline | 2026-12-31 |
 | **CLOUD-CI-1:** live-stack CI на облачном сервере: isolated test stack, graph-service/NLP/worker, статус и артефакты в GitHub | [`tasks/CLOUD-CI-1-cloud-live-stack-ci.md`](tasks/CLOUD-CI-1-cloud-live-stack-ci.md) | **бэклог** — 1.0 · владелец: сервер, доступ, секреты и refs; затем Devin (решения 126, 138) · CI временно сужен (решение 134) | 2026-12-13 |
 | **HF-CACHE-1:** централизованный HF-кэш: pinned модель/revision, один writer, верификация, протокол версий и завод новых машин | [`tasks/HF-CACHE-1-centralized-model-cache.md`](tasks/HF-CACHE-1-centralized-model-cache.md) | **бэклог** — после 1.0 · Devin: постановка DeepSeek готова; реализация после 1.0 | 2026-12-31 |
 | **AUTHWALL-2-FIX-1:** graph-service status predicate, защита review-решений от повторного `authwall-mark`, legacy-provenance audit и cockpit review question | [`tasks/AUTHWALL-2-FIX-1-followup-boundaries.md`](tasks/AUTHWALL-2-FIX-1-followup-boundaries.md) | **бэклог** — после 1.0 · Devin: постановка DeepSeek готова; реализация после 1.0 | 2027-01-01 |
