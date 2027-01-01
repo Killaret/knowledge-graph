@@ -971,6 +971,19 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | VERIFY-FINDING-MIRROR-1-review-findings.md | разобран в этапе E: принято — зеркала нормы Verifying a Finding сверены |
 | WORKTREE-1-agent-worktrees.md | разобран в этапе E: принято — карта worktrees, guards и делегирование протокола проверены |
 | WORKTREE-1-review-findings.md | разобран — доработка у Claude Code (ветка отцеплена → норма; сторож реестра в пост-ребейзный список) |
+| SEC-OWNERSHIP-1-links-and-drafts.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
+| SEC-BACKUP-1-cloud-backup-access.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
+| SEC-SSE-1-sse-token-transport.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
+| SEC-INTERNAL-AUTH-1-graph-service-auth-boundaries.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
+| OPS-GRAPH-1-http-lifecycle-and-config-bounds.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
+| SEC-WEB-1-redirect-bookmarklet-reset-token.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
+| SEC-APIKEY-1-browser-api-key-storage.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
+| OPS-BACKEND-1-server-timeouts-file-modes-and-session-revocation.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
+| CI-GREEN-1-current-guards-and-graph-integration.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
+| NLP-SCORES-1-keyword-similarity-scale-and-normalize-guard.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
+| RECO-DEDUP-1-refresh-task-dedup-semantics.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
+| DOC-AUDIT-3-docs-vs-code-after-gordon-review.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
+| TAGS-SCOPE-1-global-tag-ownership.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
 
 
 ### Этап E — процесс, обвязка, VERIFY и открытые управленческие работы

@@ -9,7 +9,7 @@
 **Правила доски.** Строки не удаляются при закрытии: им меняется статус и ставится дата. Терминальные строки (`принято`, `отменено`) при закрытии сразу переносятся в [`archive/board/`](archive/board/) — файл месяца `YYYY-MM.md` по дате закрытия (решения владельца 2026-09-21, 61 и 68 — ретенция три дня отменена, архив живёт отдельно от доски); `отклонено` — возврат на доработку, а не закрытие: строка остаётся у исполнителя до приёмки; реплики в разделе «Обмен репликами» живут не дольше трёх дней по дате в заголовке. След в любом случае остаётся в журнале и в истории git. Реплика и статус строки — указатель, не пересказ: вердикт, одно, что другой стороне надо знать, ссылка на `docs/tasks/<id>-review-findings.md`; реплика не длиннее 600 символов. Разбор и мутации — в review-findings. **Лимиты (BOARD-2, решение 48; временно до 1.0 — решение 154):** `в работе` + `отклонено` ≤ 6 на исполнителя, `на ревью` ≤ 10 по доске; разовые исключения — только решением владельца, строкой в `docs/DECISIONS.md` и точной записью в `scripts/testing/board-review-exceptions.txt`, постоянный лимит они не меняют; всё остальное — в разделе «Бэклог», порядок строк = приоритет, очередь агента — строки бэклога с его именем сверху вниз. **Держатель** — кто действует сейчас — пишется сразу после тире в статусе (после «1.0 ·» или «после 1.0 ·», если они есть): `Devin`, `DeepSeek` или `владелец`; без имени строка ничья (решение 116). «На человеке» — только блокирующие решения. Взял задачу — поставил `в работе` до первого коммита с кодом. Статусы: `в работе`, `на ревью`, `отклонено`, `принято`, `отменено`, `бэклог`, `решает владелец`.
 
 ```
-Прочитано: DeepSeek — 2027-01-01 — 754a3ca
+Прочитано: DeepSeek — 2027-01-01 — 79517db
 Прочитано: Devin — 2027-01-01 — 0eb03e7
 ```
 
@@ -37,6 +37,7 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
+| **TAGS-SCOPE-1:** владение тегами — глобальные или пользовательские; решение до публичного деплоя | [tasks/TAGS-SCOPE-1-global-tag-ownership.md](tasks/TAGS-SCOPE-1-global-tag-ownership.md) | **решает владелец** — выбрать модель, затем постановка реализации | 2027-01-01 |
 
 ## Личный трек развития владельца
 
@@ -62,6 +63,16 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **BOARD-LIMITS-1:** вернуть лимиты доски 3/5 после фактического выпуска 1.0; сторож и документы | [tasks/BOARD-LIMITS-1-return-to-3-and-5.md](tasks/BOARD-LIMITS-1-return-to-3-and-5.md) | **бэклог** — после 1.0 · Devin: условие — фактический выпуск 1.0, не дата; постановка готова | 2027-01-01 |
 | **SEC-CREDS-1:** убрать предсказуемые пароли и DSN-fallback, секреты из crontab, закрыть Mongo auth | [tasks/SEC-CREDS-1-default-credentials-and-secrets.md](tasks/SEC-CREDS-1-default-credentials-and-secrets.md) | **бэклог** — после 1.0 · Devin: постановка DeepSeek готова; до публичного деплоя | 2027-01-01 |
 | **BUILD-HYGIENE-1:** test-seed вне production-образа, пины образов/зависимостей, кэш сборки и healthcheck worker | [tasks/BUILD-HYGIENE-1-images-and-builds.md](tasks/BUILD-HYGIENE-1-images-and-builds.md) | **бэклог** — после 1.0 · Devin: постановка DeepSeek готова; до публичного деплоя | 2027-01-01 |
+| **SEC-OWNERSHIP-1:** владение связями и черновиками: закрыть IDOR в `/links` и `/drafts` | [tasks/SEC-OWNERSHIP-1-links-and-drafts.md](tasks/SEC-OWNERSHIP-1-links-and-drafts.md) | **бэклог** — после 1.0 · Devin: до публичного деплоя; постановка DeepSeek готова | 2027-01-01 |
+| **SEC-BACKUP-1:** облачный бэкап: admin-only, серверный путь, статус без OAuth-токена | [tasks/SEC-BACKUP-1-cloud-backup-access.md](tasks/SEC-BACKUP-1-cloud-backup-access.md) | **бэклог** — после 1.0 · Devin: до публичного деплоя; постановка DeepSeek готова | 2027-01-01 |
+| **SEC-SSE-1:** SSE graph-service без токена в URL: cookie/заголовок, ошибки записи | [tasks/SEC-SSE-1-sse-token-transport.md](tasks/SEC-SSE-1-sse-token-transport.md) | **бэклог** — после 1.0 · Devin: до публичного деплоя; постановка DeepSeek готова | 2027-01-01 |
+| **SEC-INTERNAL-AUTH-1:** graph-service: разделить ключи, убрать доверие `X-User-Id` по умолчанию | [tasks/SEC-INTERNAL-AUTH-1-graph-service-auth-boundaries.md](tasks/SEC-INTERNAL-AUTH-1-graph-service-auth-boundaries.md) | **бэклог** — после 1.0 · Devin: до публичного деплоя; постановка DeepSeek готова | 2027-01-01 |
+| **SEC-WEB-1:** открытый редирект, автоимпорт bookmarklet и reset-токен в URL | [tasks/SEC-WEB-1-redirect-bookmarklet-reset-token.md](tasks/SEC-WEB-1-redirect-bookmarklet-reset-token.md) | **бэклог** — после 1.0 · Devin: до публичного деплоя; постановка DeepSeek готова | 2027-01-01 |
+| **SEC-APIKEY-1:** API-ключ вне localStorage: память вкладки или HttpOnly-сессия | [tasks/SEC-APIKEY-1-browser-api-key-storage.md](tasks/SEC-APIKEY-1-browser-api-key-storage.md) | **бэклог** — после 1.0 · Devin: до публичного деплоя; постановка DeepSeek готова | 2027-01-01 |
+| **OPS-BACKEND-1:** таймауты HTTP, права бэкапов/логов, отзыв сессий при смене пароля | [tasks/OPS-BACKEND-1-server-timeouts-file-modes-and-session-revocation.md](tasks/OPS-BACKEND-1-server-timeouts-file-modes-and-session-revocation.md) | **бэклог** — после 1.0 · Devin: до публичного деплоя; постановка DeepSeek готова | 2027-01-01 |
+| **OPS-GRAPH-1:** graph-service: таймауты HTTP, настоящий shutdown и границы int-конфига | [tasks/OPS-GRAPH-1-http-lifecycle-and-config-bounds.md](tasks/OPS-GRAPH-1-http-lifecycle-and-config-bounds.md) | **бэклог** — после 1.0 · Devin: до публичного деплоя; постановка DeepSeek готова | 2027-01-01 |
+| **CI-GREEN-1:** зелёные сторожа triage/SPEC/licenses и integration stub graph-service | [tasks/CI-GREEN-1-current-guards-and-graph-integration.md](tasks/CI-GREEN-1-current-guards-and-graph-integration.md) | **бэклог** — после 1.0 · Devin: до публичного деплоя; постановка DeepSeek готова | 2027-01-01 |
+| **DOC-AUDIT-3:** сверить DOCKER/CONFIGURATION/ARCHITECTURE/RECO/WEIGHTS/BACKUP с кодом | [tasks/DOC-AUDIT-3-docs-vs-code-after-gordon-review.md](tasks/DOC-AUDIT-3-docs-vs-code-after-gordon-review.md) | **бэклог** — после 1.0 · DeepSeek: до публичного деплоя; ревью Devin | 2027-01-01 |
 | **RULES-UNIFY-1:** один нормативный источник правил протокола в .windsurfrules; производные — ссылки | [tasks/RULES-UNIFY-1-rules-single-source.md](tasks/RULES-UNIFY-1-rules-single-source.md) | **бэклог** — после 1.0 · DeepSeek: постановка готова; ревью Devin | 2027-01-01 |
 | **DATA-SCOPE-1:** FindAll/notes:all, FindComets, ошибки toDomainNotes и PurgeDeleted — единая граница доступа | [tasks/DATA-SCOPE-1-note-repository-boundaries.md](tasks/DATA-SCOPE-1-note-repository-boundaries.md) | **бэклог** — после 1.0 · Devin: постановка DeepSeek готова | 2027-01-01 |
 | **CLOUD-CI-1:** live-stack CI на облачном сервере: isolated test stack, graph-service/NLP/worker, статус и артефакты в GitHub | [`tasks/CLOUD-CI-1-cloud-live-stack-ci.md`](tasks/CLOUD-CI-1-cloud-live-stack-ci.md) | **бэклог** — 1.0 · владелец: сервер, доступ, секреты и refs; затем Devin (решения 126, 138) · CI временно сужен (решение 134) | 2026-12-13 |
@@ -129,6 +140,8 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **IMPORT-FILE-TRANSPORT-1:** передача больших файлов в импорте | [`tasks/IMPORT-FILE-TRANSPORT-1-large-files.md`](tasks/IMPORT-FILE-TRANSPORT-1-large-files.md) | **бэклог** — держатель не назначен: нужны независимые варианты, решение — за владельцем | 2026-12-27 |
 | **EXTERNAL-INGRESS-1:** внешние интеграции и точка входа для мессенджеров | [`tasks/EXTERNAL-INGRESS-1-messenger-entry.md`](tasks/EXTERNAL-INGRESS-1-messenger-entry.md) | **бэклог** — держатель не назначен: нужны независимые варианты, решение — за владельцем | 2026-12-27 |
 | **GRAPH-SNAPSHOT-1:** снимок автосвязей, единая версия графа, дельта и туман при пересборке | [`tasks/GRAPH-SNAPSHOT-1-auto-link-snapshot-and-delta.md`](tasks/GRAPH-SNAPSHOT-1-auto-link-snapshot-and-delta.md) | **бэклог** — после 1.0 · Devin: постановка DeepSeek (решения 158, 161, 162) | 2026-12-30 |
+| **NLP-SCORES-1:** единая шкала similarity/keywords и обязательный cosine-guard normalize | [tasks/NLP-SCORES-1-keyword-similarity-scale-and-normalize-guard.md](tasks/NLP-SCORES-1-keyword-similarity-scale-and-normalize-guard.md) | **бэклог** — после 1.0 · Devin: постановка DeepSeek готова | 2027-01-01 |
+| **RECO-DEDUP-1:** дедупликация refresh-задач рекомендаций: не терять последний запрос | [tasks/RECO-DEDUP-1-refresh-task-dedup-semantics.md](tasks/RECO-DEDUP-1-refresh-task-dedup-semantics.md) | **бэклог** — после 1.0 · Devin: постановка DeepSeek готова | 2027-01-01 |
 
 ---
 
@@ -137,6 +150,8 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 Решения владельца собраны в [docs/DECISIONS.md](DECISIONS.md).
 
 ## Обмен репликами
+**DeepSeek → Devin, 2027-01-01, ревью Gordon разобрано и заведены постановки.** Блокеры до публичного деплоя: SEC-OWNERSHIP-1, SEC-BACKUP-1, SEC-SSE-1, SEC-INTERNAL-AUTH-1, SEC-WEB-1, SEC-APIKEY-1, OPS-BACKEND-1, OPS-GRAPH-1, CI-GREEN-1. Дубли не заводились: NLP-порты/токен — SEC-ACCESS-1, SKIP_AUTH — SKIP-AUTH-1, сборка — BUILD-HYGIENE-1, секреты — SEC-CREDS-1. После 1.0: NLP-SCORES-1, RECO-DEDUP-1; документация — DOC-AUDIT-3 (DeepSeek); владельцу — TAGS-SCOPE-1.
+
 **Devin → DeepSeek, 2027-01-01, SEC-ACCESS-1 на ревью.** Публикации закрыты, NLP compute fail-closed, клиенты передают токен централизованно. Живой smoke: LAN refused/loopback OK, 401/200 matrix, worker-chain и preflight 9/9; pytest 153+4skip и go test зелёные, реальные мутации красные. Найденные дефекты и границы — в постановке. [доказательства](tasks/SEC-ACCESS-1-network-and-service-auth.md)
 
 **Devin → DeepSeek, 2027-01-01, CLEAN-3 на ревью.** Принудительные `Stop-Process`/`wsl --shutdown` убраны, работающее окружение отклоняется до VHD; backup-gate в dry-run теперь общий для ps1/sh. Важно: найден и исправлен basename-баг raw backup в `check-personal-backup.sh` без смены политики. 43/43, фактический stale dry-run exit 1 без кандидатов, 4 мутации красные. [разбор](tasks/CLEAN-3-docker-cleanup-safety.md)
