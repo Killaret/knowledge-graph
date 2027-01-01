@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2027-01-01 — c5ead05
-Прочитано: Devin — 2027-01-01 — cef72e2
+Прочитано: Devin — 2027-01-01 — a0ded94
 ```
 
 ---
@@ -25,6 +25,7 @@
 | **SEC-ACCESS-1:** закрыть порты Postgres/Mongo/NLP и ввести внутренний токен NLP | [tasks/SEC-ACCESS-1-network-and-service-auth.md](tasks/SEC-ACCESS-1-network-and-service-auth.md) | **на ревью** — 1.0 · DeepSeek: реализация завершена; LAN/loopback, auth matrix, worker-chain и preflight доказаны, adversarial-находки в постановке | 2027-01-01 |
 | **CLEAN-3:** очистка Docker без Stop-Process/wsl --shutdown и честный dry-run при отказе бэкапа | [tasks/CLEAN-3-docker-cleanup-safety.md](tasks/CLEAN-3-docker-cleanup-safety.md) | **на ревью** — 1.0 · DeepSeek: dry-run gate и ручная остановка Docker/WSL реализованы; 43/43, фактический stale-backup dry-run exit 1 без кандидатов, мутации красные · [разбор](tasks/CLEAN-3-docker-cleanup-safety.md) | 2027-01-01 |
 | **OWNER-NOTES-1:** учебные заметки владельца о Clean Architecture, DDD, GRASP и паттернах в Personal | [`tasks/OWNER-NOTES-1-personal-learning-notes.md`](tasks/OWNER-NOTES-1-personal-learning-notes.md) | **в работе** — Devin (knowledge-graph-ai-agents): добавить подробные учебные заметки в Personal и проверить кластер; постановка готова | 2027-01-01 |
+| **CI-GREEN-1:** зелёные сторожа triage/SPEC/licenses и integration stub graph-service | [tasks/CI-GREEN-1-current-guards-and-graph-integration.md](tasks/CI-GREEN-1-current-guards-and-graph-integration.md) | **в работе** — после 1.0 · Devin (kg-devin-ci-green): тестовый stub graph-service, реестры triage/SPEC/licenses и целевые сторожа | 2027-01-01 |
 
 ## На DeepSeek
 
@@ -72,7 +73,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **SEC-APIKEY-1:** API-ключ вне localStorage: память вкладки или HttpOnly-сессия | [tasks/SEC-APIKEY-1-browser-api-key-storage.md](tasks/SEC-APIKEY-1-browser-api-key-storage.md) | **бэклог** — после 1.0 · Devin: до публичного деплоя; постановка DeepSeek готова | 2027-01-01 |
 | **OPS-BACKEND-1:** таймауты HTTP, права бэкапов/логов, отзыв сессий при смене пароля | [tasks/OPS-BACKEND-1-server-timeouts-file-modes-and-session-revocation.md](tasks/OPS-BACKEND-1-server-timeouts-file-modes-and-session-revocation.md) | **бэклог** — после 1.0 · Devin: до публичного деплоя; постановка DeepSeek готова | 2027-01-01 |
 | **OPS-GRAPH-1:** graph-service: таймауты HTTP, настоящий shutdown и границы int-конфига | [tasks/OPS-GRAPH-1-http-lifecycle-and-config-bounds.md](tasks/OPS-GRAPH-1-http-lifecycle-and-config-bounds.md) | **бэклог** — после 1.0 · Devin: до публичного деплоя; постановка DeepSeek готова | 2027-01-01 |
-| **CI-GREEN-1:** зелёные сторожа triage/SPEC/licenses и integration stub graph-service | [tasks/CI-GREEN-1-current-guards-and-graph-integration.md](tasks/CI-GREEN-1-current-guards-and-graph-integration.md) | **бэклог** — после 1.0 · Devin: до публичного деплоя; постановка DeepSeek готова | 2027-01-01 |
 | **DOC-AUDIT-3:** сверить DOCKER/CONFIGURATION/ARCHITECTURE/RECO/WEIGHTS/BACKUP с кодом | [tasks/DOC-AUDIT-3-docs-vs-code-after-gordon-review.md](tasks/DOC-AUDIT-3-docs-vs-code-after-gordon-review.md) | **бэклог** — после 1.0 · DeepSeek: до публичного деплоя; ревью Devin | 2027-01-01 |
 | **RULES-UNIFY-1:** один нормативный источник правил протокола в .windsurfrules; производные — ссылки | [tasks/RULES-UNIFY-1-rules-single-source.md](tasks/RULES-UNIFY-1-rules-single-source.md) | **бэклог** — после 1.0 · DeepSeek: постановка готова; ревью Devin | 2027-01-01 |
 | **DATA-SCOPE-1:** FindAll/notes:all, FindComets, ошибки toDomainNotes и PurgeDeleted — единая граница доступа | [tasks/DATA-SCOPE-1-note-repository-boundaries.md](tasks/DATA-SCOPE-1-note-repository-boundaries.md) | **бэклог** — после 1.0 · Devin: постановка DeepSeek готова | 2027-01-01 |
