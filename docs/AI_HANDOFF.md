@@ -22,6 +22,7 @@
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
 | **MODEL-2-REGEN-1:** контрольная полная регенерация 242→70 отсекает связи <0.6 при каноническом пороге 0.42 | [`tasks/MODEL-2-REGEN-1-canonical-regeneration.md`](tasks/MODEL-2-REGEN-1-canonical-regeneration.md) | **на ревью** — 1.0 · Devin (knowledge-graph-ai-agents) → DeepSeek: причина 0.6-контроля доказана (конфиг из CWD), каноническая регенерация = 242 побайтово; дельта AUTHWALL пересчитана 242→125; отчёт `tasks/MODEL-2-REGEN-1-implementation-report.md` | 2027-01-01 |
+| **P11-4:** кластеризация графа: гибрид векторов и связей, два уровня с семантическим масштабом, цветные области, имена по леммам | [`tasks/P11-4-graph-clustering.md`](tasks/P11-4-graph-clustering.md) | **в работе** — 1.0 · Devin (knowledge-graph-ai-agents) | 2027-01-01 |
 
 ## На DeepSeek
 
@@ -62,7 +63,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **UI-UNIFY-1:** единая визуальная стилистика: панели, нижние кнопки и значки обвязки привести к виду канваса и его элементов; большая работа, нужен подбор модели-исполнителя вместе с владельцем | — | **бэклог** — после 1.0 · без держателя (слово владельца 2026-12-13) | 2026-12-13 |
 | **YC-DEPLOY-1:** пробный боевой деплой в Yandex Cloud на бесплатном/trial периоде: VM, Docker, TLS, секреты, бюджет и rollback | — | **бэклог** — после 1.0 · владелец: trial-аккаунт, доступ и бюджет; затем постановка облачного деплоя | 2026-12-12 |
 | **MAIN-SYNC-1:** перемотка `main` в `D:\knowledge-graph` до `origin/main`: разобрать расходящиеся незакоммиченные файлы, затем ff-pull | [`tasks/MAIN-SYNC-1-owner-main-checkout.md`](tasks/MAIN-SYNC-1-owner-main-checkout.md) | **бэклог** — владелец: main отстаёт на 150+ коммитов, окна читают устаревшие конфиги и скиллы | 2026-12-28 |
-| **P11-4:** кластеризация графа: гибрид векторов и связей, два уровня с семантическим масштабом, цветные области, имена по леммам | [`tasks/P11-4-graph-clustering.md`](tasks/P11-4-graph-clustering.md) | **бэклог** — 1.0 · Devin; после MODEL-2 (решения 28, 79) | 2026-09-27 |
 | **VERIFY-MASTER-1** и VERIFY-PLAN-1, VERIFY-PLAN-2, VERIFY-PLAN-3: этап 1 — разведка и анализ разрывов | [`tasks/VERIFY-MASTER-1-evidence-testing-master.md`](tasks/VERIFY-MASTER-1-evidence-testing-master.md) | **бэклог** — 1.0 · Devin: постановки B/E/D/G приняты (ревью №81–84); этап 3 — обвязка и триаж | 2026-12-28 |
 | **RELEASE-TEST-2:** прогон 1.0 по инвариантам — ручной прогон под `verify-by-spec` | [`tasks/RELEASE-TEST-2-verify-by-spec-rework.md`](tasks/RELEASE-TEST-2-verify-by-spec-rework.md) | **бэклог** — 1.0 · Devin: после VERIFY-инфраструктуры; сверка с 135–137 выполнена (DeepSeek, 2026-12-30) | 2026-12-30 |
 | **RELEASE-TEST-1:** прогон 1.0 — сложить, связать, найти, не потерять, 2D и 3D, кластеры, напоминания; два прохода | [`tasks/RELEASE-TEST-1-manual-run-1.0.md`](tasks/RELEASE-TEST-1-manual-run-1.0.md) | **бэклог** — 1.0 · DeepSeek: после RELEASE-TEST-2 (инварианты и обвязка); прогон на кандидате в выпуск | 2026-12-05 |
