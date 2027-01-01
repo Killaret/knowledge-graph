@@ -1005,6 +1005,7 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | DOC-AUDIT-3-docs-vs-code-after-gordon-review.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
 | TAGS-SCOPE-1-global-tag-ownership.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
 | NOTE-TRACE-1-user-note-processing-timeline.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
+| SEC-REDIS-1-redis-auth-and-network.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
 | OWNER-NOTES-1-personal-learning-notes.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
 
 
