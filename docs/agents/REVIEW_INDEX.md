@@ -113,8 +113,9 @@
 | 111 | UI-I18N-2 | 2026-12-31 | DeepSeek | [`../tasks/UI-I18N-2-review-findings.md`](../tasks/UI-I18N-2-review-findings.md) |
 | 112 | WORKTREES-3 | 2027-01-01 | Devin | [`../tasks/WORKTREES-3-review-findings.md`](../tasks/WORKTREES-3-review-findings.md) |
 | 113 | AUTHWALL-2 | 2027-01-01 | DeepSeek | [`../tasks/AUTHWALL-2-review-findings.md`](../tasks/AUTHWALL-2-review-findings.md) |
+| 114 | WORKTREES-3 | 2027-01-01 | DeepSeek | [`../tasks/WORKTREES-3-review-findings.md`](../tasks/WORKTREES-3-review-findings.md) |
 
-Следующий свободный номер: **114**.
+Следующий свободный номер: **115**.
 
 ## Исторические исключения
 

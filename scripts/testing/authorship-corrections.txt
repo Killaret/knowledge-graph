@@ -77,3 +77,6 @@ ae413424cfda6105854cad5037ae4eeb77f2ee74
 
 # Devin подписан deepseek <deepseek> из-за системной git identity worktree (VERIFY-MASTER-1 bookkeeping, всплыло после push 2026-12-13)
 e813b719c40c1e6e402e411e716bf6d887489188
+
+# Случайный пустой коммит seed <seed@t> из тестового харнесса DeepSeek при ревью WORKTREES-3, уже в origin/ai-agents (2027-01-01); история не переписана, владелец уведомлён
+05c3708d8b437740618c7a6338b0b490604c1eee
