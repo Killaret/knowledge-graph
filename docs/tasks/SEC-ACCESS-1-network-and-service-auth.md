@@ -4,7 +4,7 @@
 **Исполнитель:** Devin
 **Ревьюер:** DeepSeek — результат
 **Дата:** 2027-01-01
-**Статус:** бэклог — 1.0 (критично; исправить до выпуска)
+**Статус:** на ревью DeepSeek — реализация Devin завершена 2027-01-01
 
 ## Почему сейчас
 
@@ -160,6 +160,181 @@ Postgres/Mongo/NLP на loopback (строки 12–13, 44–45, 64–65) — е
 6. В документации `.env.example` и TESTING/DEPLOY отражены новые
    переменные и закрытые порты; нет обещания, что host-порт БД/NLP
    доступен снаружи.
+
+## Исполнение Devin (2027-01-01)
+
+### Итог по критериям приёмки
+
+| Критерий | Итог | Доказательство ниже |
+|---|---|---|
+| 1. Нет host-публикации в deploy; нет all-interface bind в dev/personal | выполнено | `docker compose config` по четырём файлам, сторож compose |
+| 2. Тестовый стек не сломан | выполнено | точные порты/health, LAN/loopback-probe, preflight 9/9 |
+| 3. NLP закрыт токеном fail-closed | выполнено | живая матрица 401/200, startup/unit-тесты, OpenAPI |
+| 4. Реальные клиенты отправляют токен; секреты не зашиты | выполнено | централизованный Go client, worker smoke, scan дефолтов |
+| 5. Отчёт содержит порты до/после и прогоны/мутации | выполнено | разделы ниже |
+| 6. `.env` examples и TESTING/DEPLOY обновлены | выполнено | список документов ниже |
+
+### Что изменено
+
+1. **Сетевая публикация.** В `docker-compose.yml` и `docker-compose.personal.yml` PostgreSQL, MongoDB и NLP привязаны к `127.0.0.1`; локальные инструменты владельца с хоста сохранены. В `docker-compose.deploy.yml` у PostgreSQL, MongoDB и NLP нет host-`ports` вовсе. Тестовый compose сохранил явные loopback-порты `15434`, `27019`, `15002`.
+2. **Внутренний периметр NLP.** `/extract_keywords`, `/embed`, `/normalize`, `/similarity` требуют `X-Internal-Auth`; `/health` остаётся открытым. Сравнение — `secrets.compare_digest`; неверный/отсутствующий токен получает `401` до вызова модели. Отсутствующий, пустой или whitespace-only `NLP_INTERNAL_TOKEN` останавливает lifespan до загрузки модели; если конфигурация каким-то образом исчезла на request path, маршрут отвечает `503`, а не открывается.
+3. **Клиенты.** `NewNLPClient(baseURL, redis, ttl, internalToken)` централизованно добавляет заголовок на четыре вычислительных метода и не добавляет его на `/health`. Production wiring передаёт `cfg.NLPInternalToken` в `cmd/server`, `cmd/worker`, `cmd/refetch-batch`; compose передаёт одно значение NLP/backend/worker/CLI. Остальные recompute-команды прямых compute-вызовов не делают: они ставят задачи в очередь либо читают только открытый `/health`.
+4. **CI/deploy.** CI NLP stub стал fail-closed и воспроизводит `401` на protected endpoints; worker в CI получает тот же несекретный `ci-nlp-internal-token`. Deploy workflow генерирует одноразовый токен `openssl rand -hex 32` для проверки стека и ждёт NLP по container health, а не по несуществующему host-порту.
+5. **Сторожа.** `check-compose-port-exposure.mjs` проверяет четыре compose-файла и fail-closed разбирает неизвестные формы `ports`; `check-deploy-workflow-nlp-probe.mjs` запрещает runner-host NLP probe и требует container-health proof. Оба сторожа и их mutation-сьюты включены в `core-checks.tsv` и `_core-checks.yml`.
+6. **Документация и нормы.** Обновлены `.env.example`, `.env.test.example`, `backend/.env.example`, `nlp-service/.env.example`, `BOOTSTRAP.md`, `COMMANDS.md`, `DEPLOY.md`, `DEPLOY.ru.md`, `CONFIGURATION_EN/RU`, `DEPLOYMENT_EN`, `DOCKER`, `REFETCH_BATCH`, `REGRESSION_TEST_PLAN`, `STACK_CONFIGURATION_COMPARISON`, `TESTING`, `TESTING_COMMANDS`, `PROJECT_REVIEW_AI_AGENTS`, `.windsurfrules` и производные (`knowledge-graph` skill, `kg-regression`, оба master prompt). Дополнительно `backend/.env.example` нормализован в LF, а `*.example text eol=lf` добавлено в `.gitattributes`: файл исторически хранился в CRLF, и любая новая строка краснела в `git diff --check` как trailing whitespace. В корневых deployment guides заодно исправлены уже устаревшие примеры портов: dev NLP — 5000, а не 5001, а data/service ports в примере смены портов сохраняют обязательный `127.0.0.1:` prefix.
+
+### Compose: машинное доказательство
+
+`docker compose -f <file> config` после правок:
+
+| stack | postgres | mongo | nlp |
+|---|---|---|---|
+| dev | `127.0.0.1:15432 -> 5432` | `127.0.0.1:27017 -> 27017` | `127.0.0.1:5000 -> 5000` |
+| personal | `127.0.0.1:5433 -> 5432` | `127.0.0.1:27018 -> 27017` | `127.0.0.1:5001 -> 5000` |
+| deploy | no host `ports` | no host `ports` | no host `ports` |
+| test | `127.0.0.1:15434 -> 5432` | `127.0.0.1:27019 -> 27017` | `127.0.0.1:15002 -> 5000` |
+
+Статический сторож: `Compose port exposure OK (4 compose files)`.
+
+### Реальная доступность порта до/после
+
+Важная поправка к методу: `host.docker.internal` на Docker Desktop не является честным «внешним» интерфейсом — он достучался даже до loopback-публикации. Поэтому внешняя проверка снята через LAN-IP машины `192.168.1.39`, а loopback-проверка оставлена контролем.
+
+До пересоздания dev-контейнера был зафиксирован старый publish и доступность из LAN:
+
+```text
+before_mapping=15432:5432
+5432/tcp -> 0.0.0.0:15432
+5432/tcp -> [::]:15432
+192.168.1.39:15432 - accepting connections
+lan_probe_exit=0
+```
+
+После пересоздания с новой привязкой:
+
+```text
+after_mapping=127.0.0.1:15432:5432
+5432/tcp -> 127.0.0.1:15432
+192.168.1.39:15432 - no response
+lan_probe_exit=1
+127.0.0.1:15432 - accepting connections
+loopback_probe_exit=0
+```
+
+Финальный probe изолированного test-стека после перезапуска (`docker ps` показывал только loopback mappings):
+
+```text
+kg-test-postgres 127.0.0.1:15434->5432/tcp
+kg-test-mongo    127.0.0.1:27019->27017/tcp
+kg-test-nlp      127.0.0.1:15002->5000/tcp
+
+postgres 127.0.0.1:15434 connect-ok; 192.168.1.39:15434 connect-failed:TimeoutError
+mongo    127.0.0.1:27019 connect-ok; 192.168.1.39:27019 connect-failed:TimeoutError
+nlp      127.0.0.1:15002 connect-ok; 192.168.1.39:15002 connect-failed:TimeoutError
+NETWORK_EXPECTED=True
+```
+
+### Живой NLP auth matrix на test-стеке
+
+Прогон `2027-01-01T16:35:28Z`, база `http://127.0.0.1:15002`:
+
+| endpoint | без токена | wrong token | правильный test token |
+|---|---:|---:|---|
+| `GET /health` | `200`, `model_loaded=true`, `extractor=keybert-hybrid-0.9` | — | — |
+| `/extract_keywords` | `401` | `401` | `200`, `keywords=3`, `extractor=keybert-hybrid-0.9` |
+| `/embed` | `401` | `401` | `200`, `embedding_len=384`, `chunks=1` |
+| `/normalize` | `401` | `401` | `200`, `normalized_len=51`, `chunks=1`, `pipeline_version=norm-v1` |
+| `/similarity` | `401` | `401` | `200`, `similarity=0.9694733561932622` |
+
+Итог скрипта: `SMOKE_EXPECTED=True`.
+
+Runtime OpenAPI той же живой службы:
+
+```text
+InternalAuth = apiKey header X-Internal-Auth
+/extract_keywords, /embed, /normalize, /similarity security=[{"InternalAuth":[]}]
+/health security=null
+OPENAPI_EXPECTED=True
+```
+
+### Smoke реальной backend/worker цепочки
+
+Через API test-backend создана заметка `0afa0a61-ca41-4419-a145-05eba3782f7e` (`status 201`, текст: `Runtime smoke proves that the worker sends X-Internal-Auth while embedding and normalizing this note.`). Worker log показал реальные задачи, а не только enqueue:
+
+```text
+extract:keywords completed, extracted 5 keywords
+compute:embedding completed, dimensions=384
+nlp:normalize completed, stored artifact (rolled_back=false, chunks=1)
+normalized re-embed completed, source_kind=normalized_artifact, dimensions=384
+```
+
+Проверка источников данных после финального перезапуска стека:
+
+```text
+postgres note_embeddings: 1 row, vector_dims=384
+mongo nlp_artifacts current:
+{"pipeline_version":"norm-v1","model_version":"paraphrase-multilingual-MiniLM-L12-v2","chunks":1,"status":"current","normalized_len":101,"source_hash":"dc2c11a1cd2d0ee0ddcd87cc73622237a249b8422ba5dde9de80fceada7aecdc"}
+```
+
+Токен в запущенных контейнерах сравнивался только по хешу/длине, без печати секрета:
+
+```text
+kg-test-nlp/backend/worker sha256_12=64ee0c99eb7d len=23
+default test token sha256_12=64ee0c99eb7d
+all_equal=true
+```
+
+Preflight после финального перезапуска: `ok=true`, `failed=[]`, проверки `containers,no-foreign-stack,ports,health,nlp-model,seed,seed-version,skip-auth,isolation` — 9/9 зелёные; контрольный `/embed` вернул размерность 384.
+
+Во время финального прохода test-стек был обнаружен остановленным одновременным `Exited (255)` без OOM. Владение label проверено (`knowledge-graph-ai-agents`), personal/dev не трогались; существующие test-контейнеры подняты обратно без `down -v`, после чего network/auth/preflight evidence пересняты заново. Причина одновременной остановки в эту задачу не входит.
+
+### Прогоны
+
+| Прогон | Результат |
+|---|---|
+| `cd nlp-service && pytest -q` | `153 passed, 4 skipped, 1 warning` (финальный прогон 61.49s; более ранний 27.44s) |
+| `cd backend && go test ./...` | exit 0, все пакеты зелёные |
+| `python scripts/verify/test_preflight.py` | `Ran 25 tests ... OK` |
+| `python scripts/testing/test_nlp_embed_stub.py` | `Ran 3 tests ... OK` |
+| `node scripts/testing/check-compose-port-exposure.mjs .` | exit 0 |
+| `node scripts/testing/check-compose-port-exposure.test.mjs` | fixtures OK |
+| `node scripts/testing/check-deploy-workflow-nlp-probe.mjs .` | exit 0 |
+| `node scripts/testing/check-deploy-workflow-nlp-probe.test.mjs` | fixtures OK |
+| `node scripts/testing/check-core-workflow-sync.mjs scripts/testing/core-checks.tsv .github/workflows/_core-checks.yml` | `63 local phases match 63 CI steps` |
+| YAML parse | deploy/ci/core workflows, четыре compose файла и `nlp-service/openapi.yaml` — OK |
+| shell syntax | extracted deploy env/wait scripts и `start-test.sh` — OK |
+| `python scripts/ai/check-harness.py` | OK |
+| `git diff --check` | exit 0 |
+
+### Мутации реального execution path
+
+| Мутация | Красное доказательство | После восстановления |
+|---|---|---|
+| реальный `docker-compose.yml`: вернуть `"5000:5000"` у dev NLP | guard exit 1: `port "5000:5000" binds all interfaces (0.0.0.0); expected 127.0.0.1` | guard exit 0 |
+| реальный `.github/workflows/deploy.yml`: вернуть `wait_for "http://127.0.0.1:5000/health" nlp 150` | guard exit 1: host probe impossible + missing container-health proof | guard exit 0 |
+| убрать `dependencies=[Depends(require_internal_token)]` у `/embed` | auth test: `assert 200 == 401`; mocked NLP work не вызван бы при закрытом пути | targeted pytest `1 passed` |
+| заменить первый `- InternalAuth: []` в committed `openapi.yaml` | committed-openapi test красный на `/extract_keywords` | targeted pytest `1 passed` |
+| убрать `c.setInternalAuthHeader(req)` из Go `/embed` | client test: expected `client-internal-secret`, actual `""` | targeted Go test OK |
+
+Fixture-мутации сторожей дополнительно покрывают: старые `"15432:5432"`/`"5000:5000"`, deploy publication, потерю test loopback, drift host-port, `127.0.0.2`, long syntax `host_ip: 0.0.0.0`, нераспознанную запись, flow-style `ports: ["5000:5000"]`, `network_mode: host`; deploy fixtures — удаление NLP verification, `host.docker.internal`, schemeless/uppercase host probe, попытку «отмыть» host probe поздним `docker exec` в той же строке и деградацию health helper с `.State.Health.Status` на обычный `.State.Status`.
+
+### Adversarial-находки и решения по ним
+
+1. **Реальный дефект найден трассировкой:** `deploy.yml` всё ещё ждал NLP на host `127.0.0.1:5000/health`, хотя deploy-compose перестал публиковать NLP. Это сделало бы deploy smoke невозможным. Исправлено на container-health proof; регрессионный сторож включён в Core Checks.
+2. **Blind spots нового compose-стража:** flow-style `ports: ["5000:5000"]` первоначально не попадал в разбор list entries. Исправлено fail-closed: неизвестная форма — ошибка, а не silent pass; мутация добавлена. Дополнительно любой `network_mode` на storage/NLP теперь запрещён: `network_mode: host` обходил бы сам инвариант «экспозицией управляют только loopback/no-host ports».
+3. **Deploy guard ужёсточён:** помимо старого `127.0.0.1` он теперь краснеет на любом runner-host URL порта 5000 (`host.docker.internal`, bridge/IP), включая schemeless `localhost:5000/health` и uppercase scheme; поздний `docker exec` в той же строке не отмывает host probe. Второй blind spot закрыт отдельно: вызов `wait_container_healthy kg-nlp` больше не считается доказательством сам по себе — в workflow должны присутствовать `docker inspect` и `.State.Health.Status`, иначе fake/деградировавший helper проходил бы сторож. Легитимные `http://nlp:5000` внутри compose-сети и `docker exec kg-nlp curl localhost:5000/health` остаются разрешёнными.
+4. **Preflight `.env.test`:** первая версия читателя снимала кавычки по dotenv-соглашению, но `start-test.ps1/sh` экспортируют значение после trim без unquote. Это дало бы ложный 401 на quoted custom token. Preflight выровнен по фактическому loader; регрессионный unit сохраняет кавычки как часть значения.
+5. **CI stub:** startup без токена уже был fail-closed; ветка пустого class attribute дополнительно изменена с fail-open на fail-closed для defence-in-depth. Тест incorrect token использует Latin-1 `tokén`: прежний non-ASCII вариант был ошибкой измерения, потому что сам Python HTTP client не мог закодировать такой header.
+6. **Метрика внешнего интерфейса:** `host.docker.internal` отвергнут как доказательство внешней доступности на Docker Desktop; использован LAN-IP `192.168.1.39` с loopback control.
+7. **Historical evidence:** файлы `docs/verify/**/preflight*.json` с до-SEC unauthenticated `/embed 200` не редактировались. Они являются неизменяемыми историческими артефактами прежнего состояния, а не действующей инструкцией; активные документы и preflight обновлены.
+8. **Call-site scan без нового дефекта:** nginx не проксирует NLP; source-text-handler и frontend прямых compute-вызовов не имеют; `keyword-recompute` читает только `/health`, `embed-recompute`/`nlp-artifacts-recompute`/quality/gamma пути работают через очередь или сохранённые embeddings. Все прямые compute-вызовы идут через централизованный Go client.
+
+### Секреты и эксплуатационная граница
+
+- Реальных секретов в diff нет. Коммитятся только явные несекретные значения изолированных контуров: `test-nlp-internal-token`, `ci-nlp-internal-token` и unit-test constants.
+- Dev/personal/deploy не имеют committed default: compose использует `${NLP_INTERNAL_TOKEN:-}`; пустое значение закрывает сервис, а не открывает его. Deploy workflow создаёт случайное значение только для ephemeral verification stack.
+- После получения этого изменения владельцу нужно один раз добавить одинаковый случайный `NLP_INTERNAL_TOKEN` в локальный `.env` для dev/personal. Personal-стек в этой задаче не запускался и его тома не менялись.
+- `SKIP_AUTH` и Mongo credentials сознательно не менялись: это `SKIP-AUTH-1` и `SEC-CREDS-1`.
 
 ## Связи
 

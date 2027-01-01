@@ -20,10 +20,10 @@ Knowledge Graph uses Docker Compose for containerization with microservices arch
 
 | Service | Container | Port | Description |
 |---------|-----------|------|-------------|
-| PostgreSQL | kg-postgres | 15432 | pgvector for semantic search |
+| PostgreSQL | kg-postgres | 127.0.0.1:15432 | pgvector for semantic search |
 | Redis | kg-redis | 16379 (127.0.0.1) | Cache & job queue |
-| MongoDB | kg-mongo | 27017 | Drafts storage |
-| NLP | kg-nlp | 5000 | Embeddings service (Python/FastAPI) |
+| MongoDB | kg-mongo | 127.0.0.1:27017 | Drafts storage |
+| NLP | kg-nlp | 127.0.0.1:5000 | Embeddings service (Python/FastAPI) |
 
 ## Quick Start
 
@@ -103,9 +103,12 @@ JWT_SECRET=your-dev-jwt-secret
 DATABASE_URL=postgresql://kb_user:kb_password@postgres:5432/knowledge_base?sslmode=disable
 REDIS_URL=redis:6379
 NLP_SERVICE_URL=http://nlp:5000
+NLP_INTERNAL_TOKEN=<random shared secret>
 GRAPH_SERVICE_URL=http://graph-service:9091
 SKIP_AUTH=false
 ```
+
+`NLP_INTERNAL_TOKEN` is required whenever the NLP service is used. Backend, worker, CLI commands, and the NLP container must receive the same value; dev and production have no committed default. Data-service ports in dev/personal are loopback-only so host tools (`psql`, `mongosh`, `curl`) still work without listening on LAN interfaces. In `docker-compose.deploy.yml` PostgreSQL, MongoDB, and NLP are not published on the host at all.
 
 ### Graph Service (.env)
 
@@ -218,6 +221,20 @@ docker exec -it kg-postgres psql -U kb_user -d knowledge_base
 docker exec kg-redis redis-cli ping
 ```
 
+### NLP compute endpoint returns 401
+
+Since SEC-ACCESS-1 the compute endpoints `/extract_keywords`, `/embed`, `/normalize`, and `/similarity` require `X-Internal-Auth`. `/health` remains open for health checks. If direct diagnostics are needed on the test stack, use the non-secret test value:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' \
+  -H 'Content-Type: application/json' \
+  -H 'X-Internal-Auth: test-nlp-internal-token' \
+  -d '{"text":"diagnostic text"}' \
+  http://127.0.0.1:15002/embed
+```
+
+A missing or blank `NLP_INTERNAL_TOKEN` is not repaired by restarting alone: the NLP service intentionally refuses startup. Set the same random value for NLP, backend, worker, and CLI in `.env`.
+
 ### Multiple Stacks Running Simultaneously
 
 Running dev, personal, and test stacks at the same time causes Docker instability, port/resource conflicts, and flaky health checks. During E2E/BDD/regression, stop dev and personal stacks:
@@ -261,9 +278,9 @@ The personal stack uses different ports to avoid conflicts:
 | Nginx frontend | 18081 | 18084 |
 | Graph Service | 9091 | 9092 |
 | Frontend | — (nginx 18081; `npm run dev` uses 5173) | 3001 |
-| PostgreSQL | 15432 | 5433 |
-| Redis | 16379 | 16380 |
-| MongoDB | 27017 | 27018 |
+| PostgreSQL | 127.0.0.1:15432 | 127.0.0.1:5433 |
+| Redis | 127.0.0.1:16379 | 127.0.0.1:16380 |
+| MongoDB | 127.0.0.1:27017 | 127.0.0.1:27018 |
 
 ## Monitoring
 

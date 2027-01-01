@@ -40,7 +40,7 @@ This document provides a comprehensive regression testing plan for Knowledge Gra
 
 - **Only the test stack may run during E2E/BDD/regression.** Stop dev and personal stacks before the cycle to prevent Docker instability, resource exhaustion, and port/network conflicts.
 - On Windows, Playwright/Node resolves `localhost` to `::1` while Docker binds published ports to `127.0.0.1`. Use `http://127.0.0.1:3002` and `http://127.0.0.1:18083`, or rebuild the test frontend with `VITE_API_URL=http://127.0.0.1:18083`.
-- `.env` must contain `JWT_SECRET` and DB passwords matching the existing `postgres_data` / `pgdata_personal` volumes (`POSTGRES_PASSWORD`, `PERSONAL_POSTGRES_PASSWORD`).
+- `.env` must contain `JWT_SECRET`, one random `NLP_INTERNAL_TOKEN` shared by NLP/backend/worker/CLI, and DB passwords matching the existing `postgres_data` / `pgdata_personal` volumes (`POSTGRES_PASSWORD`, `PERSONAL_POSTGRES_PASSWORD`).
 
 ---
 
@@ -163,7 +163,7 @@ docker compose -f docker-compose.test.yml build --no-cache
 ### 0.6.1 Check .env.example
 **Checks:**
 - [ ] .env.example exists
-- [ ] Contains all required variables (DATABASE_URL, JWT_SECRET)
+- [ ] Contains all required variables (DATABASE_URL, JWT_SECRET, NLP_INTERNAL_TOKEN)
 - [ ] No actual secrets in .env.example
 
 ### 0.6.2 Check Required Environment Variables
@@ -172,6 +172,7 @@ docker compose -f docker-compose.test.yml build --no-cache
 - [ ] JWT_SECRET documented
 - [ ] REDIS_URL documented
 - [ ] NLP_SERVICE_URL documented
+- [ ] NLP_INTERNAL_TOKEN documented as required, with no dev/production default
 
 ---
 
@@ -240,29 +241,31 @@ cd nlp-service
 pytest -v 2>&1 | tee ../logs/test-outputs/test-nlp.log
 ```
 
-**Expected:** 46 tests collected (all non-skipped pass; skips allowed due to model/cache)
+**Expected:** all non-skipped tests pass; skips are allowed only for documented model/cache cases (2027-01-01 baseline after SEC-ACCESS-1: 153 passed, 4 skipped)
 
 ### 3.2 Check NLP Health
 ```bash
-curl http://localhost:5000/health
+curl http://127.0.0.1:15002/health
 ```
-**Expected:** {"status":"ok","model_loaded":true}
+**Expected:** {"status":"healthy","model_loaded":true} — `/health` is intentionally open for orchestration probes
 
 ### 3.3 Test Keyword Extraction
 ```bash
-curl -X POST http://localhost:5000/extract_keywords \
+curl -X POST http://127.0.0.1:15002/extract_keywords \
   -H "Content-Type: application/json" \
+  -H "X-Internal-Auth: test-nlp-internal-token" \
   -d '{"text":"Knowledge Graph testing","top_n":5}'
 ```
-**Expected:** JSON with keywords
+**Expected:** JSON with keywords; the same request without `X-Internal-Auth` returns 401
 
 ### 3.4 Test Embedding
 ```bash
-curl -X POST http://localhost:5000/embed \
+curl -X POST http://127.0.0.1:15002/embed \
   -H "Content-Type: application/json" \
+  -H "X-Internal-Auth: test-nlp-internal-token" \
   -d '{"text":"test embedding"}'
 ```
-**Expected:** JSON with embedding vector
+**Expected:** JSON with embedding vector; the same request without `X-Internal-Auth` returns 401
 
 ---
 

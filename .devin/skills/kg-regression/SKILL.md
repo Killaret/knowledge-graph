@@ -36,18 +36,20 @@ cd frontend; npx playwright test --project=visual --project=visual-real-auth
 |---|---|
 | Frontend | 3002 |
 | Backend | 18083 |
-| PostgreSQL | 15434 |
-| Redis | 16381 |
-| MongoDB | 27019 |
-| NLP | 15002 |
+| PostgreSQL | 127.0.0.1:15434 |
+| Redis | 127.0.0.1:16381 |
+| MongoDB | 127.0.0.1:27019 |
+| NLP | 127.0.0.1:15002 |
 | Graph service | 29090 gRPC, 29091 HTTP |
 | nginx public perimeter | 18086 |
 
-База — `knowledge_test`, контейнеры с префиксом `kg-test-`.
+База — `knowledge_test`, контейнеры с префиксом `kg-test-`. NLP `/health` открыт, но вычислительные `/embed`, `/extract_keywords`, `/normalize`, `/similarity` требуют `X-Internal-Auth: test-nlp-internal-token` (SEC-ACCESS-1); прямой curl без заголовка обязан получать 401, а не считаться поломкой стека.
 
 `start-test.ps1` и `start-test.sh` перед `down -v` проверяют label `com.docker.compose.project.working_dir` у каждого существующего `kg-test-*`. Чужой worktree блокирует запуск с именем владельца и временем старта. На Windows осознанный захват возможен только через `start-test.ps1 -Force` после проверки процесса другого агента; shell-скрипт force не поддерживает.
 
 **На Windows в Playwright и BDD использовать `http://127.0.0.1:3002`, не `localhost`.** Node резолвит `localhost` в `::1`, и соединение уходит в никуда. Прямой адрес бэкенда `http://127.0.0.1:18083` нужен только для настройки и health-проверок; приложение ходит через прокси `/api` на том же origin.
+
+**`host.docker.internal` не доказывает доступность внешнего интерфейса.** На Docker Desktop он достаёт даже до публикации `127.0.0.1:<port>`, поэтому проверку сетевого закрытия делать по реальному IPv4 хоста из `ipconfig`/`socket.gethostbyname_ex` (например LAN-адрес): loopback обязан соединяться, не-loopback адрес — нет. Урок SEC-ACCESS-1, 2027-01-01.
 
 ## Ловушки запуска Playwright вручную
 

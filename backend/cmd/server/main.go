@@ -331,7 +331,7 @@ func run(
 
 	// Health handler
 	sqlDB, _ := database.DB()
-	nlpClient := nlp.NewNLPClient(cfg.NLPServiceURL, redisClient, cfg.RecommendationCacheTTL)
+	nlpClient := nlp.NewNLPClient(cfg.NLPServiceURL, redisClient, cfg.RecommendationCacheTTL, cfg.NLPInternalToken)
 	var redisPinger RedisPinger
 	if redisClient != nil {
 		redisPinger = &redisPingAdapter{client: redisClient}

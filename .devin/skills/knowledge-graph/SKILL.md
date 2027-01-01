@@ -113,6 +113,7 @@ Mirror of `## Opinion Before Work` in `.windsurfrules` (decision 124). Every own
 ## Current Runtime Facts
 
 - The NLP embedding model is preloaded during FastAPI lifespan startup through `ensure_model_loaded()`; `/health` verifies readiness.
+- NLP compute endpoints (`/extract_keywords`, `/embed`, `/normalize`, `/similarity`) require `X-Internal-Auth`; missing/blank `NLP_INTERNAL_TOKEN` is fail-closed at startup. The test stack uses only the non-secret `test-nlp-internal-token`.
 - Dev host gateway is `http://127.0.0.1:18080`; backend direct is `http://127.0.0.1:9000`.
 - Test frontend is `http://127.0.0.1:3002`; backend is `http://127.0.0.1:18083`; nginx public perimeter is `http://127.0.0.1:18086`; NLP is `http://127.0.0.1:15002`.
 - Personal volumes contain live user data and must never be deleted without explicit approval and the required backup procedure.

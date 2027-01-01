@@ -205,8 +205,9 @@ type Config struct {
 	OutboxSentRetentionDays int
 
 	// NLP
-	NLPServiceURL string
-	NLPModelName  string
+	NLPServiceURL    string
+	NLPModelName     string
+	NLPInternalToken string
 
 	// NLP-4 normalization pipeline (artifacts in MongoDB; vectors untouched
 	// MODEL-2: on by default — embeddings are computed over nlp_artifacts
@@ -501,6 +502,7 @@ func resolveConfig(jsonCfg *JSONConfig) (*Config, error) {
 		OutboxSentRetentionDays: getIntEnv("OUTBOX_SENT_RETENTION_DAYS", getJSONIntOrDefault(jsonCfg, func(j *JSONConfig) int { return j.Backend.Outbox.SentRetentionDays }, 30)),
 		NLPServiceURL:           getEnv("NLP_SERVICE_URL", "http://localhost:5000"),
 		NLPModelName:            getEnv("NLP_MODEL_NAME", "paraphrase-multilingual-MiniLM-L12-v2"),
+		NLPInternalToken:        getEnv("NLP_INTERNAL_TOKEN", ""),
 
 		// Search
 		SearchFulltextLanguages: getJSONStringSliceOrDefault(jsonCfg, func(j *JSONConfig) []string { return j.Backend.Search.FulltextLanguages }, slices.Clone(defaultFulltextLanguages)),

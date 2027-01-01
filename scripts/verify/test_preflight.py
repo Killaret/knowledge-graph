@@ -119,6 +119,38 @@ class TestHealthyStand(unittest.TestCase):
         self.assertEqual(len(ev["compose_test_sha256"]), 64)
 
 
+class TestInternalAuthWiring(unittest.TestCase):
+    def test_nlp_model_probe_sends_internal_auth_header(self):
+        probe = mock.Mock()
+        probe.http_post_json.return_value = (
+            200, json.dumps({"embedding": [0.1] * preflight.NLP_EXPECTED_DIMS})
+        )
+        result = preflight.check_nlp_model(probe)
+        self.assertTrue(result["ok"])
+        headers = probe.http_post_json.call_args.kwargs["headers"]
+        self.assertEqual(headers["X-Internal-Auth"], preflight.NLP_TEST_INTERNAL_TOKEN)
+
+    def test_env_file_value_reads_custom_test_token(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env_file = os.path.join(tmp, ".env.test")
+            with open(env_file, "w", encoding="utf-8") as f:
+                f.write("NLP_INTERNAL_TOKEN=custom-test-token\n")
+            self.assertEqual(
+                preflight.env_file_value(env_file, "NLP_INTERNAL_TOKEN"),
+                "custom-test-token",
+            )
+
+    def test_env_file_value_preserves_quotes_like_test_stack_loader(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env_file = os.path.join(tmp, ".env.test")
+            with open(env_file, "w", encoding="utf-8") as f:
+                f.write('NLP_INTERNAL_TOKEN="quoted-test-token"\n')
+            self.assertEqual(
+                preflight.env_file_value(env_file, "NLP_INTERNAL_TOKEN"),
+                '"quoted-test-token"',
+            )
+
+
 def broken(mutate, expect_skip_auth="true"):
     probe = copy.deepcopy(healthy_probe())
     mutate(probe)

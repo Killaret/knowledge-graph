@@ -17,7 +17,7 @@ from app.core.normalization import (
 from app.main import app
 from fastapi.testclient import TestClient
 
-client = TestClient(app)
+client = TestClient(app, headers={"X-Internal-Auth": "pytest-internal-token"})
 
 FIXTURE_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),

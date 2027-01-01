@@ -207,6 +207,7 @@ jobs:
           JWT_SECRET: ${{ env.JWT_SECRET }}
           GRAPH_SERVICE_INTERNAL_TOKEN: ${{ secrets.GRAPH_SERVICE_INTERNAL_TOKEN || 'ci-internal-token' }}
           GRAPH_SERVICE_URL: http://localhost:9091
+          NLP_INTERNAL_TOKEN: ci-nlp-internal-token
           SKIP_AUTH: "true"
           SEED_TEST_USER_PASSWORD: "test-password-123!"
         run: |
@@ -230,6 +231,8 @@ jobs:
           echo "✅ Test user seeded"
 
       - name: Start deterministic NLP stub for promise tests
+        env:
+          NLP_INTERNAL_TOKEN: ci-nlp-internal-token
         run: |
           python3 ../scripts/testing/nlp_embed_stub.py --port 15002 > /tmp/nlp-stub.log 2>&1 &
           for i in {1..20}; do
@@ -255,6 +258,7 @@ jobs:
           MONGO_URL: mongodb://localhost:27017
           JWT_SECRET: ${{ env.JWT_SECRET }}
           NLP_SERVICE_URL: http://127.0.0.1:15002
+          NLP_INTERNAL_TOKEN: ci-nlp-internal-token
           SKIP_AUTH: "true"
         run: |
           go run ./cmd/worker > /tmp/worker.log 2>&1 &

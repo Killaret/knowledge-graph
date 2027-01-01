@@ -95,7 +95,7 @@ func TestWorker_ComputeEmbeddingCreatesGammaLinks(t *testing.T) {
 		}
 	}
 
-	nlpClient := nlp.NewNLPClient(nlpServer.URL, nil, time.Hour)
+	nlpClient := nlp.NewNLPClient(nlpServer.URL, nil, time.Hour, "")
 	gammaGen := recommendation.NewGammaLinkGenerator(embeddingRepo, linkRepo, 2, 0.6)
 	w := NewWorker(noteRepo, nil, embeddingRepo, nlpClient, nil, nil, gammaGen, nil, 0, nil, false, "")
 
@@ -311,7 +311,7 @@ func TestWorker_ComputeEmbeddingSkipsExcludedContentStatuses(t *testing.T) {
 	}))
 	defer nlpServer.Close()
 
-	nlpClient := nlp.NewNLPClient(nlpServer.URL, nil, time.Hour)
+	nlpClient := nlp.NewNLPClient(nlpServer.URL, nil, time.Hour, "")
 	gammaGen := recommendation.NewGammaLinkGenerator(embeddingRepo, linkRepo, 2, 0.6)
 	w := NewWorker(noteRepo, nil, embeddingRepo, nlpClient, nil, nil, gammaGen, nil, 0, nil, false, "")
 

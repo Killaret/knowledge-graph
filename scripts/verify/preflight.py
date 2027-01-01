@@ -59,6 +59,7 @@ HEALTH_ENDPOINTS = {
 }
 
 NLP_EMBED_URL = "http://127.0.0.1:15002/embed"
+NLP_TEST_INTERNAL_TOKEN = "test-nlp-internal-token"
 # paraphrase-multilingual-MiniLM-L12-v2 — 384 измерения; контрольный embedding
 # фиксирует готовность именно модели, а не факт ответа HTTP 200 пустой оболочки.
 NLP_EXPECTED_DIMS = 384
@@ -175,12 +176,14 @@ class RealProbe:
         except Exception as e:
             return 0, str(e)
 
-    def http_post_json(self, url, payload, timeout=30):
+    def http_post_json(self, url, payload, timeout=30, headers=None):
         try:
             data = json.dumps(payload).encode()
+            request_headers = {"Content-Type": "application/json", "User-Agent": "verify-preflight/1"}
+            request_headers.update(headers or {})
             req = urllib.request.Request(
                 url, data=data, method="POST",
-                headers={"Content-Type": "application/json", "User-Agent": "verify-preflight/1"})
+                headers=request_headers)
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.status, r.read(8192).decode("utf-8", "replace")
         except urllib.error.HTTPError as e:
@@ -231,7 +234,7 @@ class FixtureProbe:
             return v.get("status", 0), v.get("body", "")
         return 0, "url вне фикстуры"
 
-    def http_post_json(self, url, payload, timeout=30):
+    def http_post_json(self, url, payload, timeout=30, headers=None):
         posts = self.data.get("http_post", {})
         if url in posts:
             v = posts[url]
@@ -246,6 +249,36 @@ class FixtureProbe:
                 return False, {"error": v["error"]}
             return True, v.get("rows", [])
         return False, {"error": "запрос вне фикстуры"}
+
+
+def env_file_value(path, key):
+    """Read one KEY=value line the same way start-test.ps1/start-test.sh do.
+
+    The test-stack loaders trim whitespace but do not implement dotenv quote
+    removal before exporting the variable to compose. Preflight must preserve
+    the same byte value or a quoted custom token would falsely read as a 401.
+    """
+    try:
+        with open(path, encoding="utf-8") as f:
+            for raw in f:
+                line = raw.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                name, value = line.split("=", 1)
+                if name.strip() == key:
+                    return value.strip()
+    except OSError:
+        return None
+    return None
+
+
+def test_nlp_internal_token():
+    token = os.environ.get("NLP_INTERNAL_TOKEN")
+    if token:
+        return token
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    token = env_file_value(os.path.join(root, ".env.test"), "NLP_INTERNAL_TOKEN")
+    return token or NLP_TEST_INTERNAL_TOKEN
 
 
 # ---------------------------------------------------------------------------
@@ -361,8 +394,10 @@ def check_health(probe):
 def check_nlp_model(probe):
     """Контрольный embedding: «контейнер up» не равен «модель готова» — проверяется
     реальная размерность вектора на контрольном тексте."""
+    token = test_nlp_internal_token()
     status, body = probe.http_post_json(
-        NLP_EMBED_URL, {"text": "проверка готовности модели доказательного стенда"})
+        NLP_EMBED_URL, {"text": "проверка готовности модели доказательного стенда"},
+        headers={"X-Internal-Auth": token})
     evidence = [f"POST {NLP_EMBED_URL} → {status} {body[:200].strip()}"]
     if status != 200:
         return {"id": "nlp-model", "ok": False,

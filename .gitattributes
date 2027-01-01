@@ -14,6 +14,7 @@
 *.go text eol=lf
 *.py text eol=lf
 *.svelte text eol=lf
+*.example text eol=lf
 *.ps1 text eol=crlf
 
 # Журнал и архивы только дописываются: параллельные записи двух агентов при слиянии

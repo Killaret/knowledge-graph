@@ -72,6 +72,7 @@ Cursor, Continue/Koda, GitHub Copilot и GitHub custom-agent конфигура�
 - Embedding-модель — thread-safe deferred singleton, загружаемый через `get_embedding_model()`.
 - FastAPI `lifespan` вызывает `ensure_model_loaded()` и падает при невозможности загрузки модели.
 - `/health` проверяет готовность модели; он не инициирует первичную загрузку.
+- Вычислительные эндпоинты (`/extract_keywords`, `/embed`, `/normalize`, `/similarity`) требуют `X-Internal-Auth` с общим `NLP_INTERNAL_TOKEN`; отсутствующее/пустое значение останавливает старт fail-closed. В dev/production нет закоммиченного дефолта; изолированный тест-стек использует только `test-nlp-internal-token`.
 - Offline-first в dev/personal (`HF_HUB_OFFLINE=1`); тестовый стек может качать (`HF_HUB_OFFLINE=0`).
 
 ## Правила безопасности (non-negotiable)
@@ -82,6 +83,7 @@ Cursor, Continue/Koda, GitHub Copilot и GitHub custom-agent конфигура�
 - Rate limiting обязателен на всех write-эндпоинтах (POST/PUT/DELETE).
 - Валидация input — go-playground/validator.
 - Публичные прокси обнуляют `X-Internal-Auth` и `X-User-Id`; делегирование по user-header включается явно и только во внутренней сети сервисов.
+- Host-публикации PostgreSQL/MongoDB/Redis/NLP, где они нужны для диагностики, только loopback; deploy не публикует PostgreSQL/MongoDB/NLP на хост вовсе.
 - Не пишите код, который раскрывает или логирует секреты.
 
 ## Языковая и документационная политика

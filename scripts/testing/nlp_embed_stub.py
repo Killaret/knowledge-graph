@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import hmac
 import json
 import math
+import os
 import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
@@ -55,8 +57,16 @@ def keywords_for(text: str, top_n: int) -> list[dict[str, Any]]:
 
 
 class Handler(BaseHTTPRequestHandler):
+    internal_token = ""
+
     def log_message(self, fmt: str, *args: Any) -> None:  # keep CI logs readable
         return
+
+    def internal_auth_ok(self) -> bool:
+        if not self.internal_token:
+            return False
+        token = self.headers.get("X-Internal-Auth", "")
+        return hmac.compare_digest(token.encode("utf-8"), self.internal_token.encode("utf-8"))
 
     def send_json(self, payload: dict[str, Any], status: int = 200) -> None:
         body = json.dumps(payload).encode("utf-8")
@@ -80,6 +90,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({"error": "not found"}, 404)
 
     def do_POST(self) -> None:  # noqa: N802 - stdlib handler API
+        if self.path in ("/embed", "/extract_keywords") and not self.internal_auth_ok():
+            self.send_json({"detail": "Invalid or missing internal authentication token"}, 401)
+            return
+
         payload = self.read_json()
         title = str(payload.get("title") or "")
         text = str(payload.get("text") or "")
@@ -106,8 +120,13 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=15002)
+    parser.add_argument("--internal-token", default=os.environ.get("NLP_INTERNAL_TOKEN", ""))
     args = parser.parse_args()
 
+    if not args.internal_token.strip():
+        parser.error("--internal-token or NLP_INTERNAL_TOKEN is required")
+
+    Handler.internal_token = args.internal_token
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     print(f"NLP stub listening on http://{args.host}:{args.port}", flush=True)
     server.serve_forever()

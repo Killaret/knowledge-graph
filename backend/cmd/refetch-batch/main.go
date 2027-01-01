@@ -280,7 +280,7 @@ func main() {
 	if resolvedNLPURL == "" {
 		resolvedNLPURL = cfg.NLPServiceURL
 	}
-	validator := &normalizeValidator{client: infranlp.NewNLPClient(resolvedNLPURL, nil, 0)}
+	validator := &normalizeValidator{client: infranlp.NewNLPClient(resolvedNLPURL, nil, 0, cfg.NLPInternalToken)}
 	service := refetch.NewService(web.NewImportFetcher())
 	runner := refetch.NewBatchRunner(repo, service, validator)
 	ctx := context.Background()

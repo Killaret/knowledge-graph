@@ -118,7 +118,7 @@ func TestWorker_ScheduleQuality_AfterNormalize(t *testing.T) {
 	defer server.Close()
 
 	enq := &fakeQualityEnqueuer{}
-	w := NewWorker(repo, nil, nil, nlp.NewNLPClient(server.URL, nil, 0), nil, nil, nil, nil, 0, &fakeNlpArtifactsStore{}, false, "m")
+	w := NewWorker(repo, nil, nil, nlp.NewNLPClient(server.URL, nil, 0, ""), nil, nil, nil, nil, 0, &fakeNlpArtifactsStore{}, false, "m")
 	w.UseQuality(workerAssessor(repo, &fakeQualityLog{}), enq)
 
 	err := w.HandleNormalizeNote(context.Background(), normalizeTask(n.ID()))
@@ -140,7 +140,7 @@ func TestWorker_ScheduleQuality_OffMeansNothing(t *testing.T) {
 	// Feature off at assembly = UseQuality never called → no assessor. The
 	// enqueuer is still wired in directly: if the nil-assessor guard in
 	// scheduleQuality is dropped, the fake queue must observe the call.
-	w := NewWorker(repo, nil, nil, nlp.NewNLPClient(server.URL, nil, 0), nil, nil, nil, nil, 0, &fakeNlpArtifactsStore{}, false, "m")
+	w := NewWorker(repo, nil, nil, nlp.NewNLPClient(server.URL, nil, 0, ""), nil, nil, nil, nil, 0, &fakeNlpArtifactsStore{}, false, "m")
 	w.qualityEnq = enq
 	err := w.HandleNormalizeNote(context.Background(), normalizeTask(n.ID()))
 	require.NoError(t, err)

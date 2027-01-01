@@ -6,6 +6,7 @@ import asyncio
 import time
 import numpy as np
 import httpx
+from pathlib import Path
 from fastapi.testclient import TestClient
 from unittest.mock import patch, MagicMock
 
@@ -15,8 +16,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app.main import app
 from app.models import ExtractKeywordsRequest, EmbedRequest
 
+TEST_AUTH_HEADERS = {"X-Internal-Auth": "pytest-internal-token"}
+
 # Create test client
-client = TestClient(app)
+client = TestClient(app, headers=TEST_AUTH_HEADERS)
 
 
 class TestHealthEndpoint:
@@ -49,7 +52,7 @@ class TestHealthEndpoint:
                 ):
                     started = time.perf_counter()
                     extract_task = asyncio.create_task(
-                        async_client.post("/extract_keywords", json={"text": "x"})
+                        async_client.post("/extract_keywords", json={"text": "x"}, headers=TEST_AUTH_HEADERS)
                     )
                     health_response = await asyncio.create_task(
                         async_client.get("/health")
@@ -62,6 +65,83 @@ class TestHealthEndpoint:
                     assert extract_response.status_code == 200
 
         asyncio.run(scenario())
+
+
+class TestInternalAuth:
+    protected_cases = [
+        ("/extract_keywords", {"text": "hello"}, "app.main.extract_keywords"),
+        ("/embed", {"text": "hello"}, "app.main.get_embedding_model"),
+        ("/normalize", {"text": "hello"}, "app.main.get_embedding_model"),
+        ("/similarity", {"text_a": "a", "text_b": "b"}, "app.main.compute_similarity"),
+    ]
+
+    @pytest.mark.parametrize("path,payload,patch_target", protected_cases)
+    def test_missing_or_wrong_token_is_401_before_nlp_work(self, path, payload, patch_target):
+        unauthenticated = TestClient(app)
+        for headers in ({}, {"X-Internal-Auth": "wrong-token"}):
+            with patch(patch_target) as mocked_work:
+                response = unauthenticated.post(path, json=payload, headers=headers)
+            assert response.status_code == 401
+            mocked_work.assert_not_called()
+
+    @patch("app.main.is_model_loaded", return_value=True)
+    def test_health_remains_open_without_token(self, _mock_loaded):
+        response = TestClient(app).get("/health")
+        assert response.status_code == 200
+
+    @pytest.mark.parametrize("token_value", [None, "", "   "])
+    def test_lifespan_fails_closed_without_internal_token(self, monkeypatch, token_value):
+        from app.main import lifespan
+
+        if token_value is None:
+            monkeypatch.delenv("NLP_INTERNAL_TOKEN", raising=False)
+        else:
+            monkeypatch.setenv("NLP_INTERNAL_TOKEN", token_value)
+
+        async def enter_lifespan():
+            async with lifespan(app):
+                pass
+
+        with patch("app.main.ensure_model_loaded") as mock_ensure:
+            with pytest.raises(RuntimeError, match="NLP_INTERNAL_TOKEN"):
+                asyncio.run(enter_lifespan())
+        mock_ensure.assert_not_called()
+
+    def test_generated_openapi_marks_compute_endpoints_as_protected(self):
+        client = TestClient(app)
+        spec = client.get("/openapi.json").json()
+
+        assert spec["components"]["securitySchemes"]["InternalAuth"] == {
+            "type": "apiKey",
+            "in": "header",
+            "name": "X-Internal-Auth",
+            "description": "Shared internal token required by NLP compute endpoints",
+        }
+        for path in ("/extract_keywords", "/embed", "/normalize", "/similarity"):
+            assert spec["paths"][path]["post"]["security"] == [{"InternalAuth": []}]
+        assert "security" not in spec["paths"]["/health"]["get"]
+
+    def test_committed_openapi_yaml_marks_compute_endpoints_as_protected(self):
+        text = (Path(__file__).parents[1] / "openapi.yaml").read_text(encoding="utf-8")
+
+        assert "name: X-Internal-Auth" in text
+        for path in ("/extract_keywords", "/embed", "/normalize", "/similarity"):
+            match = re.search(
+                rf"^  {re.escape(path)}:\n(.*?)(?=^  /|^components:)",
+                text,
+                re.MULTILINE | re.DOTALL,
+            )
+            assert match, path
+            assert "- InternalAuth: []" in match.group(1), path
+        health = re.search(r"^  /health:\n(.*?)(?=^  /|^components:)", text, re.MULTILINE | re.DOTALL)
+        assert health and "InternalAuth" not in health.group(1)
+
+    def test_missing_server_token_does_not_open_protected_endpoint(self, monkeypatch):
+        monkeypatch.delenv("NLP_INTERNAL_TOKEN", raising=False)
+        with patch("app.main.get_embedding_model") as mock_get_model:
+            response = client.post("/embed", json={"text": "hello"})
+        assert response.status_code == 503
+        mock_get_model.assert_not_called()
 
 
 class TestKeywordsEndpoint:

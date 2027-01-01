@@ -52,6 +52,8 @@ paths:
   /extract_keywords:
     post:
       summary: Extract keywords from text
+      security:
+        - InternalAuth: []
       description: |
         Extracts keyphrases using a KeyBERT-style hybrid (NLP-2): a statistical
         short-list over the whole document is ranked by embedding similarity to
@@ -70,6 +72,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ExtractKeywordsResponse'
+        '401':
+          description: Missing or invalid X-Internal-Auth token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '400':
           description: Bad request - invalid input
           content:
@@ -86,6 +94,8 @@ paths:
   /embed:
     post:
       summary: Generate text embedding
+      security:
+        - InternalAuth: []
       description: Generates vector embeddings for the given text using SentenceTransformer model
       requestBody:
         required: true
@@ -100,6 +110,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EmbedResponse'
+        '401':
+          description: Missing or invalid X-Internal-Auth token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '400':
           description: Bad request - invalid input
           content:
@@ -113,7 +129,93 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /normalize:
+    post:
+      summary: Normalize note text and produce structural chunks
+      description: |
+        Runs the deterministic NLP-4 normalization pass over source note content.
+        The source note is never modified upstream; the response is the derived
+        artifact stored by the backend in MongoDB.
+      security:
+        - InternalAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NormalizeRequest'
+      responses:
+        '200':
+          description: Normalized artifact produced successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NormalizeResponse'
+        '401':
+          description: Missing or invalid X-Internal-Auth token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /similarity:
+    post:
+      summary: Compute cosine similarity between two texts
+      security:
+        - InternalAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimilarityRequest'
+      responses:
+        '200':
+          description: Similarity computed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimilarityResponse'
+        '401':
+          description: Missing or invalid X-Internal-Auth token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
 components:
+  securitySchemes:
+    InternalAuth:
+      type: apiKey
+      in: header
+      name: X-Internal-Auth
+      description: |
+        Shared internal token required by all NLP compute endpoints. /health is
+        intentionally unauthenticated so orchestrators can probe readiness.
   schemas:
     ExtractKeywordsRequest:
       type: object
@@ -132,6 +234,11 @@ components:
           maximum: 50
           default: 10
           example: 5
+        title:
+          type: string
+          description: Note title used as additional semantic context
+          maxLength: 1000
+          default: ""
       required:
         - text
 
@@ -188,6 +295,11 @@ components:
           minLength: 0
           maxLength: 20000
           example: "This is a test sentence for embedding generation."
+        title:
+          type: string
+          description: Note title injected into chunk embeddings when chunking is enabled
+          maxLength: 1000
+          default: ""
       required:
         - text
 
@@ -204,8 +316,140 @@ components:
           minItems: 1
           maxItems: 1000
           example: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
+        chunks:
+          type: integer
+          description: Number of structural chunks encoded when chunking is enabled
+          example: 2
+        no_content:
+          type: boolean
+          description: True when the source had no substantive content chunks
+          example: false
       required:
         - embedding
+
+    NormalizeRequest:
+      type: object
+      description: Request for note normalization
+      properties:
+        text:
+          type: string
+          description: Source note content; it is never modified upstream
+          maxLength: 20000
+        title:
+          type: string
+          description: Note title
+          maxLength: 1000
+          default: ""
+      required:
+        - text
+
+    NormalizedChunk:
+      type: object
+      properties:
+        idx:
+          type: integer
+        text:
+          type: string
+        heading_path:
+          type: array
+          items:
+            type: string
+        char_span:
+          type: array
+          items:
+            type: integer
+          minItems: 2
+          maxItems: 2
+        token_count:
+          type: integer
+        kind:
+          type: string
+        forced_split:
+          type: boolean
+      required:
+        - idx
+        - text
+        - heading_path
+        - char_span
+        - token_count
+        - kind
+
+    NormalizeMetrics:
+      type: object
+      properties:
+        raw_tokens:
+          type: integer
+        norm_tokens:
+          type: integer
+        compression:
+          type: number
+        iterations:
+          type: integer
+        stop_reason:
+          type: string
+        emb_cosine:
+          anyOf:
+            - type: number
+            - type: "null"
+      required:
+        - raw_tokens
+        - norm_tokens
+        - compression
+        - iterations
+        - stop_reason
+
+    NormalizeResponse:
+      type: object
+      properties:
+        normalized_text:
+          type: string
+        chunks:
+          type: array
+          items:
+            $ref: '#/components/schemas/NormalizedChunk'
+        metrics:
+          $ref: '#/components/schemas/NormalizeMetrics'
+        rolled_back:
+          type: boolean
+        rollback_reason:
+          anyOf:
+            - type: string
+            - type: "null"
+        skipped:
+          type: boolean
+        pipeline_version:
+          type: string
+          example: "norm-v1"
+      required:
+        - normalized_text
+        - chunks
+        - metrics
+        - rolled_back
+        - pipeline_version
+
+    SimilarityRequest:
+      type: object
+      properties:
+        text_a:
+          type: string
+          maxLength: 20000
+        text_b:
+          type: string
+          maxLength: 20000
+      required:
+        - text_a
+        - text_b
+
+    SimilarityResponse:
+      type: object
+      properties:
+        similarity:
+          type: number
+          format: float
+          minimum: 0.0
+          maximum: 1.0
+      required:
+        - similarity
 
     Error:
       type: object

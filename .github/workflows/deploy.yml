@@ -48,6 +48,7 @@ jobs:
 
       - name: Create deploy env file
         run: |
+          NLP_INTERNAL_TOKEN_VALUE=$(openssl rand -hex 32)
           cat > .env <<EOF
           JWT_SECRET=${JWT_SECRET}
           POSTGRES_USER=kb_user
@@ -57,6 +58,7 @@ jobs:
           REDIS_URL=redis:6379
           MONGO_URL=mongodb://mongo:27017
           NLP_SERVICE_URL=http://nlp:5000
+          NLP_INTERNAL_TOKEN=${NLP_INTERNAL_TOKEN_VALUE}
           VITE_API_URL=http://localhost:18080
           VITE_GRAPH_SERVICE_URL=http://localhost:18080/graph-service
           VITE_API_TARGET=http://backend:8080
@@ -86,8 +88,23 @@ jobs:
             return 1
           }
 
+          wait_container_healthy() {
+            local name=$1
+            local max=$2
+            for i in $(seq 1 $max); do
+              if [ "$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$name" 2>/dev/null)" = "healthy" ]; then
+                echo "✅ $name is container-healthy"
+                return 0
+              fi
+              echo "Waiting for $name container health... $i/$max"
+              sleep 5
+            done
+            echo "❌ $name did not become container-healthy"
+            return 1
+          }
+
           wait_for "http://127.0.0.1:9000/health" backend 60
-          wait_for "http://127.0.0.1:5000/health" nlp 150
+          wait_container_healthy kg-nlp 150
           wait_for "http://127.0.0.1:18080/health" nginx-api 60
           wait_for "http://127.0.0.1:18081/health" nginx-frontend 60
           wait_for "http://127.0.0.1:18080/graph-service/health" graph-service 60

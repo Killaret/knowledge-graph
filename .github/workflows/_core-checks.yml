@@ -289,6 +289,26 @@ jobs:
         working-directory: .
         run: node scripts/testing/check-event-channel-consistency.test.mjs
 
+      - name: Run NLP stub internal auth tests
+        working-directory: .
+        run: python scripts/testing/test_nlp_embed_stub.py
+
+      - name: Check compose port exposure
+        working-directory: .
+        run: node scripts/testing/check-compose-port-exposure.mjs .
+
+      - name: Run compose port exposure guard tests
+        working-directory: .
+        run: node scripts/testing/check-compose-port-exposure.test.mjs
+
+      - name: Check deploy workflow NLP probe
+        working-directory: .
+        run: node scripts/testing/check-deploy-workflow-nlp-probe.mjs .
+
+      - name: Run deploy workflow NLP probe guard tests
+        working-directory: .
+        run: node scripts/testing/check-deploy-workflow-nlp-probe.test.mjs
+
       - name: Run board status summary tests
         working-directory: .
         run: node scripts/testing/board-status.test.mjs

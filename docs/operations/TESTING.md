@@ -9,7 +9,7 @@ command list lives in [`COMMANDS.md`](../../COMMANDS.md).
 Knowledge Graph uses three Docker stacks:
 - **Dev stack** (docker-compose.yml) - Development environment (frontend dev server 5173, backend 9000, nginx API 18080/frontend 18081)
 - **Personal stack** (docker-compose.personal.yml) - Personal environment (frontend 3001, backend direct 18085, nginx API 18082/frontend 18084)
-- **Test stack** (docker-compose.test.yml) - Isolated testing environment (frontend 3002, backend 18083, postgres 15434, redis 16381, mongo 27019, nlp 15002, graph-service 29091)
+- **Test stack** (docker-compose.test.yml) - Isolated testing environment (frontend 3002, backend 18083, postgres 127.0.0.1:15434, redis 127.0.0.1:16381, mongo 127.0.0.1:27019, nlp 127.0.0.1:15002, graph-service 127.0.0.1:29091)
 
 ## Test Stack
 
@@ -25,10 +25,10 @@ The test stack is fully isolated from dev and personal stacks:
 
 | Service | Container Name | Port | Purpose |
 |---------|---------------|------|---------|
-| postgres-test | kg-test-postgres | 15434 | Test database |
-| redis-test | kg-test-redis | 16381 | Test cache/queue |
-| mongo-test | kg-test-mongo | 27019 | Test drafts |
-| nlp-test | kg-test-nlp | 15002 | Test NLP service |
+| postgres-test | kg-test-postgres | 127.0.0.1:15434 | Test database |
+| redis-test | kg-test-redis | 127.0.0.1:16381 | Test cache/queue |
+| mongo-test | kg-test-mongo | 127.0.0.1:27019 | Test drafts |
+| nlp-test | kg-test-nlp | 127.0.0.1:15002 | Test NLP service |
 | backend-test | kg-test-backend | 18083 | Test backend API |
 | graph-service-test | kg-test-graph-service | 29090/29091 | Test graph analytics service |
 | nginx-test | kg-test-nginx | 18086 | Test public API/graph-service perimeter |
@@ -41,6 +41,7 @@ The test stack is fully isolated from dev and personal stacks:
 - **SKIP_AUTH: false** - Required for `@auth-real` Playwright/BDD tests
 - **REDIS_FLUSH_ON_STARTUP: true** - Redis cleared on startup
 - **Database: knowledge_test** - Separate test database
+- **NLP_INTERNAL_TOKEN: test-nlp-internal-token** - deterministic non-secret internal token shared by test NLP, backend, worker, and verification scripts
 
 ### The `@live-stack` tag
 
@@ -61,6 +62,7 @@ honest. The narrowing lifts when CLOUD-CI-1 cloud live-stack CI lands.
 - **Backend API:** http://127.0.0.1:18083 (direct access for health/setup)
 - **Graph Service (HTTP):** http://127.0.0.1:29091
 - **nginx public perimeter:** http://127.0.0.1:18086
+- **NLP direct diagnostics:** http://127.0.0.1:15002 (compute endpoints require `X-Internal-Auth: test-nlp-internal-token`)
 
 `import-fixture` is intentionally reachable only inside Docker as `http://import-fixture`.
 The live AUTHWALL-2 import test uses it to exercise the production fetch/extraction path
@@ -74,6 +76,26 @@ isolated bridge network and must not be reused for real services.
 - **Backend:** `curl http://127.0.0.1:18083/health`
 - **Graph Service:** `curl http://127.0.0.1:29091/health`
 - **nginx public perimeter:** `curl http://127.0.0.1:18086/health`
+- **NLP:** `curl http://127.0.0.1:15002/health` (open health endpoint)
+
+Protected NLP checks must prove both directions: no token returns `401`, while the test token returns `200`:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"health diagnostic"}' \
+  http://127.0.0.1:15002/embed
+# expected: 401
+
+curl -s -o /dev/null -w '%{http_code}\n' \
+  -H 'Content-Type: application/json' \
+  -H 'X-Internal-Auth: test-nlp-internal-token' \
+  -d '{"text":"health diagnostic"}' \
+  http://127.0.0.1:15002/embed
+# expected: 200
+```
+
+When verifying network exposure, do not use `host.docker.internal` as the “external” probe on Docker Desktop: it can reach loopback-published ports and therefore proves nothing. Probe a real non-loopback IPv4 address of the host (for example the LAN address from `ipconfig`); `127.0.0.1` must connect and the non-loopback address must not.
 
 ## Isolated Testing Model
 
@@ -160,6 +182,11 @@ built-in default for the test contour. Copy `.env.test.example` if you want your
 the real `.env.test` is git-ignored. Before this (ENV-1) the backend and worker
 crash-looped with `FATAL: JWT_SECRET must be set` on any machine without the variable,
 while compose only warned about defaulting to a blank string.
+
+`NLP_INTERNAL_TOKEN` follows the same test-only model: an explicit process or `.env.test`
+value wins, otherwise `docker-compose.test.yml` uses the deterministic non-secret
+`test-nlp-internal-token`. The value authenticates backend/worker/verification scripts
+to test NLP compute endpoints and is not valid outside the disposable test contour.
 
 `SKIP_AUTH` defaults to `true` on the test stack, which bypasses JWT validation on both
 the backend and graph-service. That is convenient for UI work and **wrong for testing
@@ -706,6 +733,7 @@ docker compose -f docker-compose.test.yml down -v
 JWT_SECRET=your-dev-jwt-secret
 POSTGRES_PASSWORD=<password matching postgres_data volume>
 PERSONAL_POSTGRES_PASSWORD=<password matching pgdata_personal volume>
+NLP_INTERNAL_TOKEN=<one random value shared by NLP, backend, worker, and CLI>
 ```
 
 ## Best Practices
@@ -739,8 +767,11 @@ The pull-request smoke job runs Playwright with `--grep="@smoke|@promise"`. The
 also starts the Go worker and `scripts/testing/nlp_embed_stub.py`. The stub is a
 small deterministic bag-of-words embedding service: it proves the CI pipeline
 contract (note → embedding task → gamma link → graph payload) without loading
-the transformer model. Model quality and the production NLP service remain part
-of the isolated test stack and regression runs, not the PR smoke job.
+the transformer model. Since SEC-ACCESS-1 the stub is fail-closed as well: it
+requires `NLP_INTERNAL_TOKEN` at startup and returns 401 on protected compute
+endpoints without the same `X-Internal-Auth` value the worker receives. Model
+quality and the production NLP service remain part of the isolated test stack
+and regression runs, not the PR smoke job.
 
 ## Evidence-Testing Harness (VERIFY-HARNESS-1)
 
@@ -804,7 +835,7 @@ proves nothing about the system.
 [--expect-skip-auth true]` checks the test stand before the run starts: all ten
 `kg-test-*` containers healthy and no personal/dev containers running, host ports
 listening, health endpoints of backend/NLP/graph-service answering, the NLP control
-embedding (384 dimensions), the seeded `testuser`, version hashes of seed/compose/init
+embedding (384 dimensions, requested with `X-Internal-Auth`), the seeded `testuser`, version hashes of seed/compose/init
 scripts, `SKIP_AUTH=true` on backend+worker, and isolation (`*-test` hosts only,
 `APP_ENV=test`). The machine-readable result (`preflight.json`) is a reproducible ref
 of the run journal. A red preflight means the run does not start — exit 1, not a

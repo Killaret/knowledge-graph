@@ -57,7 +57,7 @@ func TestNLPClient_ExtractKeywords_Success(t *testing.T) {
 	defer server.Close()
 
 	// Создаём клиент
-	client := NewNLPClient(server.URL, nil, 5*time.Minute)
+	client := NewNLPClient(server.URL, nil, 5*time.Minute, "")
 
 	// Вызываем метод
 	ctx := context.Background()
@@ -95,7 +95,7 @@ func TestNLPClient_ExtractKeywords_HTTPError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := NewNLPClient(server.URL, nil, 5*time.Minute)
+	client := NewNLPClient(server.URL, nil, 5*time.Minute, "")
 	ctx := context.Background()
 
 	_, err := client.ExtractKeywords(ctx, "test", "", 5)
@@ -119,7 +119,7 @@ func TestNLPClient_ExtractKeywords_InvalidJSON(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := NewNLPClient(server.URL, nil, 5*time.Minute)
+	client := NewNLPClient(server.URL, nil, 5*time.Minute, "")
 	ctx := context.Background()
 
 	_, err := client.ExtractKeywords(ctx, "test", "", 5)
@@ -152,7 +152,7 @@ func TestNLPClient_Embed_Success(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := NewNLPClient(server.URL, nil, 5*time.Minute)
+	client := NewNLPClient(server.URL, nil, 5*time.Minute, "")
 	ctx := context.Background()
 
 	embedding, err := client.Embed(ctx, "test text", "")
@@ -189,7 +189,7 @@ func TestNLPClient_Embed_SendsTitle(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := NewNLPClient(server.URL, nil, 5*time.Minute)
+	client := NewNLPClient(server.URL, nil, 5*time.Minute, "")
 	_, err := client.Embed(context.Background(), "note body", "Note Title")
 	require.NoError(t, err)
 	require.Equal(t, "note body", gotBody["text"])
@@ -213,7 +213,7 @@ func TestNLPClient_ExtractKeywords_SendsTitle(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := NewNLPClient(server.URL, nil, 5*time.Minute)
+	client := NewNLPClient(server.URL, nil, 5*time.Minute, "")
 	_, err := client.ExtractKeywords(context.Background(), "note body", "Note Title", 5)
 	require.NoError(t, err)
 	require.Equal(t, "note body", gotBody["text"])
@@ -238,7 +238,7 @@ func TestNLPClient_Embed_CacheHit(t *testing.T) {
 	defer server.Close()
 
 	// Создаём мок Redis клиента (nil - кэширование отключено для этого теста)
-	client := NewNLPClient(server.URL, nil, 5*time.Minute)
+	client := NewNLPClient(server.URL, nil, 5*time.Minute, "")
 	ctx := context.Background()
 
 	// Первый вызов
@@ -271,7 +271,7 @@ func TestNLPClient_Embed_EmptyText(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := NewNLPClient(server.URL, nil, 5*time.Minute)
+	client := NewNLPClient(server.URL, nil, 5*time.Minute, "")
 	ctx := context.Background()
 
 	_, err := client.Embed(ctx, "", "")
@@ -293,7 +293,7 @@ func TestNLPClient_ExtractKeywords_EmptyResponse(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := NewNLPClient(server.URL, nil, 5*time.Minute)
+	client := NewNLPClient(server.URL, nil, 5*time.Minute, "")
 	ctx := context.Background()
 
 	res, err := client.ExtractKeywords(ctx, "test", "", 5)
@@ -306,9 +306,52 @@ func TestNLPClient_ExtractKeywords_EmptyResponse(t *testing.T) {
 	}
 }
 
+func TestNLPClient_InternalAuthHeader_AllProtectedMethods(t *testing.T) {
+	const token = "client-internal-secret"
+	seen := make(map[string]string)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen[r.URL.Path] = r.Header.Get(InternalAuthHeader)
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/extract_keywords":
+			_, _ = w.Write([]byte(`{"extractor":"test","keywords":[]}`))
+		case "/embed":
+			_, _ = w.Write([]byte(`{"embedding":[0.1,0.2]}`))
+		case "/similarity":
+			_, _ = w.Write([]byte(`{"similarity":0.5}`))
+		case "/normalize":
+			_, _ = w.Write([]byte(`{"normalized_text":"hello","chunks":[],"metrics":{"raw_tokens":1,"norm_tokens":1,"compression":1,"iterations":1,"stop_reason":"skipped_short","emb_cosine":null},"rolled_back":false,"rollback_reason":"","skipped":true,"pipeline_version":"norm-v1"}`))
+		case "/health":
+			_, _ = w.Write([]byte(`{"status":"healthy"}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+
+	client := NewNLPClient(server.URL, nil, time.Minute, token)
+	ctx := context.Background()
+
+	_, err := client.ExtractKeywords(ctx, "hello", "", 5)
+	require.NoError(t, err)
+	_, err = client.Embed(ctx, "hello", "")
+	require.NoError(t, err)
+	_, err = client.Similarity(ctx, "a", "b")
+	require.NoError(t, err)
+	_, err = client.Normalize(ctx, "hello", "")
+	require.NoError(t, err)
+	require.NoError(t, client.HealthCheck(ctx))
+
+	for _, path := range []string{"/extract_keywords", "/embed", "/similarity", "/normalize"} {
+		assert.Equal(t, token, seen[path], path)
+	}
+	assert.Empty(t, seen["/health"], "health is deliberately unauthenticated")
+}
+
 // TestNLPClient_NewNLPClient тестирует создание клиента
 func TestNLPClient_NewNLPClient(t *testing.T) {
-	client := NewNLPClient("http://localhost:8080", nil, 5*time.Minute)
+	client := NewNLPClient("http://localhost:8080", nil, 5*time.Minute, "")
 
 	if client == nil {
 		t.Fatal("expected non-nil client")
@@ -349,7 +392,7 @@ func TestNLPClient_HealthCheck_Success(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := NewNLPClient(server.URL, nil, 5*time.Minute)
+	client := NewNLPClient(server.URL, nil, 5*time.Minute, "")
 	ctx := context.Background()
 
 	if err := client.HealthCheck(ctx); err != nil {
@@ -364,7 +407,7 @@ func TestNLPClient_HealthCheck_Error(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := NewNLPClient(server.URL, nil, 5*time.Minute)
+	client := NewNLPClient(server.URL, nil, 5*time.Minute, "")
 	ctx := context.Background()
 
 	if err := client.HealthCheck(ctx); err == nil {
@@ -391,7 +434,7 @@ func TestNLPClient_Embed_RedisCache(t *testing.T) {
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 
-	client := NewNLPClient(server.URL, rdb, time.Hour)
+	client := NewNLPClient(server.URL, rdb, time.Hour, "")
 	ctx := context.Background()
 
 	first, err := client.Embed(ctx, "cached text", "")
@@ -437,7 +480,7 @@ func TestNLPClient_Similarity_Success(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := NewNLPClient(server.URL, nil, 5*time.Minute)
+	client := NewNLPClient(server.URL, nil, 5*time.Minute, "")
 	ctx := context.Background()
 
 	similarity, err := client.Similarity(ctx, "text a", "text b")
@@ -456,7 +499,7 @@ func TestNLPClient_Similarity_EmptyText(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := NewNLPClient(server.URL, nil, 5*time.Minute)
+	client := NewNLPClient(server.URL, nil, 5*time.Minute, "")
 	ctx := context.Background()
 
 	similarity, err := client.Similarity(ctx, "", "text b")
@@ -485,7 +528,7 @@ func TestNLPClient_Similarity_RedisCache(t *testing.T) {
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 
-	client := NewNLPClient(server.URL, rdb, time.Hour)
+	client := NewNLPClient(server.URL, rdb, time.Hour, "")
 	ctx := context.Background()
 
 	first, err := client.Similarity(ctx, "text a", "text b")
@@ -573,7 +616,7 @@ func TestNLPClient_Normalize_Success(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := NewNLPClient(server.URL, nil, 5*time.Minute)
+	client := NewNLPClient(server.URL, nil, 5*time.Minute, "")
 	res, err := client.Normalize(context.Background(), "raw text", "the title")
 	require.NoError(t, err)
 	assert.Equal(t, "clean text", res.NormalizedText)
@@ -601,7 +644,7 @@ func TestNLPClient_Normalize_RolledBack(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := NewNLPClient(server.URL, nil, 5*time.Minute)
+	client := NewNLPClient(server.URL, nil, 5*time.Minute, "")
 	res, err := client.Normalize(context.Background(), "x", "")
 	require.NoError(t, err)
 	assert.True(t, res.RolledBack)
@@ -634,7 +677,7 @@ func TestNLPClient_Embed_PropagatesRequestID(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := NewNLPClient(server.URL, nil, time.Minute)
+	client := NewNLPClient(server.URL, nil, time.Minute, "")
 	ctx := common.WithRequestID(context.Background(), "req-embed-correlation")
 	_, err := client.Embed(ctx, "test text", "")
 	require.NoError(t, err)
@@ -650,7 +693,7 @@ func TestNLPClient_EmbedDetailed_ReportsCacheHit(t *testing.T) {
 
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	client := NewNLPClient(server.URL, rdb, time.Hour)
+	client := NewNLPClient(server.URL, rdb, time.Hour, "")
 	first, err := client.EmbedDetailed(context.Background(), "cached decision text", "")
 	require.NoError(t, err)
 	require.False(t, first.CacheHit)

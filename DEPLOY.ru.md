@@ -163,7 +163,7 @@
 git clone https://github.com/Killaret/knowledge-graph.git
 cd knowledge-graph
 cp .env.example .env
-# открой .env и замени JWT_SECRET, POSTGRES_PASSWORD, PERSONAL_POSTGRES_PASSWORD
+# открой .env и замени JWT_SECRET, POSTGRES_PASSWORD, PERSONAL_POSTGRES_PASSWORD, NLP_INTERNAL_TOKEN
 
 # Скачать NLP-модель (первый раз)
 docker compose -f docker-compose.personal.yml run --rm -e HF_HUB_OFFLINE=0 nlp-personal python - <<'PY'
@@ -204,6 +204,7 @@ cp .env.example .env
 | Переменная | Значение | Почему важно |
 |------------|----------|--------------|
 | `JWT_SECRET` | Длинная случайная строка, минимум 32 символа | Подписывает access/refresh токены. Если пусто — авторизация не работает. |
+| `NLP_INTERNAL_TOKEN` | Длинная случайная строка | Общий секрет backend/worker/CLI → NLP compute endpoints. При пустом значении NLP не стартует fail-closed. |
 | `POSTGRES_PASSWORD` | Сложный пароль | Пароль dev-базы. На локалке можно оставить `change_me_in_production`. |
 | `PERSONAL_POSTGRES_PASSWORD` | Сложный пароль | Пароль Personal-базы. |
 | `TEST_POSTGRES_PASSWORD` | Пароль | Для изолированного тест-стека. |
@@ -388,6 +389,7 @@ GRAPH_SERVICE_INTERNAL_TOKEN=        # если настроен, см. ниже
 
 # NLP
 NLP_SERVICE_URL=http://nlp-personal:5000
+NLP_INTERNAL_TOKEN=случайный_внутренний_токен  # одно значение в NLP, backend, worker и CLI
 NLP_MODEL_NAME=paraphrase-multilingual-MiniLM-L12-v2
 
 # Опционально
@@ -618,10 +620,10 @@ npx playwright test --project=chromium-skip-auth
 | Стек | UI / Фронтенд | API-шлюз (nginx) | Backend напрямую | Graph service | PostgreSQL | Redis | MongoDB | NLP |
 |------|---------------|------------------|------------------|---------------|------------|-------|---------|-----|
 | **Personal** | http://127.0.0.1:18084 | http://127.0.0.1:18082 | http://127.0.0.1:18085 | http://127.0.0.1:9092 | 5433 | 16380 | 27018 | 5001 |
-| **Dev** | http://127.0.0.1:18081 | http://127.0.0.1:18080 | http://127.0.0.1:9000 | http://127.0.0.1:9091 | 15432 | 16379 | 27017 | 5001 |
+| **Dev** | http://127.0.0.1:18081 | http://127.0.0.1:18080 | http://127.0.0.1:9000 | http://127.0.0.1:9091 | 15432 | 16379 | 27017 | 5000 |
 | **Test** | http://127.0.0.1:3002 | http://127.0.0.1:18086 | http://127.0.0.1:18083 | http://127.0.0.1:29091 | 15434 | 16381 | 27019 | 15002 |
 
-Браузер всегда ходит через nginx (для Personal — `18084`). Бэкенд напрямую нужен только для отладки.
+Браузер всегда ходит через nginx (для Personal — `18084`). Бэкенд напрямую нужен только для отладки. Host-порты PostgreSQL, Redis, MongoDB, NLP, backend и graph-service привязаны к `127.0.0.1`; это не LAN-эндпоинты.
 
 ---
 
@@ -880,6 +882,9 @@ PERSONAL_REDIS_URL=redis_personal:6379
 
 # NLP Service
 NLP_SERVICE_URL=http://nlp:5000
+# REQUIRED for dev/personal/deploy: shared secret for backend/worker/CLI -> NLP.
+# Leave empty here and fill .env with a random value; the test compose file uses only the non-secret test-nlp-internal-token.
+NLP_INTERNAL_TOKEN=
 PERSONAL_NLP_SERVICE_URL=http://nlp-personal:5000
 
 # API Configuration
@@ -1058,6 +1063,8 @@ PERSONAL_VITE_API_URL=http://localhost:8081
 # =============================================================================
 # NLP Service Configuration
 # =============================================================================
+# REQUIRED outside the isolated test stack: shared secret expected on X-Internal-Auth.
+NLP_INTERNAL_TOKEN=
 NLP_MODEL_NAME=paraphrase-multilingual-MiniLM-L12-v2
 #NLP_MAX_TEXT_LENGTH=20000
 
@@ -1132,6 +1139,7 @@ NLP_MODEL_NAME=paraphrase-multilingual-MiniLM-L12-v2
 - [ ] Репозиторий склонирован: `git clone ... && cd knowledge-graph && git checkout ai-agents`.
 - [ ] `.env` создан из `.env.example`.
 - [ ] `JWT_SECRET` заполнен (32+ символов).
+- [ ] `NLP_INTERNAL_TOKEN` заполнен одним случайным значением, общим для NLP, backend, worker и CLI.
 - [ ] Пароли PostgreSQL (`POSTGRES_PASSWORD`, `PERSONAL_POSTGRES_PASSWORD`) заполнены.
 - [ ] `MONGO_URL` и `MONGO_DATABASE` заполнены (если внешняя Mongo).
 - [ ] `REDIS_URL` / `PERSONAL_REDIS_URL` заполнены (если внешний Redis).
@@ -1191,6 +1199,7 @@ npm run build
 - Проверь `huggingface_cache/models--sentence-transformers--...`.
 - Посмотри логи: `docker logs -f kg-nlp-personal`.
 - Если папка пустая — скачай модель заново командой из раздела [NLP-модель](#nlp-модель-и-huggingface_cache).
+- Если в логах `NLP_INTERNAL_TOKEN must be set and non-empty`, заполни один случайный токен для NLP, backend, worker и CLI в `.env`; перезапуск сам по себе это fail-closed состояние намеренно не чинит.
 
 ### Фронт пишет `Could not load knowledge-graph.config.json`
 
@@ -1604,31 +1613,31 @@ PERSONAL_VITE_API_URL=http://localhost:18085
 и в `docker-compose.personal.yml`:
 
 ```yaml
-nginx:
+nginx_personal:
   ports:
-    - "18082:80"       # API
-    - "18084:8080"     # frontend
-backend:
+    - "127.0.0.1:18082:8080"  # API
+    - "127.0.0.1:18084:8081"  # frontend
+backend_personal:
   ports:
-    - "18085:8080"     # backend direct
-postgres:
+    - "127.0.0.1:18085:8080"  # backend direct
+postgres_personal:
   ports:
-    - "5433:5432"
-redis:
+    - "127.0.0.1:5433:5432"
+redis_personal:
   ports:
-    - "16380:6379"
-mongo:
+    - "127.0.0.1:16380:6379"
+mongo_personal:
   ports:
-    - "27018:27017"
-graph-service:
+    - "127.0.0.1:27018:27017"
+graph-service-personal:
   ports:
-    - "9092:9091"
-nlp:
+    - "127.0.0.1:9092:9091"
+nlp-personal:
   ports:
-    - "5001:5000"
+    - "127.0.0.1:5001:5000"
 ```
 
-Замени, например, `18082` → `28082`, `18084` → `28084`, `18085` → `28085`, `5433` → `15433`, `16380` → `26380`, `27018` → `37018`, `9092` → `19092`, `5001` → `15001.
+Замени, например, `18082` → `28082`, `18084` → `28084`, `18085` → `28085`, `5433` → `15433`, `16380` → `26380`, `27018` → `37018`, `9092` → `19092`, `5001` → `15001`. Префикс `127.0.0.1:` на прямых портах сервисов/данных сохраняй: без него порт публикуется на всех интерфейсах хоста.
 
 > Важно: смени порты в обоих файлах (`.env` и `docker-compose.personal.yml`), иначе `VITE_API_URL` / `PERSONAL_VITE_API_URL` уедет.
 
@@ -1890,6 +1899,7 @@ docker logs -t --tail 50 kg-graph-service-personal
 | `Model loaded` | Всё норм. | — |
 | `Model not found` | Нет кэша. | Скачай модель. |
 | `CUDA out of memory` | Не хватает VRAM. | Уменьши batch, не используй GPU. |
+| `NLP_INTERNAL_TOKEN must be set and non-empty` | Обязательный внутренний секрет отсутствует или пуст. | Задай один случайный `NLP_INTERNAL_TOKEN` для NLP/backend/worker/CLI в `.env`. |
 
 ### PostgreSQL
 
@@ -1922,6 +1932,7 @@ docker logs -t --tail 50 kg-graph-service-personal
 - `JWT_SECRET` — минимум 32 случайных символа. Не используй `change_me_*`.
 - `POSTGRES_PASSWORD` / `PERSONAL_POSTGRES_PASSWORD` — сложные, не в коммитах.
 - `GRAPH_SERVICE_INTERNAL_TOKEN` — включи, если backend и graph-service в одной сети.
+- `NLP_INTERNAL_TOKEN` — случайный общий секрет NLP и его backend/worker/CLI клиентов; обязателен вне изолированного test-стека и не коммитится.
 - `BACKUP_YANDEX_TOKEN` — передавай через env, не в `.env`.
 - `SMTP_PASSWORD` — используй App Password, не основной пароль.
 
@@ -1956,8 +1967,8 @@ CORS_ALLOWED_ORIGINS=https://example.com,https://app.example.com
 
 ### Сетевой доступ
 
-- Не выставяй порты Postgres/Redis/Mongo наружу.
-- В `docker-compose.personal.yml` `127.0.0.1:5433:5432`, а не `5433:5432`.
+- Не выставляй порты Postgres/Redis/Mongo/NLP наружу.
+- В `docker-compose.personal.yml` `127.0.0.1:5433:5432`, а не `5433:5432`; то же loopback-правило относится к MongoDB и NLP.
 - nginx — единственный публичный вход.
 
 ### Docker

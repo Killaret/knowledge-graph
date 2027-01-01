@@ -1,14 +1,16 @@
 import asyncio
 import logging
 import os
+import secrets
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from functools import partial
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Security
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.security import APIKeyHeader
 from fastapi.encoders import jsonable_encoder
 
 from .core.chunking import ChunkingParams, chunk
@@ -48,6 +50,39 @@ from .nlp_utils import (
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+INTERNAL_AUTH_HEADER = "X-Internal-Auth"
+
+
+def configured_internal_token() -> str | None:
+    token = os.environ.get("NLP_INTERNAL_TOKEN")
+    if token is None or token.strip() == "":
+        return None
+    return token
+
+
+def validate_internal_token_configuration() -> None:
+    if configured_internal_token() is None:
+        raise RuntimeError("NLP_INTERNAL_TOKEN must be set and non-empty")
+
+
+internal_auth_scheme = APIKeyHeader(
+    name=INTERNAL_AUTH_HEADER,
+    scheme_name="InternalAuth",
+    auto_error=False,
+    description="Shared internal token required by NLP compute endpoints",
+)
+
+
+def require_internal_token(supplied: str | None = Security(internal_auth_scheme)) -> None:
+    expected = configured_internal_token()
+    if expected is None:
+        raise HTTPException(status_code=503, detail="NLP internal token is not configured")
+    if supplied is None or not secrets.compare_digest(
+        supplied.encode("utf-8"), expected.encode("utf-8")
+    ):
+        raise HTTPException(status_code=401, detail="Invalid internal authentication token")
+
+
 # CPU-heavy NLP work must never run on uvicorn's event loop: one blocked
 # inference makes even /health wait. A single-worker executor preserves the
 # current serialized model access while keeping the loop responsive.
@@ -63,6 +98,7 @@ async def _run_cpu_bound(func, *args, **kwargs):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Preload embedding model on startup so /health and endpoints respond quickly."""
+    validate_internal_token_configuration()
     logger.info("Preloading embedding model on startup...")
     if not ensure_model_loaded():
         emit_system_event(
@@ -119,7 +155,7 @@ async def health(request: Request):
     }
 
 
-@app.post("/extract_keywords", response_model=ExtractKeywordsResponse)
+@app.post("/extract_keywords", response_model=ExtractKeywordsResponse, dependencies=[Depends(require_internal_token)])
 async def extract_keywords_endpoint(req: ExtractKeywordsRequest):
     try:
         keywords = await _run_cpu_bound(extract_keywords, req.text, req.top_n, req.title)
@@ -135,7 +171,7 @@ async def extract_keywords_endpoint(req: ExtractKeywordsRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.post("/embed", response_model=EmbedResponse, response_model_exclude_none=True)
+@app.post("/embed", response_model=EmbedResponse, response_model_exclude_none=True, dependencies=[Depends(require_internal_token)])
 async def embed_endpoint(req: EmbedRequest, request: Request):
     request_id = request.headers.get("x-request-id", "")
     started_at = time.perf_counter()
@@ -192,7 +228,7 @@ async def embed_endpoint(req: EmbedRequest, request: Request):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.post("/normalize", response_model=NormalizeResponse)
+@app.post("/normalize", response_model=NormalizeResponse, dependencies=[Depends(require_internal_token)])
 async def normalize_endpoint(req: NormalizeRequest):
     """NLP-4: one deterministic normalization pass + structural chunks.
     Returns the normalized artifact for the backend to store in Mongo —
@@ -250,7 +286,7 @@ async def normalize_endpoint(req: NormalizeRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.post("/similarity", response_model=SimilarityResponse)
+@app.post("/similarity", response_model=SimilarityResponse, dependencies=[Depends(require_internal_token)])
 async def similarity_endpoint(req: SimilarityRequest):
     try:
         similarity = await _run_cpu_bound(compute_similarity, req.text_a, req.text_b)

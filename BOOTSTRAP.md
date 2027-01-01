@@ -85,7 +85,8 @@ cp .env.example .env
 Открой `.env`, заполни обязательное (таблица — в `DEPLOY.md`, раздел
 «Setting up .env»): `JWT_SECRET` (32+ символов), `POSTGRES_PASSWORD`,
 `PERSONAL_POSTGRES_PASSWORD`, `TEST_POSTGRES_PASSWORD`, `MONGO_URL`,
-`MONGO_DATABASE`. Секреты не коммитить и не логировать.
+`MONGO_DATABASE`, `NLP_INTERNAL_TOKEN` (одно случайное значение для NLP,
+backend, worker и CLI). Секреты не коммитить и не логировать.
 
 `HF_CACHE_DIR` по умолчанию `D:/kg-hf-cache` — общий кэш моделей для всех
 клонов и стеков (с 2026-09-24 модель в образ не запекается; на другой

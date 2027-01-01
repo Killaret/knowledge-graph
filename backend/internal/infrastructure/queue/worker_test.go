@@ -86,7 +86,7 @@ func TestWorker_HandleExtractKeywords_NLPError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	nlpClient := nlp.NewNLPClient(server.URL, nil, 0)
+	nlpClient := nlp.NewNLPClient(server.URL, nil, 0, "")
 	w := NewWorker(repo, nil, nil, nlpClient, nil, nil, nil, nil, 0, nil, false, "")
 	payload := `{"note_id":"` + noteID.String() + `"}`
 	task := asynq.NewTask(TypeExtractKeywords, []byte(payload))
@@ -135,7 +135,7 @@ func TestWorker_HandleExtractKeywords_PersistsLemmaSurfaceExtractor(t *testing.T
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	sqlMock.ExpectCommit()
 
-	nlpClient := nlp.NewNLPClient(server.URL, nil, 0)
+	nlpClient := nlp.NewNLPClient(server.URL, nil, 0, "")
 	w := NewWorker(repo, keywordRepo, nil, nlpClient, nil, nil, nil, nil, 0, nil, false, "")
 	payload := `{"note_id":"` + noteID.String() + `"}`
 	task := asynq.NewTask(TypeExtractKeywords, []byte(payload))
@@ -185,7 +185,7 @@ func TestWorker_HandleComputeEmbedding_NLPError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	nlpClient := nlp.NewNLPClient(server.URL, nil, 0)
+	nlpClient := nlp.NewNLPClient(server.URL, nil, 0, "")
 	w := NewWorker(repo, nil, nil, nlpClient, nil, nil, nil, nil, 0, nil, false, "")
 	payload := `{"note_id":"` + noteID.String() + `"}`
 	task := asynq.NewTask(TypeComputeEmbedding, []byte(payload))

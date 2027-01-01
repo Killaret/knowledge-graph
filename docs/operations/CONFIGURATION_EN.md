@@ -367,6 +367,7 @@ All other parameters can be configured via `knowledge-graph.config.json` or over
 | `EVENT_LOG_RETENTION_DAYS` | backend, worker | VERIFY-LOG-1 durable journal: purge `event_log` rows older than this many days (writer startup + every 24h); `0` disables the purge — see `docs/operations/EVENT_LOG.md` | `30` |
 | `REDIS_URL` | backend, worker | Redis address for asynq queues and recommendation cache | `localhost:6379` |
 | `NLP_SERVICE_URL` | backend, worker | Python NLP service URL | `http://localhost:5000` |
+| `NLP_INTERNAL_TOKEN` | backend, worker, CLI, NLP | Shared internal token for compute endpoints. The Go client sends it as `X-Internal-Auth`; the NLP service refuses startup when it is missing or blank. No dev/production default — generate a random value in `.env`; the isolated test compose uses only the non-secret `test-nlp-internal-token` | none (required) |
 | `IMPORT_CONTENT_MAX_RUNES` | backend | URL-HEADING-1 stage A: rune budget for the extracted page body — content is truncated by whole sections (never inside a list or a code fence); dropped sections are reported via `metadata.import_truncated.sections_dropped` | `20000` |
 
 ### Component Details
@@ -381,8 +382,12 @@ All other parameters can be configured via `knowledge-graph.config.json` or over
 
 **NLP_SERVICE_URL** — Address for HTTP calls:
 - `/extract_keywords` — keyword extraction
-- `/embeddings` — vector embeddings generation
+- `/embed` — vector embedding generation
+- `/normalize` — NLP-4 normalization artifact generation
+- `/similarity` — cosine similarity for two texts
 - `/health` — service health check
+
+**NLP_INTERNAL_TOKEN** — shared secret for the internal backend/worker/CLI → NLP perimeter. The Go NLP client sends it in the `X-Internal-Auth` header on every compute endpoint; `/health` intentionally remains unauthenticated for orchestration probes. The NLP service is fail-closed: missing, empty, or whitespace-only configuration prevents startup, and missing/wrong request tokens return `401` before model work. Do not commit real values; the only committed token is the deterministic non-secret test-stack value `test-nlp-internal-token`.
 
 **SYSTEM_LOG_LEVEL** — VERIFY-LOG-1 decision events are JSON lines on stdout. Covered emitters now include note-task enqueue/lifecycle, worker embedding (`worker.embedding.*`), NLP embed/model readiness (`nlp.embed.*`, `nlp.model.unready`) and gamma autosync (`worker.autosync.*`). Note tasks propagate `X-Request-ID` through asynq headers, and the Go NLP client forwards it to `/embed`; task payloads, note titles/content, payload text and raw error strings are never valid `data` fields — only stable classes, identifiers, counts and durations. Events marked `durable=yes` in `docs/verify/decision-inventory.md` are additionally mirrored into the PostgreSQL `event_log` table by the asynchronous writer — see `docs/operations/EVENT_LOG.md`. Graph-service has no decision events in the current inventory; `services/graph-service/internal/systemlog` fixes the same envelope for future emitters.
 
@@ -647,6 +652,7 @@ Top-level `nlp.*` keys map to env vars: `model_name` → `NLP_MODEL_NAME`, `max_
 | `KG_CONFIG_PATH` | Path to `knowledge-graph.config.json` for the NLP service; unset → `/app/knowledge-graph.config.json`, then repo root | - |
 | `NLP_MODEL_NAME` | HuggingFace model name | `paraphrase-multilingual-MiniLM-L12-v2` |
 | `NLP_MAX_TEXT_LENGTH` | Max accepted text length in request models (`Field(max_length=...)`); aligned with the 20,000-character Stage A extraction budget | `20000` |
+| `NLP_INTERNAL_TOKEN` | Shared internal token required by `/extract_keywords`, `/embed`, `/normalize`, and `/similarity`; missing/blank makes service startup fail closed. `/health` remains open | none (required) |
 | `EMBED_CHUNKING` | Structural chunker in `/embed` and `_doc_vector` (CHUNK-1): `0` — legacy behaviour; `1` — chunks → one batched encode → mean + L2, note title injected into every chunk, response adds `chunks`/`no_content`. On by default since MODEL-2; turn off only together with `NLP_PIPELINE_ENABLED=false` | `1` |
 | `NLP_PIPELINE_ENABLED` | Normalization pipeline (NLP-4): enqueue `nlp:normalize` on note create/update/import so workers write `nlp_artifacts` to MongoDB. On by default since MODEL-2: `compute:embedding` vectors use the artifact normalized text | `true` |
 | `NLP_HISTORY_ENABLED` | Keep superseded `nlp_artifacts` versions; `false` deletes the previous document instead of marking it `superseded` | `true` |
@@ -721,6 +727,8 @@ SERVER_PORT=8080
 SYSTEM_LOG_LEVEL=info
 REDIS_URL=redis:6379
 NLP_SERVICE_URL=http://nlp:5000
+# Required when the NLP service is used; generate a random shared secret.
+NLP_INTERNAL_TOKEN=
 ```
 
 ## Application Environment
@@ -789,6 +797,10 @@ GRAPH_LINK_MAX_LIMIT=5000
 
 # Embedding
 EMBEDDING_SIMILARITY_LIMIT=30
+
+# NLP service internal authentication (SEC-ACCESS-1). No dev/production default;
+# generate a random shared secret and put the same value on NLP and its clients.
+NLP_INTERNAL_TOKEN=
 
 # NLP service (CHUNK-1): structural chunker switch, on since MODEL-2.
 # on — /embed chunks text, one batched encode, mean + L2 normalize,

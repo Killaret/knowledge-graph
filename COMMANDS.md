@@ -291,8 +291,8 @@ docker compose logs backend | grep ERROR
 # Backend health endpoint (host-published port is 9000; 8080 is in-container)
 curl http://localhost:9000/health
 
-# NLP service health (host-published port is 5000)
-curl http://localhost:5000/health
+# NLP service health (host-published loopback port is 5000; /health is open)
+curl http://127.0.0.1:5000/health
 ```
 
 ### Database

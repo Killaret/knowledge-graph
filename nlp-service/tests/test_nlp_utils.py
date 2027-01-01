@@ -220,7 +220,7 @@ class TestApiContract:
         from fastapi.testclient import TestClient
         from app.main import app
 
-        client = TestClient(app)
+        client = TestClient(app, headers={"X-Internal-Auth": "pytest-internal-token"})
         resp = client.post(
             "/extract_keywords",
             json={"text": "Нейронные сети обучаются на данных.", "top_n": 5},

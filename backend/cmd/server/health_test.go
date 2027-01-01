@@ -60,7 +60,7 @@ func TestHealthHandler_Healthy(t *testing.T) {
 		NLPServiceURL:          nlpServer.URL,
 		RecommendationCacheTTL: time.Hour,
 	}
-	nlpClient := nlp.NewNLPClient(cfg.NLPServiceURL, nil, cfg.RecommendationCacheTTL)
+	nlpClient := nlp.NewNLPClient(cfg.NLPServiceURL, nil, cfg.RecommendationCacheTTL, "")
 
 	handler := newHealthHandler(sqlDB, redisPinger, nlpClient)
 	r := gin.New()
@@ -82,7 +82,7 @@ func TestHealthHandler_DatabaseDown(t *testing.T) {
 	mock.ExpectPing().WillReturnError(errors.New("db down"))
 
 	cfg := &config.Config{}
-	nlpClient := nlp.NewNLPClient(cfg.NLPServiceURL, nil, cfg.RecommendationCacheTTL)
+	nlpClient := nlp.NewNLPClient(cfg.NLPServiceURL, nil, cfg.RecommendationCacheTTL, "")
 	handler := newHealthHandler(sqlDB, nil, nlpClient)
 	r := gin.New()
 	r.GET("/health", handler)
@@ -105,7 +105,7 @@ func TestHealthHandler_RedisDown(t *testing.T) {
 	redisPinger := &fakeRedisPinger{err: errors.New("redis down")}
 
 	cfg := &config.Config{}
-	nlpClient := nlp.NewNLPClient(cfg.NLPServiceURL, nil, cfg.RecommendationCacheTTL)
+	nlpClient := nlp.NewNLPClient(cfg.NLPServiceURL, nil, cfg.RecommendationCacheTTL, "")
 	handler := newHealthHandler(sqlDB, redisPinger, nlpClient)
 	r := gin.New()
 	r.GET("/health", handler)
@@ -133,7 +133,7 @@ func TestHealthHandler_NLPUnhealthyButOptional(t *testing.T) {
 		NLPServiceURL:          nlpServer.URL,
 		RecommendationCacheTTL: time.Hour,
 	}
-	nlpClient := nlp.NewNLPClient(cfg.NLPServiceURL, nil, cfg.RecommendationCacheTTL)
+	nlpClient := nlp.NewNLPClient(cfg.NLPServiceURL, nil, cfg.RecommendationCacheTTL, "")
 	handler := newHealthHandler(sqlDB, nil, nlpClient)
 	r := gin.New()
 	r.GET("/health", handler)

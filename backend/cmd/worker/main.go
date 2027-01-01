@@ -128,7 +128,7 @@ func main() {
 	if nlpURL == "" {
 		nlpURL = "http://localhost:5000"
 	}
-	nlpClient := nlp.NewNLPClient(nlpURL, redisClient, 24*time.Hour)
+	nlpClient := nlp.NewNLPClient(nlpURL, redisClient, 24*time.Hour, cfg.NLPInternalToken)
 
 	// Task queue client for the import worker to enqueue note processing tasks.
 	queueClient, err := queue.NewAsynqClient(redisAddr, cfg.BackupEnabled, cfg.NLPPipelineEnabled, cfg.NLPQualityEnabled)

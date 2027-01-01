@@ -23,6 +23,7 @@ cd backend
 $env:DATABASE_URL = "postgresql://personal:<password>@127.0.0.1:5433/knowledge_personal?sslmode=disable"
 $env:REDIS_URL = "127.0.0.1:16380"
 $env:NLP_SERVICE_URL = "http://127.0.0.1:5001"
+$env:NLP_INTERNAL_TOKEN = "<same secret as the personal NLP container>"
 $env:JWT_SECRET = "local-cli-only"
 go run ./cmd/refetch-batch `
   -mode preview `
@@ -31,6 +32,8 @@ go run ./cmd/refetch-batch `
   -out D:/kg-refetch-personal/preview-YYYYMMDD `
   -nlp-url http://127.0.0.1:5001
 ```
+
+`NLP_INTERNAL_TOKEN` is required even for preview because the read-only validation calls protected `/normalize`; use the same secret that the already running Personal NLP/backend containers receive, never a committed value. Without it candidates fail closed with HTTP 401 rather than being validated.
 
 Use `-ids-file` instead of `-inventory-md` for an explicit plain UUID list. Inventory parsing reads UUIDs only from the named `##` section and accepts the dated inventory count suffix (`— 57` or `(57)`), so skip sections are not accidentally included.
 

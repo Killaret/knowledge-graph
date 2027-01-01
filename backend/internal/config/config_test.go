@@ -952,3 +952,12 @@ func TestGammaLinkMaxNeighbors_JSONChain(t *testing.T) {
 		t.Errorf("expected JSON value 3, got %d", v)
 	}
 }
+
+func TestNLPInternalTokenLoadsFromEnvironment(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://test@localhost/test")
+	t.Setenv("NLP_INTERNAL_TOKEN", "nlp-test-token")
+
+	cfg, err := Load()
+	require.NoError(t, err)
+	assert.Equal(t, "nlp-test-token", cfg.NLPInternalToken)
+}

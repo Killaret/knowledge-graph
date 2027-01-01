@@ -111,26 +111,30 @@ type EmbedResult struct {
 	CacheHit  bool
 }
 
+const InternalAuthHeader = "X-Internal-Auth"
+
 // NLPClient — клиент для вызова Python-микросервиса
 type NLPClient struct {
-	httpClient *http.Client
-	baseURL    string
-	redis      *redis.Client
-	cacheTTL   time.Duration
-	maxRetries uint64
-	retryDelay time.Duration
+	httpClient    *http.Client
+	baseURL       string
+	redis         *redis.Client
+	cacheTTL      time.Duration
+	internalToken string
+	maxRetries    uint64
+	retryDelay    time.Duration
 }
 
 // NewNLPClient создаёт новый клиент
 // redisClient может быть nil, тогда кэширование отключено
-func NewNLPClient(baseURL string, redisClient *redis.Client, cacheTTL time.Duration) *NLPClient {
+func NewNLPClient(baseURL string, redisClient *redis.Client, cacheTTL time.Duration, internalToken string) *NLPClient {
 	return &NLPClient{
-		httpClient: &http.Client{Timeout: 10 * time.Second},
-		baseURL:    baseURL,
-		redis:      redisClient,
-		cacheTTL:   cacheTTL,
-		maxRetries: 3,
-		retryDelay: 1 * time.Second,
+		httpClient:    &http.Client{Timeout: 10 * time.Second},
+		baseURL:       baseURL,
+		redis:         redisClient,
+		cacheTTL:      cacheTTL,
+		internalToken: internalToken,
+		maxRetries:    3,
+		retryDelay:    1 * time.Second,
 	}
 }
 
@@ -207,6 +211,12 @@ func setRequestCorrelationHeader(ctx context.Context, req *http.Request) {
 	}
 }
 
+func (c *NLPClient) setInternalAuthHeader(req *http.Request) {
+	if c.internalToken != "" {
+		req.Header.Set(InternalAuthHeader, c.internalToken)
+	}
+}
+
 // ExtractKeywords вызывает /extract_keywords и возвращает список ключевых слов
 // вместе с именем экстрактора, которым они посчитаны.
 func (c *NLPClient) ExtractKeywords(ctx context.Context, text string, title string, topN int) (*KeywordsResult, error) {
@@ -226,6 +236,7 @@ func (c *NLPClient) ExtractKeywords(ctx context.Context, text string, title stri
 			return nil, err
 		}
 		req.Header.Set("Content-Type", "application/json")
+		c.setInternalAuthHeader(req)
 		return req, nil
 	}
 
@@ -292,6 +303,7 @@ func (c *NLPClient) EmbedDetailed(ctx context.Context, text string, title string
 		}
 		req.Header.Set("Content-Type", "application/json")
 		setRequestCorrelationHeader(ctx, req)
+		c.setInternalAuthHeader(req)
 		return req, nil
 	}
 
@@ -367,6 +379,7 @@ func (c *NLPClient) Similarity(ctx context.Context, textA, textB string) (float6
 			return nil, err
 		}
 		req.Header.Set("Content-Type", "application/json")
+		c.setInternalAuthHeader(req)
 		return req, nil
 	}
 
@@ -452,6 +465,7 @@ func (c *NLPClient) Normalize(ctx context.Context, text string, title string) (*
 			return nil, err
 		}
 		req.Header.Set("Content-Type", "application/json")
+		c.setInternalAuthHeader(req)
 		return req, nil
 	}
 

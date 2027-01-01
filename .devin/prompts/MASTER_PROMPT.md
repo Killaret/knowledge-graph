@@ -70,6 +70,7 @@ Cursor, Continue/Koda, GitHub Copilot, and GitHub custom-agent configurations ar
 - The embedding model is a thread-safe, deferred singleton loaded by `get_embedding_model()`.
 - FastAPI `lifespan` calls `ensure_model_loaded()` and fails startup if the model cannot load.
 - `/health` verifies the model is ready; it does not trigger the initial load.
+- Compute endpoints (`/extract_keywords`, `/embed`, `/normalize`, `/similarity`) require `X-Internal-Auth` with the shared `NLP_INTERNAL_TOKEN`; missing/blank configuration is fail-closed at startup. Dev/production have no committed default; the isolated test stack uses only `test-nlp-internal-token`.
 - Offline-first in dev/personal (`HF_HUB_OFFLINE=1`); test stack may download (`HF_HUB_OFFLINE=0`).
 
 ## Security rules (non-negotiable)
@@ -80,6 +81,7 @@ Cursor, Continue/Koda, GitHub Copilot, and GitHub custom-agent configurations ar
 - Rate limiting is required on all write endpoints (POST/PUT/DELETE).
 - Input validation uses go-playground/validator.
 - Browser-facing proxies strip `X-Internal-Auth` and `X-User-Id`; user-header delegation is opt-in and restricted to internal service networks.
+- PostgreSQL/MongoDB/Redis/NLP host publications are loopback-only where they exist; deploy does not publish PostgreSQL/MongoDB/NLP on the host.
 - Do not write code that exposes or logs secrets.
 
 ## Language and documentation policy

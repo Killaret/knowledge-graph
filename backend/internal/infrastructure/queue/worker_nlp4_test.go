@@ -116,7 +116,7 @@ func TestWorker_HandleNormalizeNote_SavesArtifact(t *testing.T) {
 	defer server.Close()
 
 	store := &fakeNlpArtifactsStore{}
-	nlpClient := nlp.NewNLPClient(server.URL, nil, 0)
+	nlpClient := nlp.NewNLPClient(server.URL, nil, 0, "")
 	w := NewWorker(repo, nil, nil, nlpClient, nil, nil, nil, nil, 0, store, true, "test-model")
 
 	payload, _ := json.Marshal(NormalizeNotePayload{NoteID: n.ID().String()})
@@ -151,7 +151,7 @@ func TestWorker_HandleNormalizeNote_NeverWritesNoteContent(t *testing.T) {
 	defer server.Close()
 
 	store := &fakeNlpArtifactsStore{}
-	nlpClient := nlp.NewNLPClient(server.URL, nil, 0)
+	nlpClient := nlp.NewNLPClient(server.URL, nil, 0, "")
 	w := NewWorker(repo, nil, nil, nlpClient, nil, nil, nil, nil, 0, store, true, "test-model")
 
 	payload, _ := json.Marshal(NormalizeNotePayload{NoteID: n.ID().String()})
@@ -174,7 +174,7 @@ func TestWorker_HandleNormalizeNote_PropagatesHistoryFlag(t *testing.T) {
 	defer server.Close()
 
 	store := &fakeNlpArtifactsStore{}
-	nlpClient := nlp.NewNLPClient(server.URL, nil, 0)
+	nlpClient := nlp.NewNLPClient(server.URL, nil, 0, "")
 	w := NewWorker(repo, nil, nil, nlpClient, nil, nil, nil, nil, 0, store, false, "test-model")
 
 	payload, _ := json.Marshal(NormalizeNotePayload{NoteID: n.ID().String()})
@@ -197,7 +197,7 @@ func TestWorker_HandleNormalizeNote_SkipsUnchangedSource(t *testing.T) {
 		currentHash: nlpArtifactsSourceHash(n.Title().String(), n.Content().String()),
 		found:       true,
 	}
-	nlpClient := nlp.NewNLPClient(server.URL, nil, 0)
+	nlpClient := nlp.NewNLPClient(server.URL, nil, 0, "")
 	w := NewWorker(repo, nil, nil, nlpClient, nil, nil, nil, nil, 0, store, true, "test-model")
 
 	payload, _ := json.Marshal(NormalizeNotePayload{NoteID: n.ID().String()})
@@ -217,7 +217,7 @@ func TestWorker_HandleNormalizeNote_DeletedNoteCleansArtifacts(t *testing.T) {
 	defer server.Close()
 
 	store := &fakeNlpArtifactsStore{}
-	nlpClient := nlp.NewNLPClient(server.URL, nil, 0)
+	nlpClient := nlp.NewNLPClient(server.URL, nil, 0, "")
 	w := NewWorker(repo, nil, nil, nlpClient, nil, nil, nil, nil, 0, store, true, "test-model")
 
 	payload, _ := json.Marshal(NormalizeNotePayload{NoteID: noteID.String()})
@@ -232,7 +232,7 @@ func TestWorker_HandleNormalizeNote_NoStoreIsNoOp(t *testing.T) {
 	server := newNormalizeServer(t, &normalizeCalls)
 	defer server.Close()
 
-	nlpClient := nlp.NewNLPClient(server.URL, nil, 0)
+	nlpClient := nlp.NewNLPClient(server.URL, nil, 0, "")
 	w := NewWorker(nil, nil, nil, nlpClient, nil, nil, nil, nil, 0, nil, true, "test-model")
 
 	payload, _ := json.Marshal(NormalizeNotePayload{NoteID: uuid.New().String()})
@@ -394,7 +394,7 @@ func TestWorker_HandleNormalizeNote_EnqueuesReembed(t *testing.T) {
 
 	store := &fakeNlpArtifactsStore{}
 	enq := &fakeEmbedEnqueuer{}
-	nlpClient := nlp.NewNLPClient(server.URL, nil, 0)
+	nlpClient := nlp.NewNLPClient(server.URL, nil, 0, "")
 	w := NewWorker(repo, nil, nil, nlpClient, nil, nil, nil, nil, 0, store, false, "test-model")
 	w.UseNlpPipeline(enq)
 
@@ -416,7 +416,7 @@ func TestWorker_HandleNormalizeNote_NoReembedWithoutPipeline(t *testing.T) {
 	defer server.Close()
 
 	store := &fakeNlpArtifactsStore{}
-	nlpClient := nlp.NewNLPClient(server.URL, nil, 0)
+	nlpClient := nlp.NewNLPClient(server.URL, nil, 0, "")
 	w := NewWorker(repo, nil, nil, nlpClient, nil, nil, nil, nil, 0, store, false, "test-model")
 
 	payload, _ := json.Marshal(NormalizeNotePayload{NoteID: n.ID().String()})

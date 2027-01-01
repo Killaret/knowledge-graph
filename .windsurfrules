@@ -171,8 +171,10 @@ redis.Options{
 - Never instantiate `SentenceTransformer` at module import time.
 - FastAPI `lifespan` calls `ensure_model_loaded()` and fails startup when the model cannot be loaded.
 - `/health` verifies that the preloaded model remains ready; it does not trigger the initial load.
+- Compute endpoints (`/extract_keywords`, `/embed`, `/normalize`, `/similarity`) require the shared `NLP_INTERNAL_TOKEN` in `X-Internal-Auth`; `/health` remains open. Missing or blank token configuration is fail-closed at startup.
 
 **Environment:**
+- `NLP_INTERNAL_TOKEN` — required shared secret for NLP and its backend/worker/CLI clients; no dev/production default is committed. The isolated test stack may use only the non-secret `test-nlp-internal-token`
 - `HF_HUB_OFFLINE=1` — offline-first mode for dev/personal when the model is cached
 - `HF_HOME=/path/to/cache` — local model cache path
 - Test configuration may allow network download when its model cache is empty
@@ -195,12 +197,12 @@ redis.Options{
 - Start test stack: `.\scripts\testing\start-test.ps1`
 - Seed test data: `.\scripts\testing\seed-test-data.ps1`
 - Stop and destroy: `.\scripts\testing\stop-test.ps1` (removes all data with `-v`)
-- Test stack ports: Frontend 3002, Backend 18083, PostgreSQL 15434, Redis 16381, MongoDB 27019, NLP 15002, Graph service 29090 (gRPC) / 29091 (HTTP)
+- Test stack ports: Frontend 3002, Backend 18083, PostgreSQL 127.0.0.1:15434, Redis 127.0.0.1:16381, MongoDB 127.0.0.1:27019, NLP 127.0.0.1:15002, Graph service 29090 (gRPC) / 29091 (HTTP)
 - Test database: `knowledge_test` (separate from dev/personal)
 - Test stack completely isolated with unique container names (`kg-test-*`)
 - **Stop dev/personal stacks before E2E/BDD/regression** — running all stacks simultaneously causes Docker instability, port/resource conflicts, and Windows `localhost` → `::1` resolution issues in Node/Playwright
 - On Windows, prefer `http://127.0.0.1:3002` for Playwright/BDD (frontend uses same-origin `/api` and `/graph-service/api` proxies; backend direct `http://127.0.0.1:18083` is used only for setup/health checks)
-- Ensure `.env` contains `JWT_SECRET` and DB passwords matching the existing `postgres_data` / `pgdata_personal` volumes
+- Ensure `.env` contains `JWT_SECRET`, a random shared `NLP_INTERNAL_TOKEN`, and DB passwords matching the existing `postgres_data` / `pgdata_personal` volumes
 - See `docs/operations/TESTING.md` for complete test stack documentation
 
 **Manual Found → Automated Covered (MANDATORY):**
@@ -416,6 +418,8 @@ After completing any task that changes behavior, configuration, architecture, Do
 - All secrets via environment variables only
 - Input validation with go-playground/validator
 - Browser-facing proxies MUST strip internal trust headers (`X-Internal-Auth`, `X-User-Id`); user-header delegation is opt-in and restricted to internal service networks
+- PostgreSQL, MongoDB, Redis, and NLP host publications MUST be loopback-only where host diagnostics are needed; deploy must not publish PostgreSQL/MongoDB/NLP on the host at all
+- NLP compute endpoints MUST require `X-Internal-Auth`; real tokens are environment secrets with no dev/production default
 
 **Review checklist** — walk it whenever a change touches authentication, authorization, input handling, or transport. Recovered from the retired `.koda` skill set; the only part of it worth keeping.
 
@@ -479,7 +483,7 @@ CMD ["/server"]
 **Port mapping:**
 - Dev: nginx API:18080, nginx frontend:18081, backend:9000, graph-service gRPC:9090 / HTTP:9091
 - Personal: backend direct:18085, nginx API/gateway:18082, nginx frontend:18084, graph-service:9092
-- Test: frontend:3002, backend:18083, nginx public perimeter:18086, graph-service:29091 (gRPC 29090), postgres:15434, redis:16381, mongo:27019, nlp:15002
+- Test: frontend:3002, backend:18083, nginx public perimeter:18086, graph-service:29091 (gRPC 29090), postgres:127.0.0.1:15434, redis:127.0.0.1:16381, mongo:127.0.0.1:27019, nlp:127.0.0.1:15002
 
 **Volume names:**
 - Dev named volumes: `postgres_data`, `redis_data`, `mongodb_data`; HuggingFace cache uses the `./huggingface_cache` bind mount

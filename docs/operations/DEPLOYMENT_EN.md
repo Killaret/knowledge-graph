@@ -81,6 +81,7 @@ DATABASE_URL=postgresql://kb_user:kb_password@postgres:5432/knowledge_base?sslmo
 SERVER_PORT=8080
 REDIS_URL=redis:6379
 NLP_SERVICE_URL=http://nlp:5000
+NLP_INTERNAL_TOKEN=<generate a random shared secret>
 
 # === Recommendations (keep defaults for start) ===
 RECOMMENDATION_ALPHA=0.5
@@ -93,6 +94,8 @@ EMBEDDING_SIMILARITY_LIMIT=30
 # === Visualization ===
 GRAPH_LOAD_DEPTH=2
 ```
+
+`NLP_INTERNAL_TOKEN` is mandatory for NLP compute endpoints. Backend, worker, CLI commands, and the NLP container must share the same random value; it is not a public API credential and must not be committed. Without it the NLP service fails closed at startup. Dev/personal data-service ports are loopback-only; the deploy compose file does not publish PostgreSQL, MongoDB, or NLP on the host.
 
 ### 3. Launch
 
@@ -130,7 +133,7 @@ curl http://localhost:18080/health  # nginx gateway health (static "OK")
 # NLP is optional: a hanging NLP is reported unhealthy without consuming the 5-second Docker healthcheck timeout.
 
 # NLP service
-curl http://localhost:5000/health
+curl http://127.0.0.1:5000/health
 # → {"status":"ok"}
 
 # Frontend
@@ -183,12 +186,12 @@ docker compose -f docker-compose.personal.yml down
 
 | Service | Dev Port | Personal Port | Container Name |
 |---------|----------|---------------|----------------|
-| PostgreSQL | 5432 | **5433** | kg-postgres-personal |
-| MongoDB | 27017 | **27018** | kg-mongo-personal |
-| Redis | 6379 | **6380** | kg-redis-personal |
+| PostgreSQL | 127.0.0.1:15432 | **127.0.0.1:5433** | kg-postgres-personal |
+| MongoDB | 127.0.0.1:27017 | **127.0.0.1:27018** | kg-mongo-personal |
+| Redis | 127.0.0.1:16379 | **127.0.0.1:16380** | kg-redis-personal |
 | Backend | 9000 | **18085** | kg-backend-personal |
 | Frontend | 5173 / 18081 | **3001 / 18084** | kg-frontend-personal |
-| NLP | 5000 | **5001** | kg-nlp-personal |
+| NLP | 127.0.0.1:5000 | **127.0.0.1:5001** | kg-nlp-personal |
 
 ### Access Points
 
@@ -294,6 +297,7 @@ services:
       - DATABASE_URL=${DATABASE_URL}
       - REDIS_URL=${REDIS_URL}
       - NLP_SERVICE_URL=${NLP_SERVICE_URL}
+      - NLP_INTERNAL_TOKEN=${NLP_INTERNAL_TOKEN}
       - RECOMMENDATION_ALPHA=${RECOMMENDATION_ALPHA:-0.5}
       - RECOMMENDATION_BETA=${RECOMMENDATION_BETA:-0.5}
       - SERVER_PORT=8080
@@ -325,6 +329,7 @@ services:
       - DATABASE_URL=${DATABASE_URL}
       - REDIS_URL=${REDIS_URL}
       - NLP_SERVICE_URL=${NLP_SERVICE_URL}
+      - NLP_INTERNAL_TOKEN=${NLP_INTERNAL_TOKEN}
     depends_on:
       - postgres
       - redis
@@ -358,8 +363,6 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./init-db:/docker-entrypoint-initdb.d
-    ports:
-      - "5432:5432"
     restart: unless-stopped
     deploy:
       resources:
@@ -374,8 +377,6 @@ services:
       - MONGO_INITDB_ROOT_PASSWORD=${MONGO_PASSWORD}
     volumes:
       - mongo_data:/data/db
-    ports:
-      - "27017:27017"
     restart: unless-stopped
     deploy:
       resources:
@@ -396,6 +397,7 @@ services:
       dockerfile: Dockerfile
     environment:
       - NLP_MODEL_NAME=${NLP_MODEL_NAME:-paraphrase-multilingual-MiniLM-L12-v2}
+      - NLP_INTERNAL_TOKEN=${NLP_INTERNAL_TOKEN}
       - HF_HOME=/root/.cache/huggingface
     volumes:
       - nlp_cache:/app/cache
@@ -442,7 +444,7 @@ The repository publishes ready-made images on every green push to `main`. Use
 
 ```bash
 cp .env.example .env
-# set JWT_SECRET and other required variables
+# set JWT_SECRET, NLP_INTERNAL_TOKEN and other required variables
 
 docker compose -f docker-compose.deploy.yml up -d --wait
 ```
@@ -610,7 +612,7 @@ curl http://localhost:9000/health
 
 # Nginx gateway (static OK) and NLP service
 curl http://localhost:18080/health
-curl http://localhost:5000/health
+curl http://127.0.0.1:5000/health
 
 # Redis
 docker-compose exec redis redis-cli ping

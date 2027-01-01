@@ -70,12 +70,19 @@ cd backend && go build ./cmd/server
 # Unit tests
 cd nlp-service && pytest tests/ -v
 
-# Health check
-curl http://localhost:5000/health
+# Health check against the isolated test NLP (/health is intentionally open)
+curl http://127.0.0.1:15002/health
 
-# API tests
-curl -X POST http://localhost:5000/extract_keywords -H "Content-Type: application/json" -d '{"text":"test","top_n":3}'
-curl -X POST http://localhost:5000/embed -H "Content-Type: application/json" -d '{"text":"test"}'
+# API tests against the isolated test NLP (compute endpoints require X-Internal-Auth)
+curl -X POST http://127.0.0.1:15002/extract_keywords \
+  -H "Content-Type: application/json" \
+  -H "X-Internal-Auth: test-nlp-internal-token" \
+  -d '{"text":"test","top_n":3}'
+curl -X POST http://127.0.0.1:15002/embed \
+  -H "Content-Type: application/json" \
+  -H "X-Internal-Auth: test-nlp-internal-token" \
+  -d '{"text":"test"}'
+# The same calls without X-Internal-Auth must return 401.
 ```
 
 ### Test Stack Management
@@ -192,7 +199,7 @@ curl http://localhost:8092/health           # Personal graph service
 # Test stack
 curl http://localhost:18083/health           # Test backend
 curl http://localhost:3002                  # Test frontend
-curl http://localhost:15002/health          # Test NLP service
+curl http://127.0.0.1:15002/health        # Test NLP service (open health endpoint)
 curl http://localhost:29091/health          # Test graph service (HTTP)
 ```
 
@@ -209,7 +216,7 @@ curl http://localhost:29091/health          # Test graph service (HTTP)
 - **ALWAYS** verify dev/personal identity after testing
 - **ALWAYS** stop dev/personal stacks before E2E/BDD; running all stacks together causes Docker instability and Windows `localhost` → `::1` Playwright failures
 - **ALWAYS** use `http://127.0.0.1:3002` / `http://127.0.0.1:18083` on Windows, or rebuild the test frontend with `VITE_API_URL=http://127.0.0.1:18083`
-- **ALWAYS** keep `.env` aligned with existing `postgres_data` / `pgdata_personal` volume passwords (`POSTGRES_PASSWORD`, `PERSONAL_POSTGRES_PASSWORD`) and set `JWT_SECRET`
+- **ALWAYS** keep `.env` aligned with existing `postgres_data` / `pgdata_personal` volume passwords (`POSTGRES_PASSWORD`, `PERSONAL_POSTGRES_PASSWORD`) and set `JWT_SECRET`; dev/personal NLP also needs one random `NLP_INTERNAL_TOKEN` shared by NLP, backend, worker, and CLI
 - **For real-auth tests** start the test stack with `SKIP_AUTH=false`; otherwise `/api/v1/users/me` returns 500 and `/api/v1/auth/refresh` returns 400
 - **If Windows Hyper-V blocks port 3002**, set `FRONTEND_PORT` (e.g. `50070`) and matching `FRONTEND_URL`
 - **Playwright is configured with `workers: 2`** to keep real-auth manual-checklist tests stable on Windows; do not override above 2 workers for real-auth runs

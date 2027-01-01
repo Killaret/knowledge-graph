@@ -367,6 +367,7 @@ MongoDB используется для хранения черновиков з
 | `EVENT_LOG_RETENTION_DAYS` | backend, worker | Durable-журнал VERIFY-LOG-1: очистка строк `event_log` старше указанного числа дней (при старте писателя и далее раз в 24 часа); `0` отключает очистку — см. `docs/operations/EVENT_LOG.md` | `30` |
 | `REDIS_URL` | backend, worker | Адрес Redis для очередей asynq и кеша рекомендаций | `localhost:6379` |
 | `NLP_SERVICE_URL` | backend, worker | URL Python NLP-сервиса | `http://localhost:5000` |
+| `NLP_INTERNAL_TOKEN` | backend, worker, CLI, NLP | Общий внутренний токен вычислительных эндпоинтов. Go-клиент отправляет его как `X-Internal-Auth`; NLP-сервис не стартует при пустом/отсутствующем значении. Дефолта для dev/production нет — значение генерируется в `.env`; только изолированный test-compose использует несекретный `test-nlp-internal-token` | нет (обязателен) |
 | `IMPORT_CONTENT_MAX_RUNES` | backend | URL-HEADING-1, этап A: бюджет извлечённого тела страницы в рунах — обрезка идёт по целым разделам (никогда внутри списка или кодового блока); число не вошедших разделов пишется в `metadata.import_truncated.sections_dropped` | `20000` |
 
 ### Детали компонентов
@@ -381,8 +382,12 @@ MongoDB используется для хранения черновиков з
 
 **NLP_SERVICE_URL** — адрес для HTTP-вызовов:
 - `/extract_keywords` — извлечение ключевых слов
-- `/embeddings` — генерация векторных эмбеддингов
+- `/embed` — генерация векторных эмбеддингов
+- `/normalize` — построение артефакта нормализации NLP-4
+- `/similarity` — косинусное сходство двух текстов
 - `/health` — проверка работоспособности сервиса
+
+**NLP_INTERNAL_TOKEN** — общий секрет внутреннего периметра backend/worker/CLI → NLP. Go NLP client отправляет его в заголовке `X-Internal-Auth` на все вычислительные эндпоинты; `/health` намеренно остаётся открытым для оркестратора. Сервис работает fail-closed: отсутствующее, пустое или состоящее из пробелов значение останавливает старт, а отсутствующий/неверный токен запроса получает `401` до вызова модели. Реальные значения не коммитятся; единственное зафиксированное значение — несекретный `test-nlp-internal-token` изолированного тест-стека.
 
 **SYSTEM_LOG_LEVEL** — события решений VERIFY-LOG-1 пишутся JSON-строками в stdout. Покрытые эмиттеры теперь включают постановку и жизненный цикл note-задач, worker embedding (`worker.embedding.*`), NLP embed/readiness (`nlp.embed.*`, `nlp.model.unready`) и gamma autosync (`worker.autosync.*`). `X-Request-ID` передаётся через заголовки asynq, а Go NLP client дополнительно передаёт его в `/embed`; payload задачи, заголовки/тексты заметок, пользовательский текст и сырые строки ошибок не являются допустимыми полями `data` — только стабильные классы, идентификаторы, счётчики и длительности. События с `durable=yes` в `docs/verify/decision-inventory.md` зеркалируются в PostgreSQL `event_log` асинхронным писателем — см. `docs/operations/EVENT_LOG.md`. В graph-service сейчас нет событий каталога; `services/graph-service/internal/systemlog` фиксирует тот же конверт для будущих эмиттеров.
 
@@ -667,6 +672,7 @@ score = α × explicit_score + β × semantic_score
 |-----------|----------|-----------|
 | `NLP_MODEL_NAME` | Название модели HuggingFace | `paraphrase-multilingual-MiniLM-L12-v2` |
 | `NLP_MAX_TEXT_LENGTH` | Максимальная длина текста для обработки; выровнена с бюджетом извлечения Stage A 20 000 символов | `20000` |
+| `NLP_INTERNAL_TOKEN` | Общий внутренний токен для `/extract_keywords`, `/embed`, `/normalize` и `/similarity`; отсутствие/пустое значение делает старт сервиса fail-closed. `/health` остаётся открытым | нет (обязателен) |
 | `HF_HOME` | Путь к локальному кешу HuggingFace | `/root/.cache/huggingface` |
 | `HF_HUB_OFFLINE` | Работа в оффлайн-режиме (без интернета) | `true` |
 | `HF_HUB_DISABLE_TELEMETRY` | Отключить телеметрию HuggingFace | `true` |
@@ -964,10 +970,10 @@ def get_embedding_model():
 | Test | Frontend | `3002` |
 | Test | Backend | `18083` |
 | Test | Graph Service | `9095` |
-| Test | PostgreSQL | `15434` |
-| Test | Redis | `16381` |
-| Test | MongoDB | `27019` |
-| Test | NLP | `15002` |
+| Test | PostgreSQL | `127.0.0.1:15434` |
+| Test | Redis | `127.0.0.1:16381` |
+| Test | MongoDB | `127.0.0.1:27019` |
+| Test | NLP | `127.0.0.1:15002` |
 
 ---
 

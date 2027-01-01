@@ -11,7 +11,7 @@ services:
     volumes:
       - pgdata_personal:/var/lib/postgresql/data
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${PERSONAL_POSTGRES_USER:-personal} -d ${PERSONAL_POSTGRES_DB:-knowledge_personal}"]
       interval: 10s
@@ -37,7 +37,7 @@ services:
     image: mongo:7
     container_name: kg-mongo-personal
     ports:
-      - "27018:27017"
+      - "127.0.0.1:27018:27017"
     volumes:
       - mongodbdata_personal:/data/db
     healthcheck:
@@ -53,11 +53,12 @@ services:
       dockerfile: ./nlp-service/Dockerfile
     container_name: kg-nlp-personal
     ports:
-      - "5001:5000"
+      - "127.0.0.1:5001:5000"
     environment:
       - NLP_MODEL_NAME=${NLP_MODEL_NAME:-paraphrase-multilingual-MiniLM-L12-v2}
       - NLP_MAX_TEXT_LENGTH=${NLP_MAX_TEXT_LENGTH:-20000}
       - EMBED_CHUNKING=${EMBED_CHUNKING:-1}
+      - NLP_INTERNAL_TOKEN=${NLP_INTERNAL_TOKEN:-}
       - HF_HOME=/root/.cache/huggingface
       - HF_HUB_DISABLE_TELEMETRY=1
       - HF_HUB_OFFLINE=1
@@ -116,6 +117,7 @@ services:
       REDIS_URL: ${PERSONAL_REDIS_URL:-redis_personal:6379}
       REDIS_FLUSH_ON_STARTUP: "false"
       NLP_SERVICE_URL: http://nlp-personal:5000
+      NLP_INTERNAL_TOKEN: ${NLP_INTERNAL_TOKEN:-}
       NLP_MODEL_NAME: ${NLP_MODEL_NAME:-paraphrase-multilingual-MiniLM-L12-v2}
       NLP_PIPELINE_ENABLED: ${NLP_PIPELINE_ENABLED:-true}
       NLP_QUALITY_ENABLED: ${NLP_QUALITY_ENABLED:-false}
@@ -159,6 +161,7 @@ services:
       REDIS_FLUSH_ON_STARTUP: "false"
       EVENT_CHANNEL: ${PERSONAL_EVENT_CHANNEL:-graph:events:personal}
       NLP_SERVICE_URL: http://nlp-personal:5000
+      NLP_INTERNAL_TOKEN: ${NLP_INTERNAL_TOKEN:-}
       NLP_MODEL_NAME: ${NLP_MODEL_NAME:-paraphrase-multilingual-MiniLM-L12-v2}
       MONGO_URL: mongodb://mongo_personal:27017
       MONGO_DATABASE: ${PERSONAL_MONGO_DATABASE:-knowledge_personal}
@@ -200,6 +203,7 @@ services:
       REDIS_URL: ${PERSONAL_REDIS_URL:-redis_personal:6379}
       REDIS_FLUSH_ON_STARTUP: "false"
       NLP_SERVICE_URL: http://nlp-personal:5000
+      NLP_INTERNAL_TOKEN: ${NLP_INTERNAL_TOKEN:-}
       NLP_MODEL_NAME: ${NLP_MODEL_NAME:-paraphrase-multilingual-MiniLM-L12-v2}
       APP_ENV: development
       SKIP_AUTH: ${SKIP_AUTH:-false}
