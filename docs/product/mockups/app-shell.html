@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UI-UNIFY-1 — оболочка Knowledge Graph</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Unbounded:wght@400;500&display=swap">
+<style>
+:root{
+  color-scheme:dark;
+  --ink:#04060d;
+  --surface:#070b16;
+  --surface-2:#0b1120;
+  --surface-3:#10182b;
+  --line:#1b2338;
+  --line-strong:#2a3450;
+  --text:#e7ebf7;
+  --muted:#8e98b2;
+  --faint:#66708a;
+  --accent:#b8c7ff;
+  --accent-soft:rgba(174,188,255,.12);
+  --gold:#f2c46d;
+  --danger:#ff8f80;
+  --ui:"Onest","Segoe UI",system-ui,sans-serif;
+  --display:"Unbounded","Onest","Segoe UI",system-ui,sans-serif;
+  --shadow:0 18px 50px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{overflow:hidden;background:var(--ink);color:var(--text);font:13px/1.4 var(--ui);-webkit-font-smoothing:antialiased}
+button,input{font:inherit}
+button{color:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.icon{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+.eyebrow{font:500 10px/1.2 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+
+.app{height:100vh;display:grid;grid-template-rows:60px minmax(0,1fr) auto;background:var(--ink)}
+
+/* top bar */
+.topbar{display:flex;align-items:center;gap:10px;min-width:0;padding:0 16px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#080d1a 0%,#05070f 100%)}
+.brand{display:flex;align-items:center;gap:9px;color:var(--text);text-decoration:none;flex:none}
+.brand-mark{width:28px;height:28px;display:grid;place-items:center;color:#dfe8ff;border:1px solid rgba(174,188,255,.22);border-radius:50%;background:radial-gradient(circle at 38% 32%,rgba(255,255,255,.28),rgba(119,145,255,.08) 48%,transparent 72%);box-shadow:0 0 22px rgba(174,188,255,.16)}
+.brand-mark .icon{width:17px;height:17px}
+.brand-name{font:500 15px/1 var(--display);letter-spacing:.06em}
+.stats{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:11.5px;white-space:nowrap;margin-left:4px}
+.stats b{color:var(--text);font-weight:500;font-variant-numeric:tabular-nums}
+.stats .sep{color:var(--faint);margin:0 2px}
+.mock-tag{padding:4px 8px;border:1px solid rgba(174,188,255,.16);border-radius:999px;color:var(--faint);font:500 9px/1 var(--display);letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
+.top-spacer{flex:1;min-width:4px}
+.seg{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--line);border-radius:10px;background:rgba(4,7,14,.5);flex:none}
+.seg-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:0;border-radius:7px;background:transparent;color:var(--muted);font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap}
+.seg-btn:hover{color:var(--text)}
+.seg-btn.is-active{background:rgba(174,188,255,.14);color:var(--text);box-shadow:inset 0 0 0 1px rgba(174,188,255,.16)}
+.seg-btn .icon{width:14px;height:14px}
+.search{display:flex;align-items:center;gap:7px;flex:0 1 190px;min-width:145px;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:rgba(4,7,14,.45);color:var(--faint)}
+.search:focus-within{border-color:rgba(174,188,255,.35);box-shadow:0 0 0 3px rgba(174,188,255,.06)}
+.search .icon{width:15px;height:15px}
+.search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font-size:12px}
+.search input::placeholder{color:var(--faint)}
+.top-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 8px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--muted);font-size:12px;cursor:pointer;white-space:nowrap}
+.top-btn:hover{color:var(--text);background:rgba(255,255,255,.025);border-color:var(--line)}
+.top-btn .chev{width:12px;height:12px;color:var(--faint)}
+.tools{display:flex;align-items:center;gap:2px;flex:none}
+.icon-btn{width:32px;height:32px;display:grid;place-items:center;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer}
+.icon-btn:hover{color:var(--text);background:rgba(255,255,255,.035);border-color:var(--line)}
+.icon-btn[aria-pressed="true"]{color:var(--accent);background:rgba(174,188,255,.09);border-color:rgba(174,188,255,.15)}
+.top-right{display:flex;align-items:center;gap:4px;flex:none}
+.lang{height:30px;padding:0 7px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--muted);font:500 11px/1 var(--display);letter-spacing:.06em;cursor:pointer}
+.lang:hover{color:var(--text);border-color:var(--line)}
+.bell{position:relative}
+.bell::after{content:"";position:absolute;right:7px;top:6px;width:5px;height:5px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.create{color:#eef2ff;border-color:rgba(174,188,255,.24);background:radial-gradient(circle at 45% 38%,rgba(174,188,255,.18),transparent 68%);box-shadow:0 0 18px rgba(174,188,255,.1)}
+.create:hover{color:#fff;border-color:rgba(174,188,255,.45);background:rgba(174,188,255,.1)}
+.create .icon{width:18px;height:18px}
+
+/* workspace and drawers */
+.workspace{display:grid;grid-template-columns:292px minmax(0,1fr) 320px;min-width:0;min-height:0;background:var(--ink);transition:grid-template-columns .16s ease}
+.workspace.left-closed{grid-template-columns:28px minmax(0,1fr) 320px}
+.workspace.right-closed{grid-template-columns:292px minmax(0,1fr) 28px}
+.workspace.left-closed.right-closed{grid-template-columns:28px minmax(0,1fr) 28px}
+.drawer{display:flex;min-width:0;min-height:0;overflow:hidden;background:linear-gradient(180deg,#080c18 0%,#05070f 100%)}
+.drawer.left{border-right:1px solid var(--line)}
+.drawer.right{border-left:1px solid var(--line)}
+.drawer-body{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
+.drawer-handle{display:none;width:100%;height:100%;align-items:center;justify-content:center;gap:10px;padding:12px 0;border:0;background:transparent;color:var(--faint);cursor:pointer;font:500 9px/1 var(--display);letter-spacing:.15em;text-transform:uppercase}
+.drawer-handle:hover{color:var(--text);background:rgba(174,188,255,.04)}
+.drawer-handle span{writing-mode:vertical-rl;transform:rotate(180deg)}
+.drawer-handle .icon{width:14px;height:14px}
+.drawer.left.is-collapsed .drawer-body,.drawer.right.is-collapsed .drawer-body{display:none}
+.drawer.left.is-collapsed .drawer-handle,.drawer.right.is-collapsed .drawer-handle{display:flex}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 12px 11px 16px;border-bottom:1px solid rgba(27,35,56,.64)}
+.panel-head .eyebrow{flex:1}
+.panel-close{width:27px;height:27px;display:grid;place-items:center;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--faint);cursor:pointer}
+.panel-close:hover{color:var(--text);border-color:var(--line);background:rgba(255,255,255,.025)}
+.panel-close .icon{width:14px;height:14px}
+.panel-scroll{flex:1;min-height:0;overflow:auto;padding:14px 14px 20px}
+.panel-scroll::-webkit-scrollbar{width:6px}
+.panel-scroll::-webkit-scrollbar-thumb{background:#222b42;border-radius:999px}
+.section{margin-top:20px}
+.section:first-child{margin-top:0}
+.section-title{margin:0 0 8px;font:500 9.5px/1.25 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.section-head h3{margin:0;font:500 9.5px/1.25 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+.section-head .count{color:var(--faint);font-size:11px;font-variant-numeric:tabular-nums}
+
+/* navigation */
+.nav-list{display:grid;gap:3px}
+.nav-row{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--muted);text-align:left;font-size:12.5px;cursor:pointer}
+.nav-row:hover{color:var(--text);background:rgba(255,255,255,.028);border-color:rgba(27,35,56,.8)}
+.nav-row.is-active{color:var(--text);border-color:rgba(174,188,255,.15);background:rgba(174,188,255,.08)}
+.nav-row.is-active .icon{color:var(--accent)}
+.nav-row .icon{width:15px;height:15px;color:var(--faint)}
+.switch-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 3px;color:var(--text);font-size:12.5px}
+.switch{position:relative;width:31px;height:17px;flex:none}
+.switch input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+.switch span{position:absolute;inset:0;border:1px solid var(--line-strong);border-radius:999px;background:#0c1222;transition:background .15s ease,border-color .15s ease}
+.switch span::after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:var(--faint);transition:transform .15s ease,background .15s ease,box-shadow .15s ease}
+.switch input:checked + span{background:rgba(174,188,255,.15);border-color:rgba(174,188,255,.35)}
+.switch input:checked + span::after{transform:translateX(14px);background:var(--accent);box-shadow:0 0 8px rgba(174,188,255,.45)}
+.hint-line{margin:8px 3px 0;color:var(--faint);font-size:11px;line-height:1.4}
+
+/* clusters in the left drawer */
+.cluster-list{display:grid;gap:3px}
+.cluster-row{display:flex;align-items:center;gap:9px;width:100%;padding:7px 8px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--muted);text-align:left;font-size:11.5px;line-height:1.25;cursor:pointer}
+.cluster-row:hover{color:var(--text);background:rgba(255,255,255,.028);border-color:rgba(27,35,56,.8)}
+.cluster-row.is-active{color:var(--text);border-color:rgba(174,188,255,.18);background:rgba(174,188,255,.075)}
+.cluster-dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--dot,#b9c6e0);box-shadow:0 0 10px var(--dot,#b9c6e0)}
+.cluster-dot.all{background:conic-gradient(#7fb2ff,#5fd4c0,#b59cff,#ff93b8,#ffb482,#7fb2ff);box-shadow:0 0 9px rgba(174,188,255,.3)}
+.cluster-name{flex:1;min-width:0}
+.cluster-count{flex:none;color:var(--faint);font-variant-numeric:tabular-nums}
+.comet-list{display:grid;gap:2px}
+.comet-row{display:flex;align-items:flex-start;gap:10px;padding:7px 4px;border-radius:8px}
+.comet-mark{width:7px;height:7px;margin-top:5px;border-radius:50%;flex:none;background:var(--gold);box-shadow:0 0 10px rgba(242,196,109,.55)}
+.comet-title{font-size:12px;line-height:1.35;color:var(--text)}
+.comet-due{margin-top:2px;color:var(--gold);font-size:11px}
+
+/* note details */
+.note-head{display:flex;align-items:flex-start;gap:12px}
+.type-glyph{width:42px;height:42px;flex:none;display:grid;place-items:center;border:1px solid rgba(174,188,255,.14);border-radius:12px;color:var(--cluster-color,#b9c6e0);background:radial-gradient(circle at 48% 45%,rgba(174,188,255,.14),transparent 66%);box-shadow:0 0 22px rgba(174,188,255,.08)}
+.type-glyph svg{width:29px;height:29px;fill:none;stroke:currentColor;stroke-width:1.25;stroke-linecap:round;stroke-linejoin:round}
+.note-heading{min-width:0}
+.note-heading .eyebrow{color:var(--muted);margin-bottom:5px}
+.note-heading h2{margin:0;font-size:15px;font-weight:500;line-height:1.35;letter-spacing:.005em;color:var(--text);overflow-wrap:anywhere}
+.membership{display:flex;flex-direction:column;align-items:flex-start;gap:5px;margin-top:14px}
+.pill{display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:5px 8px;border:1px solid rgba(27,35,56,.9);border-radius:999px;background:rgba(10,16,31,.65);color:var(--muted);font-size:11px}
+.pill-dot{width:7px;height:7px;border-radius:50%;flex:none;background:var(--accent);box-shadow:0 0 9px currentColor}
+.pill span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.subline{color:var(--faint);font-size:11px;line-height:1.35;padding-left:2px}
+.subline b{color:var(--muted);font-weight:500}
+.excerpt{margin:14px 0 0;color:var(--muted);font-size:12.5px;line-height:1.55}
+.tag-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:13px}
+.tag{padding:4px 7px;border:1px solid var(--line);border-radius:6px;color:var(--faint);font-size:10.5px}
+.note-actions{display:flex;align-items:center;gap:6px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:32px;padding:0 11px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.02);color:var(--muted);font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap}
+.btn:hover{color:var(--text);border-color:var(--line-strong);background:rgba(255,255,255,.04)}
+.btn .icon{width:14px;height:14px}
+.btn-primary{color:var(--text);border-color:rgba(174,188,255,.27);background:rgba(174,188,255,.11)}
+.btn-primary:hover{border-color:rgba(174,188,255,.44);background:rgba(174,188,255,.17)}
+.btn-full{width:100%;margin-top:18px;justify-content:flex-start;background:transparent}
+.fine-line{height:1px;margin:18px 0 0;background:var(--line);opacity:.75}
+.link-list{display:grid;gap:3px;margin-top:8px}
+.link-row{display:flex;align-items:center;gap:10px;min-width:0;padding:7px 2px;border-radius:7px}
+.link-row:hover{background:rgba(255,255,255,.025)}
+.link-line{width:26px;height:2px;flex:none;border-radius:2px}
+.link-line--dep{background:var(--gold);box-shadow:0 0 8px rgba(242,196,109,.22)}
+.link-line--rel{background:linear-gradient(90deg,#a9ccff,#95e6d6)}
+.link-line--auto{border-top:2px dotted #c2d3f5;height:0}
+.link-copy{display:flex;flex-direction:column;min-width:0;gap:2px}
+.link-kind{color:var(--faint);font-size:10px;line-height:1.25}
+.link-target{color:var(--text);font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.empty-note{padding:22px 4px;color:var(--faint);font-size:12px;line-height:1.5}
+
+/* bottom cockpit strip */
+.bottom-panel{min-height:28px;border-top:1px solid var(--line);background:linear-gradient(180deg,#070b16 0%,#04060d 100%);color:var(--muted)}
+.bottom-body{display:flex;align-items:center;gap:22px;height:62px;padding:0 18px;min-width:0}
+.bottom-handle{display:none;align-items:center;justify-content:center;gap:8px;width:100%;height:28px;border:0;background:transparent;color:var(--faint);font:500 9px/1 var(--display);letter-spacing:.16em;text-transform:uppercase;cursor:pointer}
+.bottom-handle:hover{color:var(--text);background:rgba(174,188,255,.04)}
+.bottom-handle .icon{width:13px;height:13px}
+.bottom-panel.bottom-closed .bottom-body{display:none}
+.bottom-panel.bottom-closed .bottom-handle{display:flex}
+.hud-title{display:flex;flex-direction:column;gap:4px;flex:none;min-width:74px}
+.hud-sub{color:var(--faint);font-size:10.5px}
+.hud-item{display:flex;align-items:baseline;gap:7px;min-width:0;white-space:nowrap}
+.hud-label{color:var(--faint);font:500 9px/1 var(--display);letter-spacing:.12em;text-transform:uppercase}
+.hud-value{color:var(--text);font-size:11.5px;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;max-width:245px}
+.hud-value.good{color:#b9e5de}
+.hud-spacer{flex:1}
+.bottom-close{width:28px;height:28px}
+.bottom-close .icon{width:14px;height:14px}
+.toast{position:fixed;left:50%;bottom:78px;z-index:10;transform:translateX(-50%);padding:8px 12px;border:1px solid var(--line-strong);border-radius:9px;background:rgba(8,12,24,.96);color:var(--text);font-size:12px;box-shadow:var(--shadow)}
+[hidden]{display:none!important}
+
+/* viewport */
+.viewport{min-width:0;min-height:0;position:relative;background:var(--ink);overflow:hidden}
+.viewport iframe{display:block;width:100%;height:100%;border:0;background:var(--ink)}
+.canvas-caption{position:absolute;left:14px;bottom:12px;z-index:2;display:flex;align-items:center;gap:8px;padding:6px 9px;border:1px solid rgba(27,35,56,.7);border-radius:7px;background:rgba(4,6,13,.62);color:var(--faint);font-size:10.5px;pointer-events:none;backdrop-filter:blur(6px)}
+.canvas-caption b{color:var(--muted);font-weight:500}
+.canvas-caption .dot{width:5px;height:5px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+
+@media (max-width:1480px){
+  .workspace{grid-template-columns:272px minmax(0,1fr) 300px}
+  .workspace.left-closed{grid-template-columns:28px minmax(0,1fr) 300px}
+  .workspace.right-closed{grid-template-columns:272px minmax(0,1fr) 28px}
+  .workspace.left-closed.right-closed{grid-template-columns:28px minmax(0,1fr) 28px}
+  .mode-toggle,.mock-tag{display:none}
+  .search{flex-basis:155px}
+  .bottom-body{gap:16px;padding-inline:14px}
+  .hud-value{max-width:180px}
+}
+@media (max-width:1260px){
+  .stats{display:none}
+  .topbar{gap:7px;padding-inline:12px}
+  .top-btn .top-label{display:none}
+  .search{display:none}
+  .hud-fps,.hud-sync{display:none}
+}
+</style>
+
+<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+  <symbol id="i-star4" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 2.2 14.15 9.7 21.8 12l-7.65 2.3L12 21.8l-2.15-7.5L2.2 12l7.65-2.3Z"/></symbol>
+  <symbol id="i-graph" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.1"/><circle cx="17.5" cy="6" r="2.4"/><circle cx="11" cy="17" r="2.2"/><path d="m8 6.7 7.4-.4M7.4 8.4l2.7 6.4M13.1 16.6l3.2-8.3M9 16.1l-1.9-6.5"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h11M8 12h11M8 18h11"/><circle cx="4.2" cy="6" r=".8" fill="currentColor" stroke="none"/><circle cx="4.2" cy="12" r=".8" fill="currentColor" stroke="none"/><circle cx="4.2" cy="18" r=".8" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6"/><path d="m15.3 15.3 4.3 4.3"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6.2 7.2v5L10 19.5v-7.3Z"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M9.8 14.2a4.2 4.2 0 0 0 5.9 0l2.1-2.1a4.2 4.2 0 0 0-5.9-5.9l-1.2 1.2"/><path d="M14.2 9.8a4.2 4.2 0 0 0-5.9 0l-2.1 2.1a4.2 4.2 0 0 0 5.9 5.9l1.2-1.2"/></symbol>
+  <symbol id="i-autolink" viewBox="0 0 24 24"><circle cx="4.7" cy="17" r="1.6"/><circle cx="19.3" cy="7" r="1.6"/><path d="M6 15.8C9 9.4 14 15.8 18 8.4" stroke-dasharray=".6 3.2"/><path d="M12 3.8l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-cluster" viewBox="0 0 24 24"><circle cx="6.4" cy="8.2" r="2.2"/><circle cx="18" cy="7" r="1.7"/><circle cx="16.8" cy="17.2" r="2.2"/><circle cx="11.4" cy="14.4" r="1.3"/><path d="M8.5 7.8 9.8 9.7M10.9 11.4l4.8-.8M12.5 15.3l2.5 1.2M7.5 10.2l2.4 2.6"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4.5 5v5.5H10"/><path d="M5.1 15.1a7.6 7.6 0 1 0 .8-7.1L4.5 10.5"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 9.5a6 6 0 0 0-12 0c0 7-3 7-3 8.2h18c0-1.2-3-1.2-3-8.2Z"/><path d="M10 20.5h4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4.5v15M4.5 12h15"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="m4 11 8-7 8 7v8.5H4Z"/><path d="M9.5 19.5v-5h5v5"/></symbol>
+  <symbol id="i-notes" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></symbol>
+  <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3.5v12m0 0-4-4m4 4 4-4M4 20h16"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="1.5" fill="var(--surface)" stroke="currentColor"/><circle cx="15" cy="12" r="1.5" fill="var(--surface)" stroke="currentColor"/><circle cx="8" cy="17" r="1.5" fill="var(--surface)" stroke="currentColor"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3Z"/><path d="M12 14v6"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="m5 16-.8 3.8L8 19 19 8l-3-3Z"/><path d="m14 7 3 3"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M13 5h6v6M19 5l-8 8"/><path d="M11 8H6v10h10v-5"/></symbol>
+  <symbol id="type-satellite" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(-24 12 12)"/><circle cx="18.9" cy="8.2" r="1.1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="type-star" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 3.2 14 9.8l6.8 2.2-6.8 2.2L12 20.8 10 14.2 3.2 12 10 9.8Z"/></symbol>
+  <symbol id="type-planet" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.2"/><ellipse cx="12" cy="12" rx="9.8" ry="3" transform="rotate(22 12 12)"/></symbol>
+  <symbol id="type-blackhole" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.4"/><circle cx="12" cy="12" r="3.8" fill="var(--ink)" stroke="currentColor"/></symbol>
+  <symbol id="type-comet" viewBox="0 0 24 24"><circle cx="8" cy="16" r="2.3"/><path d="M10 14 20 4M12 16.5 21 9M9 13 14 4"/></symbol>
+  <symbol id="type-galaxy" viewBox="0 0 24 24"><path d="M12 4c3.4 0 6 1.4 6 3.2 0 3-6 4.8-6 4.8s-6 1.8-6 4.8C6 18.6 8.6 20 12 20"/><path d="M8 7c1.8-1.3 5.6-1.7 7.4 0M16 17c-1.8 1.3-5.6 1.7-7.4 0"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="type-moon" viewBox="0 0 24 24"><path d="M15.8 5.2a7.4 7.4 0 1 0 3 10.4 6 6 0 0 1-3-10.4Z"/></symbol>
+  <symbol id="type-nebula" viewBox="0 0 24 24"><path d="M8 12.5c-1.3-3.7 1.4-6.7 4.4-6.4 1.6-2.3 5.4-1.3 5.8 1.5 3.4.2 4 4.8 1.2 6.8-1.2 3.3-5.7 3.3-7.1.5-2.2.8-4.6-.2-4.3-2.4Z"/><circle cx="13" cy="11" r="1.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="type-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></symbol>
+</svg>
+
+<div class="app">
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Knowledge Graph">
+      <span class="brand-mark"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-star4"/></svg></span>
+      <span class="brand-name">KG</span>
+    </a>
+    <div class="stats"><b id="topNoteCount">100</b> заметок<span class="sep">·</span><b id="topLinkCount">—</b> связей</div>
+    <span class="mock-tag">живой макет · UI-UNIFY-1</span>
+    <span class="top-spacer"></span>
+
+    <div class="seg" role="group" aria-label="Вид графа">
+      <button class="seg-btn is-active" type="button" data-view="graph"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-graph"/></svg>Граф</button>
+      <button class="seg-btn" type="button" data-view="list"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-list"/></svg>Список</button>
+    </div>
+
+    <div class="seg mode-toggle" role="group" aria-label="Режим графа">
+      <button class="seg-btn is-active" type="button" data-mode="personal">Мой граф</button>
+      <button class="seg-btn" type="button" data-mode="community">Сообщество</button>
+    </div>
+
+    <label class="search">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg>
+      <input type="text" placeholder="Поиск заметок…" aria-label="Поиск заметок">
+    </label>
+
+    <button class="top-btn" type="button" data-mock="1" aria-label="Фильтр по типу">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-filter"/></svg>
+      <span class="top-label">Все типы</span>
+      <svg class="icon chev" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+    </button>
+    <button class="top-btn" type="button" data-mock="1" aria-label="Типы связей">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-link"/></svg>
+      <span class="top-label">Типы связей</span>
+      <svg class="icon chev" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+    </button>
+
+    <div class="tools" role="group" aria-label="Быстрые действия">
+      <button class="icon-btn" id="autoLinksBtn" type="button" aria-pressed="true" title="Автосвязи" aria-label="Автосвязи">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-autolink"/></svg>
+      </button>
+      <button class="icon-btn" id="clusterLayerBtn" type="button" aria-pressed="true" title="Слой кластеров" aria-label="Слой кластеров">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cluster"/></svg>
+      </button>
+      <button class="icon-btn" id="resetViewBtn" type="button" title="Сбросить вид" aria-label="Сбросить вид">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-reset"/></svg>
+      </button>
+    </div>
+
+    <div class="top-right">
+      <button class="lang" type="button" data-mock="1" aria-label="Язык интерфейса">RU</button>
+      <button class="icon-btn bell" type="button" data-mock="1" title="Уведомления" aria-label="Уведомления">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bell"/></svg>
+      </button>
+      <button class="icon-btn create" type="button" data-mock="1" title="Новая заметка" aria-label="Новая заметка">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="workspace" id="workspace">
+    <aside class="drawer left" id="leftDrawer" aria-label="Навигация">
+      <button class="drawer-handle" id="leftHandle" type="button" aria-label="Открыть навигацию">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+        <span>Навигация</span>
+      </button>
+      <div class="drawer-body">
+        <header class="panel-head">
+          <span class="eyebrow">Навигация</span>
+          <button class="panel-close" id="leftClose" type="button" aria-label="Закрыть навигацию">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
+          </button>
+        </header>
+        <div class="panel-scroll">
+          <nav class="section" aria-label="Разделы">
+            <div class="nav-list">
+              <button class="nav-row is-active" type="button" data-mock="1"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-graph"/></svg>Граф</button>
+              <button class="nav-row" type="button" data-mock="1"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-notes"/></svg>Все заметки</button>
+              <button class="nav-row" type="button" data-mock="1"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg>Поиск</button>
+              <button class="nav-row" type="button" data-mock="1"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-import"/></svg>Импорт</button>
+              <button class="nav-row" type="button" data-mock="1"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings"/></svg>Настройки</button>
+            </div>
+          </nav>
+
+          <section class="section" aria-labelledby="scope-title">
+            <h3 class="section-title" id="scope-title">Область графа</h3>
+            <label class="switch-row">
+              <span>Показать все заметки</span>
+              <span class="switch"><input type="checkbox" checked aria-label="Показать все заметки"><span></span></span>
+            </label>
+          </section>
+
+          <section class="section" aria-labelledby="clusters-title">
+            <h3 class="section-title" id="clusters-title">Кластеры</h3>
+            <div class="cluster-list" id="clusterList">
+              <button class="cluster-row is-active" type="button" data-cluster="all"><span class="cluster-dot all"></span><span class="cluster-name">Все кластеры</span><span class="cluster-count">100</span></button>
+              <button class="cluster-row" type="button" data-cluster="0"><span class="cluster-dot" style="--dot:#7fb2ff"></span><span class="cluster-name">go · горутины · gin</span><span class="cluster-count">20</span></button>
+              <button class="cluster-row" type="button" data-cluster="1"><span class="cluster-dot" style="--dot:#5fd4c0"></span><span class="cluster-name">postgres · индексы · миграции</span><span class="cluster-count">20</span></button>
+              <button class="cluster-row" type="button" data-cluster="2"><span class="cluster-dot" style="--dot:#b59cff"></span><span class="cluster-name">svelte · canvas · анимации</span><span class="cluster-count">20</span></button>
+              <button class="cluster-row" type="button" data-cluster="3"><span class="cluster-dot" style="--dot:#ff93b8"></span><span class="cluster-name">эмбеддинги · поиск · модели</span><span class="cluster-count">20</span></button>
+              <button class="cluster-row" type="button" data-cluster="4"><span class="cluster-dot" style="--dot:#ffb482"></span><span class="cluster-name">книги · здоровье · поездки</span><span class="cluster-count">20</span></button>
+            </div>
+            <p class="hint-line">Имена и цвета приходят из кластеризации. Фильтр оставляет только выбранный кластер.</p>
+          </section>
+
+          <section class="section" aria-labelledby="comets-title">
+            <h3 class="section-title" id="comets-title">Ближайшие дела</h3>
+            <div class="comet-list">
+              <div class="comet-row"><span class="comet-mark"></span><div><div class="comet-title">Замер моделей</div><div class="comet-due">через 4 дня</div></div></div>
+              <div class="comet-row"><span class="comet-mark"></span><div><div class="comet-title">Разобрать отзывы по интерфейсу</div><div class="comet-due">через 6 дней</div></div></div>
+              <div class="comet-row"><span class="comet-mark"></span><div><div class="comet-title">Записаться на курс</div><div class="comet-due">просрочено</div></div></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </aside>
+
+    <main class="viewport">
+      <iframe id="graphFrame" data-src="graph-p11-4.html?embed=1" title="Живой граф P11-4" loading="eager"></iframe>
+      <div class="canvas-caption"><span class="dot"></span><span><b>P11-4</b> · облака, два уровня, цвет по кластеру</span></div>
+    </main>
+
+    <aside class="drawer right" id="rightDrawer" aria-label="Детали заметки">
+      <button class="drawer-handle" id="rightHandle" type="button" aria-label="Открыть детали">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+        <span>Детали</span>
+      </button>
+      <div class="drawer-body">
+        <header class="panel-head">
+          <span class="eyebrow">Заметка</span>
+          <button class="panel-close" id="rightClose" type="button" aria-label="Закрыть детали">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
+          </button>
+        </header>
+        <div class="panel-scroll" id="notePanel">
+          <div class="note-head">
+            <span class="type-glyph" id="noteGlyph" style="--cluster-color:#5fd4c0">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use id="noteGlyphUse" href="#type-satellite"/></svg>
+            </span>
+            <div class="note-heading">
+              <div class="eyebrow" id="noteType">спутник</div>
+              <h2 id="noteTitle">Чек-лист миграции</h2>
+            </div>
+          </div>
+          <div class="membership">
+            <span class="pill"><span class="pill-dot" id="noteClusterDot"></span><span id="noteCluster">postgres · индексы · миграции</span></span>
+            <span class="subline" id="noteSub">подкластер: redis · миграции</span>
+            <span class="subline" id="noteMembershipMeta">20 заметок в кластере · 7 в подкластере</span>
+          </div>
+          <p class="excerpt" id="noteExcerpt">Перед переключением: бэкап, проверка реплик, окно простоя и обратный путь. После миграции — сверить индексы и прогнать smoke-тесты.</p>
+          <div class="tag-row" id="noteTags">
+            <span class="tag">#postgres</span><span class="tag">#миграции</span><span class="tag">#чек-лист</span>
+          </div>
+          <div class="note-actions">
+            <button class="btn btn-primary" type="button" data-mock="1"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-external"/></svg>Открыть</button>
+            <button class="icon-btn" type="button" title="Редактировать" aria-label="Редактировать" data-mock="1"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-edit"/></svg></button>
+            <button class="icon-btn" type="button" title="Ещё" aria-label="Ещё" data-mock="1"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-more"/></svg></button>
+          </div>
+          <div class="fine-line"></div>
+          <section class="section" aria-labelledby="links-title">
+            <div class="section-head">
+              <h3 id="links-title">Связи</h3>
+              <span class="count" id="noteDegree">—</span>
+            </div>
+            <div class="link-list" id="noteLinks"></div>
+          </section>
+          <button class="btn btn-full" type="button" data-mock="1"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-external"/></svg>Открыть полную страницу</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="bottom-panel" id="bottomPanel">
+    <button class="bottom-handle" id="bottomHandle" type="button" aria-label="Открыть пульт">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-up"/></svg>
+      <span>Пульт</span>
+    </button>
+    <div class="bottom-body">
+      <div class="hud-title"><span class="eyebrow">Пульт</span><span class="hud-sub">наблюдение за графом</span></div>
+      <div class="hud-item"><span class="hud-label">Кластер</span><span class="hud-value" id="hudCluster">postgres · индексы · миграции</span></div>
+      <div class="hud-item"><span class="hud-label">Заметок</span><span class="hud-value" id="hudNotes">100</span></div>
+      <div class="hud-item"><span class="hud-label">Связей</span><span class="hud-value" id="hudLinks">—</span></div>
+      <div class="hud-item"><span class="hud-label">Кластеров</span><span class="hud-value">5</span></div>
+      <div class="hud-item hud-sync"><span class="hud-label">Синхр.</span><span class="hud-value good">сейчас</span></div>
+      <div class="hud-item hud-fps"><span class="hud-label">FPS</span><span class="hud-value">60</span></div>
+      <span class="hud-spacer"></span>
+      <button class="icon-btn bottom-close" id="bottomClose" type="button" title="Свернуть пульт" aria-label="Свернуть пульт">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+      </button>
+    </div>
+  </footer>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (selector) => document.querySelector(selector);
+  const $$ = (selector) => Array.from(document.querySelectorAll(selector));
+  const frame = $("#graphFrame");
+  const workspace = $("#workspace");
+  const leftDrawer = $("#leftDrawer");
+  const rightDrawer = $("#rightDrawer");
+  const bottomPanel = $("#bottomPanel");
+  const topNoteCount = $("#topNoteCount");
+  const topLinkCount = $("#topLinkCount");
+  const hudNotes = $("#hudNotes");
+  const hudLinks = $("#hudLinks");
+  const hudCluster = $("#hudCluster");
+  const toast = $("#toast");
+  const clusterNames = {
+    "0": "go · горутины · gin",
+    "1": "postgres · индексы · миграции",
+    "2": "svelte · canvas · анимации",
+    "3": "эмбеддинги · поиск · модели",
+    "4": "книги · здоровье · поездки",
+  };
+  const glyphs = new Set(["satellite", "star", "planet", "blackhole", "comet", "galaxy", "moon", "nebula"]);
+  const details = {
+    "Чек-лист миграции": {
+      excerpt: "Перед переключением: бэкап, проверка реплик, окно простоя и обратный путь. После миграции — сверить индексы и прогнать smoke-тесты.",
+      tags: ["#postgres", "#миграции", "#чек-лист"],
+    },
+    "Бэкап перед миграцией": {
+      excerpt: "Проверить свежесть дампа, восстановление на отдельной базе и окно, в котором можно остановить запись.",
+      tags: ["#бэкап", "#миграции", "#восстановление"],
+    },
+    "Почему растёт память воркера?": {
+      excerpt: "Воркер держит подписки на события дольше нужного: найти, где накапливаются консьюмеры и кто закрывает канал.",
+      tags: ["#go", "#runtime", "#память"],
+    },
+    "Косинусная близость": {
+      excerpt: "Близость без длины вектора: что она показывает для заметок разного размера и где вводит в заблуждение.",
+      tags: ["#эмбеддинги", "#поиск", "#метрики"],
+    },
+  };
+  let frameReady = false;
+  const pending = [];
+  let toastTimer = 0;
+
+  function post(message) {
+    if (!frameReady) { pending.push(message); return; }
+    frame.contentWindow?.postMessage(message, "*");
+  }
+  function showToast(message) {
+    toast.textContent = message;
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.hidden = true; }, 1800);
+  }
+  function setActive(buttons, active) {
+    buttons.forEach((button) => button.classList.toggle("is-active", button === active));
+  }
+  function setDrawer(which, open) {
+    const drawer = which === "left" ? leftDrawer : rightDrawer;
+    drawer.classList.toggle("is-collapsed", !open);
+    workspace.classList.toggle(which + "-closed", !open);
+  }
+  function setBottom(open) {
+    bottomPanel.classList.toggle("bottom-closed", !open);
+  }
+  function updateStats(nodes, links) {
+    if (Number.isFinite(nodes)) {
+      topNoteCount.textContent = nodes;
+      hudNotes.textContent = nodes;
+    }
+    if (Number.isFinite(links)) {
+      topLinkCount.textContent = links;
+      hudLinks.textContent = links;
+    }
+  }
+  function renderLinks(note) {
+    const box = $("#noteLinks");
+    box.textContent = "";
+    const items = note.links || [];
+    if (!items.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty-note";
+      empty.textContent = "Прямых связей в демо-наборе нет.";
+      box.append(empty);
+      return;
+    }
+    const kindName = { dep: "зависит от", auto: "подсказано моделью", rel: "связано" };
+    for (const link of items.slice(0, 5)) {
+      const row = document.createElement("div");
+      row.className = "link-row";
+      const line = document.createElement("span");
+      line.className = "link-line link-line--" + link.kind;
+      if (link.kind === "rel") line.style.background = "linear-gradient(90deg," + note.clusterColor + "," + (link.color || "#dfe7ff") + ")";
+      const copy = document.createElement("span");
+      copy.className = "link-copy";
+      const kind = document.createElement("span");
+      kind.className = "link-kind";
+      kind.textContent = kindName[link.kind] || kindName.rel;
+      const target = document.createElement("span");
+      target.className = "link-target";
+      target.textContent = link.title;
+      copy.append(kind, target);
+      row.append(line, copy);
+      box.append(row);
+    }
+  }
+  function renderNote(note) {
+    const panel = $("#notePanel");
+    if (!note) {
+      panel.innerHTML = '<div class="empty-note">Заметка не выбрана. Выберите узел на графе или откройте дерево заметок.</div>';
+      return;
+    }
+    const data = details[note.title] || {
+      excerpt: "Краткое содержание заметки в этом макете не задано. Панель показывает её тип, кластер и связи.",
+      tags: [note.typeLabel, ...String(note.subName || "").split("·").map((s) => s.trim()).filter(Boolean)].slice(0, 3).map((tag) => "#" + tag),
+    };
+    const glyph = glyphs.has(note.type) ? note.type : "dot";
+    const color = note.clusterColor || "#b9c6e0";
+    $("#noteTitle").textContent = note.title;
+    $("#noteType").textContent = note.typeLabel || note.type;
+    $("#noteCluster").textContent = note.clusterName;
+    $("#noteSub").textContent = "подкластер: " + note.subName;
+    $("#noteMembershipMeta").textContent = note.clusterCount + " заметок в кластере · " + note.subCount + " в подкластере";
+    $("#noteExcerpt").textContent = data.excerpt;
+    $("#noteGlyph").style.setProperty("--cluster-color", color);
+    $("#noteGlyphUse").setAttribute("href", "#type-" + glyph);
+    const dot = $("#noteClusterDot");
+    dot.style.background = color;
+    dot.style.color = color;
+    const tags = $("#noteTags");
+    tags.textContent = "";
+    for (const tag of data.tags) {
+      const span = document.createElement("span");
+      span.className = "tag";
+      span.textContent = tag;
+      tags.append(span);
+    }
+    $("#noteDegree").textContent = note.deg + " связей";
+    renderLinks(note);
+    hudCluster.textContent = note.clusterName;
+    rightDrawer.style.setProperty("--cluster-color", color);
+  }
+
+  $$("[data-view]").forEach((button) => {
+    button.addEventListener("click", () => {
+      setActive($$("[data-view]"), button);
+      post({ type: "p11:list", value: button.dataset.view === "list" });
+    });
+  });
+  $$("[data-mode]").forEach((button) => {
+    button.addEventListener("click", () => {
+      setActive($$("[data-mode]"), button);
+      if (button.dataset.mode === "community") showToast("В макете показан личный граф; сообщество — тот же экран с другим набором данных.");
+    });
+  });
+  $$("[data-mock]").forEach((button) => {
+    button.addEventListener("click", () => showToast("Это живой макет: действие «" + (button.getAttribute("aria-label") || button.title || button.textContent.trim()) + "» не подключено к продукту."));
+  });
+  $("#autoLinksBtn").addEventListener("click", (event) => {
+    const value = event.currentTarget.getAttribute("aria-pressed") !== "true";
+    event.currentTarget.setAttribute("aria-pressed", String(value));
+    post({ type: "p11:auto", value });
+  });
+  $("#clusterLayerBtn").addEventListener("click", (event) => {
+    const value = event.currentTarget.getAttribute("aria-pressed") !== "true";
+    event.currentTarget.setAttribute("aria-pressed", String(value));
+    post({ type: "p11:clusters", value });
+  });
+  $("#resetViewBtn").addEventListener("click", () => post({ type: "p11:reset" }));
+
+  $("#leftHandle").addEventListener("click", () => setDrawer("left", true));
+  $("#leftClose").addEventListener("click", () => setDrawer("left", false));
+  $("#rightHandle").addEventListener("click", () => setDrawer("right", true));
+  $("#rightClose").addEventListener("click", () => setDrawer("right", false));
+  $("#bottomHandle").addEventListener("click", () => setBottom(true));
+  $("#bottomClose").addEventListener("click", () => setBottom(false));
+
+  $$("#clusterList [data-cluster]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const value = button.dataset.cluster;
+      $$("#clusterList [data-cluster]").forEach((row) => row.classList.toggle("is-active", row === button));
+      post({ type: "p11:filter", cluster: value === "all" ? null : Number(value) });
+      hudCluster.textContent = value === "all" ? "все кластеры" : clusterNames[value];
+    });
+  });
+
+  window.addEventListener("message", (event) => {
+    if (event.source !== frame.contentWindow) return;
+    const data = event.data || {};
+    if (data.type === "p11:ready") {
+      frameReady = true;
+      updateStats(data.nodes, data.links);
+      const queue = pending.splice(0);
+      for (const message of queue) frame.contentWindow?.postMessage(message, "*");
+      post({ type: "p11:select", title: "Чек-лист миграции" });
+    } else if (data.type === "p11:selection") {
+      renderNote(data.note);
+    }
+  });
+
+  frame.src = frame.dataset.src;
+})();
+</script>
+</body>
+</html>
