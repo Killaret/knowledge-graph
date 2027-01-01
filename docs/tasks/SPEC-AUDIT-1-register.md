@@ -1008,6 +1008,7 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | SEC-REDIS-1-redis-auth-and-network.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
 | SEC-NET-1-shared-network-adversarial-audit.md | не начат (добавлено после сдачи аудита, 2027-01-02) |
 | OWNER-NOTES-1-personal-learning-notes.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
+| OWNER-NOTES-1-implementation-report.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
 
 
 ### Этап E — процесс, обвязка, VERIFY и открытые управленческие работы

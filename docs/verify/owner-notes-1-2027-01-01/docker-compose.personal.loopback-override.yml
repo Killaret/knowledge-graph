@@ -1,0 +1,19 @@
+# OWNER-NOTES-1 runtime-only hardening: keep Personal service ports on loopback.
+# The override is not written to the owner worktree and does not change data.
+services:
+  postgres_personal:
+    ports:
+      !override
+      - "127.0.0.1:5433:5432"
+  mongo_personal:
+    ports:
+      !override
+      - "127.0.0.1:27018:27017"
+  nlp-personal:
+    ports:
+      !override
+      - "127.0.0.1:5001:5000"
+  frontend_personal:
+    ports:
+      !override
+      - "127.0.0.1:3001:3000"

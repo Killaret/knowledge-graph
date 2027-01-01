@@ -1,0 +1,40 @@
+{
+  "captured_at": "2027-01-01T20:07:33.912592+00:00",
+  "db_time": "2027-01-01 20:07:33.036588+00",
+  "mongo": {
+    "nlp_artifacts": {
+      "current": 118,
+      "total": 232
+    }
+  },
+  "postgres": {
+    "derivatives": {
+      "embedding_rows": 121,
+      "keyword_rows": 835,
+      "notes_with_keywords": 121,
+      "users": 2
+    },
+    "links": {
+      "deleted": 0,
+      "live": 258,
+      "live_gamma": 242,
+      "live_user": 16,
+      "total": 258
+    },
+    "notes": {
+      "deleted": 4,
+      "live": 117,
+      "total": 121
+    }
+  },
+  "preexisting_integrity": {
+    "links_before": {
+      "count": 258,
+      "hash": "7596143b5b94d2e9212c5f92e0a840e2"
+    },
+    "notes_before": {
+      "count": 121,
+      "hash": "77c4aa6311440b0a0e7103825862f2b0"
+    }
+  }
+}

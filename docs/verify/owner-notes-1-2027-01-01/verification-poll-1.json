@@ -1,0 +1,418 @@
+{
+  "after_counts": {
+    "captured_at": "2027-01-01T20:09:02.020767+00:00",
+    "db_time": "2027-01-01 20:09:00.710117+00",
+    "mongo": {
+      "nlp_artifacts": {
+        "current": 123,
+        "total": 237
+      }
+    },
+    "postgres": {
+      "derivatives": {
+        "embedding_rows": 126,
+        "keyword_rows": 860,
+        "notes_with_keywords": 126,
+        "users": 2
+      },
+      "links": {
+        "deleted": 0,
+        "live": 266,
+        "live_gamma": 250,
+        "live_user": 16,
+        "total": 266
+      },
+      "notes": {
+        "deleted": 4,
+        "live": 124,
+        "total": 128
+      }
+    },
+    "preexisting_integrity": {
+      "links_before": {
+        "count": 265,
+        "hash": "73a4b3f8f3be5bc384e226b9bda188b3"
+      },
+      "notes_before": {
+        "count": 128,
+        "hash": "d60b9195b86ae1fca6aad0699e98e355"
+      }
+    }
+  },
+  "before_counts": {
+    "captured_at": "2027-01-01T20:07:33.912592+00:00",
+    "db_time": "2027-01-01 20:07:33.036588+00",
+    "mongo": {
+      "nlp_artifacts": {
+        "current": 118,
+        "total": 232
+      }
+    },
+    "postgres": {
+      "derivatives": {
+        "embedding_rows": 121,
+        "keyword_rows": 835,
+        "notes_with_keywords": 121,
+        "users": 2
+      },
+      "links": {
+        "deleted": 0,
+        "live": 258,
+        "live_gamma": 242,
+        "live_user": 16,
+        "total": 258
+      },
+      "notes": {
+        "deleted": 4,
+        "live": 117,
+        "total": 121
+      }
+    },
+    "preexisting_integrity": {
+      "links_before": {
+        "count": 258,
+        "hash": "7596143b5b94d2e9212c5f92e0a840e2"
+      },
+      "notes_before": {
+        "count": 121,
+        "hash": "77c4aa6311440b0a0e7103825862f2b0"
+      }
+    }
+  },
+  "derivatives_complete": false,
+  "gamma_connectivity": {
+    "all_new_notes_in_one_gamma_component": false,
+    "components_containing_new_notes": [
+      {
+        "new_note_count": 4,
+        "new_note_ids": [
+          "161a540e-1e47-4eb9-966a-c57169e9b136",
+          "7843625f-d36f-4624-8e14-41d53b676481",
+          "80f94eb6-c7c8-445d-938f-49b0ef9205ec",
+          "99e39b3c-529c-4fd0-86d8-d8b4ca8d3f30"
+        ],
+        "total_node_count": 112
+      },
+      {
+        "new_note_count": 1,
+        "new_note_ids": [
+          "8bd1be3b-0fe0-4fcb-aa70-d0d6bcdd286a"
+        ],
+        "total_node_count": 1
+      },
+      {
+        "new_note_count": 1,
+        "new_note_ids": [
+          "b011fb8b-7e8e-4ccc-9c9d-9d9356732a38"
+        ],
+        "total_node_count": 1
+      },
+      {
+        "new_note_count": 1,
+        "new_note_ids": [
+          "eaca103d-a776-475b-ade5-ff920238598e"
+        ],
+        "total_node_count": 1
+      }
+    ],
+    "largest_component_new_note_count": 4
+  },
+  "gamma_link_count_between_new_notes": 5,
+  "gamma_links_between_new_notes": [
+    {
+      "created_at": "2027-01-01T20:07:53.67423+00:00",
+      "link_type": "related",
+      "source_note_id": "7843625f-d36f-4624-8e14-41d53b676481",
+      "source_type": "gamma",
+      "target_note_id": "99e39b3c-529c-4fd0-86d8-d8b4ca8d3f30",
+      "weight": 0.9287895813850071
+    },
+    {
+      "created_at": "2027-01-01T20:07:53.674254+00:00",
+      "link_type": "related",
+      "source_note_id": "161a540e-1e47-4eb9-966a-c57169e9b136",
+      "source_type": "gamma",
+      "target_note_id": "99e39b3c-529c-4fd0-86d8-d8b4ca8d3f30",
+      "weight": 0.905855122444972
+    },
+    {
+      "created_at": "2027-01-01T20:08:19.224191+00:00",
+      "link_type": "related",
+      "source_note_id": "161a540e-1e47-4eb9-966a-c57169e9b136",
+      "source_type": "gamma",
+      "target_note_id": "80f94eb6-c7c8-445d-938f-49b0ef9205ec",
+      "weight": 0.8618391579682424
+    },
+    {
+      "created_at": "2027-01-01T20:07:52.806409+00:00",
+      "link_type": "related",
+      "source_note_id": "161a540e-1e47-4eb9-966a-c57169e9b136",
+      "source_type": "gamma",
+      "target_note_id": "7843625f-d36f-4624-8e14-41d53b676481",
+      "weight": 0.8040093218014108
+    },
+    {
+      "created_at": "2027-01-01T20:08:19.224198+00:00",
+      "link_type": "related",
+      "source_note_id": "80f94eb6-c7c8-445d-938f-49b0ef9205ec",
+      "source_type": "gamma",
+      "target_note_id": "99e39b3c-529c-4fd0-86d8-d8b4ca8d3f30",
+      "weight": 0.7862755194542086
+    }
+  ],
+  "gamma_links_from_new_notes_to_preexisting_notes": [
+    {
+      "created_at": "2027-01-01T20:07:51.344367+00:00",
+      "new_note_endpoint": "source",
+      "source_note_id": "7843625f-d36f-4624-8e14-41d53b676481",
+      "source_type": "gamma",
+      "target_note_id": "<preexisting-note>",
+      "weight": 0.6845864277585063
+    },
+    {
+      "created_at": "2027-01-01T20:07:52.806405+00:00",
+      "new_note_endpoint": "source",
+      "source_note_id": "161a540e-1e47-4eb9-966a-c57169e9b136",
+      "source_type": "gamma",
+      "target_note_id": "<preexisting-note>",
+      "weight": 0.6941066566642143
+    }
+  ],
+  "new_note_count": 7,
+  "pairwise_cosines_between_new_notes": [
+    {
+      "a": "7843625f-d36f-4624-8e14-41d53b676481",
+      "b": "99e39b3c-529c-4fd0-86d8-d8b4ca8d3f30",
+      "cosine": 0.8897141748496414
+    },
+    {
+      "a": "161a540e-1e47-4eb9-966a-c57169e9b136",
+      "b": "80f94eb6-c7c8-445d-938f-49b0ef9205ec",
+      "cosine": 0.8556759102441134
+    },
+    {
+      "a": "161a540e-1e47-4eb9-966a-c57169e9b136",
+      "b": "99e39b3c-529c-4fd0-86d8-d8b4ca8d3f30",
+      "cosine": 0.8093214148687488
+    },
+    {
+      "a": "80f94eb6-c7c8-445d-938f-49b0ef9205ec",
+      "b": "99e39b3c-529c-4fd0-86d8-d8b4ca8d3f30",
+      "cosine": 0.7308340290437353
+    },
+    {
+      "a": "7843625f-d36f-4624-8e14-41d53b676481",
+      "b": "80f94eb6-c7c8-445d-938f-49b0ef9205ec",
+      "cosine": 0.6488800628972112
+    },
+    {
+      "a": "161a540e-1e47-4eb9-966a-c57169e9b136",
+      "b": "7843625f-d36f-4624-8e14-41d53b676481",
+      "cosine": 0.6351407170295761
+    }
+  ],
+  "per_note": [
+    {
+      "embedding_model_names": [
+        "paraphrase-multilingual-MiniLM-L12-v2"
+      ],
+      "embedding_rows": 1,
+      "expected_source_hash": "275f8958ff5c72425850e2d46346def6f1a2d5229f1b357c31dc9cae570c687d",
+      "is_public": false,
+      "keyword_rows": 0,
+      "keyword_sample": [],
+      "metadata": {
+        "of": 7,
+        "part": 1,
+        "series": "owner-learning-architecture",
+        "source": "docs/architecture/OWNER_LEARNING_NOTES.md",
+        "topic": "clean-architecture"
+      },
+      "mongo_nlp_artifact": {
+        "current": 1,
+        "matching_source_hash": 1
+      },
+      "note_id": "161a540e-1e47-4eb9-966a-c57169e9b136",
+      "title": "Учебная архитектура: Clean Architecture — слои, правило зависимостей, порты и адаптеры",
+      "type": "star"
+    },
+    {
+      "embedding_model_names": [
+        "paraphrase-multilingual-MiniLM-L12-v2"
+      ],
+      "embedding_rows": 1,
+      "expected_source_hash": "91383489576a521542f1e63cd6f8fcf445fc1d74b3972108ed6b3172b875203c",
+      "is_public": false,
+      "keyword_rows": 0,
+      "keyword_sample": [],
+      "metadata": {
+        "of": 7,
+        "part": 2,
+        "series": "owner-learning-architecture",
+        "source": "docs/architecture/OWNER_LEARNING_NOTES.md",
+        "topic": "ddd"
+      },
+      "mongo_nlp_artifact": {
+        "current": 0,
+        "matching_source_hash": 0
+      },
+      "note_id": "7843625f-d36f-4624-8e14-41d53b676481",
+      "title": "Учебная архитектура: DDD — стратегический и тактический уровни",
+      "type": "star"
+    },
+    {
+      "embedding_model_names": [
+        "paraphrase-multilingual-MiniLM-L12-v2"
+      ],
+      "embedding_rows": 1,
+      "expected_source_hash": "97670dfdfa5be4acfb68d1f86d249c1c8b85581c7311a64d0404c514cb78c602",
+      "is_public": false,
+      "keyword_rows": 0,
+      "keyword_sample": [],
+      "metadata": {
+        "of": 7,
+        "part": 3,
+        "series": "owner-learning-architecture",
+        "source": "docs/architecture/OWNER_LEARNING_NOTES.md",
+        "topic": "ddd-clean-architecture-map"
+      },
+      "mongo_nlp_artifact": {
+        "current": 1,
+        "matching_source_hash": 1
+      },
+      "note_id": "99e39b3c-529c-4fd0-86d8-d8b4ca8d3f30",
+      "title": "Учебная архитектура: как DDD и Clean Architecture связаны + куда что класть",
+      "type": "star"
+    },
+    {
+      "embedding_model_names": [],
+      "embedding_rows": 0,
+      "expected_source_hash": "613a4f6eff5cdbeeedfbf6852b93d71a15a29f67e4ac89f6f0b22bcca5e5ba9a",
+      "is_public": false,
+      "keyword_rows": 5,
+      "keyword_sample": [
+        "учебный архитектура",
+        "набор класс",
+        "принцип назначение",
+        "класс",
+        "учебный"
+      ],
+      "metadata": {
+        "of": 7,
+        "part": 4,
+        "series": "owner-learning-architecture",
+        "source": "docs/architecture/OWNER_LEARNING_NOTES.md",
+        "topic": "grasp"
+      },
+      "mongo_nlp_artifact": {
+        "current": 1,
+        "matching_source_hash": 1
+      },
+      "note_id": "b011fb8b-7e8e-4ccc-9c9d-9d9356732a38",
+      "title": "Учебная архитектура: GRASP — девять принципов назначения ответственности",
+      "type": "star"
+    },
+    {
+      "embedding_model_names": [
+        "paraphrase-multilingual-MiniLM-L12-v2"
+      ],
+      "embedding_rows": 1,
+      "expected_source_hash": "11e45e801f911d52ab05ac9c127b62ecb400317492596d9f98816de288e2e5bb",
+      "is_public": false,
+      "keyword_rows": 5,
+      "keyword_sample": [
+        "учебный архитектура",
+        "architecture",
+        "архитектура",
+        "архитектурный стиль",
+        "архитектурный"
+      ],
+      "metadata": {
+        "of": 7,
+        "part": 5,
+        "series": "owner-learning-architecture",
+        "source": "docs/architecture/OWNER_LEARNING_NOTES.md",
+        "topic": "solid-styles"
+      },
+      "mongo_nlp_artifact": {
+        "current": 1,
+        "matching_source_hash": 1
+      },
+      "note_id": "80f94eb6-c7c8-445d-938f-49b0ef9205ec",
+      "title": "Учебная архитектура: SOLID и родственные архитектурные стили",
+      "type": "star"
+    },
+    {
+      "embedding_model_names": [],
+      "embedding_rows": 0,
+      "expected_source_hash": "0f99844b5ee7fd5fe5b243ff28e3a333119f096ca9cd86853db7fbd8c17b0755",
+      "is_public": false,
+      "keyword_rows": 5,
+      "keyword_sample": [
+        "учебный архитектура",
+        "паттерн проектирование",
+        "архитектура",
+        "проектирование",
+        "учебный"
+      ],
+      "metadata": {
+        "of": 7,
+        "part": 6,
+        "series": "owner-learning-architecture",
+        "source": "docs/architecture/OWNER_LEARNING_NOTES.md",
+        "topic": "patterns"
+      },
+      "mongo_nlp_artifact": {
+        "current": 0,
+        "matching_source_hash": 0
+      },
+      "note_id": "eaca103d-a776-475b-ade5-ff920238598e",
+      "title": "Учебная архитектура: паттерны проектирования и их место в проекте",
+      "type": "star"
+    },
+    {
+      "embedding_model_names": [],
+      "embedding_rows": 0,
+      "expected_source_hash": "6d335da737c182ab990ae393b6dcee6dafacb776e71ffd4b10a5914b1e1f863d",
+      "is_public": false,
+      "keyword_rows": 0,
+      "keyword_sample": [],
+      "metadata": {
+        "of": 7,
+        "part": 7,
+        "series": "owner-learning-architecture",
+        "source": "docs/architecture/OWNER_LEARNING_NOTES.md",
+        "topic": "errors-project-checklist"
+      },
+      "mongo_nlp_artifact": {
+        "current": 0,
+        "matching_source_hash": 0
+      },
+      "note_id": "8bd1be3b-0fe0-4fcb-aa70-d0d6bcdd286a",
+      "title": "Учебная архитектура: частые ошибки, самопроверка и применение к проекту",
+      "type": "star"
+    }
+  ],
+  "preexisting_integrity": {
+    "cutoff_db_time": "2027-01-01 20:07:33.036588+00",
+    "links_after": {
+      "count": 258,
+      "hash": "7596143b5b94d2e9212c5f92e0a840e2"
+    },
+    "links_before": {
+      "count": 258,
+      "hash": "7596143b5b94d2e9212c5f92e0a840e2"
+    },
+    "links_unchanged": true,
+    "notes_after": {
+      "count": 121,
+      "hash": "77c4aa6311440b0a0e7103825862f2b0"
+    },
+    "notes_before": {
+      "count": 121,
+      "hash": "77c4aa6311440b0a0e7103825862f2b0"
+    },
+    "notes_unchanged": true
+  },
+  "verified_at": "2027-01-01T20:09:03.585908+00:00"
+}

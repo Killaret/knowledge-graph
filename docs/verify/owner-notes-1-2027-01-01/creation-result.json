@@ -1,0 +1,74 @@
+{
+  "api_base": "http://127.0.0.1:18085",
+  "created_by_user_id_sha256_12": "068c0a6af78c",
+  "created_count": 7,
+  "created_ids": [
+    "161a540e-1e47-4eb9-966a-c57169e9b136",
+    "7843625f-d36f-4624-8e14-41d53b676481",
+    "99e39b3c-529c-4fd0-86d8-d8b4ca8d3f30",
+    "b011fb8b-7e8e-4ccc-9c9d-9d9356732a38",
+    "80f94eb6-c7c8-445d-938f-49b0ef9205ec",
+    "eaca103d-a776-475b-ade5-ff920238598e",
+    "8bd1be3b-0fe0-4fcb-aa70-d0d6bcdd286a"
+  ],
+  "finished_at": "2027-01-01T20:07:50.067268+00:00",
+  "requests": [
+    {
+      "content_chars": 3981,
+      "created_at": "2027-01-01T20:07:49.879811697Z",
+      "http_status": 201,
+      "note_id": "161a540e-1e47-4eb9-966a-c57169e9b136",
+      "part": 1,
+      "title": "Учебная архитектура: Clean Architecture — слои, правило зависимостей, порты и адаптеры"
+    },
+    {
+      "content_chars": 2424,
+      "created_at": "2027-01-01T20:07:49.963765835Z",
+      "http_status": 201,
+      "note_id": "7843625f-d36f-4624-8e14-41d53b676481",
+      "part": 2,
+      "title": "Учебная архитектура: DDD — стратегический и тактический уровни"
+    },
+    {
+      "content_chars": 2345,
+      "created_at": "2027-01-01T20:07:49.980831273Z",
+      "http_status": 201,
+      "note_id": "99e39b3c-529c-4fd0-86d8-d8b4ca8d3f30",
+      "part": 3,
+      "title": "Учебная архитектура: как DDD и Clean Architecture связаны + куда что класть"
+    },
+    {
+      "content_chars": 3232,
+      "created_at": "2027-01-01T20:07:49.999056368Z",
+      "http_status": 201,
+      "note_id": "b011fb8b-7e8e-4ccc-9c9d-9d9356732a38",
+      "part": 4,
+      "title": "Учебная архитектура: GRASP — девять принципов назначения ответственности"
+    },
+    {
+      "content_chars": 1786,
+      "created_at": "2027-01-01T20:07:50.015924283Z",
+      "http_status": 201,
+      "note_id": "80f94eb6-c7c8-445d-938f-49b0ef9205ec",
+      "part": 5,
+      "title": "Учебная архитектура: SOLID и родственные архитектурные стили"
+    },
+    {
+      "content_chars": 2521,
+      "created_at": "2027-01-01T20:07:50.031772181Z",
+      "http_status": 201,
+      "note_id": "eaca103d-a776-475b-ade5-ff920238598e",
+      "part": 6,
+      "title": "Учебная архитектура: паттерны проектирования и их место в проекте"
+    },
+    {
+      "content_chars": 3896,
+      "created_at": "2027-01-01T20:07:50.048938274Z",
+      "http_status": 201,
+      "note_id": "8bd1be3b-0fe0-4fcb-aa70-d0d6bcdd286a",
+      "part": 7,
+      "title": "Учебная архитектура: частые ошибки, самопроверка и применение к проекту"
+    }
+  ],
+  "started_at": "2027-01-01T20:07:49.859079+00:00"
+}
