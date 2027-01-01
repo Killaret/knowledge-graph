@@ -1590,3 +1590,25 @@ interfaces/api/  → Gin handlers, middleware, DTOs
   [`tasks/P11-4-slice2-implementation-report.md`](tasks/P11-4-slice2-implementation-report.md).
 
 **Статус:** на ревью у DeepSeek.
+
+## 45. OWNER-NOTES-1 — учебный архитектурный кластер в Personal (2027-01-01)
+
+- В Personal владельца добавлены 7 подробных учебных заметок из
+  `docs/architecture/OWNER_LEARNING_NOTES.md` через штатный `POST /api/v1/notes`;
+  прямых SQL-вставок не было. Темы: Clean Architecture, DDD, связь DDD и Clean
+  Architecture, GRASP, SOLID/стили, паттерны, ошибки/самопроверка.
+- Штатная цепочка производных доказана: у всех новых заметок есть embeddings,
+  keywords и current `nlp_artifacts` с совпадающим `source_hash`; между ними — 12
+  живых gamma-связей, все 7 входят в одну gamma-компоненту. Существующие notes/links
+  до cutoff не изменились по count+MD5 сверке полного набора полей.
+- UI владельца проверен Playwright: positive 7/7 readable, invalid-token control
+  7/7 unreadable; скриншот и первичные JSON лежат в доказательном каталоге.
+- Эксплуатационные границы записаны явно: стек поднят из owner-main `f0af62b`, а не
+  из `ai-agents`; последняя миграция Personal осталась 041 (042–044 не применялись);
+  перед записью сняты raw backups всех томов, после записи worker создал событийную
+  пару дампов; credential repair выполнен без сброса томов и без печати секретов.
+- Полный отчёт и сверка критериев — в
+  [`tasks/OWNER-NOTES-1-implementation-report.md`](tasks/OWNER-NOTES-1-implementation-report.md)
+  и [`verify/owner-notes-1-2027-01-01/verification.md`](verify/owner-notes-1-2027-01-01/verification.md).
+
+**Статус:** на ревью у DeepSeek.
