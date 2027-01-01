@@ -49,6 +49,15 @@ type EmbeddingState struct {
 	Version   string
 }
 
+// NoteKeyword is one extracted keyword row: the canonical lemma plus the
+// surface form as written in the note text. Cluster naming reads lemmas for
+// TF-IDF and renders surfaces for display.
+type NoteKeyword struct {
+	NoteID  string
+	Lemma   string
+	Surface string
+}
+
 // NotesFilter defines the visibility and traversal scope for graph queries.
 type NotesFilter struct {
 	UserID   string // authenticated user id; empty means unscoped/internal/SKIP_AUTH
@@ -84,6 +93,14 @@ type PostgresClient interface {
 	// GetNoteOwnerIDs lists the distinct note owners — the user visibility
 	// scopes a full-graph recalculation command must cover.
 	GetNoteOwnerIDs(ctx context.Context) ([]string, error)
+	// GetNoteKeywords loads keyword rows (lemma + surface) for cluster naming.
+	GetNoteKeywords(ctx context.Context, noteIDs []string) ([]NoteKeyword, error)
+	// GetClusterNames loads user renames of one visibility scope keyed by
+	// cluster or subcluster id.
+	GetClusterNames(ctx context.Context, scope string) (map[string]string, error)
+	// SetClusterName upserts one user rename. Renames are user data and live
+	// in PostgreSQL, not in the cache layer.
+	SetClusterName(ctx context.Context, scope, clusterID, name string) error
 }
 
 type postgresClient struct {
@@ -333,7 +350,70 @@ func (c *postgresClient) GetEmbeddingStates(ctx context.Context, noteIDs []strin
 	return states, nil
 }
 
+// GetNoteKeywords loads keyword rows for the given notes ordered
+// deterministically. The weight column is deliberately not read: cluster
+// naming scores lemmas by document frequency, not by extractor confidence.
+func (c *postgresClient) GetNoteKeywords(ctx context.Context, noteIDs []string) ([]NoteKeyword, error) {
+	if len(noteIDs) == 0 {
+		return []NoteKeyword{}, nil
+	}
+
+	query := `SELECT note_id, keyword, surface FROM note_keywords WHERE note_id = ANY($1) ORDER BY note_id, keyword`
+	rows, err := c.pool.Query(ctx, query, noteIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]NoteKeyword, 0)
+	for rows.Next() {
+		var row NoteKeyword
+		if err := rows.Scan(&row.NoteID, &row.Lemma, &row.Surface); err != nil {
+			return nil, err
+		}
+		out = append(out, row)
+	}
+	if rows.Err() != nil {
+		return nil, rows.Err()
+	}
+	return out, nil
+}
+
+// GetClusterNames returns the user renames of one scope keyed by cluster or
+// subcluster id. Missing table rows are simply absent from the map.
+func (c *postgresClient) GetClusterNames(ctx context.Context, scope string) (map[string]string, error) {
+	rows, err := c.pool.Query(ctx, `SELECT cluster_id, name FROM cluster_names WHERE scope = $1 ORDER BY cluster_id`, scope)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string]string{}
+	for rows.Next() {
+		var id, name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, err
+		}
+		out[id] = name
+	}
+	if rows.Err() != nil {
+		return nil, rows.Err()
+	}
+	return out, nil
+}
+
+// SetClusterName upserts one user rename for a scope.
+func (c *postgresClient) SetClusterName(ctx context.Context, scope, clusterID, name string) error {
+	_, err := c.pool.Exec(ctx, `
+		INSERT INTO cluster_names (scope, cluster_id, name, updated_at)
+		VALUES ($1, $2, $3, now())
+		ON CONFLICT (scope, cluster_id)
+		DO UPDATE SET name = EXCLUDED.name, updated_at = now()`, scope, clusterID, name)
+	return err
+}
+
 func parseVectorText(s string) ([]float32, error) {
+
 	s = strings.TrimSpace(s)
 	if s == "" || s == "NULL" {
 		return nil, nil

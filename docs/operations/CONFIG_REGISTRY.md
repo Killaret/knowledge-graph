@@ -185,6 +185,7 @@ graph-service и NLP (nlp.* → env через `app/config.py` при старт
 | `graph_service.clustering.source_type_origin.auto` | graph_service.json | graph-service config.go → loadClusteringParams | — | — | + | ok |
 | `graph_service.clustering.default_link_type_base` | graph_service.json | graph-service config.go → loadClusteringParams | — | — | + | ok |
 | `graph_service.clustering.default_source_type_origin` | graph_service.json | graph-service config.go → loadClusteringParams | — | — | + | ok |
+| `graph_service.clustering.recompute_budget_seconds` | graph_service.json | graph-service config.go → loadRecomputeBudget | — | — | + | ok |
 | `graph_service.stream_chunk_size` | graph_service.json | graph-service config.go → StreamChunkSize | — | — | + | ok |
 | `graph_service.event_tracking_ttl_hours` | graph_service.json | graph-service config.go → Load | — | — | — | ok |
 | `graph_service.unprocessed_event_check_interval_minutes` | graph_service.json | graph-service config.go → Load | — | — | — | ok |

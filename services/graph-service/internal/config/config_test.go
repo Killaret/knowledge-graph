@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"testing"
+	"time"
 
 	"knowledge-graph-graph-service/internal/engine"
 
@@ -61,6 +62,22 @@ func TestClusteringDefaultsComeFromEngineAndRepoJSON(t *testing.T) {
 	require.NotNil(t, jsonCfg, "knowledge-graph.config.json must load in tests")
 	require.NotNil(t, jsonCfg.GraphService.Clustering.Alpha, "repo config must pin clustering.alpha")
 	assert.InDelta(t, engine.DefaultClusteringParams().Alpha, *jsonCfg.GraphService.Clustering.Alpha, 1e-9)
+}
+
+func TestRecomputeBudgetPinnedAndParsed(t *testing.T) {
+	cfg, err := Load()
+	require.NoError(t, err)
+	assert.Equal(t, 2*time.Second, cfg.ClusteringRecomputeBudget,
+		"the criterion-9 budget is pinned from the 1000-note measurement (~180ms per recompute, x10 headroom)")
+
+	assert.Equal(t, 0*time.Second, loadRecomputeBudget(nil), "missing config disables the guard")
+	zero := 0.0
+	jsonCfg := &JSONConfig{}
+	jsonCfg.GraphService.Clustering.RecomputeBudgetSeconds = &zero
+	assert.Equal(t, 0*time.Second, loadRecomputeBudget(jsonCfg), "non-positive values disable the guard")
+	half := 0.5
+	jsonCfg.GraphService.Clustering.RecomputeBudgetSeconds = &half
+	assert.Equal(t, 500*time.Millisecond, loadRecomputeBudget(jsonCfg), "fractional seconds are valid calibration")
 }
 
 func TestLoadClusteringParamsPartialJSONKeepsDefaultsAndHonorsZero(t *testing.T) {

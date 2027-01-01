@@ -78,7 +78,7 @@ func main() {
 
 	pgClient := db.NewPostgresClient(pgPool, cfg.NLPModelName)
 	cacheClient := cache.NewRedisCacheWithConfig(redisClient, cfg)
-	svc := clustering.NewService(pgClient, cacheClient, cfg.Clustering, cfg.FullLimit)
+	svc := clustering.NewService(pgClient, cacheClient, cfg.Clustering, cfg.FullLimit, cfg.ClusteringRecomputeBudget)
 
 	var ownerIDs []string
 	if *scope == "" {

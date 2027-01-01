@@ -58,6 +58,18 @@ func (m *mockPostgresClient) GetNoteOwnerIDs(ctx context.Context) ([]string, err
 	return []string{}, nil
 }
 
+func (m *mockPostgresClient) GetNoteKeywords(ctx context.Context, noteIDs []string) ([]db.NoteKeyword, error) {
+	return []db.NoteKeyword{}, nil
+}
+
+func (m *mockPostgresClient) GetClusterNames(ctx context.Context, scope string) (map[string]string, error) {
+	return map[string]string{}, nil
+}
+
+func (m *mockPostgresClient) SetClusterName(ctx context.Context, scope, clusterID, name string) error {
+	return nil
+}
+
 // countingPostgresClient records closure refreshes for debounce tests.
 type countingPostgresClient struct {
 	mockPostgresClient
@@ -164,7 +176,7 @@ func TestNoteEvents_DebounceClusteringRecalc(t *testing.T) {
 
 	postgres := &recalcCountingPostgresClient{}
 	cacheClient := cache.NewRedisCache(redisClient)
-	svc := clustering.NewService(postgres, cacheClient, engine.DefaultClusteringParams(), 100)
+	svc := clustering.NewService(postgres, cacheClient, engine.DefaultClusteringParams(), 100, 0)
 
 	subscriber := NewRedisSubscriber(redisClient, postgres, cacheClient, "test-channel", 100)
 	subscriber.clusteringSvc = svc

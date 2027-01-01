@@ -67,6 +67,21 @@ func (m *mockPostgresClient) GetNoteOwnerIDs(ctx context.Context) ([]string, err
 	return args.Get(0).([]string), args.Error(1)
 }
 
+func (m *mockPostgresClient) GetNoteKeywords(ctx context.Context, noteIDs []string) ([]db.NoteKeyword, error) {
+	args := m.Called(ctx, noteIDs)
+	return args.Get(0).([]db.NoteKeyword), args.Error(1)
+}
+
+func (m *mockPostgresClient) GetClusterNames(ctx context.Context, scope string) (map[string]string, error) {
+	args := m.Called(ctx, scope)
+	return args.Get(0).(map[string]string), args.Error(1)
+}
+
+func (m *mockPostgresClient) SetClusterName(ctx context.Context, scope, clusterID, name string) error {
+	args := m.Called(ctx, scope, clusterID, name)
+	return args.Error(0)
+}
+
 func newTestCache(t *testing.T) (*cache.RedisCache, *miniredis.Miniredis) {
 	s, err := miniredis.Run()
 	if err != nil {

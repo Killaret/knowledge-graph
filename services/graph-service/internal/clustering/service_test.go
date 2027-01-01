@@ -20,11 +20,17 @@ type fakePostgres struct {
 	links      []*db.Link
 	states     []db.EmbeddingState
 	embeddings map[string][]float32
+	keywords   []db.NoteKeyword
+	renames    map[string]string
+
+	keywordsErr error
+	renamesErr  error
 
 	lastFilter    db.NotesFilter
 	stateCalls    int
 	vectorCalls   int
 	getNotesCalls int
+	keywordCalls  int
 }
 
 func (f *fakePostgres) GetNotes(ctx context.Context, filter db.NotesFilter) ([]*db.Note, []*db.Link, error) {
@@ -61,6 +67,27 @@ func (f *fakePostgres) GetNoteOwnerIDs(ctx context.Context) ([]string, error) {
 	return []string{}, nil
 }
 
+func (f *fakePostgres) GetNoteKeywords(ctx context.Context, noteIDs []string) ([]db.NoteKeyword, error) {
+	f.keywordCalls++
+	return f.keywords, f.keywordsErr
+}
+
+func (f *fakePostgres) GetClusterNames(ctx context.Context, scope string) (map[string]string, error) {
+	out := map[string]string{}
+	for key, value := range f.renames {
+		out[key] = value
+	}
+	return out, f.renamesErr
+}
+
+func (f *fakePostgres) SetClusterName(ctx context.Context, scope, clusterID, name string) error {
+	if f.renames == nil {
+		f.renames = map[string]string{}
+	}
+	f.renames[clusterID] = name
+	return nil
+}
+
 func newServiceFixture(t *testing.T) (*Service, *fakePostgres, *cache.RedisCache, *miniredis.Miniredis) {
 	t.Helper()
 	mr := miniredis.RunT(t)
@@ -68,7 +95,7 @@ func newServiceFixture(t *testing.T) (*Service, *fakePostgres, *cache.RedisCache
 	t.Cleanup(func() { _ = redisClient.Close() })
 	c := cache.NewRedisCache(redisClient)
 	fp := &fakePostgres{embeddings: map[string][]float32{}}
-	return NewService(fp, c, engine.DefaultClusteringParams(), 100), fp, c, mr
+	return NewService(fp, c, engine.DefaultClusteringParams(), 100, 0), fp, c, mr
 }
 
 func serviceInput() ([]*db.Note, []*db.Link) {

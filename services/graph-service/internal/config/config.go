@@ -56,6 +56,7 @@ type JSONConfig struct {
 			} `json:"source_type_origin"`
 			DefaultLinkTypeBase     *float64 `json:"default_link_type_base"`
 			DefaultSourceTypeOrigin *float64 `json:"default_source_type_origin"`
+			RecomputeBudgetSeconds  *float64 `json:"recompute_budget_seconds"`
 		} `json:"clustering"`
 	} `json:"graph_service"`
 }
@@ -106,6 +107,11 @@ type Config struct {
 
 	// Clustering engine
 	Clustering engine.ClusteringParams
+
+	// ClusteringRecomputeBudget is the criterion-9 performance limit: a full
+	// partition recomputation slower than this logs a warning. Zero disables
+	// the guard. The repository value is pinned from the 1000-note measurement.
+	ClusteringRecomputeBudget time.Duration
 }
 
 // ── Load ───────────────────────────────────────────────────────────
@@ -157,7 +163,8 @@ func Load() (*Config, error) {
 
 		// Clustering (JSON-only in slice 1; calibration is repository configuration,
 		// not a per-container secret or port-like deployment override)
-		Clustering: loadClusteringParams(jsonCfg),
+		Clustering:                loadClusteringParams(jsonCfg),
+		ClusteringRecomputeBudget: loadRecomputeBudget(jsonCfg),
 	}
 
 	return cfg, nil
@@ -305,4 +312,18 @@ func getJSONFloat(jsonCfg *JSONConfig, getter func(*JSONConfig) float64, default
 // CacheKey builds a Redis key under the graph-service namespace.
 func CacheKey(parts ...string) string {
 	return fmt.Sprintf("graph-service:%s", strings.Join(parts, ":"))
+}
+
+// loadRecomputeBudget reads the criterion-9 recompute time budget. The key is
+// JSON-only calibration like the rest of the clustering section; a missing or
+// non-positive value disables the warning guard.
+func loadRecomputeBudget(j *JSONConfig) time.Duration {
+	if j == nil || j.GraphService.Clustering.RecomputeBudgetSeconds == nil {
+		return 0
+	}
+	seconds := *j.GraphService.Clustering.RecomputeBudgetSeconds
+	if seconds <= 0 {
+		return 0
+	}
+	return time.Duration(seconds * float64(time.Second))
 }

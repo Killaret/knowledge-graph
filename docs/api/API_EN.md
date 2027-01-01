@@ -205,9 +205,14 @@ Every **node** in `full`, `public` and the delta stream carries `cluster_id` and
 `subcluster_id` (P11-4): the stable id of the cluster the note belongs to in the
 caller's visibility scope. Alongside `nodes`/`links` the response data carries
 `clusters` and `subclusters` — flat lists of `{id, parent_id, name, color, size}`.
-`parent_id` links a subcluster to its cluster; `name` is empty until the naming
-slice ships; `color` is deterministic from the stable id (a subcluster keeps its
-parent's hue), so it survives recalculation. Cluster ids are stable across
+`parent_id` links a subcluster to its cluster; `color` is deterministic from
+the stable id (a subcluster keeps its parent's hue), so it survives
+recalculation. `name` is automatic — 2–3 keywords with the highest TF-IDF over
+lemmas (cluster against the whole graph, subcluster against its parent),
+rendered in the surface form as written in the notes and joined with ` · `;
+a lemma present in every document of the corpus is zero-contrast and never
+names a group. The user rename always wins over the automatic name and
+survives recalculation through id inheritance. Cluster ids are stable across
 recalculations through largest-intersection inheritance, but they are **not** stable
 across visibility scopes: the same note can sit in different clusters in `full` and
 `public`. The delta contract extends accordingly — a node whose cluster changed
@@ -215,6 +220,24 @@ arrives in `updated_nodes`, and `added/removed/updated_clusters`/`_subclusters`
 carry the metadata changes. Rooted neighbourhood responses (`/graph/note/:id`)
 never carry cluster ids: a partition of a depth-limited induced subgraph is not
 the product cluster boundary.
+
+Renaming is a separate method on the graph service:
+
+```bash
+PUT /graph-service/api/v1/graph/clusters/{id}/name
+Authorization: Bearer <token>
+
+{"name": "моё имя"}
+```
+
+`{id}` is a cluster or subcluster id from the caller's own scope; the body is
+JSON, 1–200 runes after trimming. The rename is stored in PostgreSQL
+(`cluster_names`, keyed by scope + id) — user data, not cache — the scope's
+served layouts are invalidated, and delta clients receive the new name in
+`updated_clusters` without a resync. Public scope is not writable: shared
+areas have no per-user owner. There is no rename UI button for recomputation
+and no endpoint either — recalculation is event-driven; the forced path is the
+`clustering-recalc` command documented in `COMMANDS.md`.
 
 The main backend exposes `GET /api/v1/graph/public`, an anonymous route that returns
 the public subset. It was renamed from the old `all` path (PUB-3) and has no alias.

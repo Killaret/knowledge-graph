@@ -127,6 +127,12 @@ type ClusteringResult struct {
 	Clusters    []*ClusterMembership `json:"clusters"`
 	Subclusters []*ClusterMembership `json:"subclusters"`
 	Assignments []*ClusterAssignment `json:"assignments"`
+	// Names maps cluster/subcluster id to its display name. It is a
+	// present-time projection, not a partition fact: the service recomputes it
+	// on every call — memo hit or not — so keyword and rename changes are
+	// served without waiting for the partition input fingerprint to move.
+	// The field is stripped before the result is memoized.
+	Names map[string]string `json:"names,omitempty"`
 }
 
 // ClusterGraph builds the hybrid weighted graph, runs deterministic Louvain,

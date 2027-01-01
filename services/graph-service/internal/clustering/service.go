@@ -36,12 +36,16 @@ type Service struct {
 	cache     *cache.RedisCache
 	params    engine.ClusteringParams
 	fullLimit int
+	// recomputeBudget is the criterion-9 performance limit from config; a
+	// recomputation slower than this is logged as a warning. Zero disables
+	// the guard. It never changes the result — only surfaces scale drift.
+	recomputeBudget time.Duration
 
 	computeMu sync.Mutex
 }
 
-func NewService(postgres db.PostgresClient, cache *cache.RedisCache, params engine.ClusteringParams, fullLimit int) *Service {
-	return &Service{postgres: postgres, cache: cache, params: params, fullLimit: fullLimit}
+func NewService(postgres db.PostgresClient, cache *cache.RedisCache, params engine.ClusteringParams, fullLimit int, recomputeBudget time.Duration) *Service {
+	return &Service{postgres: postgres, cache: cache, params: params, fullLimit: fullLimit, recomputeBudget: recomputeBudget}
 }
 
 // ComputeForGraph returns the partition for the already visibility-filtered
@@ -67,10 +71,13 @@ func (s *Service) compute(ctx context.Context, scope string, notes []*db.Note, l
 	}
 	inputHash := InputHash(notes, links, states, s.params)
 
+	var result *engine.ClusteringResult
 	if !force {
-		if cached, err := s.cache.LoadClusteringResult(ctx, scope, inputHash); err == nil && cached != nil {
-			return cached, inputHash, nil
-		} else if err != nil {
+		cached, err := s.cache.LoadClusteringResult(ctx, scope, inputHash)
+		switch {
+		case err == nil && cached != nil:
+			result = cached
+		case err != nil:
 			// A result-cache failure is a performance problem, not a correctness
 			// one: the partition can be recomputed from PostgreSQL plus the durable
 			// state record below.
@@ -78,20 +85,45 @@ func (s *Service) compute(ctx context.Context, scope string, notes []*db.Note, l
 		}
 	}
 
-	// Serialize the read-previous/compute/write-next chain per process. Cache
-	// hits above stay concurrent; only actual recomputation is exclusive.
-	s.computeMu.Lock()
-	defer s.computeMu.Unlock()
-
-	if !force {
-		if cached, err := s.cache.LoadClusteringResult(ctx, scope, inputHash); err == nil && cached != nil {
-			return cached, inputHash, nil
+	if result == nil {
+		// Serialize the read-previous/compute/write-next chain per process.
+		// Only actual recomputation is exclusive.
+		s.computeMu.Lock()
+		if !force {
+			if cached, err := s.cache.LoadClusteringResult(ctx, scope, inputHash); err == nil && cached != nil {
+				result = cached
+			}
 		}
+		if result == nil {
+			var err error
+			result, err = s.computeFresh(ctx, scope, notes, links, noteIDs, inputHash, persist)
+			if err != nil {
+				s.computeMu.Unlock()
+				return nil, "", err
+			}
+		}
+		s.computeMu.Unlock()
 	}
 
+	// Names resolve outside the memo on every path: keyword re-extraction and
+	// user renames must be served without waiting for the partition input
+	// fingerprint to move. A failure is returned, not silently degraded —
+	// serving a nameless or stale-named graph would roll client versions onto
+	// content the user cannot trust.
+	if err := s.attachNames(ctx, scope, noteIDs, result); err != nil {
+		return nil, "", err
+	}
+	return result, inputHash, nil
+}
+
+// computeFresh runs the engine and stores both the memoized partition and —
+// for the canonical scope — the durable inheritance state. Callers hold
+// computeMu. The memoized copy never carries names: they are recomputed on
+// every serve, so a keyword-only change cannot go stale.
+func (s *Service) computeFresh(ctx context.Context, scope string, notes []*db.Note, links []*db.Link, noteIDs []string, inputHash string, persist bool) (*engine.ClusteringResult, error) {
 	stateRecord, err := s.cache.LoadClusteringState(ctx, scope)
 	if err != nil {
-		return nil, "", fmt.Errorf("load previous clustering state for %s: %w", scope, err)
+		return nil, fmt.Errorf("load previous clustering state for %s: %w", scope, err)
 	}
 	var previous *engine.ClusteringState
 	if stateRecord != nil {
@@ -100,9 +132,15 @@ func (s *Service) compute(ctx context.Context, scope string, notes []*db.Note, l
 
 	embeddings, err := s.postgres.GetEmbeddings(ctx, noteIDs)
 	if err != nil {
-		return nil, "", fmt.Errorf("load embeddings: %w", err)
+		return nil, fmt.Errorf("load embeddings: %w", err)
 	}
+	computeStart := time.Now()
 	result := engine.ClusterGraph(notes, links, embeddings, s.params, previous)
+	elapsed := time.Since(computeStart)
+	if s.recomputeBudget > 0 && elapsed > s.recomputeBudget {
+		log.Printf("[GraphService] WARNING: clustering recompute for %s took %v, over the configured budget %v (%d notes) — scale has drifted past the criterion-9 measurement",
+			scope, elapsed, s.recomputeBudget, len(noteIDs))
+	}
 
 	if err := s.cache.SaveClusteringResult(ctx, scope, inputHash, result); err != nil {
 		log.Printf("[GraphService] clustering result cache write failed for %s: %v", scope, err)
@@ -114,10 +152,32 @@ func (s *Service) compute(ctx context.Context, scope string, notes []*db.Note, l
 			Subclusters: result.Subclusters,
 		}
 		if err := s.cache.SaveClusteringState(ctx, scope, record); err != nil {
-			return nil, "", fmt.Errorf("save previous clustering state for %s: %w", scope, err)
+			return nil, fmt.Errorf("save previous clustering state for %s: %w", scope, err)
 		}
 	}
-	return result, inputHash, nil
+	return result, nil
+}
+
+// attachNames recomputes automatic TF-IDF names and overlays the scope's user
+// renames. Renames win because they are the user's explicit act; inheritance
+// of cluster ids is what carries them across recomputation.
+func (s *Service) attachNames(ctx context.Context, scope string, noteIDs []string, result *engine.ClusteringResult) error {
+	keywords, err := s.postgres.GetNoteKeywords(ctx, noteIDs)
+	if err != nil {
+		return fmt.Errorf("load keywords for cluster naming: %w", err)
+	}
+	result.Names = engine.ComputeClusterNames(result, keywords)
+
+	renames, err := s.postgres.GetClusterNames(ctx, scope)
+	if err != nil {
+		return fmt.Errorf("load cluster renames for %s: %w", scope, err)
+	}
+	for id, name := range renames {
+		if _, ok := result.Names[id]; ok {
+			result.Names[id] = name
+		}
+	}
+	return nil
 }
 
 // RecalculateScope reloads the canonical graph for a visibility scope and

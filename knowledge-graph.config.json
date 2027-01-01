@@ -266,7 +266,8 @@
         "auto": 0.2
       },
       "default_link_type_base": 0.5,
-      "default_source_type_origin": 0.2
+      "default_source_type_origin": 0.2,
+      "recompute_budget_seconds": 2
     },
     "stream_chunk_size": 100,
     "event_tracking_ttl_hours": 24,

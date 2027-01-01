@@ -50,7 +50,7 @@ func newClusteredServer(t *testing.T) (*mockPostgresClient, *cache.RedisCache, *
 	mockDB := &mockPostgresClient{}
 	c, mr := newTestCache(t)
 	t.Cleanup(mr.Close)
-	svc := clustering.NewService(mockDB, c, engine.DefaultClusteringParams(), 1000)
+	svc := clustering.NewService(mockDB, c, engine.DefaultClusteringParams(), 1000, 0)
 	server := NewHTTPServer(mockDB, c, 1000, 2, svc)
 	return mockDB, c, server
 }
@@ -58,6 +58,8 @@ func newClusteredServer(t *testing.T) (*mockPostgresClient, *cache.RedisCache, *
 func expectClusteringReads(mockDB *mockPostgresClient) {
 	mockDB.On("GetEmbeddingStates", mock.Anything, mock.Anything).Return([]db.EmbeddingState{}, nil)
 	mockDB.On("GetEmbeddings", mock.Anything, mock.Anything).Return(map[string][]float32{}, nil)
+	mockDB.On("GetNoteKeywords", mock.Anything, mock.Anything).Return([]db.NoteKeyword{}, nil)
+	mockDB.On("GetClusterNames", mock.Anything, mock.Anything).Return(map[string]string{}, nil)
 }
 
 func clusterIDsByNode(nodes []*engine.LayoutNode) map[string]string {

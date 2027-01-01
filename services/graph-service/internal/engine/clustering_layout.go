@@ -39,11 +39,11 @@ func ApplyClustering(layout *LayoutResponse, result *ClusteringResult) {
 		node.SubclusterID = assignment.SubclusterID
 	}
 
-	layout.Clusters = metadataFromMemberships(result.Clusters)
-	layout.Subclusters = metadataFromMemberships(result.Subclusters)
+	layout.Clusters = metadataFromMemberships(result.Clusters, result.Names)
+	layout.Subclusters = metadataFromMemberships(result.Subclusters, result.Names)
 }
 
-func metadataFromMemberships(memberships []*ClusterMembership) []*ClusterMetadata {
+func metadataFromMemberships(memberships []*ClusterMembership, names map[string]string) []*ClusterMetadata {
 	out := make([]*ClusterMetadata, 0, len(memberships))
 	for _, membership := range memberships {
 		if membership == nil {
@@ -52,7 +52,7 @@ func metadataFromMemberships(memberships []*ClusterMembership) []*ClusterMetadat
 		out = append(out, &ClusterMetadata{
 			ID:       membership.ID,
 			ParentID: membership.ParentID,
-			Name:     "",
+			Name:     names[membership.ID],
 			Color:    ClusterMembershipColor(membership),
 			Size:     len(membership.NoteIDs),
 		})

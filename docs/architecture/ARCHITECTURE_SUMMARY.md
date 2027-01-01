@@ -255,6 +255,13 @@ stateDiagram-v2
 - Exactly two product levels are emitted. Every subcluster is wholly contained in its parent cluster; the grouping code enforces that invariant even if a future Louvain change breaks nesting upstream.
 - Cluster and subcluster ids are inherited independently by one-to-one largest note-set overlap with deterministic tie-breaking. Unmatched groups receive deterministic UUID-shaped ids derived from SHA-256 over the level namespace and sorted member ids. Persistence of the previous partition is a later integration slice.
 
+## Graph Clustering Naming and Renames (P11-4, slice 3)
+
+- Automatic names are 2–3 keywords by TF-IDF over `note_keywords` lemmas, rendered in the surface form: clusters score against the whole partitioned graph, subclusters against their parent cluster only. tf is the count of member notes carrying the lemma, idf is unsmoothed `ln(N/df)` — so a lemma present in every corpus document scores exactly zero and is **excluded**, not merely outranked: zero-contrast words in a name are noise the user reads as information. Ties break on tf then alphabetically; the surface form most frequent among members wins, alphabetical on ties.
+- Names are a present-time projection, not a partition fact: the clustering service recomputes them on every call — memo hit included — because keyword re-extraction and user renames do not move the partition input fingerprint. The memoized result never carries names; keyword/rename storage failures surface as errors rather than silently nameless graphs.
+- User renames live in PostgreSQL `cluster_names` (migration 044), keyed by visibility scope + cluster id — user data, not cache, so they survive Redis flushes; id inheritance carries them across recomputation. `PUT /api/v1/graph/clusters/{id}/name` on graph-service writes the caller's own scope and invalidates the scope's served layouts; the public scope is not writable. Orphaned renames (id dissolved) stay as inert rows and never materialize phantom metadata.
+- Criterion-9 measurement: full recomputation of 1000 synthetic notes (10 blobs, 384 dims) takes ~180 ms on a mid-range laptop CPU, of which edge building — the O(n²·dim) cosine part — dominates (~175 ms) and Louvain plus inheritance is noise (~5 ms). The budget guard `graph_service.clustering.recompute_budget_seconds` (2.0 = x10 headroom) logs a warning naming the scope when a recompute crosses it; it never changes results.
+
 ## NLP Embedding Pipeline (CHUNK-1)
 
 - `nlp-service/app/core/chunking.py` is a pure module (no FastAPI/model/I/O):

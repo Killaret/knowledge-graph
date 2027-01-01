@@ -1055,6 +1055,7 @@ The `graph-service` is a separate gRPC microservice for layout computation and g
 | `graph_service.clustering.source_type_origin.auto` | Origin multiplier for a generic automatic link | `0.2` |
 | `graph_service.clustering.default_link_type_base` | Fallback base for an unknown link type | `0.5` |
 | `graph_service.clustering.default_source_type_origin` | Fallback origin multiplier for an unknown non-user source type | `0.2` |
+| `graph_service.clustering.recompute_budget_seconds` | Criterion-9 performance limit: a partition recomputation slower than this logs a warning naming the scope. Pinned from the 1000-note measurement (~180ms full recompute on a mid-range laptop CPU, of which edge building dominates); x10 headroom for messier production graphs. `0` disables the guard | `2.0` |
 
 `links.weight` is deliberately not part of `w(i,j)`: it is another copy of semantic similarity, not independent structural evidence.
 

@@ -48,6 +48,18 @@ func (c *depthCapturingClient) GetNoteOwnerIDs(ctx context.Context) ([]string, e
 	return []string{}, nil
 }
 
+func (c *depthCapturingClient) GetNoteKeywords(ctx context.Context, noteIDs []string) ([]db.NoteKeyword, error) {
+	return []db.NoteKeyword{}, nil
+}
+
+func (c *depthCapturingClient) GetClusterNames(ctx context.Context, scope string) (map[string]string, error) {
+	return map[string]string{}, nil
+}
+
+func (c *depthCapturingClient) SetClusterName(ctx context.Context, scope, clusterID, name string) error {
+	return nil
+}
+
 // The closure view stores distances only up to maxRecDepth; asking deeper
 // must be clamped instead of silently returning a truncated neighbourhood.
 func TestNeighbors_DepthClamp(t *testing.T) {

@@ -72,6 +72,18 @@ func (m *MockPostgresClient) GetNoteOwnerIDs(ctx context.Context) ([]string, err
 	return []string{}, nil
 }
 
+func (m *MockPostgresClient) GetNoteKeywords(ctx context.Context, noteIDs []string) ([]NoteKeyword, error) {
+	return []NoteKeyword{}, nil
+}
+
+func (m *MockPostgresClient) GetClusterNames(ctx context.Context, scope string) (map[string]string, error) {
+	return map[string]string{}, nil
+}
+
+func (m *MockPostgresClient) SetClusterName(ctx context.Context, scope, clusterID, name string) error {
+	return nil
+}
+
 func (m *MockPostgresClient) AddNote(note *Note) {
 	m.notes = append(m.notes, note)
 }

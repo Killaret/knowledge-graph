@@ -309,6 +309,18 @@ func (m *stubPostgresClient) GetNoteOwnerIDs(ctx context.Context) ([]string, err
 	return []string{}, nil
 }
 
+func (m *stubPostgresClient) GetNoteKeywords(ctx context.Context, noteIDs []string) ([]db.NoteKeyword, error) {
+	return []db.NoteKeyword{}, nil
+}
+
+func (m *stubPostgresClient) GetClusterNames(ctx context.Context, scope string) (map[string]string, error) {
+	return map[string]string{}, nil
+}
+
+func (m *stubPostgresClient) SetClusterName(ctx context.Context, scope, clusterID, name string) error {
+	return nil
+}
+
 func TestGRPCIntegrationTestSuite(t *testing.T) {
 	suite.Run(t, new(GRPCIntegrationTestSuite))
 }

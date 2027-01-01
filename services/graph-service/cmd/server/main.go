@@ -74,7 +74,7 @@ func main() {
 
 	pgClient := db.NewPostgresClient(pgPool, cfg.NLPModelName)
 	cacheClient := cache.NewRedisCacheWithConfig(redisClient, cfg)
-	clusteringSvc := clustering.NewService(pgClient, cacheClient, cfg.Clustering, cfg.FullLimit)
+	clusteringSvc := clustering.NewService(pgClient, cacheClient, cfg.Clustering, cfg.FullLimit, cfg.ClusteringRecomputeBudget)
 	service := api.NewGraphService(pgClient, cacheClient, cfg.FullLimit, cfg.DefaultDepth, cfg.StreamChunkSize)
 
 	// Start gRPC server

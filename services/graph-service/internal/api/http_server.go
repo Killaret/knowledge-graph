@@ -640,6 +640,7 @@ func RegisterHTTPHandlers(mux *http.ServeMux, srv graphservice.GraphServiceServe
 		mux.HandleFunc("/api/v1/graph/delta", AuthMiddleware(cfg, false, httpServer.GetDeltaHandler))
 		mux.HandleFunc("/api/v1/graph/path", AuthMiddleware(cfg, false, httpServer.GetPathHandler))
 		mux.HandleFunc("/api/v1/graph/recommendations", AuthMiddleware(cfg, false, httpServer.GetRecommendationsHandler))
+		mux.HandleFunc("/api/v1/graph/clusters/", AuthMiddleware(cfg, false, httpServer.RenameClusterHandler))
 	}
 }
 
