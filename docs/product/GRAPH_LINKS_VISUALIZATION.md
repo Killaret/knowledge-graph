@@ -1,5 +1,13 @@
 # Graph Link Visualization
 
+> **Default 2D look.** Since GRAPH-LIGHT-1 the default light canvas draws links
+> as thin curved threads: manual `related` blends the endpoint colours,
+> `dependency` is gold, automatic links are pale dotted, and recommendations
+> are pale dashed on hover. The visual contract and its reuse boundaries are in
+> [`VISUAL_LANGUAGE.md`](VISUAL_LANGUAGE.md). The type table and classic
+> renderer notes below remain the reference for link semantics and the classic
+> look.
+
 ## 1. Link Types
 
 | Type | Purpose | Line color | Line style | Default weight |

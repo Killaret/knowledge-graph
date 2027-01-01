@@ -2,6 +2,10 @@
 
 This document defines what each celestial body type means in the knowledge graph and when users (and the system) should use it.
 
+The meaning of a type is separate from how it is drawn. The fixed light-canvas
+visual language, its link grammar, and the boundaries for clusters, panels, and
+3D are in [`VISUAL_LANGUAGE.md`](VISUAL_LANGUAGE.md).
+
 ## Core idea
 
 A note is not just a node — it plays a role inside a topic cluster. The celestial body type encodes **granularity**, **lifecycle stage**, and **centrality**.

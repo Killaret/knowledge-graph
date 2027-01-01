@@ -225,6 +225,7 @@
 
 - [`LINK-TYPES-1-link-types-and-visuals.md`](LINK-TYPES-1-link-types-and-visuals.md) — типы связей (решения 74, 81).
 - [`P11-4-graph-clustering.md`](P11-4-graph-clustering.md) — кластеры и масштаб (решение 79).
+- [`VISUAL_LANGUAGE.md`](../product/VISUAL_LANGUAGE.md) — зафиксированные границы светлого языка, наследование кластерами, панелями и 3D.
 - [`COMET-1-event-reminder-fields.md`](COMET-1-event-reminder-fields.md) — кометы.
 - [`UI-DESIGN-1-app-design-review.md`](UI-DESIGN-1-app-design-review.md) — подписи (UI-GRAPH-1) и загрузка (UI-LOAD-1).
 - [`FREEZE-3D-1-hide-3d-view.md`](FREEZE-3D-1-hide-3d-view.md) — 3D заморожен (решение 82).

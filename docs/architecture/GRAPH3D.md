@@ -8,6 +8,9 @@ This document describes the SvelteKit/Three.js 3D graph view in the Knowledge Gr
 > `graphStore.currentView = "3d"` reads as `"graph"`. All 3D code and tests stay
 > in the repository and keep running in CI — nothing here is deleted.
 
+The shared visual contract for the future 2D-based 3D look and its reuse
+boundaries is in [`../product/VISUAL_LANGUAGE.md`](../product/VISUAL_LANGUAGE.md).
+
 ## Overview
 
 The 3D graph provides an alternative, spatial way to explore the note graph. It renders notes as glowing celestial bodies and links as light rays in a 3D force-directed simulation. The 3D scene is lazy-loaded so the 2D graph bundle is not penalized.
