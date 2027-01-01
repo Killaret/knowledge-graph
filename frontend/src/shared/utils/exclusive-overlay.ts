@@ -4,6 +4,7 @@ export type ExclusiveOverlayId =
   | "node-context-menu"
   | "link-types-dropdown"
   | "link-type-legend"
+  | "cluster-legend"
   | "model-suggestions"
   | "notifications"
   | "type-filter-dropdown";

@@ -89,6 +89,14 @@ export interface Config {
           subcluster_names_below_z: number;
           /** per-node cloud alpha at full strength */
           cloud_base_alpha: number;
+          /** P11-4 semantic-zoom caption ladder (mockup graph-p11-4): star
+           * captions enter at this z, tier-1 bodies (planet, comet, blackhole,
+           * nebula, satellite) at theirs, every caption at the last. Galaxies
+           * and interaction captions (hover, selection, search) are not
+           * zoom-gated. */
+          caption_star_above_z: number;
+          caption_tier1_above_z: number;
+          caption_all_above_z: number;
         };
       };
       "3d": {

@@ -295,6 +295,8 @@
   // and the idle gate must not keep the stale frame.
   $effect(() => {
     void clusterViewModel;
+    void graphStore.clusterFilterId;
+    void graphStore.clusterLayerVisible;
     needsRedraw = true;
     lastCacheKey = "";
   });
@@ -687,6 +689,10 @@
       getBlackHole: () => blackHole,
       // Test hook: park the sim into the settled/idle state (isRunning=false)
       // without a rebuild — the state SYNC-1 stage B deltas must land on.
+      // TRAP: parking also cancels the opacity fade loop mid-interpolation,
+      // so a hook call before the reveal completes freezes the still-fading
+      // nodes dim forever (captions skip opacity ≤ 0.02). Wait for isStable()
+      // first — the natural self-stop is the fade completion itself.
       stopSimulation: () => stopSimulation(simState),
       // Readiness probes for evidence measurements: position stability alone
       // cannot tell warmup-fit from post-refit end state — these expose the
@@ -1207,6 +1213,8 @@
         : "off",
       bh: `${blackHole.armed}:${blackHole.visibility}:${blackHole.hovered}:${Math.round(blackHole.pulsePhase * 10)}`,
       gh: `${ghostNode?.hovered ? 1 : 0}:${Math.round((ghostNode?.pulsePhase ?? 0) * 10)}`,
+      clf: graphStore.clusterFilterId ?? "",
+      clv: graphStore.clusterLayerVisible,
       stable: stableRender,
       anim: Math.round(animationTime / 500),
     });

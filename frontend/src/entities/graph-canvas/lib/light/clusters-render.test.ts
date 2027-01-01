@@ -14,8 +14,8 @@ import {
   lightNodeColor,
   resetClusterGeometryCache,
 } from "./clusters";
-import { hexToRgb, lightTypeColor, rgba } from "./palette";
-import { lightFrame, setLightClusterModel } from "./style";
+import { hexToRgb, lightTypeColor } from "./palette";
+import { setLightClusterModel } from "./style";
 import type { SimulationNode } from "../types";
 
 const cfg = DEFAULT_CLUSTER_LAYER_CONFIG;

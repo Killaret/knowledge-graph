@@ -25,6 +25,51 @@ const MAX_CAPTION_CHARS = 40;
 const FONT_STACK = '"Segoe UI", Inter, system-ui, sans-serif';
 const TEXT: readonly [number, number, number] = [228, 234, 247];
 
+/** P11-4: tier-1 bodies of the mockup caption ladder (graph-p11-4.html). */
+const CAPTION_TIER1_TYPES: ReadonlySet<string> = new Set([
+  "planet",
+  "comet",
+  "blackhole",
+  "nebula",
+  "satellite",
+]);
+
+export interface CaptionZoomTiers {
+  /** star captions enter at this z (mockup 0.8). */
+  starAboveZ: number;
+  /** tier-1 bodies enter at this z (mockup 1.55). */
+  tier1AboveZ: number;
+  /** every caption enters at this z (mockup 2.0). */
+  allAboveZ: number;
+}
+
+/**
+ * Semantic-zoom caption eligibility of the mockup ladder (P11-4, decision 79
+ * table «Показ на графе»): galaxies carry their caption at every zoom — they
+ * are the few gravitational centres, not mass noise — stars enter with the
+ * middle plane, tier-1 bodies deeper inside it, and every note is captioned
+ * on the near plane. What the ladder does NOT decide is interaction:
+ * hovered, selected and search-matched notes are handled by the caller and
+ * stay captioned at any zoom, because the user pointing at a light must be
+ * able to read what it is.
+ *
+ * z is the zoom normalized by the fit zoom (k/fitK), so the ladder reads the
+ * same on a 40-note graph and a 4000-note one — the pre-P11-4 absolute-zoom
+ * gate could not say "far" on a dense graph, which is exactly where the
+ * spec's far plane matters.
+ */
+export function lightCaptionZoomEligible(
+  nodeType: string | undefined,
+  z: number,
+  tiers: CaptionZoomTiers
+): boolean {
+  const type = CelestialBody.fromString(nodeType).type;
+  if (type === "galaxy") return true;
+  if (type === "star") return z >= tiers.starAboveZ;
+  if (CAPTION_TIER1_TYPES.has(type)) return z >= tiers.tier1AboveZ;
+  return z >= tiers.allAboveZ;
+}
+
 export function captionPriority(
   node: SimulationNode,
   hoveredNodeId: string | null,

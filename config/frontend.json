@@ -33,7 +33,10 @@
           "cluster_names_below_z": 1.1,
           "subcluster_names_above_z": 0.98,
           "subcluster_names_below_z": 1.82,
-          "cloud_base_alpha": 0.04
+          "cloud_base_alpha": 0.04,
+          "caption_star_above_z": 0.8,
+          "caption_tier1_above_z": 1.55,
+          "caption_all_above_z": 2.0
         }
       },
       "3d": {

@@ -12,7 +12,6 @@ import type { SimulationNode } from "../types";
 import {
   beginLightFrame,
   getGraphStyle,
-  lightFrame,
   setGraphStyle,
   setLightClusterFilter,
   setLightClusterLayerVisible,
@@ -170,6 +169,75 @@ describe("draw() with the cluster layer", () => {
     setLightFocusMix(0);
     expect(dimAlpha).toBeLessThan(baseAlpha * 0.8);
     expect(dimAlpha).toBeGreaterThan(0);
+  });
+
+  it("captions follow the semantic-zoom ladder through draw() — criterion 7 table", () => {
+    // The spec's far plane is «заметки — мелкие точки без подписей»: at z 0.7
+    // only the galaxy keeps its caption; stars enter with the middle plane,
+    // tier-1 bodies deeper inside it, and the near plane captions everything.
+    // A regression here cannot hide behind the unit ladder test: this reads
+    // the captions the real pipeline actually placed.
+    const ladderNodes = (): SimulationNode[] => [
+      { id: "g1", title: "Galaxis", type: "galaxy", x: 80, y: 80, cluster_id: "c1" },
+      { id: "st1", title: "Stellar", type: "star", x: 400, y: 80, cluster_id: "c1" },
+      { id: "pl1", title: "Planetary", type: "planet", x: 80, y: 420, cluster_id: "c1" },
+      { id: "as1", title: "Asteroidal", type: "asteroid", x: 400, y: 420, cluster_id: "c1" },
+    ];
+    const drawLadder = (z: number) => {
+      const ctx = createMockCanvasContext();
+      setLightZoomZ(z);
+      draw(ctx, 800, 600, [], ladderNodes(), new Map(), { x: 0, y: 0, k: 1 });
+      return fillTextCalls(ctx);
+    };
+
+    const far = drawLadder(0.7);
+    expect(far).toContain("Galaxis");
+    expect(far).not.toContain("Stellar");
+    expect(far).not.toContain("Planetary");
+    expect(far).not.toContain("Asteroidal");
+
+    const mid = drawLadder(1.37);
+    expect(mid).toContain("Galaxis");
+    expect(mid).toContain("Stellar");
+    expect(mid).not.toContain("Planetary");
+    expect(mid).not.toContain("Asteroidal");
+
+    const deepMid = drawLadder(1.7);
+    expect(deepMid).toContain("Planetary");
+    expect(deepMid).not.toContain("Asteroidal");
+
+    const near = drawLadder(3.5);
+    expect(near).toContain("Galaxis");
+    expect(near).toContain("Stellar");
+    expect(near).toContain("Planetary");
+    expect(near).toContain("Asteroidal");
+  });
+
+  it("interaction overrides the ladder: a hovered star stays readable on the far plane", () => {
+    // The ladder silences the mass, never the note under the user's cursor —
+    // otherwise the far plane could not be explored at all.
+    const ladderNodes = (): SimulationNode[] => [
+      { id: "st1", title: "Stellar", type: "star", x: 400, y: 300, cluster_id: "c1" },
+    ];
+    const ctx = createMockCanvasContext();
+    setLightZoomZ(0.7);
+    draw(
+      ctx,
+      800,
+      600,
+      [],
+      ladderNodes(),
+      new Map(),
+      { x: 0, y: 0, k: 1 },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      0,
+      "st1"
+    );
+    expect(fillTextCalls(ctx)).toContain("Stellar");
   });
 
   it("the filter hides non-member nodes in place", () => {

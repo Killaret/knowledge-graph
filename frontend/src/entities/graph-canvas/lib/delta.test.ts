@@ -104,6 +104,63 @@ describe("delta", () => {
     expect(state.simLinks).toHaveLength(0);
   });
 
+  // P11-4: membership is the whole point of an updated node in a recalculation
+  // delta — the regression test of the data-loss bug where in-place updates
+  // dropped cluster_id and froze every moved node in its old cluster.
+  it("updated nodes carry cluster membership onto the live simulation", () => {
+    const state = createState();
+    const sim = createMockSimulation();
+    sim.nodes([
+      {
+        id: "n1",
+        title: "One",
+        x: 111,
+        y: 222,
+        cluster_id: "old-cluster",
+        subcluster_id: "old-sub",
+      },
+    ]);
+    state.simulation = sim as any;
+
+    const options = baseOptions(state);
+
+    applyDelta(
+      {
+        updated_nodes: [
+          { id: "n1", title: "One", cluster_id: "new-cluster", subcluster_id: "new-sub" } as any,
+        ],
+      },
+      options
+    );
+
+    const node = sim.nodes()[0];
+    expect(node.cluster_id).toBe("new-cluster");
+    expect(node.subcluster_id).toBe("new-sub");
+    // Position is untouched: the in-place path never re-layouts.
+    expect(node.x).toBe(111);
+    expect(node.y).toBe(222);
+  });
+
+  it("a node that left all clusters clears membership, not keeps the stale id", () => {
+    const state = createState();
+    const sim = createMockSimulation();
+    sim.nodes([{ id: "n1", title: "One", x: 1, y: 2, cluster_id: "old-cluster" }]);
+    state.simulation = sim as any;
+
+    const options = baseOptions(state);
+
+    applyDelta(
+      {
+        // The delta contract carries undefined/absent membership when the
+        // recalculation unclustered the node — the stale id must not survive.
+        updated_nodes: [{ id: "n1", title: "One", cluster_id: undefined } as any],
+      },
+      options
+    );
+
+    expect(sim.nodes()[0].cluster_id).toBeUndefined();
+  });
+
   it("adds nodes and links in place without a re-layout", () => {
     const state = createState();
     const sim = createMockSimulation();

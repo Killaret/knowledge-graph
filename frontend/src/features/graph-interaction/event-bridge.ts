@@ -151,7 +151,15 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
       hoverNodeTimeout = null;
     }
     hoverCandidateNodeId = null;
-    context.setHoveredNodeId(null);
+    if (context.getHoveredNodeId() !== null) {
+      context.setHoveredNodeId(null);
+      // Idle-gate escape: with the hover gone nothing in the frame loop counts
+      // as interaction anymore, so without an explicit repaint the last glowing
+      // frame stays frozen on an idle reduced-motion graph. The redraw is
+      // conditional — plain cursor motion over empty space must not repaint,
+      // or the idle gate that saves CPU would be defeated.
+      context.redraw();
+    }
   }
 
   function scheduleNodeHover(nodeId: string) {
@@ -177,7 +185,12 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
     }
     hoverCandidateLink = null;
     hoverCandidateLinkKey = null;
-    context.setHoveredLink(null);
+    if (context.getHoveredLink() !== null) {
+      context.setHoveredLink(null);
+      // Same idle-gate escape as clearNodeHover — a hovered link's highlight
+      // is canvas ink too and would freeze without the repaint.
+      context.redraw();
+    }
   }
 
   function scheduleLinkHover(link: HoveredLinkInfo, mouseX: number, mouseY: number) {

@@ -263,6 +263,45 @@ describe("event-bridge", () => {
     expect(context.getHoveredNodeId()).toBe("n2");
   });
 
+  it("repaints when node hover clears — the idle gate must not freeze the glowing frame", () => {
+    // On an idle reduced-motion graph nothing in the frame loop counts as
+    // interaction once the hover is gone, so without an explicit redraw the
+    // last glowing frame would stay on screen forever (found capturing the
+    // P11-4 zoom evidence: hover chains froze into every plane).
+    bridge.onMouseMove(new MouseEvent("mousemove", { clientX: 200, clientY: 10 }));
+    vi.advanceTimersByTime(150);
+    expect(context.getHoveredNodeId()).toBe("n2");
+
+    vi.mocked(context.redraw).mockClear();
+    bridge.onMouseMove(new MouseEvent("mousemove", { clientX: 400, clientY: 400 }));
+
+    expect(context.getHoveredNodeId()).toBeNull();
+    expect(context.redraw).toHaveBeenCalled();
+  });
+
+  it("does not repaint on empty-space mousemove when nothing was hovered", () => {
+    // The redraw on hover clear exists for the glowing frame, not for plain
+    // cursor motion: repainting on every empty mousemove would defeat the
+    // idle gate that saves CPU on a settled graph.
+    vi.mocked(context.redraw).mockClear();
+    bridge.onMouseMove(new MouseEvent("mousemove", { clientX: 400, clientY: 400 }));
+
+    expect(context.getHoveredNodeId()).toBeNull();
+    expect(context.redraw).not.toHaveBeenCalled();
+  });
+
+  it("repaints when link hover clears", () => {
+    bridge.onMouseMove(new MouseEvent("mousemove", { clientX: 100, clientY: 10 }));
+    vi.advanceTimersByTime(150);
+    expect(context.getHoveredLink()).not.toBeNull();
+
+    vi.mocked(context.redraw).mockClear();
+    bridge.onMouseMove(new MouseEvent("mousemove", { clientX: 400, clientY: 400 }));
+
+    expect(context.getHoveredLink()).toBeNull();
+    expect(context.redraw).toHaveBeenCalled();
+  });
+
   it("schedules link hover", () => {
     // (100,10) lies on the link segment but outside both endpoint hit radii (UX-3)
     bridge.onMouseMove(new MouseEvent("mousemove", { clientX: 100, clientY: 10 }));

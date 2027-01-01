@@ -25,7 +25,12 @@ import { beginLightFrame, isLightStyle, lightFrame } from "./light/style";
 import { drawLightBackground } from "./light/background";
 import { drawFunnel, drawGhostStar } from "./light/service-tools";
 import { drawLightLink } from "./light/threads";
-import { captionPriority, drawLightCaptions, type LightCaption } from "./light/labels";
+import {
+  captionPriority,
+  drawLightCaptions,
+  lightCaptionZoomEligible,
+  type LightCaption,
+} from "./light/labels";
 import { lightCoreRadius, rgba } from "./light/palette";
 import {
   clusterColorOfNode,
@@ -451,11 +456,29 @@ export function drawAllNodes(
     // UI-GRAPH-1: labels are selective — only the ids in labeledNodeIds get a
     // caption (hubs, hovered/selected, search matches). Snapshot mode
     // (disableVariation) keeps every label for deterministic captures.
-    const captioned =
-      disableVariation ||
-      !labeledNodeIds ||
-      labeledNodeIds.has(node.id) ||
+    // P11-4: in the light style the selectivity is the mockup's semantic-zoom
+    // ladder instead (far plane: galaxies only; middle: stars, then tier-1
+    // bodies; near: everything) — the degree-hub set belongs to the classic
+    // style. Interaction overrides the ladder at any zoom: a note the user
+    // points at, selects, searches for or a recommendation endpoint must stay
+    // readable, or the light cannot be told what it is.
+    const interactionCaption =
+      isHovered ||
+      isNeighbor ||
+      isSearchMatch ||
+      node.id === lightFrame.selectedId ||
       recommendedIds.has(node.id);
+    const captioned = light
+      ? interactionCaption ||
+        lightCaptionZoomEligible(node.type, lightFrame.zoomZ, {
+          starAboveZ: graphConfigClusters.caption_star_above_z,
+          tier1AboveZ: graphConfigClusters.caption_tier1_above_z,
+          allAboveZ: graphConfigClusters.caption_all_above_z,
+        })
+      : disableVariation ||
+        !labeledNodeIds ||
+        labeledNodeIds.has(node.id) ||
+        recommendedIds.has(node.id);
     if (!nodeSimplified && captioned) {
       const outsideFocus =
         lightFrame.focusMix > 0.5 &&
