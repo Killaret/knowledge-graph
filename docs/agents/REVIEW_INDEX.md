@@ -120,8 +120,9 @@
 | 118 | P11-4 | 2027-01-01 | DeepSeek | [`../tasks/P11-4-review-findings.md`](../tasks/P11-4-review-findings.md) |
 | 119 | RULES-UNIFY-1 | 2027-01-02 | Devin | [`../tasks/RULES-UNIFY-1-review-findings.md`](../tasks/RULES-UNIFY-1-review-findings.md) |
 | 120 | DOC-AUDIT-3 | 2027-01-02 | Devin | [`../tasks/DOC-AUDIT-3-review-findings.md`](../tasks/DOC-AUDIT-3-review-findings.md) |
+| 121 | SEC-ACCESS-1 | 2027-01-02 | DeepSeek | [`../tasks/SEC-ACCESS-1-review-findings.md`](../tasks/SEC-ACCESS-1-review-findings.md) |
 
-Следующий свободный номер: **121**.
+Следующий свободный номер: **122**.
 
 ## Исторические исключения
 
