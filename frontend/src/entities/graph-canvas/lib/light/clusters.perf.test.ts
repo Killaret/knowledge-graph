@@ -90,19 +90,83 @@ function makeModel(clusterCount: number) {
   return buildClusterViewModel(clusters, subclusters);
 }
 
-function bench(
-  nodeCount: number,
-  clusterCount: number,
-  withClusters: boolean,
+function makeScaleFixture() {
+  // Same shape as the criterion-9 storage fixture in
+  // scripts/testing/measure-p11-4-scale.mjs: ten semantic blobs of 100 notes,
+  // ten measured clusters/subclusters and two ring links per note (2000 total).
+  const themes = [
+    "astrophysics",
+    "cooking",
+    "databases",
+    "music",
+    "gardening",
+    "topology",
+    "carpentry",
+    "linguistics",
+    "cycling",
+    "architecture",
+  ];
+  const rand = seededRand(920257);
+  const nodes: SimulationNode[] = [];
+  const links: SimulationLink[] = [];
+  for (let c = 0; c < themes.length; c++) {
+    const centerAngle = (2 * Math.PI * c) / themes.length;
+    const centerX = 800 + Math.cos(centerAngle) * 560;
+    const centerY = 450 + Math.sin(centerAngle) * 300;
+    for (let j = 0; j < 100; j++) {
+      const localAngle = rand() * 2 * Math.PI;
+      const radius = 35 + rand() * 95;
+      const id = `scale-${c}-${j}`;
+      nodes.push({
+        id,
+        title: `P11-4 scale ${themes[c]} ${j}`,
+        type: "star",
+        x: centerX + Math.cos(localAngle) * radius,
+        y: centerY + Math.sin(localAngle) * radius,
+        cluster_id: `scale-cl-${c}`,
+        subcluster_id: `scale-sub-${c}`,
+      });
+      for (const [offset, weight] of [
+        [1, 0.8],
+        [2, 0.6],
+      ] as const) {
+        links.push({
+          source: id,
+          target: `scale-${c}-${(j + offset) % 100}`,
+          weight,
+          link_type: "related",
+        });
+      }
+    }
+  }
+  const model = buildClusterViewModel(
+    themes.map((theme, c) => ({
+      id: `scale-cl-${c}`,
+      name: `${theme} · ${theme} method`,
+      color: "#4cc9f0",
+      size: 100,
+    })),
+    themes.map((theme, c) => ({
+      id: `scale-sub-${c}`,
+      parent_id: `scale-cl-${c}`,
+      name: `${theme} method`,
+      color: "#89d4f5",
+      size: 100,
+    }))
+  );
+  return { nodes, links, model };
+}
+
+function runBench(
+  nodes: SimulationNode[],
+  links: SimulationLink[],
+  model: ReturnType<typeof buildClusterViewModel> | null,
   frames = 60,
   stable = true
 ): number {
   const initialStyle = getGraphStyle();
   setGraphStyle("light");
   resetClusterGeometryCache();
-  const nodes = makeClusteredNodes(nodeCount, clusterCount);
-  const links = makeLinks(nodes);
-  const model = withClusters ? makeModel(clusterCount) : null;
   setLightClusterModel(model);
   setLightZoomZ(1.2);
   setLightSimulationStable(stable);
@@ -122,6 +186,52 @@ function bench(
   return ms;
 }
 
+function bench(
+  nodeCount: number,
+  clusterCount: number,
+  withClusters: boolean,
+  frames = 60,
+  stable = true
+): number {
+  const nodes = makeClusteredNodes(nodeCount, clusterCount);
+  const links = makeLinks(nodes);
+  const model = withClusters ? makeModel(clusterCount) : null;
+  return runBench(nodes, links, model, frames, stable);
+}
+
+function benchScaleFixture(withClusters: boolean, frames = 60, stable = true): number {
+  const fixture = makeScaleFixture();
+  return runBench(
+    fixture.nodes,
+    fixture.links,
+    withClusters ? fixture.model : null,
+    frames,
+    stable
+  );
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+}
+
+function measureScaleFixturePair(frames = 40, repetitions = 3) {
+  // Alternate measurement order and take medians: a fixed without→with order
+  // can confuse JIT/cache warm-up with the cost of the cluster layer itself.
+  const without: number[] = [];
+  const withClusters: number[] = [];
+  for (let repetition = 0; repetition < repetitions; repetition++) {
+    if (repetition % 2 === 0) {
+      without.push(benchScaleFixture(false, frames));
+      withClusters.push(benchScaleFixture(true, frames));
+    } else {
+      withClusters.push(benchScaleFixture(true, frames));
+      without.push(benchScaleFixture(false, frames));
+    }
+  }
+  return { without: median(without), withClusters: median(withClusters) };
+}
+
 afterEach(() => {
   setLightClusterModel(null);
   setLightSimulationStable(false);
@@ -138,13 +248,22 @@ describe("cluster layer render cost", () => {
       rows.push(
         `${count} nodes: without=${without.toFixed(2)}ms with-stable=${stableC.toFixed(2)}ms with-unstable=${unstableC.toFixed(2)}ms overhead-stable=${(stableC - without).toFixed(2)}ms`
       );
+      if (count === 500) {
+        expect(stableC - without).toBeLessThan(without * 0.5);
+      }
     }
+
+    const scaleStablePair = measureScaleFixturePair();
+    const scaleUnstable = benchScaleFixture(true, 60, false);
+    rows.push(
+      `1000 scale fixture: without=${scaleStablePair.without.toFixed(2)}ms with-stable=${scaleStablePair.withClusters.toFixed(2)}ms with-unstable=${scaleUnstable.toFixed(2)}ms overhead-stable=${(scaleStablePair.withClusters - scaleStablePair.without).toFixed(2)}ms`
+    );
     console.log("[P11-4 cluster render cost]\n" + rows.join("\n"));
     // Sanity bound: the layer must not multiply the frame cost in the steady
     // (stable) state, which is the dominant one. Mock instrumentation inflates
     // both sides of the ratio roughly equally, so the ratio is the signal.
-    const overhead500 = bench(500, 5, true) - bench(500, 5, false);
-    const base500 = bench(500, 5, false);
-    expect(overhead500).toBeLessThan(base500 * 0.5);
+    expect(scaleStablePair.withClusters - scaleStablePair.without).toBeLessThan(
+      scaleStablePair.without * 0.5
+    );
   }, 120000);
 });

@@ -1,9 +1,12 @@
 # P11-4 — доработка после ревью №118: отчёт исполнителя
 
-**Дата:** 2027-01-02  
-**Исполнитель:** Devin (`kg-devin-queue`)  
-**Основание:** [разбор ревью №118](P11-4-review-findings.md)  
-**Предмет проверки:** полный diff этой доработки относительно базового `origin/ai-agents`, а не исторические slice-отчёты.
+**Дата:** 2027-01-02
+
+**Исполнитель:** Devin (`kg-devin-queue`)
+
+**Основание:** [разбор ревью №118](P11-4-review-findings.md)
+
+**Предмет проверки:** полный diff этой доработки относительно базового `origin/ai-agents`, а не исторические slice-отчёты. Коммитовая форма прозрачно не одна: основная реализация уже опубликована как `4805fd7`; этот отчёт, усиленный scale-benchmark, регистрационные правки и whitespace-нормализация журнала мутаций идут отдельным follow-up коммитом поверх неё. Ревьюировать нужно совокупность `4805fd7` и follow-up коммита, содержащего этот текст; промежуточный `86f971a` — отдельная board-запись DeepSeek про SEC-ACCESS-1, а не часть этой реализации.
 
 ## Короткий итог
 
@@ -92,15 +95,16 @@ node scripts/testing/measure-p11-4-scale.mjs
 
 ## F5 — замер кластерного слоя
 
-`frontend/src/entities/graph-canvas/lib/light/clusters.perf.test.ts` прогнан отдельно с `--disable-console-intercept`, чтобы числа не потерялись в сводке Vitest. Это JS-orchestration benchmark внутри реального `draw()` на процедурной фикстуре того же масштаба (200/500/1000 узлов), без стоимости настоящей растеризации GPU/canvas; он не подменяет живые снимки критерия 7 и не вводит production performance budget.
+`frontend/src/entities/graph-canvas/lib/light/clusters.perf.test.ts` прогнан отдельно с `--disable-console-intercept`, чтобы числа не потерялись в сводке Vitest. Это JS-orchestration benchmark внутри реального `draw()`, без стоимости настоящей растеризации GPU/canvas; он не подменяет живые снимки критерия 7 и не вводит production performance budget. Кроме масштабных procedural rows в тест добавлена **та же storage-shaped форма**, что у фикстуры критерия 9: 1000 заметок в 10 semantic blobs по 100, 10 измеренных кластеров и 10 подкластеров, ровно 2000 ring-links (`j+1` weight 0.8 и `j+2` weight 0.6). Stable with/without на scale-форме измерены трижды в чередующемся порядке и взяты по медиане, чтобы не принять JIT/cache warm-up за стоимость слоя; прогон выполнялся после завершения parallel Go integration suite, а не под ним.
 
 ```text
-200 nodes:  without=11.68ms with-stable=8.81ms  with-unstable=7.01ms  overhead-stable=-2.87ms
-500 nodes:  without=20.26ms with-stable=17.44ms with-unstable=14.16ms overhead-stable=-2.83ms
-1000 nodes: without=27.65ms with-stable=32.38ms with-unstable=26.10ms overhead-stable=4.73ms
+200 nodes:         without=7.17ms  with-stable=6.25ms  with-unstable=5.48ms  overhead-stable=-0.92ms
+500 nodes:         without=12.25ms with-stable=13.27ms with-unstable=13.30ms overhead-stable=+1.02ms
+1000 nodes:        without=21.04ms with-stable=26.07ms with-unstable=24.87ms overhead-stable=+5.03ms
+1000 scale fixture: without=49.25ms with-stable=54.89ms with-unstable=65.84ms overhead-stable=+5.65ms
 ```
 
-Граница чтения чисел: отрицательный overhead на 200/500 означает шум/разницу ветвления lightweight canvas stub, а не «ускорение от дополнительной работы» в физическом смысле; поэтому вывод делается по масштабу 1000 и по sanity-bound теста. На 1000 узлах stable overhead составил **4.73 ms/frame (~17.1% от безкластерного прохода)**, regression assertion теста зелёный. Rasterization и живой кадр дополнительно видны на снимках стенда; отдельного production budget этот прогон не устанавливает.
+Граница чтения чисел: это canvas stub и shared Windows machine с уже работающими test/personal стендами, поэтому абсолютные ms не переносятся на production hardware; полезный сигнал — относительный paired overhead в одном прогоне. На точной 1000-note scale-форме stable overhead составил **+5.65 ms/frame (~11.5% от безкластерного прохода)**, sanity-bound теста зелёный. Rasterization и живой кадр дополнительно видны на снимках стенда; отдельного production budget этот прогон не устанавливает.
 
 ## Мутации
 
@@ -121,14 +125,18 @@ node scripts/testing/measure-p11-4-scale.mjs
 
 ## Проверки после исправлений
 
-Финальная таблица обновляется после последнего прогона перед коммитом; уже выполненные полные прогоны в этой доработке:
+Финальный прогон выполнен после rebase на тогдашний `origin/ai-agents @ 1325fbd` и после последующей fast-forward синхронизации с `origin/ai-agents @ 86f971a`; дополнительный внешний коммит `86f971a` затрагивает только доску/index после claim SEC-ACCESS-1 и не влияет на кодовый diff:
 
 - backend `go test ./...` — exit 0;
-- graph-service `go test ./...` и `go vet ./...` — exit 0;
-- frontend `npm run test:unit` — 188 files, **1989/1989 passed**;
-- `npx svelte-check --tsconfig ./tsconfig.json` — 0 errors, 0 warnings в проверяемом объёме (сохраняются известные alias/tsconfig informational warnings SvelteKit);
+- graph-service `go test ./...` и `go vet ./...` — exit 0; targeted `go test -tags=integration -p=1 -count=1 ./...` — exit 0 (включая `internal/db` на testcontainers, 50.5 s);
+- frontend `npm run test:unit` после финальной benchmark-правки — 188 files, **1990/1990 passed**, exit 0; в выводе остаётся уже задокументированный шум happy-dom `AbortError` при teardown без failing tests (см. [UI-I18N-2](UI-I18N-2-authTitle-autolinks-toggle.md)); в более раннем прогоне того же дерева встречался и уже задокументированный шум `ECONNREFUSED ::1:8080` (см. [UX-6-PAIR-MERGE-1](UX-6-PAIR-MERGE-1-undirected-parallel-links.md));
+- `npm run lint` — exit 0; `npm run format:check` — exit 0;
+- `npm run check` — 0 errors, 0 warnings в проверяемом объёме (сохраняются известные alias/tsconfig informational warnings SvelteKit);
 - `npm run check:circular` — `No circular dependencies found (271 files checked)`;
-- Docker frontend/backend/graph-service образы для P11-4 стенда собраны; runtime image/project сверены перед capture после обнаружения ловушки старого контейнера.
+- `clusters.perf.test.ts` — exit 0, числа F5 выше;
+- сторожа: `check-tasks-index` 398 entries, `check-docs-links`, `check-decisions`, `check-board-limits`, `check-board-size`, `check-board.py`, `check-spec-audit-1-register`, `check-doc-audit-2-register`, `check-config-registry`, `check-promises`, `check-event-channel-consistency`, `check-compose-port-exposure`, `check-hooks-active` — exit 0; у `check-board.py` остаются 8 warning-замечаний вне этого diff (старые поля постановок/архив/AI_LOG и кандидаты stale worktree; один дополнительный stale-worktree кандидат появился на машине уже между прогонами);
+- `docker compose -f docker-compose.test.yml config` и config приложенного evidence compose — exit 0; `services/graph-service/openAPI.yaml` парсится как OpenAPI 3.0.3, 5 paths;
+- Docker frontend/backend/graph-service образы для P11-4 стенда собраны; runtime image/project сверены перед capture после обнаружения ловушки старого контейнера. Capture финальным образом — exit 0.
 
 Полный `check-all.ps1` без `-Quick` не запускался: по правилу доски он выполняется только по запросу/на выпускных воротах. Это не скрывается под видом полного regression.
 

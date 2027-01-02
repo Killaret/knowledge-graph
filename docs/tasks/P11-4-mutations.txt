@@ -23,17 +23,17 @@ running 08-cluster-layer-order ...
 
 SUMMARY
 01-memo-hit-state-repair: exit=1 RED-OK
-          	Test:       	TestCanonicalMemoHitBackfillsMissingState
+    Test:       	TestCanonicalMemoHitBackfillsMissingState
   FAIL
   FAIL	knowledge-graph-graph-service/internal/clustering	0.237s
   FAIL
 02-grpc-http-cache-boundary: exit=1 RED-OK
-          	Test:       	TestGetFullLayoutCacheIsProtocolSeparated
+    Test:       	TestGetFullLayoutCacheIsProtocolSeparated
   FAIL
   FAIL	knowledge-graph-graph-service/internal/api	0.323s
   FAIL
 03-cache-hit-name-refresh: exit=1 RED-OK
-          	Test:       	TestGetPublicGraphHandler_CacheHitRefreshesAutomaticClusterNames
+    Test:       	TestGetPublicGraphHandler_CacheHitRefreshesAutomaticClusterNames
   FAIL
   FAIL	knowledge-graph-graph-service/internal/api	0.303s
   FAIL
@@ -58,7 +58,7 @@ SUMMARY
    FAIL  src/entities/graph-canvas/lib/light/clusters-render.test.ts > drawClusterNames — semantic zoom planes > cluster names colliding with each other are placed once, not stacked
   AssertionError: expected [ 'Семантика', 'Базы данных' ] to have a length of 1 but got 2
 10-stale-empty-delta-after-keywords: exit=1 RED-OK
-          	Test:       	TestGetDeltaHandler_DoesNotServeStaleEmptyDeltaAfterKeywordsArrive
+    Test:       	TestGetDeltaHandler_DoesNotServeStaleEmptyDeltaAfterKeywordsArrive
   FAIL
   FAIL	knowledge-graph-graph-service/internal/api	0.271s
   FAIL

@@ -951,6 +951,7 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | MODEL-2-REGEN-1-FIX-1-evidence-and-policy-source.md | не начат (добавлено после сдачи аудита) |
 | MODEL-2-REGEN-1-implementation-report.md | не начат (добавлено после сдачи аудита) |
 | P11-4-TAIL-small-clusters-and-display.md | не начат (добавлено после сдачи аудита) |
+| P11-4-rework-implementation-report.md | не начат (добавлено после сдачи аудита, 2027-01-02) |
 | P11-4-slice1-implementation-report.md | не начат (добавлено после сдачи аудита) |
 | P11-4-slice2-implementation-report.md | не начат (добавлено после сдачи аудита) |
 | P11-4-slice3-implementation-report.md | не начат (добавлено после сдачи аудита) |
