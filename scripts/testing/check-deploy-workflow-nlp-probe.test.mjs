@@ -65,43 +65,60 @@ function expectFail(label, needle) {
   }
 }
 
+const healthyLine = "          wait_container_healthy kg-nlp 150";
+function withHealthyProof(attackLine) {
+  return `${healthyLine}\n${attackLine}`;
+}
+
 try {
   writeWorkflow(positiveWorkflow());
   expectPass("container health probe");
 
   writeWorkflow(positiveWorkflow().replace(
-    "          wait_container_healthy kg-nlp 150",
+    healthyLine,
     "          docker exec kg-nlp curl -fsS http://localhost:5000/health",
   ));
   expectPass("explicit in-container localhost probe is not mistaken for a host probe");
 
   writeWorkflow(positiveWorkflow().replace(
-    "          wait_container_healthy kg-nlp 150",
-    "          wait_for \"http://127.0.0.1:5000/health\" nlp 150",
+    healthyLine,
+    withHealthyProof("          wait_for \"http://127.0.0.1:5000/health\" nlp 150"),
   ));
   expectFail("old runner-host NLP health probe", "deploy NLP has no host port");
 
   writeWorkflow(positiveWorkflow().replace(
-    "          wait_container_healthy kg-nlp 150",
-    "          curl -fsS http://host.docker.internal:5000/health",
+    healthyLine,
+    withHealthyProof("          curl -fsS http://host.docker.internal:5000/health"),
   ));
   expectFail("non-loopback runner-host NLP probe", "deploy NLP has no host port");
 
   writeWorkflow(positiveWorkflow().replace(
-    "          wait_container_healthy kg-nlp 150",
-    "          curl -fsS http://127.0.0.1:5000/health && docker exec kg-nlp true",
+    healthyLine,
+    withHealthyProof("          curl -fsS http://127.0.0.1:5000/health && docker exec kg-nlp true"),
   ));
   expectFail("docker exec later in line does not launder a host probe", "deploy NLP has no host port");
 
   writeWorkflow(positiveWorkflow().replace(
-    "          wait_container_healthy kg-nlp 150",
-    "          curl -fsS localhost:5000/health",
+    healthyLine,
+    withHealthyProof("          docker exec kg-nlp true && curl -fsS http://127.0.0.1:5000/health"),
+  ));
+  expectFail("docker exec true before && does not launder a host probe", "deploy NLP has no host port");
+
+  writeWorkflow(positiveWorkflow().replace(
+    healthyLine,
+    withHealthyProof("          echo \"docker exec kg-nlp curl -fsS http://localhost:5000/health\""),
+  ));
+  expectFail("quoted docker exec text is not an executed in-container probe", "deploy NLP has no host port");
+
+  writeWorkflow(positiveWorkflow().replace(
+    healthyLine,
+    withHealthyProof("          curl -fsS localhost:5000/health"),
   ));
   expectFail("schemeless localhost host probe", "deploy NLP has no host port");
 
   writeWorkflow(positiveWorkflow().replace(
-    "          wait_container_healthy kg-nlp 150",
-    "          curl -fsS HTTP://127.0.0.1:5000/health",
+    healthyLine,
+    withHealthyProof("          curl -fsS HTTP://127.0.0.1:5000/health"),
   ));
   expectFail("uppercase-scheme host probe", "deploy NLP has no host port");
 

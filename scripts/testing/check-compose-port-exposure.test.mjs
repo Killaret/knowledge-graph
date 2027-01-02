@@ -147,6 +147,35 @@ try {
   );
   expectFail("host network mode bypasses the ports invariant", "network_mode");
 
+  mutate(
+    "docker-compose.yml",
+    "  nlp:\n    image: probe\n",
+    "  nlp:\n    image: probe\n    network_mode: host # local tools\n",
+  );
+  expectFail("host network mode with inline comment bypasses the ports invariant", "network_mode");
+
+  writePositive();
+  writeFileSync(
+    join(root, "docker-compose.yml"),
+    "x-host-net: &host_net\n  network_mode: host\n" +
+      "services:\n" +
+      service("postgres", "127.0.0.1:15432:5432") +
+      service("mongo", "127.0.0.1:27017:27017") +
+      "  nlp:\n    <<: *host_net\n    image: probe\n    ports:\n      - \"127.0.0.1:5000:5000\"\n",
+  );
+  expectFail("YAML merge key can hide host network mode", "merge key");
+
+  writePositive();
+  writeFileSync(
+    join(root, "docker-compose.yml"),
+    "services:\n" +
+      "  nlp-base:\n    network_mode: host\n" +
+      service("postgres", "127.0.0.1:15432:5432") +
+      service("mongo", "127.0.0.1:27017:27017") +
+      "  nlp:\n    extends:\n      service: nlp-base\n    image: probe\n    ports:\n      - \"127.0.0.1:5000:5000\"\n",
+  );
+  expectFail("Compose extends can hide host network mode", "extends");
+
   console.log("check-compose-port-exposure fixtures OK: loopback required, deploy publication forbidden, mutations redden");
 } finally {
   rmSync(root, { recursive: true, force: true });

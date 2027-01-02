@@ -78,8 +78,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '400':
-          description: Bad request - invalid input
+        '503':
+          description: NLP internal token is not configured on the service
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation error
           content:
             application/json:
               schema:
@@ -116,8 +122,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '400':
-          description: Bad request - invalid input
+        '503':
+          description: NLP internal token is not configured on the service
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation error
           content:
             application/json:
               schema:
@@ -157,6 +169,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          description: NLP internal token is not configured on the service
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '422':
           description: Validation error
           content:
@@ -190,6 +208,12 @@ paths:
                 $ref: '#/components/schemas/SimilarityResponse'
         '401':
           description: Missing or invalid X-Internal-Auth token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: NLP internal token is not configured on the service
           content:
             application/json:
               schema:

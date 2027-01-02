@@ -336,6 +336,73 @@ Fixture-мутации сторожей дополнительно покрыв�
 - После получения этого изменения владельцу нужно один раз добавить одинаковый случайный `NLP_INTERNAL_TOKEN` в локальный `.env` для dev/personal. Personal-стек в этой задаче не запускался и его тома не менялись.
 - `SKIP_AUTH` и Mongo credentials сознательно не менялись: это `SKIP-AUTH-1` и `SEC-CREDS-1`.
 
+## Доработка после ревью №121 (2027-01-02)
+
+### Что изменено после отклонения
+
+1. **Тестовый токен отделён от корневого `.env`.** В `docker-compose.test.yml` NLP/backend/worker теперь интерполируют `TEST_NLP_INTERNAL_TOKEN` с несекретным дефолтом `test-nlp-internal-token`, а не dev/personal `NLP_INTERNAL_TOKEN`. `preflight.py` решает токен в том же порядке, что и test-loader: process `TEST_NLP_INTERNAL_TOKEN` → `.env.test` → deterministic test default. `.env.test.example` и `docs/operations/TESTING.md` обновлены; legacy-ключ `NLP_INTERNAL_TOKEN` в `.env.test` явно документирован как игнорируемый. `start-test.ps1/sh` уже загружают все ключи `.env.test` в process env, поэтому отдельной правки загрузчика не потребовалось: custom `TEST_NLP_INTERNAL_TOKEN` попадает в compose тем же путём, что и раньше.
+2. **Port guard закрывает YAML-обходы.** Inline-комментарий после `network_mode` теперь остаётся внутри скаляра и корректно срезается `stripInlineComment`; `network_mode` и `ports` распознаются не только при одном жёстком отступе. YAML merge keys (`<<:`) и Compose `extends:` в storage/NLP-сервисах осознанно **не разрешаются**, а запрещаются fail-closed с явной диагностикой — это разрешённый ревью вариант для неподдерживаемых форм. Flow-style `ports` по-прежнему красный как неподдержанная форма.
+3. **Deploy-probe guard закрывает shell-обход.** Только команда, начинающаяся как `docker exec [flags] kg-nlp curl|wget`, считается in-container пробой. `docker exec kg-nlp true && curl ...`, `docker exec` после URL и строка внутри `echo`/кавычек доказательством не являются.
+4. **`work-w1/make_synthetic.py` больше не unauthenticated client.** Скрипт требует `NLP_INTERNAL_TOKEN` из окружения и ставит `X-Internal-Auth` на `/embed`; при отсутствии токена падает до отправки запроса. Это archival eval utility, не production path.
+5. **Committed OpenAPI приведён к фактическим кодам.** Для всех compute endpoints описаны `422` FastAPI validation и `503` missing internal-token configuration; устаревшие `400` у `/extract_keywords` и `/embed` убраны.
+
+### Красные регрессии до исправления
+
+| Проверка | Красное состояние до правки |
+|---|---|
+| `python scripts/verify/test_preflight.py` | 29 tests, 4 failures: process-owner token leak, TEST-token resolution, static compose interpolation, реальный `docker compose config` с root `.env` sentinel |
+| `node scripts/testing/check-compose-port-exposure.test.mjs` | `network_mode: host # local tools` unexpectedly passed |
+| `node scripts/testing/check-deploy-workflow-nlp-probe.test.mjs` | `docker exec kg-nlp true && curl ...` unexpectedly passed |
+| `python -m pytest nlp-service/tests/test_work_w1_make_synthetic.py -q` | 2 failed: нет `X-Internal-Auth`, запрос отправлялся без configured token |
+| `pytest ...test_committed_openapi_yaml_documents_real_error_codes` | 1 failed: `/extract_keywords` не описывал фактический `422` |
+
+### Зелёные прогоны после исправления
+
+| Прогон | Результат |
+|---|---|
+| `python scripts/verify/test_preflight.py` | `Ran 29 tests ... OK` |
+| `node scripts/testing/check-compose-port-exposure.mjs .` | `Compose port exposure OK (4 compose files)` |
+| `node scripts/testing/check-compose-port-exposure.test.mjs` | fixtures OK, включая inline-comment, YAML merge и Compose extends |
+| `node scripts/testing/check-deploy-workflow-nlp-probe.mjs .` | `Deploy workflow NLP probe OK` |
+| `node scripts/testing/check-deploy-workflow-nlp-probe.test.mjs` | fixtures OK, включая `docker exec true && curl` и quoted/echo probe |
+| `python -m pytest nlp-service/tests/test_work_w1_make_synthetic.py nlp-service/tests/test_api.py::TestInternalAuth -q` | `14 passed` |
+| `cd nlp-service && python -m pytest -q` | `156 passed, 4 skipped, 1 warning in 22.91s` |
+| YAML parse | `nlp-service/openapi.yaml`, `docker-compose.test.yml` — OK |
+| `git diff --check` | exit 0 |
+
+### Реальная машинная проверка утечки токена
+
+На машине владельца в этой сессии root `.env` существует, содержит `NLP_INTERNAL_TOKEN`, а `.env.test` отсутствует. Без печати секрета выполнен реальный `docker compose -f docker-compose.test.yml config`:
+
+```text
+compose_config_rc=0
+token_line_count=3
+all_default_test_token=True
+root_owner_token_configured=True
+owner_token_present_in_rendered_config=False
+env_test_exists=False
+```
+
+Это прямо закрывает сценарий ревью: корневой dev/personal токен задан, `.env.test` отсутствует, а rendered test compose всё равно получает только deterministic non-secret test token.
+
+### Мутации реального execution path после доработки
+
+| Мутация | Красное доказательство | Итог |
+|---|---|---|
+| M1: вернуть `${NLP_INTERNAL_TOKEN` в три места `docker-compose.test.yml` | `test_preflight` rc=1, regression `test_compose_test_stack_does_not_interpolate_owner_nlp_token` | RED-OK |
+| M2: вернуть regex `network_mode` на строгий `\S+` без inline-comment | compose fixture rc=1 на `host network mode with inline comment` | RED-OK |
+| M3: отключить отказ YAML merge key | compose fixture rc=1 на `YAML merge key can hide host network mode` | RED-OK |
+| M4: отключить отказ Compose extends | compose fixture rc=1 на `Compose extends can hide host network mode` | RED-OK |
+| M5: вернуть старое правило «docker exec левее URL» | corrected mutation дала `docker exec true before && ...: mutation unexpectedly passed` | RED-OK |
+| M6: убрать `X-Internal-Auth` из `work-w1` | utility tests `2 failed` | RED-OK |
+| M7: вернуть первый OpenAPI `422` в `400` | committed-openapi test `1 failed` | RED-OK |
+
+Важная находка самой мутации: первая версия M5 была красной по неправильной причине. Hostile fixtures заменяли единственный container-health proof, поэтому guard падал как «proof missing» даже когда laundering был принят. Это не доказывало обнаружение именно обхода. Fixtures усилены: враждебная строка теперь добавляется **при сохранённом валидном** `wait_container_healthy kg-nlp`; после этого честная мутация делает guard зелёным и fixture краснеет как `mutation unexpectedly passed`.
+
+### Живой test-stack и граница проверки
+
+Пересоздание test-стека не выполнялось: Personal-стек запущен, а владелец ранее явно запретил его останавливать; кроме того, на машине активны отдельные live-контуры других задач. Вместо деструктивного пересоздания текущий `kg-test-*` контур проверен read-only preflight: `containers`, `ports`, `health`, `nlp-model` (embedding 384), `seed`, `seed-version`, `skip-auth`, `isolation` зелёные; единственный красный — ожидаемый `no-foreign-stack`, потому что Personal намеренно запущен. Новая защита от утечки относится к render-time compose configuration и доказана реальным `docker compose config` выше; она не требует пересоздания контейнеров для проверки интерполяции.
+
 ## Связи
 
 - [`SEC-CREDS-1`](SEC-CREDS-1-default-credentials-and-secrets.md) —

@@ -134,9 +134,9 @@ class TestInternalAuthWiring(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             env_file = os.path.join(tmp, ".env.test")
             with open(env_file, "w", encoding="utf-8") as f:
-                f.write("NLP_INTERNAL_TOKEN=custom-test-token\n")
+                f.write("TEST_NLP_INTERNAL_TOKEN=custom-test-token\n")
             self.assertEqual(
-                preflight.env_file_value(env_file, "NLP_INTERNAL_TOKEN"),
+                preflight.env_file_value(env_file, "TEST_NLP_INTERNAL_TOKEN"),
                 "custom-test-token",
             )
 
@@ -144,11 +144,77 @@ class TestInternalAuthWiring(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             env_file = os.path.join(tmp, ".env.test")
             with open(env_file, "w", encoding="utf-8") as f:
-                f.write('NLP_INTERNAL_TOKEN="quoted-test-token"\n')
+                f.write('TEST_NLP_INTERNAL_TOKEN="quoted-test-token"\n')
             self.assertEqual(
-                preflight.env_file_value(env_file, "NLP_INTERNAL_TOKEN"),
+                preflight.env_file_value(env_file, "TEST_NLP_INTERNAL_TOKEN"),
                 '"quoted-test-token"',
             )
+
+    def test_owner_nlp_token_in_process_env_does_not_leak_into_test_probe(self):
+        with mock.patch.dict(os.environ, {"NLP_INTERNAL_TOKEN": "owner-secret-sentinel"}, clear=True):
+            with mock.patch.object(preflight, "env_file_value", return_value=None):
+                self.assertEqual(
+                    preflight.test_nlp_internal_token(),
+                    preflight.NLP_TEST_INTERNAL_TOKEN,
+                )
+
+    def test_test_nlp_token_process_value_wins_for_custom_test_stack(self):
+        with mock.patch.dict(
+            os.environ,
+            {
+                "NLP_INTERNAL_TOKEN": "owner-secret-sentinel",
+                "TEST_NLP_INTERNAL_TOKEN": "custom-test-token",
+            },
+            clear=True,
+        ):
+            self.assertEqual(preflight.test_nlp_internal_token(), "custom-test-token")
+
+    def test_compose_test_stack_does_not_interpolate_owner_nlp_token(self):
+        with open(preflight.COMPOSE_FILE, encoding="utf-8") as f:
+            compose = f.read()
+        self.assertNotIn("${NLP_INTERNAL_TOKEN", compose)
+        self.assertGreaterEqual(
+            compose.count("${TEST_NLP_INTERNAL_TOKEN:-test-nlp-internal-token}"),
+            3,
+            "nlp/backend/worker test services must share the explicit test-token variable",
+        )
+
+    def test_docker_compose_config_ignores_root_env_owner_token(self):
+        """SEC-ACCESS-1 review №121 regression: root `.env` is for dev/personal.
+        Even when it contains the owner's NLP token, test compose must render the
+        deterministic test token without requiring `.env.test`."""
+        import shutil
+        import subprocess
+
+        if shutil.which("docker") is None:
+            self.skipTest("docker CLI is required for compose interpolation regression")
+        with tempfile.TemporaryDirectory() as tmp:
+            compose_copy = os.path.join(tmp, "docker-compose.test.yml")
+            shutil.copyfile(preflight.COMPOSE_FILE, compose_copy)
+            with open(os.path.join(tmp, ".env"), "w", encoding="utf-8") as f:
+                f.write("NLP_INTERNAL_TOKEN=owner-secret-sentinel\n")
+            env = dict(os.environ)
+            env.pop("NLP_INTERNAL_TOKEN", None)
+            env.pop("TEST_NLP_INTERNAL_TOKEN", None)
+            result = subprocess.run(
+                ["docker", "compose", "-f", compose_copy, "config"],
+                cwd=tmp,
+                env=env,
+                text=True,
+                capture_output=True,
+                timeout=30,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr[-1000:])
+        token_lines = [
+            line.strip() for line in result.stdout.splitlines()
+            if "NLP_INTERNAL_TOKEN" in line
+        ]
+        self.assertGreaterEqual(len(token_lines), 3, result.stdout[-1000:])
+        self.assertNotIn("owner-secret-sentinel", result.stdout)
+        self.assertTrue(
+            all(line.endswith("test-nlp-internal-token") for line in token_lines),
+            "\n".join(token_lines),
+        )
 
 
 def broken(mutate, expect_skip_auth="true"):

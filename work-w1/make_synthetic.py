@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 """Generate synthetic notes with known cluster labels and embed them via the
-Personal NLP service (/embed). Output: synth.json in eval dataset format."""
+Personal NLP service (/embed). Output: synth.json in eval dataset format.
+
+Personal NLP compute endpoints are protected: export NLP_INTERNAL_TOKEN in the
+environment before running this archival utility.
+"""
 import json
+import os
 import urllib.request
 import uuid
 
@@ -65,11 +70,21 @@ NOTES = [
 ]
 
 
+def internal_token() -> str:
+    token = os.environ.get("NLP_INTERNAL_TOKEN")
+    if token is None or token.strip() == "":
+        raise RuntimeError("NLP_INTERNAL_TOKEN must be set to call protected Personal NLP endpoints")
+    return token
+
+
 def embed(text: str) -> list:
     req = urllib.request.Request(
         NLP,
         data=json.dumps({"text": text}).encode(),
-        headers={"Content-Type": "application/json"},
+        headers={
+            "Content-Type": "application/json",
+            "X-Internal-Auth": internal_token(),
+        },
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=60) as r:

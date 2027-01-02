@@ -136,6 +136,21 @@ class TestInternalAuth:
         health = re.search(r"^  /health:\n(.*?)(?=^  /|^components:)", text, re.MULTILINE | re.DOTALL)
         assert health and "InternalAuth" not in health.group(1)
 
+    def test_committed_openapi_yaml_documents_real_error_codes(self):
+        text = (Path(__file__).parents[1] / "openapi.yaml").read_text(encoding="utf-8")
+
+        for path in ("/extract_keywords", "/embed", "/normalize", "/similarity"):
+            match = re.search(
+                rf"^  {re.escape(path)}:\n(.*?)(?=^  /|^components:)",
+                text,
+                re.MULTILINE | re.DOTALL,
+            )
+            assert match, path
+            section = match.group(1)
+            assert "'422'" in section, f"{path}: FastAPI validation errors are 422"
+            assert "'503'" in section, f"{path}: missing internal-token configuration is 503"
+            assert "'400'" not in section, f"{path}: request validation is not a 400"
+
     def test_missing_server_token_does_not_open_protected_endpoint(self, monkeypatch):
         monkeypatch.delenv("NLP_INTERNAL_TOKEN", raising=False)
         with patch("app.main.get_embedding_model") as mock_get_model:

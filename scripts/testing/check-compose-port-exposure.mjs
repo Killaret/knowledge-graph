@@ -94,10 +94,10 @@ function parseShortPort(raw) {
   return null;
 }
 
-// parseComposePorts scans only the top-level services block. Compose files in
-// this repository use two-space service indentation and four-space keys; if a
-// service or port entry does not fit that shape, the entry is reported as
-// unparsed instead of being overlooked.
+// parseComposePorts scans only the top-level services block. The parser is
+// deliberately conservative for these security-critical services: valid but
+// unsupported indirection (YAML merge keys and Compose extends) is a hard
+// error, and an unknown port entry is an error rather than a silent pass.
 export function parseComposePorts(text) {
   const services = new Map();
   let inServices = false;
@@ -124,7 +124,7 @@ export function parseComposePorts(text) {
     const serviceMatch = line.match(/^  ([a-zA-Z0-9_-]+):\s*$/);
     if (serviceMatch) {
       currentName = serviceMatch[1];
-      current = { portsKey: false, ports: [], unparsed: [], networkMode: null };
+      current = { portsKey: false, ports: [], unparsed: [], unsupported: [], networkMode: null };
       services.set(currentName, current);
       inPorts = false;
       finishLongPort();
@@ -132,20 +132,34 @@ export function parseComposePorts(text) {
     }
     if (!current) continue;
 
-    const networkMode = line.match(/^    network_mode:\s*(\S+)\s*$/);
+    if (/^\s+<<\s*:/.test(line)) {
+      current.unsupported.push(
+        `YAML merge key ${JSON.stringify(line.trim())} is unsupported in storage/NLP services; expand the merged keys explicitly`,
+      );
+      continue;
+    }
+
+    if (/^\s+extends\s*:/.test(line)) {
+      current.unsupported.push(
+        `Compose extends ${JSON.stringify(line.trim())} is unsupported in storage/NLP services; expand the inherited keys explicitly`,
+      );
+      continue;
+    }
+
+    const networkMode = line.match(/^\s+network_mode\s*:\s*(.*?)\s*$/);
     if (networkMode) {
       current.networkMode = unquote(stripInlineComment(networkMode[1]));
       continue;
     }
 
-    if (/^    ports:\s*$/.test(line)) {
+    if (/^\s+ports\s*:\s*$/.test(line)) {
       current.portsKey = true;
       inPorts = true;
       finishLongPort();
       continue;
     }
 
-    const inlinePorts = line.match(/^    ports:\s*(\S.*)$/);
+    const inlinePorts = line.match(/^\s+ports\s*:\s*(\S.*)$/);
     if (inlinePorts) {
       current.portsKey = true;
       current.unparsed.push(`ports: ${inlinePorts[1]}`);
@@ -155,7 +169,7 @@ export function parseComposePorts(text) {
     }
 
     if (inPorts) {
-      const shortEntry = line.match(/^      -\s+(.+?)\s*$/);
+      const shortEntry = line.match(/^\s+-\s+(.+?)\s*$/);
       if (shortEntry) {
         const body = shortEntry[1];
         const longTarget = body.match(/^target:\s*(\S+)\s*$/);
@@ -177,7 +191,7 @@ export function parseComposePorts(text) {
         continue;
       }
 
-      const longField = line.match(/^        (published|host_ip):\s*(\S+)\s*$/);
+      const longField = line.match(/^\s+(published|host_ip)\s*:\s*(\S+)\s*$/);
       if (longPort && longField) {
         const value = unquote(stripInlineComment(longField[2]));
         if (longField[1] === "published") longPort.hostPort = value;
@@ -189,7 +203,7 @@ export function parseComposePorts(text) {
 
       // Any four-space service key ends the ports list. The line itself does
       // not matter for this guard, so clearing the state is sufficient.
-      if (/^    [^\s].*:\s*/.test(line) || /^  \S/.test(line)) {
+      if (/^\s+[^\s#-][^:]*:\s*/.test(line) || /^  \S/.test(line)) {
         inPorts = false;
         finishLongPort();
       } else if (/^      -\s*/.test(line)) {
@@ -211,6 +225,9 @@ function validateService(file, serviceName, spec, service) {
     problems.push(
       `${label}: network_mode ${JSON.stringify(service.networkMode)} is forbidden for storage/NLP; use the compose network so host exposure stays governed by ports`,
     );
+  }
+  for (const raw of service.unsupported) {
+    problems.push(`${label}: ${raw} — failing closed`);
   }
   for (const raw of service.unparsed) {
     problems.push(`${label}: unrecognized ports entry ${JSON.stringify(raw)} — failing closed`);

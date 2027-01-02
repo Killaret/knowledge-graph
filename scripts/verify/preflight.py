@@ -273,11 +273,11 @@ def env_file_value(path, key):
 
 
 def test_nlp_internal_token():
-    token = os.environ.get("NLP_INTERNAL_TOKEN")
+    token = os.environ.get("TEST_NLP_INTERNAL_TOKEN")
     if token:
         return token
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    token = env_file_value(os.path.join(root, ".env.test"), "NLP_INTERNAL_TOKEN")
+    token = env_file_value(os.path.join(root, ".env.test"), "TEST_NLP_INTERNAL_TOKEN")
     return token or NLP_TEST_INTERNAL_TOKEN
 
 

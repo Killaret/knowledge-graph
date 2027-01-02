@@ -41,7 +41,7 @@ The test stack is fully isolated from dev and personal stacks:
 - **SKIP_AUTH: false** - Required for `@auth-real` Playwright/BDD tests
 - **REDIS_FLUSH_ON_STARTUP: true** - Redis cleared on startup
 - **Database: knowledge_test** - Separate test database
-- **NLP_INTERNAL_TOKEN: test-nlp-internal-token** - deterministic non-secret internal token shared by test NLP, backend, worker, and verification scripts
+- **TEST_NLP_INTERNAL_TOKEN: test-nlp-internal-token** - deterministic non-secret token source for the isolated contour; compose renders it as `NLP_INTERNAL_TOKEN` inside test NLP/backend/worker, and verification scripts use the same value
 
 ### The `@live-stack` tag
 
@@ -183,10 +183,14 @@ the real `.env.test` is git-ignored. Before this (ENV-1) the backend and worker
 crash-looped with `FATAL: JWT_SECRET must be set` on any machine without the variable,
 while compose only warned about defaulting to a blank string.
 
-`NLP_INTERNAL_TOKEN` follows the same test-only model: an explicit process or `.env.test`
+`TEST_NLP_INTERNAL_TOKEN` follows the same test-only model: an explicit process or `.env.test`
 value wins, otherwise `docker-compose.test.yml` uses the deterministic non-secret
-`test-nlp-internal-token`. The value authenticates backend/worker/verification scripts
-to test NLP compute endpoints and is not valid outside the disposable test contour.
+`test-nlp-internal-token`. The variable is intentionally distinct from the dev/personal
+`NLP_INTERNAL_TOKEN` in the root `.env`: test compose never inherits that real secret.
+The value authenticates backend/worker/verification scripts to test NLP compute endpoints
+and is not valid outside the disposable test contour. If an old `.env.test` still has
+`NLP_INTERNAL_TOKEN`, rename that key to `TEST_NLP_INTERNAL_TOKEN`; the old key is
+intentionally ignored so the test contour cannot inherit the dev/personal secret.
 
 `SKIP_AUTH` defaults to `true` on the test stack, which bypasses JWT validation on both
 the backend and graph-service. That is convenient for UI work and **wrong for testing

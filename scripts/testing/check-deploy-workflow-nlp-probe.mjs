@@ -19,16 +19,20 @@ const WORKFLOW = ".github/workflows/deploy.yml";
 // is optional because curl accepts `localhost:5000/health` too.
 const HOST_NLP_URL = /(?:https?:\/\/)?\b(?!nlp(?::5000)(?:[/?#\s"']|$))[^\s/"']+:5000(?:[/?#\s"']|$)/i;
 
+export function isDirectInContainerNlpProbe(line) {
+  // Only `docker exec [flags] kg-nlp curl|wget ...` proves an in-container
+  // probe. Shell composition after a trivial exec (`docker exec kg-nlp true &&
+  // curl ...`) is runner-side and must not launder a host probe.
+  return /^\s*docker\s+exec(?:\s+-[A-Za-z]+)*\s+kg-nlp\s+(?:curl|wget)\b/.test(line);
+}
+
 export function checkDeployWorkflowText(text) {
   const problems = [];
   const lines = text.split(/\r?\n/);
   lines.forEach((line, index) => {
     if (line.trim().startsWith("#")) return;
     if (!HOST_NLP_URL.test(line)) return;
-    // A curl inside `docker exec kg-nlp ...` is in-container and remains valid;
-    // the exec must introduce the URL, not merely appear later on the same line.
-    const dockerExecIndex = line.search(/\bdocker\s+exec\b/);
-    if (dockerExecIndex >= 0 && dockerExecIndex < line.search(HOST_NLP_URL)) return;
+    if (isDirectInContainerNlpProbe(line)) return;
     problems.push(
       `${WORKFLOW}:${index + 1}: host NLP probe ${line.trim()} is impossible because deploy NLP has no host port`,
     );
@@ -38,10 +42,11 @@ export function checkDeployWorkflowText(text) {
     /\bdocker\s+inspect\b/.test(text) &&
     /\.State\.Health\.Status/.test(text) &&
     /\bhealthy\b/.test(text);
-  const directContainerProof = [
-    /\bdocker\s+inspect\b[^\n]*\bkg-nlp\b[^\n]*Health/,
-    /\bdocker\s+exec\s+kg-nlp\b[^\n]*(?:curl|wget)[^\n]*(?:localhost|127\.0\.0\.1):5000\/health/,
-  ].some((pattern) => pattern.test(text));
+  const directContainerProof =
+    /\bdocker\s+inspect\b[^\n]*\bkg-nlp\b[^\n]*Health/.test(text) ||
+    lines.some((line) => (
+      isDirectInContainerNlpProbe(line) && /(?:localhost|127\.0\.0\.1):5000\/health/.test(line)
+    ));
   const containerProof = (waitHelperCalled && healthInspectImplemented) || directContainerProof;
   if (!containerProof) {
     problems.push(`${WORKFLOW}: deploy smoke must verify kg-nlp container health`);
