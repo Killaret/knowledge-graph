@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2027-01-02 — 4805fd7
-Прочитано: Devin — 2027-01-02 — 7f5f068
+Прочитано: Devin — 2027-01-02 — 766d867
 ```
 
 ---
@@ -29,6 +29,7 @@
 | **FB-69:** 404 заметки уводил со страницы входа и не давал явного действия | [`tasks/FB-69-note-detail-login-flow.md`](tasks/FB-69-note-detail-login-flow.md) | **на ревью** — DeepSeek: detail `/notes/{id}` публичен по PUB-1, new/edit защищены; таймер убран, в 404 есть login с redirect и home, Create child скрыт; мутации красные · [отчёт](tasks/FB-69-note-detail-login-flow.md) | 2027-01-02 |
 | **SEC-CREDS-1:** убрать предсказуемые пароли и DSN-fallback, секреты из crontab, закрыть Mongo auth | [tasks/SEC-CREDS-1-default-credentials-and-secrets.md](tasks/SEC-CREDS-1-default-credentials-and-secrets.md) | **в работе** — после 1.0 · Devin (kg-devin-sec-creds): fail-fast секреты compose/graph-service/backup, чистый crontab, Mongo auth в non-test; ротация реальных секретов — с владельцем | 2027-01-02 |
 | **VERIFY-MASTER-1** и VERIFY-PLAN-1, VERIFY-PLAN-2, VERIFY-PLAN-3: этап 4 обкатки | [`tasks/VERIFY-MASTER-1-evidence-testing-master.md`](tasks/VERIFY-MASTER-1-evidence-testing-master.md) | **в работе** — 1.0 · Devin (kg-devin-queue): этап 3 принят частями; дальше обкатка 2–3 инвариантов полного уровня | 2027-01-02 |
+| **SEC-OWNERSHIP-1:** владение связями и черновиками: закрыть IDOR в `/links` и `/drafts` | [tasks/SEC-OWNERSHIP-1-links-and-drafts.md](tasks/SEC-OWNERSHIP-1-links-and-drafts.md) | **в работе** — после 1.0 · Devin (knowledge-graph-ai-agents): owner-check в handler/service для links/drafts, регрессии A/B и мутации | 2027-01-02 |
 
 ## На DeepSeek
 
@@ -70,7 +71,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **BOARD-LIMITS-1:** вернуть лимиты доски 3/5 после фактического выпуска 1.0; сторож и документы | [tasks/BOARD-LIMITS-1-return-to-3-and-5.md](tasks/BOARD-LIMITS-1-return-to-3-and-5.md) | **бэклог** — после 1.0 · Devin: условие — фактический выпуск 1.0, не дата; постановка готова | 2027-01-01 |
 | **SEC-REDIS-1:** Redis без пароля: обязательная аутентификация и закрытие host-доступа в deploy | [tasks/SEC-REDIS-1-redis-auth-and-network.md](tasks/SEC-REDIS-1-redis-auth-and-network.md) | **бэклог** — после 1.0 · Devin: до публичного деплоя; постановка DeepSeek готова | 2027-01-01 |
 | **BUILD-HYGIENE-1:** test-seed вне production-образа, пины образов/зависимостей, кэш сборки и healthcheck worker | [tasks/BUILD-HYGIENE-1-images-and-builds.md](tasks/BUILD-HYGIENE-1-images-and-builds.md) | **бэклог** — после 1.0 · Devin: постановка DeepSeek готова; до публичного деплоя | 2027-01-01 |
-| **SEC-OWNERSHIP-1:** владение связями и черновиками: закрыть IDOR в `/links` и `/drafts` | [tasks/SEC-OWNERSHIP-1-links-and-drafts.md](tasks/SEC-OWNERSHIP-1-links-and-drafts.md) | **бэклог** — после 1.0 · Devin: до публичного деплоя; постановка DeepSeek готова | 2027-01-01 |
 | **SEC-BACKUP-1:** облачный бэкап: admin-only, серверный путь, статус без OAuth-токена | [tasks/SEC-BACKUP-1-cloud-backup-access.md](tasks/SEC-BACKUP-1-cloud-backup-access.md) | **бэклог** — после 1.0 · Devin: до публичного деплоя; постановка DeepSeek готова | 2027-01-01 |
 | **SEC-SSE-1:** SSE graph-service без токена в URL: cookie/заголовок, ошибки записи | [tasks/SEC-SSE-1-sse-token-transport.md](tasks/SEC-SSE-1-sse-token-transport.md) | **бэклог** — после 1.0 · Devin: до публичного деплоя; постановка DeepSeek готова | 2027-01-01 |
 | **SEC-INTERNAL-AUTH-1:** graph-service: разделить ключи, убрать доверие `X-User-Id` по умолчанию | [tasks/SEC-INTERNAL-AUTH-1-graph-service-auth-boundaries.md](tasks/SEC-INTERNAL-AUTH-1-graph-service-auth-boundaries.md) | **бэклог** — после 1.0 · Devin: до публичного деплоя; постановка DeepSeek готова | 2027-01-01 |
