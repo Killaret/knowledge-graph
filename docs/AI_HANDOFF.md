@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2027-01-02 — 4805fd7
-Прочитано: Devin — 2027-01-02 — 7a08ad9
+Прочитано: Devin — 2027-01-02 — 34aa133
 ```
 
 ---
@@ -22,7 +22,7 @@
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
 | **P11-4:** кластеризация графа: гибрид векторов и связей, два уровня с семантическим масштабом, цветные области, имена по леммам | [`tasks/P11-4-graph-clustering.md`](tasks/P11-4-graph-clustering.md) | **на ревью** — 1.0 · DeepSeek: блокеры №118 закрыты; живой /graph 124/392/8/17, критерий 9 median 420 ms, 12/12 мутаций красные · [отчёт](tasks/P11-4-rework-implementation-report.md) | 2027-01-02 |
-| **SEC-ACCESS-1:** закрыть порты Postgres/Mongo/NLP и ввести внутренний токен NLP | [tasks/SEC-ACCESS-1-network-and-service-auth.md](tasks/SEC-ACCESS-1-network-and-service-auth.md) | **отклонено** — 1.0 · Devin (knowledge-graph-ai-agents): ревью №121 — тест-контур и fail-closed сторожа портов имеют обходы; ядро auth подтверждено · [разбор](tasks/SEC-ACCESS-1-review-findings.md) | 2027-01-02 |
+| **SEC-ACCESS-1:** закрыть порты Postgres/Mongo/NLP и ввести внутренний токен NLP | [tasks/SEC-ACCESS-1-network-and-service-auth.md](tasks/SEC-ACCESS-1-network-and-service-auth.md) | **в работе** — 1.0 · Devin (knowledge-graph-ai-agents): доработка ревью №121 — отделяю тестовый токен от корневого `.env` и закрываю обходы fail-closed сторожей · [разбор](tasks/SEC-ACCESS-1-review-findings.md) | 2027-01-02 |
 | **CLEAN-3:** очистка Docker без Stop-Process/wsl --shutdown и честный dry-run при отказе бэкапа | [tasks/CLEAN-3-docker-cleanup-safety.md](tasks/CLEAN-3-docker-cleanup-safety.md) | **на ревью** — 1.0 · DeepSeek: dry-run gate и ручная остановка Docker/WSL реализованы; 43/43, фактический stale-backup dry-run exit 1 без кандидатов, мутации красные · [разбор](tasks/CLEAN-3-docker-cleanup-safety.md) | 2027-01-01 |
 | **OWNER-NOTES-1:** учебные заметки владельца о Clean Architecture, DDD, GRASP и паттернах в Personal | [`tasks/OWNER-NOTES-1-personal-learning-notes.md`](tasks/OWNER-NOTES-1-personal-learning-notes.md) | **на ревью** — DeepSeek: 7 заметок созданы в Personal через API; производные/UI доказаны, 12 gamma-связей и одна компонента, старые rows unchanged · [отчёт](tasks/OWNER-NOTES-1-implementation-report.md) | 2027-01-01 |
 | **CI-GREEN-1:** зелёные сторожа triage/SPEC/licenses и integration stub graph-service | [tasks/CI-GREEN-1-current-guards-and-graph-integration.md](tasks/CI-GREEN-1-current-guards-and-graph-integration.md) | **на ревью** — после 1.0 · DeepSeek: integration graph-service восстановлен; triage 52/52 закрыт содержательными строками, axe-core MPL-2.0 внесён, целевые сторожа зелёные · [отчёт](tasks/CI-GREEN-1-current-guards-and-graph-integration.md) | 2027-01-02 |
