@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2027-01-02 — 4805fd7
-Прочитано: Devin — 2027-01-02 — 295d267
+Прочитано: Devin — 2027-01-02 — 86f971a
 ```
 
 ---
@@ -26,6 +26,7 @@
 | **CLEAN-3:** очистка Docker без Stop-Process/wsl --shutdown и честный dry-run при отказе бэкапа | [tasks/CLEAN-3-docker-cleanup-safety.md](tasks/CLEAN-3-docker-cleanup-safety.md) | **на ревью** — 1.0 · DeepSeek: dry-run gate и ручная остановка Docker/WSL реализованы; 43/43, фактический stale-backup dry-run exit 1 без кандидатов, мутации красные · [разбор](tasks/CLEAN-3-docker-cleanup-safety.md) | 2027-01-01 |
 | **OWNER-NOTES-1:** учебные заметки владельца о Clean Architecture, DDD, GRASP и паттернах в Personal | [`tasks/OWNER-NOTES-1-personal-learning-notes.md`](tasks/OWNER-NOTES-1-personal-learning-notes.md) | **на ревью** — DeepSeek: 7 заметок созданы в Personal через API; производные/UI доказаны, 12 gamma-связей и одна компонента, старые rows unchanged · [отчёт](tasks/OWNER-NOTES-1-implementation-report.md) | 2027-01-01 |
 | **CI-GREEN-1:** зелёные сторожа triage/SPEC/licenses и integration stub graph-service | [tasks/CI-GREEN-1-current-guards-and-graph-integration.md](tasks/CI-GREEN-1-current-guards-and-graph-integration.md) | **на ревью** — после 1.0 · DeepSeek: integration graph-service восстановлен; triage 52/52 закрыт содержательными строками, axe-core MPL-2.0 внесён, целевые сторожа зелёные · [отчёт](tasks/CI-GREEN-1-current-guards-and-graph-integration.md) | 2027-01-02 |
+| **SEC-CREDS-1:** убрать предсказуемые пароли и DSN-fallback, секреты из crontab, закрыть Mongo auth | [tasks/SEC-CREDS-1-default-credentials-and-secrets.md](tasks/SEC-CREDS-1-default-credentials-and-secrets.md) | **в работе** — после 1.0 · Devin (kg-devin-sec-creds): fail-fast секреты compose/graph-service/backup, чистый crontab, Mongo auth в non-test; ротация реальных секретов — с владельцем | 2027-01-02 |
 
 ## На DeepSeek
 
@@ -65,7 +66,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
 | **BOARD-LIMITS-1:** вернуть лимиты доски 3/5 после фактического выпуска 1.0; сторож и документы | [tasks/BOARD-LIMITS-1-return-to-3-and-5.md](tasks/BOARD-LIMITS-1-return-to-3-and-5.md) | **бэклог** — после 1.0 · Devin: условие — фактический выпуск 1.0, не дата; постановка готова | 2027-01-01 |
-| **SEC-CREDS-1:** убрать предсказуемые пароли и DSN-fallback, секреты из crontab, закрыть Mongo auth | [tasks/SEC-CREDS-1-default-credentials-and-secrets.md](tasks/SEC-CREDS-1-default-credentials-and-secrets.md) | **бэклог** — после 1.0 · Devin: постановка DeepSeek готова; до публичного деплоя | 2027-01-01 |
 | **SEC-REDIS-1:** Redis без пароля: обязательная аутентификация и закрытие host-доступа в deploy | [tasks/SEC-REDIS-1-redis-auth-and-network.md](tasks/SEC-REDIS-1-redis-auth-and-network.md) | **бэклог** — после 1.0 · Devin: до публичного деплоя; постановка DeepSeek готова | 2027-01-01 |
 | **BUILD-HYGIENE-1:** test-seed вне production-образа, пины образов/зависимостей, кэш сборки и healthcheck worker | [tasks/BUILD-HYGIENE-1-images-and-builds.md](tasks/BUILD-HYGIENE-1-images-and-builds.md) | **бэклог** — после 1.0 · Devin: постановка DeepSeek готова; до публичного деплоя | 2027-01-01 |
 | **SEC-OWNERSHIP-1:** владение связями и черновиками: закрыть IDOR в `/links` и `/drafts` | [tasks/SEC-OWNERSHIP-1-links-and-drafts.md](tasks/SEC-OWNERSHIP-1-links-and-drafts.md) | **бэклог** — после 1.0 · Devin: до публичного деплоя; постановка DeepSeek готова | 2027-01-01 |
