@@ -9,6 +9,7 @@ import {
   type TransformState,
   type DragState,
 } from "./types";
+import { lightClusterFilterAllowsLink } from "./light/style";
 
 export type { DragState };
 
@@ -83,6 +84,7 @@ export function findLinkAtPosition(
     const targetNode = resolveLinkEndpoint(link.target, nodes, nodeMap);
 
     if (!sourceNode || !targetNode) continue;
+    if (!lightClusterFilterAllowsLink(String(sourceNode.id), String(targetNode.id))) continue;
     if (
       sourceNode.x == null ||
       sourceNode.y == null ||

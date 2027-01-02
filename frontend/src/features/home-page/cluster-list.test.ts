@@ -5,7 +5,11 @@
  * rank (galaxy first … debris last), ties broken by title.
  */
 import { describe, expect, it } from "vitest";
-import { groupNotesByCluster } from "./cluster-list";
+import {
+  groupNotesByCluster,
+  groupNotesByClusterForStyle,
+  selectionEscapesClusterFilter,
+} from "./cluster-list";
 
 const clusters = [
   { id: "c1", name: "Семантика", color: "#4cc9f0" },
@@ -112,5 +116,22 @@ describe("groupNotesByCluster", () => {
     const columns = groupNotesByCluster(notes, nodes, clusters)!;
     const all = columns.flatMap((c) => c.notes.map((n) => n.id));
     expect(all).toContain("n1");
+  });
+  it("stays flat in the classic style even when cluster metadata exists", () => {
+    const notes = [{ id: "n1", title: "A" }];
+    const nodes = [{ id: "n1", type: "star", cluster_id: "c1" }];
+    const clusters = [{ id: "c1", name: "Cluster", color: "#fff" }];
+    expect(groupNotesByClusterForStyle(notes, nodes, clusters, "classic")).toBeNull();
+    expect(groupNotesByClusterForStyle(notes, nodes, clusters, "light")).not.toBeNull();
+  });
+
+  it("recognizes a list selection that the active cluster filter would hide", () => {
+    const nodes = [
+      { id: "inside", cluster_id: "c1" },
+      { id: "outside", cluster_id: "c2" },
+    ];
+    expect(selectionEscapesClusterFilter(nodes, "c1", "outside")).toBe(true);
+    expect(selectionEscapesClusterFilter(nodes, "c1", "inside")).toBe(false);
+    expect(selectionEscapesClusterFilter(nodes, null, "outside")).toBe(false);
   });
 });

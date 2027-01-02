@@ -237,7 +237,10 @@ foreach ($case in $mdCases) {
         continue
     }
 
-    $content = Get-Content -Path $path -Raw -Encoding UTF8
+    # Windows PowerShell decorates Get-Content strings with file-system ETS
+    # properties; without the explicit string cast ConvertTo-Json serializes
+    # those properties and content becomes an object instead of a string.
+    $content = [string](Get-Content -Path $path -Raw -Encoding UTF8)
     $note = @{
         title = $case.title
         content = $content

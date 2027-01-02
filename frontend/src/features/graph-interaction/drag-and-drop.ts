@@ -6,6 +6,7 @@ import type {
 } from "$entities/graph-canvas/lib/types";
 import { findLinkAtPosition } from "$entities/graph-canvas/lib/interactions";
 import { BASE_NODE_RADIUS } from "$entities/graph-canvas/lib/graph-constants";
+import { lightClusterFilterAllowsNode } from "$entities/graph-canvas/lib/light/style";
 import type { GhostNodeState } from "$entities/graph-canvas/lib";
 
 export const NODE_DRAG_ACTIVATION_DISTANCE_PX = 8;
@@ -66,6 +67,7 @@ export function findNodeAtPosition(
 ): SimulationNode | undefined {
   for (const node of simNodes) {
     if (node.id === excludeId) continue;
+    if (!lightClusterFilterAllowsNode(node.id)) continue;
     if (node.x == null || node.y == null) continue;
     const dx = node.x - x;
     const dy = node.y - y;

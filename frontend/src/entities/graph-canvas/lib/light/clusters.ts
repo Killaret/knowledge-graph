@@ -8,22 +8,10 @@
  */
 import type { SimulationNode } from "../types";
 import { hexToRgb, lightTypeColor, mixRgb, rgba, WHITE, type Rgb } from "./palette";
+import { lightFrame } from "./style";
+import type { ClusterViewEntry, ClusterViewModel } from "./cluster-model";
 
-export interface ClusterViewEntry {
-  id: string;
-  /** Null for clusters; the owning cluster id for subclusters. */
-  parentId: string | null;
-  name: string;
-  rgb: Rgb;
-  size: number;
-}
-
-/** Renderer-facing cluster model: no snake_case, no hex strings, no arrays
- * that need re-indexing per frame. */
-export interface ClusterViewModel {
-  clusters: ReadonlyMap<string, ClusterViewEntry>;
-  subclusters: ReadonlyMap<string, ClusterViewEntry>;
-}
+export type { ClusterViewEntry, ClusterViewModel } from "./cluster-model";
 
 interface ApiClusterMetadata {
   id: string;
@@ -402,6 +390,32 @@ export function drawClusterNames(
   ctx.textAlign = "center";
   ctx.textBaseline = "bottom";
 
+  // Collision boxes live in screen pixels, as they do for note captions.
+  // The drawing itself is in world coordinates under the pan/zoom transform;
+  // measureText widths are world units because the font size is divided by k.
+  const m = typeof ctx.getTransform === "function" ? ctx.getTransform() : undefined;
+  const toScreen = (wx: number, wy: number): [number, number] =>
+    m ? [m.a * wx + m.c * wy + m.e, m.b * wx + m.d * wy + m.f] : [wx, wy];
+  const textBox = (
+    cx: number,
+    baselineY: number,
+    widthWorld: number,
+    fontPx: number
+  ): [number, number, number, number] => {
+    const [sx, sy] = toScreen(cx, baselineY);
+    const scale = m ? Math.hypot(m.a, m.b) || 1 : k;
+    const widthPx = widthWorld * scale;
+    return [sx - widthPx / 2 - 3, sy - fontPx - 3, widthPx + 6, fontPx + 6];
+  };
+  const hitsPlaced = (box: [number, number, number, number]) =>
+    lightFrame.labelBoxes.some(
+      ([x, y, w, h]) =>
+        box[0] < x + w && box[0] + box[2] > x && box[1] < y + h && box[1] + box[3] > y
+    );
+  const placeBox = (box: [number, number, number, number]) => {
+    lightFrame.labelBoxes.push(box);
+  };
+
   const clusterAlpha = clusterNameAlpha(z, cfg.clusterNamesBelowZ) * 0.85 * dim;
   if (clusterAlpha > 0.01) {
     ctx.font = `500 ${12 / k}px "Segoe UI", Inter, system-ui, sans-serif`;
@@ -410,8 +424,12 @@ export function drawClusterNames(
       if (filterId !== null && id !== filterId) continue;
       const entry = vm.clusters.get(id);
       if (!entry || entry.name === "" || geo.members === 0) continue;
+      const y = geo.top - 18 / k;
+      const box = textBox(geo.cx, y, ctx.measureText(entry.name).width, 12);
+      if (hitsPlaced(box)) continue;
+      placeBox(box);
       ctx.fillStyle = rgba(mixRgb(entry.rgb, WHITE, 0.3), clusterAlpha);
-      ctx.fillText(entry.name, geo.cx, geo.top - 18 / k);
+      ctx.fillText(entry.name, geo.cx, y);
     }
   }
 
@@ -419,9 +437,6 @@ export function drawClusterNames(
     subclusterNameAlpha(z, cfg.subclusterNamesAboveZ, cfg.subclusterNamesBelowZ) * 0.8 * dim;
   if (subAlpha > 0.01) {
     ctx.font = `500 ${10.5 / k}px "Segoe UI", Inter, system-ui, sans-serif`;
-    const placed: Array<[number, number, number, number]> = [];
-    const hits = (x: number, y: number, w: number, h: number) =>
-      placed.some((p) => x < p[0] + p[2] && x + w > p[0] && y < p[1] + p[3] && y + h > p[1]);
     const ordered = [...geometry.subclusters.entries()].sort(([a], [b]) => (a < b ? -1 : 1));
     for (const [id, geo] of ordered) {
       const entry = vm.subclusters.get(id);
@@ -431,14 +446,9 @@ export function drawClusterNames(
       const baseY = geo.top - 14 / k;
       for (const dy of [0, -18 / k, 18 / k, -36 / k, 36 / k]) {
         const y = baseY + dy;
-        const box: [number, number, number, number] = [
-          geo.cx - tw / 2 - 3 / k,
-          y - 14 / k,
-          tw + 6 / k,
-          16 / k,
-        ];
-        if (!hits(...box)) {
-          placed.push(box);
+        const box = textBox(geo.cx, y, tw, 10.5);
+        if (!hitsPlaced(box)) {
+          placeBox(box);
           ctx.fillStyle = rgba(mixRgb(entry.rgb, WHITE, 0.42), subAlpha);
           ctx.fillText(entry.name, geo.cx, y);
           break;

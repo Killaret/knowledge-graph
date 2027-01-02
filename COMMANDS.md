@@ -97,6 +97,12 @@ npm run test:unit:watch            # Unit тесты в watch режиме
 npm run test:coverage              # Unit тесты с coverage
 ```
 
+Проверки тестовой обвязки из корня:
+
+```powershell
+.\scripts\testing\test-seed-markdown-json.ps1  # Markdown-сидер отправляет content JSON-строкой
+```
+
 ### E2E тесты (Playwright)
 ```bash
 cd frontend
@@ -146,6 +152,22 @@ go run ./cmd/clustering-recalc          # Принудительный пере�
 go run ./cmd/clustering-recalc -scope public   # Только одна область (user id, public, skip-auth)
 go run ./cmd/clustering-recalc -force=false    # Дешёвый прогрев: пересчёт только при изменении входа
 ```
+
+Живой замер критерия 9 P11-4 на изолированном тестовом стенде (1000 заметок через
+PostgreSQL/Redis/HTTP API и команду пересчёта; не in-memory benchmark). Лимит и
+режим auth задаются только на время запуска стенда:
+
+```powershell
+$env:GRAPH_FULL_LIMIT = '1000'
+$env:SKIP_AUTH = 'false'
+.\scripts\testing\start-test.ps1
+node scripts/testing/measure-p11-4-scale.mjs
+```
+
+`docker-compose.test.yml` по-прежнему использует `GRAPH_FULL_LIMIT=500` по
+умолчанию; переменная среды нужна только этому замеру. Скрипт сам откажется
+работать, если graph-service не запущен с `SKIP_AUTH=false` и разрешённым
+тестовым `GRAPH_SERVICE_TRUST_USER_HEADER=true`.
 
 Пересчёт идёт и сам — по событиям графа с дебаунсом; команда — ручной инструмент
 ремонта: игнорирует мемоизированный результат (по умолчанию `-force=true`), но

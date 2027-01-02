@@ -32,6 +32,7 @@ export function createMockCanvasContext() {
     setLineDash: vi.fn(),
     fillText: vi.fn(),
     measureText: vi.fn(() => ({ width: 50 })),
+    getTransform: vi.fn(() => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 })),
     createRadialGradient: vi.fn((_x0, _y0, _r0, _x1, _y1, _r1) => {
       const colorStops: Array<{ offset: number; color: string }> = [];
       const gradient = {

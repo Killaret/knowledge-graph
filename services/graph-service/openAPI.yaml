@@ -1,0 +1,438 @@
+# Machine-readable graph-service contract. Maintained by hand together with the HTTP handlers;
+# backend/openAPI.yaml remains the separate main-backend contract.
+openapi: 3.0.3
+info:
+  title: Knowledge Graph — Graph Service HTTP API
+  version: 1.0.0
+  description: >-
+    HTTP contract of the standalone graph-service. Browser clients normally
+    reach the same routes through the frontend/nginx `/graph-service/api`
+    proxy; direct test-stack access is `http://127.0.0.1:29091`.
+servers:
+  - url: /graph-service/api/v1
+    description: Browser-facing proxy path
+  - url: http://127.0.0.1:29091/api/v1
+    description: Isolated test stack, direct service access
+tags:
+  - name: Graph
+    description: Graph layout, versioning and cluster metadata
+paths:
+  /graph/full:
+    get:
+      summary: Get the caller's canonical full graph
+      description: >-
+        Returns the authenticated caller's graph. Cluster assignments and
+        metadata are scoped to this caller: the same note may belong to a
+        different cluster in the public scope. `limit` below the configured
+        canonical cap returns a fresh narrower graph and does not read or write
+        the shared full-layout cache; a larger value is clamped to the cap.
+        `nocache=1` or `nocache=true` bypasses the cache.
+      tags: [Graph]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: nocache
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ['1', 'true']
+      responses:
+        '200':
+          description: Full graph layout and cluster metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GraphResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /graph/public:
+    get:
+      summary: Get the public community graph
+      description: >-
+        Returns the graph of public notes. No authentication is required.
+        Cluster assignments and metadata belong to the public visibility scope.
+        `layout=3d` selects the 3D layout; the default is 2D. The cache and
+        limit semantics are the same as for `/graph/full`.
+      tags: [Graph]
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: nocache
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ['1', 'true']
+        - name: layout
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [2d, 3d]
+            default: 2d
+      responses:
+        '200':
+          description: Public graph layout and cluster metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GraphResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /graph/delta:
+    get:
+      summary: Get changes since a previously served graph version
+      description: >-
+        `last_hash` is the `meta.hash`/`current_hash` version the client holds.
+        The delta is computed against that exact snapshot. If the snapshot is
+        expired or unknown, the response is `{"resync":true}` and the client
+        must reload the full graph. Node cluster membership changes are carried
+        in `updated_nodes`; identity/name/color/size changes are carried in the
+        cluster metadata lists. The response also sends the new version in the
+        `X-Layout-Hash` header.
+      tags: [Graph]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: last_hash
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Incremental graph delta or a resync marker
+          headers:
+            X-Layout-Hash:
+              description: Hash of the graph version this delta transitions to
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GraphDelta'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /graph/note/{id}:
+    get:
+      summary: Get a rooted neighbourhood layout
+      description: >-
+        Returns a depth-limited neighbourhood around one note. Rooted responses
+        intentionally do not carry cluster ids or cluster metadata: a partition
+        of an induced subgraph is not the product cluster boundary.
+      tags: [Graph]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: depth
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: layout
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [2d, 3d]
+            default: 2d
+      responses:
+        '200':
+          description: Neighbourhood graph layout without cluster metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GraphResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /graph/clusters/{id}/name:
+    put:
+      summary: Rename a cluster or subcluster in the caller's scope
+      description: >-
+        Stores a user display name for a cluster or subcluster id from the
+        caller's own visibility scope. The automatic TF-IDF name is overlaid by
+        this value. The rename is durable user data in PostgreSQL, survives
+        recomputation through stable cluster-id inheritance, and invalidates
+        the scope's served layout cache. Public/shared scope is not writable.
+      tags: [Graph]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClusterRenameRequest'
+      responses:
+        '200':
+          description: Rename stored
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterRenameResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The caller has no private user scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The cluster or subcluster id is not in the caller's current partition
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    BadRequest:
+      description: Invalid request parameters or body
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Authentication is required or the token is invalid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalError:
+      description: Graph-service internal error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+    GraphResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/GraphData'
+        meta:
+          type: object
+          properties:
+            total_nodes:
+              type: integer
+              minimum: 0
+            total_links:
+              type: integer
+              minimum: 0
+            hash:
+              type: string
+              description: Served-data version used as `last_hash` in `/graph/delta`
+    GraphData:
+      type: object
+      properties:
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/GraphNode'
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/GraphLink'
+        clusters:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClusterMetadata'
+        subclusters:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClusterMetadata'
+    GraphNode:
+      type: object
+      required: [id, title, type, x, y, z, size]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        type:
+          type: string
+          enum: [galaxy, nebula, blackhole, star, planet, moon, comet, satellite, asteroid, dust, debris, technical, unknown]
+        x:
+          type: number
+        y:
+          type: number
+        z:
+          type: number
+        size:
+          type: number
+        cluster_id:
+          type: string
+          description: Stable cluster id in this response's visibility scope; omitted on rooted neighbourhood responses
+        subcluster_id:
+          type: string
+          description: Stable subcluster id in this response's visibility scope; omitted on rooted neighbourhood responses
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+        done_at:
+          type: string
+          format: date-time
+          nullable: true
+    GraphLink:
+      type: object
+      required: [id, source, target, weight, link_type, source_type, gamma_origin]
+      properties:
+        id:
+          type: string
+          format: uuid
+        source:
+          type: string
+          format: uuid
+        target:
+          type: string
+          format: uuid
+        weight:
+          type: number
+        link_type:
+          type: string
+        source_type:
+          type: string
+          enum: [user, gamma]
+        gamma_origin:
+          type: boolean
+          description: True while the link is gamma-generated or was promoted from a gamma proposal
+    ClusterMetadata:
+      type: object
+      required: [id, name, color, size]
+      properties:
+        id:
+          type: string
+        parent_id:
+          type: string
+          description: Cluster id for a subcluster; omitted for top-level clusters
+        name:
+          type: string
+          description: Automatic TF-IDF surface-form name overlaid by the user's rename
+        color:
+          type: string
+          pattern: '^#[0-9a-fA-F]{6}$'
+        size:
+          type: integer
+          minimum: 0
+    GraphDelta:
+      type: object
+      properties:
+        added_nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/GraphNode'
+        removed_nodes:
+          type: array
+          items:
+            type: string
+            format: uuid
+        updated_nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/GraphNode'
+        added_links:
+          type: array
+          items:
+            $ref: '#/components/schemas/GraphLink'
+        removed_links:
+          type: array
+          items:
+            $ref: '#/components/schemas/GraphLink'
+        added_clusters:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClusterMetadata'
+        removed_clusters:
+          type: array
+          items:
+            type: string
+          description: Ids, not metadata objects
+        updated_clusters:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClusterMetadata'
+        added_subclusters:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClusterMetadata'
+        removed_subclusters:
+          type: array
+          items:
+            type: string
+          description: Ids, not metadata objects
+        updated_subclusters:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClusterMetadata'
+        current_hash:
+          type: string
+        resync:
+          type: boolean
+          description: True when the client's version is unknown and a full reload is required
+    ClusterRenameRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Display name after trimming; the service counts 200 runes, not bytes
+    ClusterRenameResponse:
+      type: object
+      required: [cluster_id, name]
+      properties:
+        cluster_id:
+          type: string
+        name:
+          type: string

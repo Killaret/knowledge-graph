@@ -313,15 +313,15 @@ class PreloadServiceClass {
     // P11-4: cluster metadata travels in its own lists — membership is on the
     // nodes, identity/name/color/size is here. Renames arrive as
     // updated_clusters and must land without a full reload.
-    const mergeClusters = (
-      current: typeof data.clusters,
-      added: typeof delta.added_clusters,
-      updated: typeof delta.updated_clusters,
-      removed: typeof delta.removed_clusters
-    ): typeof data.clusters => {
+    const mergeClusters = <T extends { id: string }>(
+      current: T[] | undefined,
+      added: T[] | undefined,
+      updated: T[] | undefined,
+      removed: string[] | undefined
+    ): T[] | undefined => {
       if (!added?.length && !updated?.length && !removed?.length) return current;
       const map = new Map((current ?? []).map((c) => [c.id, c]));
-      for (const c of removed ?? []) map.delete(c.id);
+      for (const id of removed ?? []) map.delete(id);
       for (const c of added ?? []) map.set(c.id, c);
       for (const c of updated ?? []) {
         const existing = map.get(c.id);
@@ -372,7 +372,18 @@ class PreloadServiceClass {
   }
 
   public getPreloadedGraph(): GraphData | null {
-    return this.getPreloadedGraphData()?.data ?? null;
+    const data = this.getPreloadedGraphData()?.data;
+    if (!data) return null;
+    // Delta application mutates the cache in place. Consumers store this value
+    // in Svelte state, so hand them a fresh top-level object/array identity;
+    // otherwise only the first delta is visible to the reactive graph props.
+    return {
+      ...data,
+      nodes: [...data.nodes],
+      links: [...data.links],
+      clusters: data.clusters ? [...data.clusters] : undefined,
+      subclusters: data.subclusters ? [...data.subclusters] : undefined,
+    };
   }
 
   public getPreloadedGraphDelta(): GraphDeltaData | null {

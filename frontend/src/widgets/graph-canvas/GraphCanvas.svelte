@@ -63,6 +63,7 @@
   import { computeLabeledNodeIds } from "$entities/graph-canvas/lib/labels";
   import {
     isLightStyle,
+    lightFocusTarget,
     setGraphStyle,
     lightAmbient,
     lightFrame,
@@ -693,7 +694,10 @@
       // so a hook call before the reveal completes freezes the still-fading
       // nodes dim forever (captions skip opacity ≤ 0.02). Wait for isStable()
       // first — the natural self-stop is the fade completion itself.
-      stopSimulation: () => stopSimulation(simState),
+      stopSimulation: () => {
+        stopSimulation(simState);
+        graphStable = true;
+      },
       // Readiness probes for evidence measurements: position stability alone
       // cannot tell warmup-fit from post-refit end state — these expose the
       // simulation lifecycle itself (VERIFY-FRONTEND-1). Alpha/isRunning are
@@ -765,12 +769,23 @@
       const flying = cameraFlight.step(timestamp);
       if (light) {
         const hovered = canvasState.hoveredNodeId;
+        const selectionFocused = canvasState.selectedNodeId !== null;
         if (hovered) focusNodeId = hovered;
-        const target = hovered ? 1 : 0;
+        // P11-4/F2: selection is a focus source of its own. Without this the
+        // clouds brighten again as soon as the pointer leaves a selected note.
+        // focusNodeId still belongs only to hover fade-out — a selection must
+        // not resurrect the last hovered note as a fake hover.
+        const target = lightFocusTarget(
+          hovered,
+          selectionFocused ? canvasState.selectedNodeId : null
+        );
         focusMix = prefersReducedMotion()
           ? target
           : focusMix + (target - focusMix) * (1 - Math.exp(-dtSec * 12));
-        if (!hovered && focusMix < 0.01) {
+        if (!hovered && selectionFocused) {
+          focusNodeId = null;
+        }
+        if (!hovered && !selectionFocused && focusMix < 0.01) {
           focusMix = 0;
           focusNodeId = null;
         }
@@ -1165,7 +1180,7 @@
     };
 
     // Apply incremental delta updates to the simulation
-    applyDeltaToSimulation(scopedDelta, {
+    const deltaTouchedSimulation = applyDeltaToSimulation(scopedDelta, {
       nodes,
       links,
       width,
@@ -1182,6 +1197,11 @@
         }
       },
     });
+    if (deltaTouchedSimulation) {
+      // The geometry cache may reuse centroids only while the layout is truly
+      // settled. An incremental reheat moves nodes before the next end event.
+      graphStable = false;
+    }
   });
 
   function hasFadingOpacity(): boolean {

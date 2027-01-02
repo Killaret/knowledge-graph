@@ -180,6 +180,91 @@ func TestGetFullGraphHandler_ClusteredCacheHitStable(t *testing.T) {
 	assert.Equal(t, 1, callsByMethod["GetEmbeddings"], "vectors load once, on the miss")
 }
 
+func TestGetPublicGraphHandler_CacheHitRefreshesAutomaticClusterNames(t *testing.T) {
+	mockDB, c, server := newClusteredServer(t)
+
+	layout := &engine.LayoutResponse{
+		Nodes: []*engine.LayoutNode{
+			{ID: clusterNoteA, Title: "Alpha", Type: "star", ClusterID: "c1"},
+			{ID: clusterNoteB, Title: "Beta", Type: "star", ClusterID: "c2"},
+		},
+		Clusters: []*engine.ClusterMetadata{
+			{ID: "c1", Name: "stale", Color: "#111111", Size: 1},
+			{ID: "c2", Name: "stale", Color: "#222222", Size: 1},
+		},
+		Subclusters: []*engine.ClusterMetadata{},
+	}
+	require.NoError(t, c.SaveFullLayout(context.Background(), "public", layout, "stale-hash"))
+	mockDB.On("GetNoteKeywords", mock.Anything, mock.Anything).Return([]db.NoteKeyword{
+		{NoteID: clusterNoteA, Lemma: "semantic", Surface: "Semantic"},
+		{NoteID: clusterNoteB, Lemma: "storage", Surface: "Storage"},
+	}, nil)
+	mockDB.On("GetClusterNames", mock.Anything, "public").Return(map[string]string{}, nil)
+
+	rr := httptest.NewRecorder()
+	server.GetPublicGraphHandler(rr, httptest.NewRequest(http.MethodGet, "/api/v1/graph/public", nil))
+	require.Equal(t, http.StatusOK, rr.Code)
+
+	var resp GraphApiResponse
+	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &resp))
+	names := map[string]string{}
+	for _, cluster := range resp.Data.Clusters {
+		names[cluster.ID] = cluster.Name
+	}
+	assert.Equal(t, "Semantic", names["c1"], "a cache hit must not freeze automatic TF-IDF names for the layout-cache TTL")
+	assert.Equal(t, "Storage", names["c2"])
+	assert.NotEqual(t, "stale-hash", resp.Meta.Hash, "served cluster metadata is part of the version")
+	for _, call := range mockDB.Calls {
+		assert.NotEqual(t, "GetNotes", call.Method, "fresh names must not turn the layout cache hit into a full graph reload")
+	}
+}
+
+func TestGetDeltaHandler_DoesNotServeStaleEmptyDeltaAfterKeywordsArrive(t *testing.T) {
+	mockDB, _, server := newClusteredServer(t)
+	notes := []*db.Note{
+		{ID: clusterNoteA, Title: "Alpha", Type: "star", Public: true},
+		{ID: clusterNoteB, Title: "Beta", Type: "star", Public: true},
+	}
+	mockDB.On("GetNotes", mock.Anything, mock.Anything).Return(notes, []*db.Link{}, nil)
+	mockDB.On("GetEmbeddingStates", mock.Anything, mock.Anything).Return([]db.EmbeddingState{}, nil)
+	mockDB.On("GetEmbeddings", mock.Anything, mock.Anything).Return(map[string][]float32{}, nil)
+	mockDB.On("GetClusterNames", mock.Anything, mock.Anything).Return(map[string]string{}, nil)
+	// The first full response and the first empty delta are computed before
+	// the asynchronous keyword extractor lands (three reads: full miss, delta
+	// cache validation and delta computation). Later calls must see the new
+	// rows even when an empty delta was already memoized for the same hash.
+	mockDB.On("GetNoteKeywords", mock.Anything, mock.Anything).Return([]db.NoteKeyword{}, nil).Times(3)
+	mockDB.On("GetNoteKeywords", mock.Anything, mock.Anything).Return([]db.NoteKeyword{
+		{NoteID: clusterNoteA, Lemma: "semantic", Surface: "Semantic"},
+		{NoteID: clusterNoteB, Lemma: "storage", Surface: "Storage"},
+	}, nil)
+
+	fullReq := httptest.NewRequest(http.MethodGet, "/api/v1/graph/full", nil)
+	full := httptest.NewRecorder()
+	server.GetFullGraphHandler(full, fullReq)
+	require.Equal(t, http.StatusOK, full.Code)
+	var initial GraphApiResponse
+	require.NoError(t, json.Unmarshal(full.Body.Bytes(), &initial))
+	require.NotEmpty(t, initial.Meta.Hash)
+
+	deltaPath := "/api/v1/graph/delta?last_hash=" + initial.Meta.Hash
+	firstDelta := httptest.NewRecorder()
+	server.GetDeltaHandler(firstDelta, httptest.NewRequest(http.MethodGet, deltaPath, nil))
+	require.Equal(t, http.StatusOK, firstDelta.Code)
+	var emptyDelta engine.DeltaResponse
+	require.NoError(t, json.Unmarshal(firstDelta.Body.Bytes(), &emptyDelta))
+	require.Empty(t, emptyDelta.UpdatedClusters)
+
+	secondDelta := httptest.NewRecorder()
+	server.GetDeltaHandler(secondDelta, httptest.NewRequest(http.MethodGet, deltaPath, nil))
+	require.Equal(t, http.StatusOK, secondDelta.Code)
+	var delta engine.DeltaResponse
+	require.NoError(t, json.Unmarshal(secondDelta.Body.Bytes(), &delta))
+	assert.False(t, delta.Resync)
+	assert.NotEmpty(t, delta.UpdatedClusters, "an empty delta memoized before keyword extraction must not hide the automatic names")
+	assert.NotEqual(t, initial.Meta.Hash, delta.CurrentHash, "the name projection is served metadata and rolls the target version")
+}
+
 func TestComputeServedDataHashSensitivity(t *testing.T) {
 	notes, links := clusteredPair()
 

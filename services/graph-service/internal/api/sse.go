@@ -156,7 +156,7 @@ func (b *eventsBroker) SSEHandler(cfg *config.Config) http.HandlerFunc {
 				}
 			}
 			if !ok || userID == "" {
-				http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+				writeError(w, http.StatusUnauthorized, "unauthorized")
 				return
 			}
 			scope = userID
@@ -164,7 +164,7 @@ func (b *eventsBroker) SSEHandler(cfg *config.Config) http.HandlerFunc {
 
 		flusher, ok := w.(http.Flusher)
 		if !ok {
-			http.Error(w, `{"error":"streaming unsupported"}`, http.StatusInternalServerError)
+			writeError(w, http.StatusInternalServerError, "streaming unsupported")
 			return
 		}
 

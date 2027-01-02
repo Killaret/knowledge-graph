@@ -8,6 +8,7 @@ import { createLinkFormState } from "$features/graph-forms/link-form";
 import { createGhostNode } from "$entities/graph-canvas/lib/ghost-node";
 import { createBlackHole } from "$entities/graph-canvas/lib/black-hole";
 import type { SimulationNode, SimulationLink } from "$entities/graph-canvas/lib/types";
+import { setLightClusterFilter } from "$entities/graph-canvas/lib/light/style";
 
 function createCanvas(): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
@@ -128,6 +129,7 @@ describe("event-bridge", () => {
 
   afterEach(() => {
     bridge.cleanup();
+    setLightClusterFilter(null, null);
     vi.useRealTimers();
   });
 
@@ -253,6 +255,29 @@ describe("event-bridge", () => {
     bridge.onMouseUp(new MouseEvent("mouseup", { clientX: 224, clientY: 10 }));
 
     expect(context.linkFormState.showLinkForm).toBe(false);
+  });
+
+  it("the cluster filter removes hidden nodes and boundary links from hover, click and drag", () => {
+    // n1 is the only visible member. n2 is hidden in place: it must not be
+    // hoverable/clickable/draggable, and the n1—n2 boundary link must not
+    // produce a tooltip in empty space.
+    setLightClusterFilter("c1", new Set(["n1"]));
+
+    bridge.onMouseMove(new MouseEvent("mousemove", { clientX: 200, clientY: 10 }));
+    vi.advanceTimersByTime(150);
+    expect(context.getHoveredNodeId()).toBeNull();
+
+    bridge.onMouseMove(new MouseEvent("mousemove", { clientX: 100, clientY: 10 }));
+    vi.advanceTimersByTime(150);
+    expect(context.getHoveredLink()).toBeNull();
+
+    bridge.onClick(new MouseEvent("click", { clientX: 200, clientY: 10 }));
+    expect(context.onNodeClick).not.toHaveBeenCalled();
+    expect(context.getSelectedNodeId()).toBeNull();
+
+    bridge.onMouseDown(new MouseEvent("mousedown", { clientX: 200, clientY: 10 }));
+    bridge.onMouseMove(new MouseEvent("mousemove", { clientX: 230, clientY: 10 }));
+    expect(context.dragDropState.draggedNodeId).toBeNull();
   });
 
   it("schedules node hover", () => {

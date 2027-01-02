@@ -3,6 +3,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { render, cleanup } from "@testing-library/svelte";
 import LinkTooltip from "./LinkTooltip.svelte";
+import tooltipSource from "./LinkTooltip.svelte?raw";
 
 const baseProps = {
   visible: true,
@@ -135,6 +136,16 @@ describe("LinkTooltip parallel groups (UX-6.2)", () => {
       props: { ...baseProps, parallelCount: 1, parallelTypes: ["parent"] },
     });
     expect(container.querySelector("[data-testid='parallel-types']")).toBeNull();
+  });
+
+  it("does not capture canvas input outside its action buttons", () => {
+    render(LinkTooltip, { props: { ...baseProps, onEdit: () => {} } });
+    // jsdom does not apply Svelte's scoped stylesheet to getComputedStyle, so
+    // the regression pins the hit-testing contract in the component CSS itself.
+    // The tooltip is transient information, not a panel: wheel/pan input over
+    // its body belongs to the canvas underneath. Buttons stay interactive.
+    expect(tooltipSource).toMatch(/\.link-tooltip\s*\{[^}]*pointer-events:\s*none/s);
+    expect(tooltipSource).toMatch(/\.action-btn\s*\{[^}]*pointer-events:\s*auto/s);
   });
 
   it("renders no parallel row when the props are absent — single links unchanged", () => {

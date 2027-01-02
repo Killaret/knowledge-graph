@@ -180,7 +180,11 @@ import-task response when rendering review state.
 
 The graph is served by **graph-service**, not the main backend, and is reached through
 the `/graph-service/api` proxy — `http://127.0.0.1:29091/api/v1/graph/...` when talking
-to the test stack directly.
+to the test stack directly. The machine-readable contract is
+[`services/graph-service/openAPI.yaml`](../../services/graph-service/openAPI.yaml);
+`backend/openAPI.yaml` remains the main-backend contract and does not describe these
+proxy routes. Graph-service error responses are machine-readable JSON of the shape
+`{"error":"…"}` rather than plain text.
 
 ```bash
 GET /api/v1/graph/full     # the caller's own graph; requires a token
@@ -217,7 +221,8 @@ recalculations through largest-intersection inheritance, but they are **not** st
 across visibility scopes: the same note can sit in different clusters in `full` and
 `public`. The delta contract extends accordingly — a node whose cluster changed
 arrives in `updated_nodes`, and `added/removed/updated_clusters`/`_subclusters`
-carry the metadata changes. Rooted neighbourhood responses (`/graph/note/:id`)
+carry the metadata changes; removed ids are plain string arrays, not metadata
+objects. Rooted neighbourhood responses (`/graph/note/:id`)
 never carry cluster ids: a partition of a depth-limited induced subgraph is not
 the product cluster boundary.
 
@@ -231,7 +236,8 @@ Authorization: Bearer <token>
 ```
 
 `{id}` is a cluster or subcluster id from the caller's own scope; the body is
-JSON, 1–200 runes after trimming. The rename is stored in PostgreSQL
+JSON, 1–200 runes after trimming. An id outside the caller's current partition
+is rejected with `404` instead of creating an orphaned rename row. The rename is stored in PostgreSQL
 (`cluster_names`, keyed by scope + id) — user data, not cache — the scope's
 served layouts are invalidated, and delta clients receive the new name in
 `updated_clusters` without a resync. Public scope is not writable: shared

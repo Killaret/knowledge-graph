@@ -1,0 +1,75 @@
+running 01-memo-hit-state-repair ...
+01-memo-hit-state-repair: exit=1 RED-OK
+running 02-grpc-http-cache-boundary ...
+02-grpc-http-cache-boundary: exit=1 RED-OK
+running 03-cache-hit-name-refresh ...
+03-cache-hit-name-refresh: exit=1 RED-OK
+running 04-delta-removed-cluster-metadata ...
+04-delta-removed-cluster-metadata: exit=1 RED-OK
+running 05-cluster-filter-boundary-link ...
+05-cluster-filter-boundary-link: exit=1 RED-OK
+running 06-cluster-filter-hit-test-recommendations ...
+06-cluster-filter-hit-test-recommendations: exit=1 RED-OK
+running 07-far-plane-caption-ladder ...
+07-far-plane-caption-ladder: exit=1 RED-OK
+running 09-cluster-name-overlap ...
+09-cluster-name-overlap: exit=1 RED-OK
+running 10-stale-empty-delta-after-keywords ...
+10-stale-empty-delta-after-keywords: exit=1 RED-OK
+running 11-selection-keeps-cloud-focus ...
+11-selection-keeps-cloud-focus: exit=1 RED-OK
+running 08-cluster-layer-order ...
+08-cluster-layer-order: exit=1 RED-OK
+
+SUMMARY
+01-memo-hit-state-repair: exit=1 RED-OK
+          	Test:       	TestCanonicalMemoHitBackfillsMissingState
+  FAIL
+  FAIL	knowledge-graph-graph-service/internal/clustering	0.237s
+  FAIL
+02-grpc-http-cache-boundary: exit=1 RED-OK
+          	Test:       	TestGetFullLayoutCacheIsProtocolSeparated
+  FAIL
+  FAIL	knowledge-graph-graph-service/internal/api	0.323s
+  FAIL
+03-cache-hit-name-refresh: exit=1 RED-OK
+          	Test:       	TestGetPublicGraphHandler_CacheHitRefreshesAutomaticClusterNames
+  FAIL
+  FAIL	knowledge-graph-graph-service/internal/api	0.303s
+  FAIL
+04-delta-removed-cluster-metadata: exit=1 RED-OK
+   FAIL  src/shared/services/PreloadService.real.test.ts > PreloadService (real) > applies cluster and subcluster metadata add/update/remove deltas
+  AssertionError: expected [ 'c1', 'c2', 'c3' ] to deeply equal [ 'c1', 'c3' ]
+05-cluster-filter-boundary-link: exit=1 RED-OK
+   FAIL  src/entities/graph-canvas/lib/light/clusters-integration.test.ts > draw() with the cluster layer > the cluster filter hides links whose other end is outside the cluster
+  AssertionError: expected [ [ 246.61607918265094, …(3) ] ] to have a length of +0 but got 1
+06-cluster-filter-hit-test-recommendations: exit=1 RED-OK
+   FAIL  src/features/graph-interaction/event-bridge.test.ts > event-bridge > the cluster filter removes hidden nodes and boundary links from hover, click and drag
+  AssertionError: expected 'n2' to be null
+   FAIL  src/entities/graph-canvas/lib/light/recommendations.test.ts > recommendations on hover > does not draw or light recommendations hidden by the cluster filter
+  AssertionError: expected true to be false // Object.is equality
+07-far-plane-caption-ladder: exit=1 RED-OK
+   FAIL  src/entities/graph-canvas/lib/light/caption-ladder.test.ts > lightCaptionZoomEligible (mockup ladder) > keeps even galaxies silent on the far plane — notes are points there
+  AssertionError: expected true to be false // Object.is equality
+       14|   it("keeps even galaxies silent on the far plane — notes are points t…
+09-cluster-name-overlap: exit=1 RED-OK
+   × src/entities/graph-canvas/lib/light/clusters-render.test.ts > drawClusterNames — semantic zoom planes > cluster names colliding with each other are placed once, not stacked 27ms
+     → expected [ 'Семантика', 'Базы данных' ] to have a length of 1 but got 2
+   FAIL  src/entities/graph-canvas/lib/light/clusters-render.test.ts > drawClusterNames — semantic zoom planes > cluster names colliding with each other are placed once, not stacked
+  AssertionError: expected [ 'Семантика', 'Базы данных' ] to have a length of 1 but got 2
+10-stale-empty-delta-after-keywords: exit=1 RED-OK
+          	Test:       	TestGetDeltaHandler_DoesNotServeStaleEmptyDeltaAfterKeywordsArrive
+  FAIL
+  FAIL	knowledge-graph-graph-service/internal/api	0.271s
+  FAIL
+11-selection-keeps-cloud-focus: exit=1 RED-OK
+     → expected +0 to be 1 // Object.is equality
+   FAIL  src/entities/graph-canvas/lib/light/light-style.test.ts > light focus target > treats selection as a focus source even after the pointer leaves
+  AssertionError: expected +0 to be 1 // Object.is equality
+       61|   it("treats selection as a focus source even after the pointer leaves…
+08-cluster-layer-order: exit=1 RED-OK
+   FAIL  src/entities/graph-canvas/lib/light/clusters-integration.test.ts > draw() with the cluster layer > paints clouds and names before links, and links before nodes
+  AssertionError: expected 2 to be greater than 15
+12-preloaded-graph-reactive-identity: exit=1 RED-OK
+   FAIL  src/shared/services/PreloadService.real.test.ts > PreloadService (real) > returns a fresh top-level graph object for reactive consumers
+  AssertionError: expected { …(3) } not to be { …(3) } // Object.is equality

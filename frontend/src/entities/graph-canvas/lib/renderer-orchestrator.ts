@@ -73,7 +73,8 @@ export function drawAllLinks(
   nodeMap?: Map<string, SimulationNode>,
   visibleNodeIds?: Set<string>,
   hoveredNeighborIds?: Set<string>,
-  depChain?: DependencyChain | null
+  depChain?: DependencyChain | null,
+  clusterFilterIds?: ReadonlySet<string> | null
 ): void {
   let drawnCount = 0;
   let skippedCount = 0;
@@ -97,7 +98,15 @@ export function drawAllLinks(
     // Skip links entirely outside the fog radius to avoid expensive resolution.
     const sourceId = getLinkEndpointId(link.source);
     const targetId = getLinkEndpointId(link.target);
+    // Fog/viewport culling keeps its cheaper contract: a link partially in
+    // view still draws when at least one end is visible.
     if (visibleNodeIds && !visibleNodeIds.has(sourceId) && !visibleNodeIds.has(targetId)) {
+      skippedCount++;
+      return;
+    }
+    // The cluster filter is stricter: a boundary link leads into a hidden
+    // node and therefore must not draw at all.
+    if (clusterFilterIds && (!clusterFilterIds.has(sourceId) || !clusterFilterIds.has(targetId))) {
       skippedCount++;
       return;
     }
@@ -456,29 +465,33 @@ export function drawAllNodes(
     // UI-GRAPH-1: labels are selective — only the ids in labeledNodeIds get a
     // caption (hubs, hovered/selected, search matches). Snapshot mode
     // (disableVariation) keeps every label for deterministic captures.
-    // P11-4: in the light style the selectivity is the mockup's semantic-zoom
-    // ladder instead (far plane: galaxies only; middle: stars, then tier-1
-    // bodies; near: everything) — the degree-hub set belongs to the classic
-    // style. Interaction overrides the ladder at any zoom: a note the user
-    // points at, selects, searches for or a recommendation endpoint must stay
-    // readable, or the light cannot be told what it is.
+    // P11-4: only a clustered light view replaces that selection with the
+    // mockup's semantic-zoom ladder. Without cluster metadata the pre-P11-4
+    // light/classic label selection is unchanged (F0). Interaction overrides
+    // either rule: a note the user points at, selects, searches for or a
+    // recommendation endpoint must stay readable.
     const interactionCaption =
       isHovered ||
       isNeighbor ||
       isSearchMatch ||
       node.id === lightFrame.selectedId ||
       recommendedIds.has(node.id);
+    const selectiveCaption =
+      disableVariation ||
+      !labeledNodeIds ||
+      labeledNodeIds.has(node.id) ||
+      recommendedIds.has(node.id);
+    const clusteredLight = light && lightFrame.clusterModel !== null;
     const captioned = light
       ? interactionCaption ||
-        lightCaptionZoomEligible(node.type, lightFrame.zoomZ, {
-          starAboveZ: graphConfigClusters.caption_star_above_z,
-          tier1AboveZ: graphConfigClusters.caption_tier1_above_z,
-          allAboveZ: graphConfigClusters.caption_all_above_z,
-        })
-      : disableVariation ||
-        !labeledNodeIds ||
-        labeledNodeIds.has(node.id) ||
-        recommendedIds.has(node.id);
+        (clusteredLight
+          ? lightCaptionZoomEligible(node.type, lightFrame.zoomZ, {
+              starAboveZ: graphConfigClusters.caption_star_above_z,
+              tier1AboveZ: graphConfigClusters.caption_tier1_above_z,
+              allAboveZ: graphConfigClusters.caption_all_above_z,
+            })
+          : selectiveCaption)
+      : selectiveCaption;
     if (!nodeSimplified && captioned) {
       const outsideFocus =
         lightFrame.focusMix > 0.5 &&
@@ -707,9 +720,10 @@ export function draw(
     dyingLinks,
     dyingLinkOpacity,
     nodeMap,
-    visibleNodeIds,
+    fogVisibleNodeIds,
     hoveredNeighborIds,
-    depChain
+    depChain,
+    isLightStyle() ? lightFrame.clusterFilterIds : null
   );
 
   // Decision 81: recommendations of the hovered note, only while hovering.

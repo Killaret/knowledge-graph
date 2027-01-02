@@ -1,9 +1,9 @@
 /**
  * P11-4 criterion 7 (таблица «Показ на графе»): the semantic-zoom caption
- * ladder — far plane carries galaxies only, the middle plane admits stars
- * and then tier-1 bodies, the near plane captions everything. The mockup
- * graph-p11-4.html is the authority for the tier boundaries; the configured
- * thresholds mirror it.
+ * ladder — the far plane carries no note captions at rest, the middle plane
+ * admits the main bodies and then tier-1 bodies, the near plane captions
+ * everything. The mockup graph-p11-4.html is the authority for the tier
+ * boundaries; the configured thresholds mirror it.
  */
 import { describe, expect, it } from "vitest";
 import { lightCaptionZoomEligible, type CaptionZoomTiers } from "./labels";
@@ -11,9 +11,11 @@ import { lightCaptionZoomEligible, type CaptionZoomTiers } from "./labels";
 const TIERS: CaptionZoomTiers = { starAboveZ: 0.8, tier1AboveZ: 1.55, allAboveZ: 2.0 };
 
 describe("lightCaptionZoomEligible (mockup ladder)", () => {
-  it("captions galaxies at every zoom, including the far plane", () => {
-    expect(lightCaptionZoomEligible("galaxy", 0.5, TIERS)).toBe(true);
-    expect(lightCaptionZoomEligible("galaxy", 0.72, TIERS)).toBe(true);
+  it("keeps even galaxies silent on the far plane — notes are points there", () => {
+    expect(lightCaptionZoomEligible("galaxy", 0.5, TIERS)).toBe(false);
+    expect(lightCaptionZoomEligible("galaxy", 0.72, TIERS)).toBe(false);
+    expect(lightCaptionZoomEligible("galaxy", 0.79, TIERS)).toBe(false);
+    expect(lightCaptionZoomEligible("galaxy", 0.8, TIERS)).toBe(true);
     expect(lightCaptionZoomEligible("galaxy", 3.5, TIERS)).toBe(true);
   });
 

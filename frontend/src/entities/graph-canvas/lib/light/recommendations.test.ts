@@ -10,6 +10,7 @@ import {
   getGraphStyle,
   setGraphStyle,
   setLightAmbient,
+  setLightClusterFilter,
   setLightFocusMix,
   setLightRecommendations,
   setLightSelection,
@@ -45,6 +46,7 @@ beforeEach(() => {
 afterEach(() => {
   setLightAmbient(true);
   setLightRecommendations(null, []);
+  setLightClusterFilter(null, null);
   setLightSelection(null);
   setGraphStyle(initialStyle);
 });
@@ -61,6 +63,16 @@ describe("recommendations on hover", () => {
     const [, strongGap] = recommendationDash(0.9);
     const [, weakGap] = recommendationDash(0.4);
     expect(strongGap).toBeLessThan(weakGap);
+  });
+
+  it("does not draw or light recommendations hidden by the cluster filter", () => {
+    // h stays visible as the hovered member; rec is outside the selected
+    // cluster, so the dashed recommendation must not leak into hidden space.
+    setLightClusterFilter("c1", new Set(["h", "near"]));
+    expect(activeRecommendationIds("h").has("rec")).toBe(false);
+    expect(
+      drawLightRecommendations(createMockCanvasContext(), nodes[0], nodeMap, new Set(["near"]))
+    ).toBe(0);
   });
 
   it("ignores recommendations loaded for another note", () => {

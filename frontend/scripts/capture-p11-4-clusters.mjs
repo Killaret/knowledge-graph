@@ -83,15 +83,29 @@ try {
 
   // Evidence gate: the served graph must carry real cluster assignments —
   // without them every screenshot below would show the pre-P11-4 fallback.
-  const clusterInfo = await page.evaluate(() => {
-    const nodes = window.__graphCanvas.getSimulationNodes();
-    const clustered = nodes.filter((n) => n.cluster_id);
-    return {
-      total: nodes.length,
-      clustered: clustered.length,
-      distinctClusters: new Set(clustered.map((n) => n.cluster_id)).size,
-    };
-  });
+  const clusterInfo = await page.evaluate(
+    (served) => {
+      const nodes = window.__graphCanvas.getSimulationNodes();
+      const clustered = nodes.filter((n) => n.cluster_id);
+      const subclustered = nodes.filter((n) => n.subcluster_id);
+      return {
+        total: nodes.length,
+        clustered: clustered.length,
+        distinctClusters: new Set(clustered.map((n) => n.cluster_id)).size,
+        distinctSubclusters: new Set(subclustered.map((n) => n.subcluster_id)).size,
+        servedNodes: served.nodes,
+        servedLinks: served.links,
+        servedClusters: served.clusters,
+        servedSubclusters: served.subclusters,
+      };
+    },
+    {
+      nodes: graphPayload.data?.nodes?.length ?? 0,
+      links: graphPayload.data?.links?.length ?? 0,
+      clusters: graphPayload.data?.clusters?.length ?? 0,
+      subclusters: graphPayload.data?.subclusters?.length ?? 0,
+    }
+  );
   console.log("cluster data on stand:", JSON.stringify(clusterInfo));
   if (clusterInfo.clustered === 0) {
     throw new Error(
@@ -124,6 +138,7 @@ try {
     // and the cursor can leave the canvas (or land on a UI overlay), at which
     // point the wheel events stop reaching the canvas and the zoom stalls.
     const targetK = fitK * zTarget;
+    const trace = [];
     for (let i = 0; i < 200; i++) {
       const state = await page.evaluate(() => {
         const tr = window.__graphCanvas.transform;
@@ -143,10 +158,33 @@ try {
       // stalling the zoom mid-plane (observed z=0.94 on the mid target).
       const fx = i % 2 === 0 ? 0.5 : 0.38;
       const fy = i % 2 === 0 ? 0.5 : 0.44;
-      await page.mouse.move(liveBox.x + liveBox.width * fx, liveBox.y + liveBox.height * fy);
-      await page.mouse.wheel(0, state.k < targetK ? -360 : 360);
+      const x = liveBox.x + liveBox.width * fx;
+      const y = liveBox.y + liveBox.height * fy;
+      const before = await page.evaluate(
+        ({ x, y }) => {
+          const canvasEl = document.querySelector('[data-testid="graph-canvas"]');
+          const el = document.elementFromPoint(x, y);
+          return {
+            k: window.__graphCanvas.transform.k,
+            element: el ? `${el.tagName}.${String(el.className).slice(0, 60)}` : "none",
+            isCanvas: el === canvasEl,
+          };
+        },
+        { x, y }
+      );
+      // Wheel zoom is multiplicative, so a fixed full notch can oscillate
+      // around a target forever. Real users finish with small notches; do the
+      // same as the feedback loop closes in.
+      const remaining = Math.abs(Math.log(state.k / targetK));
+      const magnitude = remaining > 0.45 ? 360 : remaining > 0.18 ? 120 : 40;
+      await page.mouse.move(x, y);
+      await page.mouse.wheel(0, state.k < targetK ? -magnitude : magnitude);
       await page.waitForTimeout(140);
+      const afterK = await page.evaluate(() => window.__graphCanvas.transform.k);
+      trace.push({ i, z: before.k / fitK, afterZ: afterK / fitK, fx, fy, ...before });
     }
+    console.log(`zoom trace for unreachable z=${zTarget}:`, JSON.stringify(trace.slice(0, 24)));
+    console.log("zoom trace tail:", JSON.stringify(trace.slice(-12)));
     return false;
   }
 
@@ -222,7 +260,118 @@ try {
       return picked.map((p) => [p.x, p.y]);
     }, servedLinks);
 
-  async function parkPointerOffGraph() {
+  async function findCompactClusterId() {
+    return page.evaluate(() => {
+      const nodes = window.__graphCanvas.getSimulationNodes();
+      const byCluster = new Map();
+      for (const n of nodes) {
+        if (!n.cluster_id || n.x == null) continue;
+        if (!byCluster.has(n.cluster_id)) byCluster.set(n.cluster_id, []);
+        byCluster.get(n.cluster_id).push(n);
+      }
+      let best = null;
+      for (const [id, members] of byCluster) {
+        if (members.length < 4) continue;
+        const xs = members.map((n) => n.x),
+          ys = members.map((n) => n.y);
+        const spread = Math.max(...xs) - Math.min(...xs) + (Math.max(...ys) - Math.min(...ys));
+        if (!best || spread < best.spread) best = { id, spread, count: members.length };
+      }
+      return best?.id ?? null;
+    });
+  }
+
+  async function panClusterToCenter(clusterId) {
+    // Panning is the user's own gesture: press genuinely empty canvas, move in
+    // short strokes, release. The canvas has no pointer capture, so one long
+    // stroke freezes at the edge. Every stroke is verified through the
+    // transform; an empty-but-unverified pan produced false evidence twice.
+    for (let stroke = 0; stroke < 7; stroke++) {
+      const box = await canvas.boundingBox();
+      if (!box) return false;
+      const geometry = await page.evaluate((id) => {
+        const rect = document.querySelector('[data-testid="graph-canvas"]').getBoundingClientRect();
+        const tr = window.__graphCanvas.transform;
+        const members = window.__graphCanvas
+          .getSimulationNodes()
+          .filter((n) => n.cluster_id === id && n.x != null);
+        if (!members.length) return null;
+        const cx = members.reduce((sum, n) => sum + n.x, 0) / members.length;
+        const cy = members.reduce((sum, n) => sum + n.y, 0) / members.length;
+        return {
+          screenX: cx * tr.k + tr.x + rect.left,
+          screenY: cy * tr.k + tr.y + rect.top,
+          members: members.length,
+        };
+      }, clusterId);
+      if (!geometry) return false;
+      const centerX = box.x + box.width / 2;
+      const centerY = box.y + box.height / 2;
+      const needX = centerX - geometry.screenX;
+      const needY = centerY - geometry.screenY;
+      const needLen = Math.hypot(needX, needY);
+      if (needLen < 28) return true;
+
+      const scale = Math.min(1, 120 / needLen);
+      const stepX = needX * scale;
+      const stepY = needY * scale;
+      const expected = Math.hypot(stepX, stepY);
+      const margin = 18;
+      const candidates = (await scanEmptyPoints()).filter(
+        ([x, y]) =>
+          x + stepX >= box.x + margin &&
+          x + stepX <= box.x + box.width - margin &&
+          y + stepY >= box.y + margin &&
+          y + stepY <= box.y + box.height - margin
+      );
+      let advanced = false;
+      for (const [sx, sy] of candidates.slice(0, 4)) {
+        const before = await page.evaluate(() => ({
+          x: window.__graphCanvas.transform.x,
+          y: window.__graphCanvas.transform.y,
+        }));
+        await page.mouse.move(sx, sy, { steps: 5 });
+        await page.mouse.down();
+        await page.mouse.move(sx + stepX, sy + stepY, { steps: 8 });
+        await page.mouse.up();
+        await page.waitForTimeout(180);
+        const after = await page.evaluate(() => ({
+          x: window.__graphCanvas.transform.x,
+          y: window.__graphCanvas.transform.y,
+        }));
+        const moved = Math.hypot(after.x - before.x, after.y - before.y);
+        if (moved >= expected * 0.55) {
+          advanced = true;
+          break;
+        }
+        console.log(
+          `pan stroke ${stroke} candidate moved ${moved.toFixed(1)}/${expected.toFixed(1)} px — trying next empty point`
+        );
+      }
+      if (!advanced) return false;
+    }
+    const finalBox = await canvas.boundingBox();
+    const finalGeometry = await page.evaluate((id) => {
+      const rect = document.querySelector('[data-testid="graph-canvas"]').getBoundingClientRect();
+      const tr = window.__graphCanvas.transform;
+      const members = window.__graphCanvas
+        .getSimulationNodes()
+        .filter((n) => n.cluster_id === id && n.x != null);
+      const cx = members.reduce((sum, n) => sum + n.x, 0) / members.length;
+      const cy = members.reduce((sum, n) => sum + n.y, 0) / members.length;
+      return { screenX: cx * tr.k + tr.x + rect.left, screenY: cy * tr.k + tr.y + rect.top };
+    }, clusterId);
+    const remaining = finalBox
+      ? Math.hypot(
+          finalBox.x + finalBox.width / 2 - finalGeometry.screenX,
+          finalBox.y + finalBox.height / 2 - finalGeometry.screenY
+        )
+      : Infinity;
+    console.log(`near-plane pan residual: ${remaining.toFixed(1)} px`);
+    return remaining < 80;
+  }
+
+  async function parkPointerOffGraph({ allowEmptyProbes = false } = {}) {
     // Park on a scan-verified empty point ON the canvas, not outside it:
     // the app clears hover only inside canvas mousemove handlers, so a
     // pointer that leaves the canvas takes its hover state with it — a link
@@ -252,7 +401,7 @@ try {
             hover: probes.filter((p) => p.priority >= 500).length,
           };
         });
-        if (state.hover === 0 && state.total >= 1) return;
+        if (state.hover === 0 && (state.total >= 1 || allowEmptyProbes)) return;
       }
       console.log(`park attempt ${attempt + 1} did not verify clean — next point`);
     }
@@ -263,13 +412,13 @@ try {
     console.log("warning: focus did not verify clean, terminal state:", JSON.stringify(terminal));
   }
 
-  async function settleAndShoot(name) {
+  async function settleAndShoot(name, parkOptions = {}) {
     // No stopSimulation here on purpose: parking the sim freezes the frame
     // loop's reason to redraw, and the hover-focus decay that parking the
     // POINTER must animate never happens — the focus then survives into the
     // shot (verified contaminated in four runs). The probe-proven clean
     // sequence lets the loop stay alive while the pointer parks.
-    await parkPointerOffGraph();
+    await parkPointerOffGraph(parkOptions);
     await page.waitForTimeout(400);
     // The low-FPS warning toast fires during the wheel-zoom loop (headless
     // frames are heavy) and lives two seconds — evidence must not carry it.
@@ -292,11 +441,15 @@ try {
   }
 
   // Far plane: z ~0.7 — full clouds and cluster names, no subcluster names.
-  await zoomToZ(0.7);
-  await settleAndShoot("zoom-far.png");
+  if (!(await zoomToZ(0.7))) {
+    throw new Error("far plane zoom target z=0.7 unreachable — evidence refused");
+  }
+  await settleAndShoot("zoom-far.png", { allowEmptyProbes: true });
 
   // Middle plane: z ~1.4 — clouds and subcluster names, cluster names gone.
-  await zoomToZ(1.4);
+  if (!(await zoomToZ(1.4))) {
+    throw new Error("middle plane zoom target z=1.4 unreachable — evidence refused");
+  }
   await settleAndShoot("zoom-mid.png");
 
   // Near plane: z ~3.5 over the largest themed cluster — clouds dissolved to
@@ -321,11 +474,20 @@ try {
   // clamped so the whole path stays inside the canvas. Every stroke is then
   // verified against the transform actually moving: an unverified pan already
   // produced empty evidence twice.
-  if (!(await zoomToZ(2.4))) {
-    throw new Error("near plane zoom target z=2.4 unreachable — evidence refused");
+  const nearClusterId = await findCompactClusterId();
+  if (!nearClusterId) {
+    throw new Error("no compact cluster found for near-plane composition — evidence refused");
+  }
+  if (!(await panClusterToCenter(nearClusterId))) {
+    throw new Error(
+      `could not pan cluster ${nearClusterId} to the canvas center — evidence refused`
+    );
+  }
+  if (!(await zoomToZ(3.4))) {
+    throw new Error("near plane zoom target z=3.4 unreachable — evidence refused");
   }
   const zNear = await page.evaluate(() => window.__graphCanvas.transform.k);
-  if (zNear / fitK < 2.2) {
+  if (zNear / fitK < 3.2) {
     throw new Error(`near plane reached only z=${(zNear / fitK).toFixed(2)} — evidence refused`);
   }
   // Content assertion: a near plane with almost nothing in frame is not
@@ -349,7 +511,9 @@ try {
 
   // Back to the middle plane for the legend/filter evidence: zoom back out
   // through the same wheel path so the frame loop stays awake.
-  await zoomToZ(1.0);
+  if (!(await zoomToZ(1.0))) {
+    throw new Error("filter plane zoom target z=1.0 unreachable — evidence refused");
+  }
 
   // Safety: any accidental note form from a stray press intercepts every
   // later pointer event (this once blocked the legend click for 51 retries).
@@ -383,24 +547,7 @@ try {
   // corner of the field keeps its lights. Non-members are not dimmed but
   // skipped entirely (same draw skip as fog culling), so anything still lit
   // is a member by construction.
-  const compactClusterId = await page.evaluate(() => {
-    const nodes = window.__graphCanvas.getSimulationNodes();
-    const byCluster = new Map();
-    for (const n of nodes) {
-      if (!n.cluster_id || n.x == null) continue;
-      if (!byCluster.has(n.cluster_id)) byCluster.set(n.cluster_id, []);
-      byCluster.get(n.cluster_id).push(n);
-    }
-    let best = null;
-    for (const [id, members] of byCluster) {
-      if (members.length < 4) continue;
-      const xs = members.map((n) => n.x),
-        ys = members.map((n) => n.y);
-      const spread = Math.max(...xs) - Math.min(...xs) + (Math.max(...ys) - Math.min(...ys));
-      if (!best || spread < best.spread) best = { id, spread, count: members.length };
-    }
-    return best?.id ?? null;
-  });
+  const compactClusterId = await findCompactClusterId();
   const legendRow = compactClusterId
     ? page.locator(`[data-testid="cluster-row-${compactClusterId}"]`)
     : page.locator('[data-testid^="cluster-row-"]').first();
@@ -414,19 +561,21 @@ try {
     await legendRow.click();
     await page.waitForTimeout(300);
   } else {
-    console.log("WARNING: no cluster legend rows found — legend evidence missing");
+    throw new Error("no cluster legend rows found — legend evidence would be vacuous");
   }
 
-  // List view: notes grouped into cluster columns.
+  // List view: notes grouped into cluster columns. From /graph the toggle
+  // navigates home; wait for real cluster columns rather than a fixed delay —
+  // a screenshot of the flat pre-P11-4 grid is not evidence.
   const listToggle = page.locator('[data-testid="view-toggle-list"]');
-  if (await listToggle.count()) {
-    await listToggle.click();
-    await page.waitForTimeout(1600); // the morph must land before the shot
-    await page.screenshot({ path: resolve(output, "list-columns.png"), fullPage: false });
-    console.log("captured list-columns");
-  } else {
-    console.log("WARNING: list view toggle not found");
+  if (!(await listToggle.count())) {
+    throw new Error("list view toggle not found — list-column evidence would be vacuous");
   }
+  await listToggle.click();
+  await page.waitForSelector('[data-testid^="cluster-column-"]', { timeout: 12000 });
+  await page.waitForTimeout(1600); // the morph must land before the shot
+  await page.screenshot({ path: resolve(output, "list-columns.png"), fullPage: false });
+  console.log("captured list-columns");
 
   console.log("evidence capture complete:", output);
 } finally {

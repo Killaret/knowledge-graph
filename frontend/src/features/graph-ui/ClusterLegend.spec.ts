@@ -116,20 +116,35 @@ describe("ClusterLegend", () => {
     expect(screen.queryByTestId("cluster-rename-input")).not.toBeInTheDocument();
   });
 
-  it("a failed rename shows the server error explicitly", async () => {
+  it("a failed rename maps the server validation error to localized copy", async () => {
     vi.mocked(renameCluster).mockRejectedValue(new Error("name too long"));
     render(ClusterLegend, { props: { clusters } });
 
     await fireEvent.click(screen.getByTestId("cluster-rename-c1"));
     const input = screen.getByTestId("cluster-rename-input") as HTMLInputElement;
-    await fireEvent.input(input, { target: { value: "x".repeat(90) } });
+    await fireEvent.input(input, { target: { value: "x".repeat(201) } });
     await fireEvent.click(screen.getByTestId("cluster-rename-save"));
 
     await waitFor(() => {
-      expect(screen.getByTestId("cluster-rename-error")).toHaveTextContent("name too long");
+      expect(screen.getByTestId("cluster-rename-error")).toHaveTextContent(
+        "Cluster names may contain at most 200 characters"
+      );
+      expect(screen.getByTestId("cluster-rename-error")).not.toHaveTextContent("name too long");
     });
     // The editor stays open so the user can fix the name.
     expect(screen.getByTestId("cluster-rename-input")).toBeInTheDocument();
+  });
+
+  it("the rename input allows the documented 200-rune ceiling", async () => {
+    render(ClusterLegend, { props: { clusters } });
+    await fireEvent.click(screen.getByTestId("cluster-rename-c1"));
+    expect(screen.getByTestId("cluster-rename-input")).toHaveAttribute("maxlength", "200");
+  });
+
+  it("Enter on the rename button does not bubble into the row filter", async () => {
+    render(ClusterLegend, { props: { clusters } });
+    await fireEvent.keyDown(screen.getByTestId("cluster-rename-c1"), { key: "Enter" });
+    expect(graphStore.clusterFilterId).toBeNull();
   });
 
   it("readonly scenes have no rename entry point", () => {

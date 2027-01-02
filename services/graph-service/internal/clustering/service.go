@@ -85,21 +85,40 @@ func (s *Service) compute(ctx context.Context, scope string, notes []*db.Note, l
 		}
 	}
 
-	if result == nil {
+	if result == nil || persist {
 		// Serialize the read-previous/compute/write-next chain per process.
-		// Only actual recomputation is exclusive.
+		// Canonical state repair is inside the same critical section: a memo
+		// hit must not overwrite a newer previous partition concurrently with
+		// another canonical recomputation.
 		s.computeMu.Lock()
-		if !force {
+		if result == nil && !force {
 			if cached, err := s.cache.LoadClusteringResult(ctx, scope, inputHash); err == nil && cached != nil {
 				result = cached
 			}
 		}
 		if result == nil {
 			var err error
-			result, err = s.computeFresh(ctx, scope, notes, links, noteIDs, inputHash, persist)
+			result, err = s.computeFresh(ctx, scope, notes, links, noteIDs, inputHash)
 			if err != nil {
 				s.computeMu.Unlock()
 				return nil, "", err
+			}
+		}
+		if persist {
+			// The durable inheritance state belongs to the canonical result
+			// regardless of whether that result was just computed or came back
+			// as a memo hit. Otherwise a narrow persist=false exploration — or
+			// a partial write where the result memo landed and the state write
+			// failed — would serve the canonical partition without ever making
+			// it the previous partition.
+			record := &cache.ClusteringStateRecord{
+				InputHash:   inputHash,
+				Clusters:    result.Clusters,
+				Subclusters: result.Subclusters,
+			}
+			if err := s.cache.SaveClusteringState(ctx, scope, record); err != nil {
+				s.computeMu.Unlock()
+				return nil, "", fmt.Errorf("save previous clustering state for %s: %w", scope, err)
 			}
 		}
 		s.computeMu.Unlock()
@@ -116,11 +135,11 @@ func (s *Service) compute(ctx context.Context, scope string, notes []*db.Note, l
 	return result, inputHash, nil
 }
 
-// computeFresh runs the engine and stores both the memoized partition and —
-// for the canonical scope — the durable inheritance state. Callers hold
-// computeMu. The memoized copy never carries names: they are recomputed on
-// every serve, so a keyword-only change cannot go stale.
-func (s *Service) computeFresh(ctx context.Context, scope string, notes []*db.Note, links []*db.Link, noteIDs []string, inputHash string, persist bool) (*engine.ClusteringResult, error) {
+// computeFresh runs the engine and stores the memoized partition. Callers
+// hold computeMu and, for canonical requests, persist the inheritance state
+// after this function returns. The memoized copy never carries names: they
+// are recomputed on every serve, so a keyword-only change cannot go stale.
+func (s *Service) computeFresh(ctx context.Context, scope string, notes []*db.Note, links []*db.Link, noteIDs []string, inputHash string) (*engine.ClusteringResult, error) {
 	stateRecord, err := s.cache.LoadClusteringState(ctx, scope)
 	if err != nil {
 		return nil, fmt.Errorf("load previous clustering state for %s: %w", scope, err)
@@ -145,17 +164,71 @@ func (s *Service) computeFresh(ctx context.Context, scope string, notes []*db.No
 	if err := s.cache.SaveClusteringResult(ctx, scope, inputHash, result); err != nil {
 		log.Printf("[GraphService] clustering result cache write failed for %s: %v", scope, err)
 	}
-	if persist {
-		record := &cache.ClusteringStateRecord{
-			InputHash:   inputHash,
-			Clusters:    result.Clusters,
-			Subclusters: result.Subclusters,
+	return result, nil
+}
+
+// RefreshLayoutNames recomputes the present-time name projection for a layout
+// recovered from the served-layout cache. The cache owns positions and stable
+// membership; names are not partition facts, so a hit must still see current
+// keywords and user renames instead of waiting for the layout TTL.
+func (s *Service) RefreshLayoutNames(ctx context.Context, scope string, layout *engine.LayoutResponse) error {
+	if s == nil || s.postgres == nil {
+		return fmt.Errorf("clustering service is not configured")
+	}
+	if layout == nil || (len(layout.Clusters) == 0 && len(layout.Subclusters) == 0) {
+		return nil
+	}
+
+	clusterNotes := make(map[string][]string, len(layout.Clusters))
+	subNotes := make(map[string][]string, len(layout.Subclusters))
+	noteIDs := make([]string, 0, len(layout.Nodes))
+	for _, node := range layout.Nodes {
+		if node == nil {
+			continue
 		}
-		if err := s.cache.SaveClusteringState(ctx, scope, record); err != nil {
-			return nil, fmt.Errorf("save previous clustering state for %s: %w", scope, err)
+		noteIDs = append(noteIDs, node.ID)
+		if node.ClusterID != "" {
+			clusterNotes[node.ClusterID] = append(clusterNotes[node.ClusterID], node.ID)
+		}
+		if node.SubclusterID != "" {
+			subNotes[node.SubclusterID] = append(subNotes[node.SubclusterID], node.ID)
 		}
 	}
-	return result, nil
+	sort.Strings(noteIDs)
+	for ids := range clusterNotes {
+		sort.Strings(clusterNotes[ids])
+	}
+	for ids := range subNotes {
+		sort.Strings(subNotes[ids])
+	}
+
+	result := &engine.ClusteringResult{}
+	for _, meta := range layout.Clusters {
+		if meta == nil {
+			continue
+		}
+		result.Clusters = append(result.Clusters, &engine.ClusterMembership{ID: meta.ID, NoteIDs: clusterNotes[meta.ID]})
+	}
+	for _, meta := range layout.Subclusters {
+		if meta == nil {
+			continue
+		}
+		result.Subclusters = append(result.Subclusters, &engine.ClusterMembership{ID: meta.ID, ParentID: meta.ParentID, NoteIDs: subNotes[meta.ID]})
+	}
+	if err := s.attachNames(ctx, scope, noteIDs, result); err != nil {
+		return err
+	}
+	for _, meta := range layout.Clusters {
+		if meta != nil {
+			meta.Name = result.Names[meta.ID]
+		}
+	}
+	for _, meta := range layout.Subclusters {
+		if meta != nil {
+			meta.Name = result.Names[meta.ID]
+		}
+	}
+	return nil
 }
 
 // attachNames recomputes automatic TF-IDF names and overlays the scope's user

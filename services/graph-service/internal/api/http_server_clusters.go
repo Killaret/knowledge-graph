@@ -19,18 +19,18 @@ const maxClusterNameRunes = 200
 // what make the rename survive recomputation.
 func (s *HTTPServer) RenameClusterHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPut {
-		http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 
 	rest := strings.TrimPrefix(r.URL.Path, "/api/v1/graph/clusters/")
 	if !strings.HasSuffix(rest, "/name") {
-		http.Error(w, `{"error":"invalid cluster id"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "invalid cluster id")
 		return
 	}
 	clusterID := strings.TrimSuffix(rest, "/name")
 	if clusterID == "" || strings.Contains(clusterID, "/") {
-		http.Error(w, `{"error":"invalid cluster id"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "invalid cluster id")
 		return
 	}
 
@@ -38,16 +38,16 @@ func (s *HTTPServer) RenameClusterHandler(w http.ResponseWriter, r *http.Request
 		Name string `json:"name"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		http.Error(w, `{"error":"invalid json body"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "invalid json body")
 		return
 	}
 	name := strings.TrimSpace(body.Name)
 	if name == "" {
-		http.Error(w, `{"error":"name must not be empty"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "name must not be empty")
 		return
 	}
 	if utf8.RuneCountInString(name) > maxClusterNameRunes {
-		http.Error(w, `{"error":"name too long"}`, http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "name too long")
 		return
 	}
 
@@ -55,16 +55,43 @@ func (s *HTTPServer) RenameClusterHandler(w http.ResponseWriter, r *http.Request
 	if scope == "public" {
 		// A caller reaching the authenticated endpoint without a user id must
 		// not write shared state; treat it as a client error rather than guess.
-		http.Error(w, `{"error":"cluster rename requires a user scope"}`, http.StatusForbidden)
+		writeError(w, http.StatusForbidden, "cluster rename requires a user scope")
+		return
+	}
+
+	state, err := s.cache.LoadClusteringState(r.Context(), scope)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to load clustering state")
+		return
+	}
+	known := false
+	if state != nil {
+		for _, cluster := range state.Clusters {
+			if cluster != nil && cluster.ID == clusterID {
+				known = true
+				break
+			}
+		}
+		if !known {
+			for _, subcluster := range state.Subclusters {
+				if subcluster != nil && subcluster.ID == clusterID {
+					known = true
+					break
+				}
+			}
+		}
+	}
+	if !known {
+		writeError(w, http.StatusNotFound, "cluster id not found in this scope")
 		return
 	}
 
 	if err := s.postgres.SetClusterName(r.Context(), scope, clusterID, name); err != nil {
-		http.Error(w, `{"error":"failed to save cluster name"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to save cluster name")
 		return
 	}
 	if err := s.cache.InvalidateScopeLayouts(r.Context(), scope); err != nil {
-		http.Error(w, `{"error":"failed to invalidate graph cache"}`, http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "failed to invalidate graph cache")
 		return
 	}
 

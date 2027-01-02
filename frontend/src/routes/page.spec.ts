@@ -7,6 +7,7 @@ import { authState } from "$shared/stores/auth-session.svelte";
 import { graphView } from "$shared/stores/graph-view.svelte";
 import { graphStore } from "$shared/stores/graph.svelte";
 import { cockpitStore } from "$features/cosmic-cockpit";
+import { getGraphStyle, setGraphStyle } from "$entities/graph-canvas/lib/light/style";
 vi.mock("$shared/api/notes", () => ({
   getNotes: vi.fn(),
   createNote: vi.fn(),
@@ -142,6 +143,34 @@ describe("Page list view - batch operations", () => {
 
     const sortSelect = screen.getByLabelText("Sort notes");
     expect(sortSelect).toBeInTheDocument();
+  });
+
+  it("explains the fixed cluster ordering instead of showing a dead sort control", async () => {
+    const previousStyle = getGraphStyle();
+    setGraphStyle("light");
+    try {
+      vi.mocked(getGraphWithPreload).mockResolvedValue({
+        nodes: mockNotes.map((note) => ({ ...note, cluster_id: "c1" })),
+        links: [],
+        clusters: [{ id: "c1", name: "Cluster One", color: "#4cc9f0", size: mockNotes.length }],
+        subclusters: [],
+        hash: "cluster-hash",
+      } as any);
+
+      render(Page);
+
+      await fireEvent.click(screen.getByTestId("view-toggle-list"));
+      await waitFor(() => {
+        expect(screen.getAllByTestId("note-title")).toHaveLength(3);
+      });
+
+      await waitFor(() => {
+        expect(screen.queryByLabelText("Sort notes")).not.toBeInTheDocument();
+        expect(screen.getByTestId("cluster-sort-note")).toBeInTheDocument();
+      });
+    } finally {
+      setGraphStyle(previousStyle);
+    }
   });
 
   it("sorts notes by created date", async () => {

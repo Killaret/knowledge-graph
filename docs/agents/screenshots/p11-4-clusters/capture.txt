@@ -1,0 +1,11 @@
+[console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+cluster data on stand: {"total":124,"clustered":124,"distinctClusters":8,"distinctSubclusters":17,"servedNodes":124,"servedLinks":392,"servedClusters":8,"servedSubclusters":17}
+fitK reference: 0.9016214026748626
+captured zoom-far.png at z=0.71
+captured zoom-mid.png at z=1.37
+near plane nodes in view: 30
+captured zoom-near.png at z=3.30
+filter target cluster: 21688ff6-3d8f-55e5-ab6c-bdaf9a0fa57d
+captured legend-filter
+captured list-columns
+evidence capture complete: D:\kg-devin-queue\docs\agents\screenshots\p11-4-clusters

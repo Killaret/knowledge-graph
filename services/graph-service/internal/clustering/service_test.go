@@ -133,6 +133,57 @@ func TestComputeForGraphCachesByInputHashAndPersistsPreviousState(t *testing.T) 
 	assert.Equal(t, 2, fp.stateCalls, "state fingerprints are cheap and may be read on every call")
 }
 
+func TestCanonicalMemoHitBackfillsMissingState(t *testing.T) {
+	svc, fp, c, _ := newServiceFixture(t)
+	notes, links := serviceInput()
+	ctx := context.Background()
+
+	// A narrow exploration can produce exactly the same engine inputs while
+	// persist=false. It may use the result memo, but it must not become the
+	// canonical inheritance state by side effect.
+	_, exploratoryHash, err := svc.ComputeForGraph(ctx, "user-1", notes, links, false)
+	require.NoError(t, err)
+	state, err := c.LoadClusteringState(ctx, "user-1")
+	require.NoError(t, err)
+	require.Nil(t, state)
+	require.Equal(t, 1, fp.vectorCalls)
+
+	// The canonical request hits that same memo. The hit is legitimate — the
+	// partition is identical — but the durable previous-partition state must be
+	// repaired on this canonical path, or inheritance disappears when the memo
+	// TTL expires.
+	result, canonicalHash, err := svc.ComputeForGraph(ctx, "user-1", notes, links, true)
+	require.NoError(t, err)
+	require.Equal(t, exploratoryHash, canonicalHash)
+	require.Equal(t, 1, fp.vectorCalls, "the canonical request is expected to hit the memo in this scenario")
+	state, err = c.LoadClusteringState(ctx, "user-1")
+	require.NoError(t, err)
+	require.NotNil(t, state)
+	assert.Equal(t, canonicalHash, state.InputHash)
+	assert.Equal(t, result.Clusters, state.Clusters)
+}
+
+func TestCanonicalMemoHitRepairsStateLostAfterWriteFailure(t *testing.T) {
+	svc, _, c, mr := newServiceFixture(t)
+	notes, links := serviceInput()
+	ctx := context.Background()
+
+	_, inputHash, err := svc.ComputeForGraph(ctx, "user-1", notes, links, true)
+	require.NoError(t, err)
+	require.True(t, mr.Del("graph-service:clustering:state:user-1"))
+
+	// This reproduces the partial-write window (result memo written, durable
+	// state write failed) without making the test depend on Redis failure
+	// timing: the state key is exactly as absent as it is after that failure.
+	_, againHash, err := svc.ComputeForGraph(ctx, "user-1", notes, links, true)
+	require.NoError(t, err)
+	require.Equal(t, inputHash, againHash)
+	state, err := c.LoadClusteringState(ctx, "user-1")
+	require.NoError(t, err)
+	require.NotNil(t, state)
+	assert.Equal(t, inputHash, state.InputHash)
+}
+
 func TestInputHashIsCanonicalAndFollowsEngineInputsOnly(t *testing.T) {
 	notes, links := serviceInput()
 	params := engine.DefaultClusteringParams()

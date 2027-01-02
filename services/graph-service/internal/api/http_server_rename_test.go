@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"knowledge-graph-graph-service/internal/cache"
 	"knowledge-graph-graph-service/internal/db"
 	"knowledge-graph-graph-service/internal/engine"
 
@@ -91,6 +92,20 @@ func TestRenameClusterHandler_AppearsInFullGraphAndDelta(t *testing.T) {
 	_ = initialName
 }
 
+func TestRenameClusterHandler_UnknownClusterRejected(t *testing.T) {
+	_, c, server := newClusteredServer(t)
+	require.NoError(t, c.SaveClusteringState(renameRequest(t, "unused", "x").Context(), "user-1", &cache.ClusteringStateRecord{
+		InputHash: "h",
+		Clusters: []*engine.ClusterMembership{
+			{ID: "cl-1", NoteIDs: []string{clusterNoteA}},
+		},
+	}))
+
+	rec := httptest.NewRecorder()
+	server.RenameClusterHandler(rec, renameRequest(t, "missing-cluster", "новое имя"))
+	assert.Equal(t, http.StatusNotFound, rec.Code, "an id outside the caller's current partition must not create an orphan rename")
+}
+
 func TestRenameClusterHandler_Validation(t *testing.T) {
 	mockDB, _, server := newClusteredServer(t)
 	expectClusteringReads(mockDB)
@@ -127,9 +142,15 @@ func TestRenameClusterHandler_Validation(t *testing.T) {
 }
 
 func TestRenameClusterHandler_MaxLengthAccepted(t *testing.T) {
-	mockDB, _, server := newClusteredServer(t)
+	mockDB, c, server := newClusteredServer(t)
 	expectClusteringReads(mockDB)
 	mockDB.On("SetClusterName", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
+	require.NoError(t, c.SaveClusteringState(renameRequest(t, "unused", "x").Context(), "user-1", &cache.ClusteringStateRecord{
+		InputHash: "h",
+		Clusters: []*engine.ClusterMembership{
+			{ID: "cl-1", NoteIDs: []string{clusterNoteA}},
+		},
+	}))
 
 	name := strings.Repeat("й", 200)
 	rec := httptest.NewRecorder()

@@ -6,7 +6,7 @@
  * runtime (tests, a future settings toggle) without reloading the page.
  */
 import { graphStyle as configuredStyle } from "$shared/config";
-import type { ClusterViewModel } from "./clusters";
+import type { ClusterViewModel } from "./cluster-model";
 
 export type GraphStyle = "classic" | "light";
 
@@ -132,6 +132,19 @@ export function setLightClusterFilter(
   lightFrame.clusterFilterIds = filterId ? memberIds : null;
 }
 
+/** P11-4: whether the legend filter lets this node participate in the frame.
+ * The filter is a view concern, so every consumer — drawing, hit-testing,
+ * dragging and recommendations — must use the same predicate. */
+export function lightClusterFilterAllowsNode(id: string): boolean {
+  return !isLightStyle() || !lightFrame.clusterFilterIds || lightFrame.clusterFilterIds.has(id);
+}
+
+/** P11-4: a cluster-filtered graph shows only intra-cluster links. This is
+ * intentionally stricter than fog culling, where one visible end is enough. */
+export function lightClusterFilterAllowsLink(sourceId: string, targetId: string): boolean {
+  return lightClusterFilterAllowsNode(sourceId) && lightClusterFilterAllowsNode(targetId);
+}
+
 /** P11-4: publish the simulation stability for the cloud geometry cache. */
 export function setLightSimulationStable(stable: boolean): void {
   lightFrame.simulationStable = stable;
@@ -185,6 +198,15 @@ export function lightAmbient(options: {
   maxNodes: number;
 }): boolean {
   return !options.reducedMotion && !options.snapshot && options.nodeCount <= options.maxNodes;
+}
+
+/** P11-4/F2: both hover and selection count as focus sources. Selection must
+ * keep the clouds dimmed after the pointer leaves; hover alone may fade out. */
+export function lightFocusTarget(
+  hoveredId: string | null | undefined,
+  selectedId: string | null | undefined
+): 0 | 1 {
+  return hoveredId || selectedId ? 1 : 0;
 }
 
 export function setLightFocusMix(mix: number): void {

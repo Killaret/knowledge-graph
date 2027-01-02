@@ -14,6 +14,7 @@ import {
   beginLightFrame,
   getGraphStyle,
   lightAmbient,
+  lightFocusTarget,
   lightFrame,
   setGraphStyle,
   setLightAmbient,
@@ -54,6 +55,14 @@ afterEach(() => {
   setLightAmbient(true);
   setGraphStyle(initialStyle);
   ensureCelestialBodyDrawers();
+});
+
+describe("light focus target", () => {
+  it("treats selection as a focus source even after the pointer leaves", () => {
+    expect(lightFocusTarget(null, "n1")).toBe(1);
+    expect(lightFocusTarget("n2", null)).toBe(1);
+    expect(lightFocusTarget(null, null)).toBe(0);
+  });
 });
 
 describe("light palette", () => {

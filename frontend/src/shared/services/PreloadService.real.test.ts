@@ -74,6 +74,18 @@ describe("PreloadService (real)", () => {
     expect(PreloadService.hasPreloadedData()).toBe(true);
   });
 
+  it("returns a fresh top-level graph object for reactive consumers", () => {
+    PreloadService.seedGraph({ ...mockGraphData, hash: "seeded-hash" });
+
+    const first = PreloadService.getPreloadedGraph();
+    const second = PreloadService.getPreloadedGraph();
+
+    expect(first).toEqual(second);
+    expect(first).not.toBe(second);
+    expect(first.nodes).not.toBe(second.nodes);
+    expect(first.links).not.toBe(second.links);
+  });
+
   it("expires seeded graph after TTL", () => {
     const data = { ...mockGraphData, hash: "seeded-hash" };
     PreloadService.seedGraph(data);
@@ -197,6 +209,48 @@ describe("PreloadService (real)", () => {
       expect.objectContaining({ source: "n1", target: "n3", link_type: "reference" })
     );
     expect(PreloadService.getPreloadedGraphData()?.lastHash).toBe("seed-hash-2");
+  });
+
+  it("applies cluster and subcluster metadata add/update/remove deltas", async () => {
+    mockAuth.isAuthenticated.mockReturnValue(true);
+    PreloadService.seedGraph({
+      nodes: [{ id: "n1", title: "Alpha", type: "star", cluster_id: "c1" }],
+      links: [],
+      clusters: [
+        { id: "c1", name: "Old cluster", color: "#111111", size: 1 },
+        { id: "c2", name: "Doomed cluster", color: "#222222", size: 1 },
+      ],
+      subclusters: [
+        { id: "s1", parent_id: "c1", name: "Old sub", color: "#333333", size: 1 },
+        { id: "s2", parent_id: "c1", name: "Doomed sub", color: "#444444", size: 1 },
+      ],
+      hash: "seed-hash",
+    });
+
+    const delta = {
+      added_clusters: [{ id: "c3", name: "New cluster", color: "#555555", size: 2 }],
+      updated_clusters: [{ id: "c1", name: "Renamed cluster" }],
+      removed_clusters: ["c2"],
+      added_subclusters: [
+        { id: "s3", parent_id: "c3", name: "New sub", color: "#666666", size: 2 },
+      ],
+      updated_subclusters: [{ id: "s1", parent_id: "c1", name: "Renamed sub" }],
+      removed_subclusters: ["s2"],
+      current_hash: "seed-hash-2",
+    } as any;
+    mockGraphApi.getGraphDelta.mockResolvedValue(delta);
+
+    await PreloadService.updateWithDelta();
+
+    const graph = PreloadService.getPreloadedGraph();
+    expect(graph?.clusters?.map((c: any) => c.id).sort()).toEqual(["c1", "c3"]);
+    expect(graph?.clusters?.find((c: any) => c.id === "c1")).toEqual(
+      expect.objectContaining({ name: "Renamed cluster", color: "#111111", size: 1 })
+    );
+    expect(graph?.subclusters?.map((c: any) => c.id).sort()).toEqual(["s1", "s3"]);
+    expect(graph?.subclusters?.find((c: any) => c.id === "s1")).toEqual(
+      expect.objectContaining({ parent_id: "c1", name: "Renamed sub", color: "#333333" })
+    );
   });
 
   // LINK-ID-DELTA-1: the cache keys links by the logical key, so a

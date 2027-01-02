@@ -45,10 +45,11 @@ export interface CaptionZoomTiers {
 
 /**
  * Semantic-zoom caption eligibility of the mockup ladder (P11-4, decision 79
- * table «Показ на графе»): galaxies carry their caption at every zoom — they
- * are the few gravitational centres, not mass noise — stars enter with the
- * middle plane, tier-1 bodies deeper inside it, and every note is captioned
- * on the near plane. What the ladder does NOT decide is interaction:
+ * table «Показ на графе»): the far plane carries no note captions at rest —
+ * notes are small points there, while the named objects are clusters. Main
+ * bodies (including galaxies and stars) enter with the middle plane, tier-1
+ * bodies deeper inside it, and every note is captioned on the near plane.
+ * What the ladder does NOT decide is interaction:
  * hovered, selected and search-matched notes are handled by the caller and
  * stay captioned at any zoom, because the user pointing at a light must be
  * able to read what it is.
@@ -64,8 +65,7 @@ export function lightCaptionZoomEligible(
   tiers: CaptionZoomTiers
 ): boolean {
   const type = CelestialBody.fromString(nodeType).type;
-  if (type === "galaxy") return true;
-  if (type === "star") return z >= tiers.starAboveZ;
+  if (type === "galaxy" || type === "star") return z >= tiers.starAboveZ;
   if (CAPTION_TIER1_TYPES.has(type)) return z >= tiers.tier1AboveZ;
   return z >= tiers.allAboveZ;
 }

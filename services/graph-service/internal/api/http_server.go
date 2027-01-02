@@ -164,6 +164,43 @@ func (s *HTTPServer) applyClustering(ctx context.Context, scope string, notes []
 	return nil
 }
 
+// refreshCachedClusterNames refreshes the present-time cluster-name projection
+// on a served-layout cache hit. Positions and membership stay cached; names do
+// not, because NLP keyword extraction finishes after the layout was warmed.
+// When the projection changes, the served-data hash and the cache/snapshot
+// chain must move with it — otherwise delta clients would never receive the
+// rename as updated cluster metadata.
+func (s *HTTPServer) refreshCachedClusterNames(ctx context.Context, scope string, layout *engine.LayoutResponse, hash string) (string, error) {
+	if s.clusteringSvc == nil {
+		return hash, nil
+	}
+	if err := s.clusteringSvc.RefreshLayoutNames(ctx, scope, layout); err != nil {
+		return "", err
+	}
+	refreshedHash := computeServedDataHash(layout)
+	if refreshedHash == hash {
+		return hash, nil
+	}
+	if err := s.cache.SaveFullLayout(ctx, scope, layout, refreshedHash); err != nil {
+		log.Printf("[GraphService] Failed to refresh full layout cache after cluster-name projection change: %v", err)
+	}
+	if err := s.cache.SaveSnapshot(ctx, scope, refreshedHash, cachedLayoutKind(layout), layout); err != nil {
+		log.Printf("[GraphService] Failed to save refreshed layout snapshot: %v", err)
+	}
+	return refreshedHash, nil
+}
+
+func cachedLayoutKind(layout *engine.LayoutResponse) string {
+	if layout != nil {
+		for _, node := range layout.Nodes {
+			if node != nil && node.Z != 0 {
+				return "3d"
+			}
+		}
+	}
+	return "2d"
+}
+
 // GetNoteGraphHandler handles GET /api/v1/graph/note/:id
 func (s *HTTPServer) GetNoteGraphHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -171,11 +208,11 @@ func (s *HTTPServer) GetNoteGraphHandler(w http.ResponseWriter, r *http.Request)
 
 	noteID := extractNoteIDFromPath(r.URL.Path, "/api/v1/graph/note/")
 	if noteID == "" {
-		http.Error(w, "Note ID is required", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "Note ID is required")
 		return
 	}
 	if _, err := uuid.Parse(noteID); err != nil {
-		http.Error(w, "Invalid note ID format (must be UUID)", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "Invalid note ID format (must be UUID)")
 		return
 	}
 
@@ -205,7 +242,7 @@ func (s *HTTPServer) GetNoteGraphHandler(w http.ResponseWriter, r *http.Request)
 	notes, links, err := s.postgres.GetNotes(ctx, filter)
 	if err != nil {
 		log.Printf("[GraphService] Failed to load notes: %v", err)
-		http.Error(w, "Failed to load graph", http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "Failed to load graph")
 		return
 	}
 
@@ -264,6 +301,12 @@ func (s *HTTPServer) GetFullGraphHandler(w http.ResponseWriter, r *http.Request)
 
 	if canonical && !nocache {
 		if cached, hash, err := s.cache.LoadFullLayout(ctx, cacheUserID); err == nil && cached != nil {
+			hash, err = s.refreshCachedClusterNames(ctx, cacheUserID, cached, hash)
+			if err != nil {
+				log.Printf("[GraphService] Failed to refresh cluster names on full-graph cache hit: %v", err)
+				writeError(w, http.StatusInternalServerError, "Failed to refresh cluster names")
+				return
+			}
 			log.Printf("[GraphService] Cache hit for full graph user=%s (took %v)", cacheUserID, time.Since(startTime))
 			s.sendGraphData(w, cached, hash)
 			return
@@ -273,7 +316,7 @@ func (s *HTTPServer) GetFullGraphHandler(w http.ResponseWriter, r *http.Request)
 	notes, links, err := s.postgres.GetNotes(ctx, filter)
 	if err != nil {
 		log.Printf("[GraphService] Failed to load full graph: %v", err)
-		http.Error(w, "Failed to load full graph", http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "Failed to load full graph")
 		return
 	}
 
@@ -282,7 +325,7 @@ func (s *HTTPServer) GetFullGraphHandler(w http.ResponseWriter, r *http.Request)
 	layout := engine.Layout3D(notes, links)
 	if err := s.applyClustering(ctx, cacheUserID, notes, links, layout, canonical); err != nil {
 		log.Printf("[GraphService] Failed to cluster full graph: %v", err)
-		http.Error(w, "Failed to cluster graph", http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "Failed to cluster graph")
 		return
 	}
 	hash := computeServedDataHash(layout)
@@ -318,6 +361,12 @@ func (s *HTTPServer) GetPublicGraphHandler(w http.ResponseWriter, r *http.Reques
 
 	if canonical && !nocache {
 		if cached, hash, err := s.cache.LoadFullLayout(ctx, "public"); err == nil && cached != nil {
+			hash, err = s.refreshCachedClusterNames(ctx, "public", cached, hash)
+			if err != nil {
+				log.Printf("[GraphService] Failed to refresh cluster names on public-graph cache hit: %v", err)
+				writeError(w, http.StatusInternalServerError, "Failed to refresh cluster names")
+				return
+			}
 			log.Printf("[GraphService] Cache hit for public graph (took %v)", time.Since(startTime))
 			s.sendGraphData(w, cached, hash)
 			return
@@ -327,7 +376,7 @@ func (s *HTTPServer) GetPublicGraphHandler(w http.ResponseWriter, r *http.Reques
 	notes, links, err := s.postgres.GetNotes(ctx, filter)
 	if err != nil {
 		log.Printf("[GraphService] Failed to load public graph: %v", err)
-		http.Error(w, "Failed to load public graph", http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "Failed to load public graph")
 		return
 	}
 
@@ -341,7 +390,7 @@ func (s *HTTPServer) GetPublicGraphHandler(w http.ResponseWriter, r *http.Reques
 	}
 	if err := s.applyClustering(ctx, "public", notes, links, layout, canonical); err != nil {
 		log.Printf("[GraphService] Failed to cluster public graph: %v", err)
-		http.Error(w, "Failed to cluster graph", http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "Failed to cluster graph")
 		return
 	}
 	hash := computeServedDataHash(layout)
@@ -369,7 +418,7 @@ func (s *HTTPServer) GetDeltaHandler(w http.ResponseWriter, r *http.Request) {
 
 	lastHash := r.URL.Query().Get("last_hash")
 	if lastHash == "" {
-		http.Error(w, "last_hash is required", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "last_hash is required")
 		return
 	}
 
@@ -391,16 +440,35 @@ func (s *HTTPServer) GetDeltaHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A memoized delta is valid only for the current served-data version. The
+	// cluster-name projection can move that version without a graph event
+	// (asynchronous keyword extraction finishes after the first layout was
+	// served), so refresh the current full-layout projection before trusting
+	// a delta memo. Otherwise an empty delta cached in the pre-keyword window
+	// would hide the automatic names for the delta TTL.
+	currentCacheHash := ""
+	if cached, hash, err := s.cache.LoadFullLayout(ctx, cacheUserID); err == nil && cached != nil {
+		currentCacheHash, err = s.refreshCachedClusterNames(ctx, cacheUserID, cached, hash)
+		if err != nil {
+			log.Printf("[GraphService] Failed to refresh cluster names before delta cache reuse: %v", err)
+			writeError(w, http.StatusInternalServerError, "Failed to refresh cluster names")
+			return
+		}
+	}
+
 	if delta, err := s.cache.LoadDelta(ctx, cacheUserID, lastHash); err == nil && delta != nil {
-		log.Printf("[GraphService] Cache hit for delta (took %v)", time.Since(startTime))
-		s.sendDeltaData(w, delta)
-		return
+		if currentCacheHash == "" || delta.CurrentHash == currentCacheHash {
+			log.Printf("[GraphService] Cache hit for delta (took %v)", time.Since(startTime))
+			s.sendDeltaData(w, delta)
+			return
+		}
+		log.Printf("[GraphService] Ignoring stale delta memo for %s: targets %s, current served version %s", lastHash, delta.CurrentHash, currentCacheHash)
 	}
 
 	notes, links, err := s.postgres.GetNotes(ctx, filter)
 	if err != nil {
 		log.Printf("[GraphService] Failed to load current layout: %v", err)
-		http.Error(w, "Failed to load current layout", http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "Failed to load current layout")
 		return
 	}
 	notes, links = engine.LimitGraph(notes, links, s.limit)
@@ -415,7 +483,7 @@ func (s *HTTPServer) GetDeltaHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.applyClustering(ctx, cacheUserID, notes, links, current, true); err != nil {
 		log.Printf("[GraphService] Failed to cluster current graph: %v", err)
-		http.Error(w, "Failed to cluster graph", http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "Failed to cluster graph")
 		return
 	}
 	currentHash := computeServedDataHash(current)
@@ -490,12 +558,12 @@ func (s *HTTPServer) NoteGraphRouter(w http.ResponseWriter, r *http.Request) {
 	path = strings.Trim(path, "/")
 	segments := strings.Split(path, "/")
 	if len(segments) == 0 || strings.TrimSpace(segments[0]) == "" {
-		http.Error(w, "Note ID is required", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "Note ID is required")
 		return
 	}
 	noteID := strings.TrimSpace(segments[0])
 	if _, err := uuid.Parse(noteID); err != nil {
-		http.Error(w, "Invalid note ID format (must be UUID)", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "Invalid note ID format (must be UUID)")
 		return
 	}
 
@@ -514,7 +582,7 @@ func (s *HTTPServer) GetNoteNeighborsHandler(w http.ResponseWriter, r *http.Requ
 
 	noteID := extractNoteIDFromPath(r.URL.Path, "/api/v1/graph/note/")
 	if noteID == "" {
-		http.Error(w, "Note ID is required", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "Note ID is required")
 		return
 	}
 
@@ -532,7 +600,7 @@ func (s *HTTPServer) GetNoteNeighborsHandler(w http.ResponseWriter, r *http.Requ
 	neighbors, err := engine.Neighbors(ctx, s.postgres, filter, noteID, depth)
 	if err != nil {
 		log.Printf("[GraphService] Failed to get neighbors: %v", err)
-		http.Error(w, "Failed to get neighbors", http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "Failed to get neighbors")
 		return
 	}
 
@@ -548,15 +616,15 @@ func (s *HTTPServer) GetPathHandler(w http.ResponseWriter, r *http.Request) {
 	fromID := strings.TrimSpace(r.URL.Query().Get("from"))
 	toID := strings.TrimSpace(r.URL.Query().Get("to"))
 	if fromID == "" || toID == "" {
-		http.Error(w, "from and to are required", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "from and to are required")
 		return
 	}
 	if _, err := uuid.Parse(fromID); err != nil {
-		http.Error(w, "Invalid from note ID", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "Invalid from note ID")
 		return
 	}
 	if _, err := uuid.Parse(toID); err != nil {
-		http.Error(w, "Invalid to note ID", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "Invalid to note ID")
 		return
 	}
 
@@ -567,7 +635,7 @@ func (s *HTTPServer) GetPathHandler(w http.ResponseWriter, r *http.Request) {
 	path, err := engine.GetPath(ctx, s.postgres, filter, fromID, toID)
 	if err != nil {
 		log.Printf("[GraphService] Failed to get path: %v", err)
-		http.Error(w, "Failed to get path", http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "Failed to get path")
 		return
 	}
 
@@ -582,11 +650,11 @@ func (s *HTTPServer) GetRecommendationsHandler(w http.ResponseWriter, r *http.Re
 
 	noteID := strings.TrimSpace(r.URL.Query().Get("note_id"))
 	if noteID == "" {
-		http.Error(w, "note_id is required", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "note_id is required")
 		return
 	}
 	if _, err := uuid.Parse(noteID); err != nil {
-		http.Error(w, "Invalid note ID", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "Invalid note ID")
 		return
 	}
 
@@ -611,7 +679,7 @@ func (s *HTTPServer) GetRecommendationsHandler(w http.ResponseWriter, r *http.Re
 	recommendations, err := engine.Recommendations(ctx, s.postgres, filter, noteID, depth, limit, 0, 0)
 	if err != nil {
 		log.Printf("[GraphService] Failed to get recommendations: %v", err)
-		http.Error(w, "Failed to get recommendations", http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "Failed to get recommendations")
 		return
 	}
 

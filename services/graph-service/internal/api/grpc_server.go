@@ -145,7 +145,7 @@ func (s *graphService) GetFullLayout(req *graphservice.FullLayoutRequest, stream
 	// Try cache first — only for the canonical size; a cached full layout would
 	// silently ignore a narrower requested limit.
 	if canonical {
-		if cached, hash, err := s.cache.LoadFullLayout(ctx, cacheUserID); err == nil && cached != nil {
+		if cached, hash, err := s.cache.LoadFullLayoutGRPC(ctx, cacheUserID); err == nil && cached != nil {
 			log.Printf("[GraphService] Cache hit for full layout: user=%s", cacheUserID)
 			return s.streamLayout(cached, hash, stream)
 		}
@@ -158,10 +158,8 @@ func (s *graphService) GetFullLayout(req *graphservice.FullLayoutRequest, stream
 		return status.Errorf(codes.Internal, "failed to load full graph: %v", err)
 	}
 
-	// Apply limit
-	if int(limit) > 0 && len(notes) > int(limit) {
-		notes = notes[:limit]
-	}
+	// Apply the same canonical graph cap as HTTP — including link filtering.
+	notes, links = engine.LimitGraph(notes, links, int(limit))
 
 	// Generate layout
 	layout := engine.Layout3D(notes, links)
@@ -170,10 +168,10 @@ func (s *graphService) GetFullLayout(req *graphservice.FullLayoutRequest, stream
 	// Cache the result — only the canonical layout; a truncated one would
 	// poison the snapshot future deltas are computed against.
 	if canonical {
-		if err := s.cache.SaveFullLayout(ctx, cacheUserID, layout, hash); err != nil {
+		if err := s.cache.SaveFullLayoutGRPC(ctx, cacheUserID, layout, hash); err != nil {
 			log.Printf("[GraphService] Warning: failed to cache full layout: %v", err)
 		}
-		if err := s.cache.SaveSnapshot(ctx, cacheUserID, hash, "3d", layout); err != nil {
+		if err := s.cache.SaveSnapshotGRPC(ctx, cacheUserID, hash, "3d", layout); err != nil {
 			log.Printf("[GraphService] Warning: failed to save layout snapshot: %v", err)
 		}
 	}
@@ -249,7 +247,7 @@ func (s *graphService) GetDelta(ctx context.Context, req *graphservice.DeltaRequ
 	// Delta is computed against the client's own snapshot — see the HTTP
 	// handler for the contract. No snapshot means the version is unknown:
 	// NotFound tells the caller to resync wholesale.
-	snap, err := s.cache.LoadSnapshot(ctx, cacheUserID, lastHash)
+	snap, err := s.cache.LoadSnapshotGRPC(ctx, cacheUserID, lastHash)
 	if err != nil {
 		log.Printf("[GraphService] Failed to load snapshot %s: %v", lastHash, err)
 	}
@@ -258,7 +256,7 @@ func (s *graphService) GetDelta(ctx context.Context, req *graphservice.DeltaRequ
 	}
 
 	// Try to load delta from cache first
-	if delta, err := s.cache.LoadDelta(ctx, cacheUserID, lastHash); err == nil && delta != nil {
+	if delta, err := s.cache.LoadDeltaGRPC(ctx, cacheUserID, lastHash); err == nil && delta != nil {
 		log.Printf("[GraphService] Cache hit for delta: %s", lastHash)
 		return convertDeltaResponse(delta), nil
 	}
@@ -284,15 +282,15 @@ func (s *graphService) GetDelta(ctx context.Context, req *graphservice.DeltaRequ
 	delta.CurrentHash = currentHash
 
 	// Cache the delta
-	if err := s.cache.SaveDelta(ctx, cacheUserID, lastHash, delta); err != nil {
+	if err := s.cache.SaveDeltaGRPC(ctx, cacheUserID, lastHash, delta); err != nil {
 		log.Printf("[GraphService] Warning: failed to cache delta: %v", err)
 	}
-	if err := s.cache.SaveSnapshot(ctx, cacheUserID, currentHash, snap.LayoutKind, current); err != nil {
+	if err := s.cache.SaveSnapshotGRPC(ctx, cacheUserID, currentHash, snap.LayoutKind, current); err != nil {
 		log.Printf("[GraphService] Warning: failed to save layout snapshot: %v", err)
 	}
 
 	// Update cached full layout
-	if err := s.cache.SaveFullLayout(ctx, cacheUserID, current, currentHash); err != nil {
+	if err := s.cache.SaveFullLayoutGRPC(ctx, cacheUserID, current, currentHash); err != nil {
 		log.Printf("[GraphService] Warning: failed to update full layout cache: %v", err)
 	}
 

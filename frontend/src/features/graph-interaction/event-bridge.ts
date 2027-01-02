@@ -14,7 +14,7 @@ import {
 } from "$entities/graph-canvas/lib";
 import { createGhostNode } from "$entities/graph-canvas/lib/ghost-node";
 import { canonicalParallelRepresentative } from "$entities/graph-canvas/lib/parallel-links";
-import { isLightStyle } from "$entities/graph-canvas/lib/light/style";
+import { isLightStyle, lightClusterFilterAllowsNode } from "$entities/graph-canvas/lib/light/style";
 import { graphConfig2D } from "$shared/config";
 import type { DragDropState } from "$features/graph-interaction/drag-and-drop";
 import {
@@ -340,6 +340,7 @@ export function createGraphEventBridge(context: GraphCanvasEventContext): GraphE
     let hoveredTechnicalNode: SimulationNode | null = null;
     const simNodes = getSimulationNodes(context.simState);
     for (const node of simNodes) {
+      if (!lightClusterFilterAllowsNode(node.id)) continue;
       if (node.x && node.y) {
         const ndx = pos.x - node.x;
         const ndy = pos.y - node.y;

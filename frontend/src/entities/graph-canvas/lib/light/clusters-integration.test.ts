@@ -7,7 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockCanvasContext } from "../test-canvas-mock";
-import { draw } from "../renderer";
+import { draw, drawAllNodes } from "../renderer";
 import type { SimulationNode } from "../types";
 import {
   beginLightFrame,
@@ -72,9 +72,14 @@ function cloudGradients(ctx: ReturnType<typeof createMockCanvasContext>) {
     });
 }
 
-function drawFrame(ctx: ReturnType<typeof createMockCanvasContext>, k = 1, z = 0.7) {
+function drawFrame(
+  ctx: ReturnType<typeof createMockCanvasContext>,
+  k = 1,
+  z = 0.7,
+  links: Parameters<typeof draw>[3] = []
+) {
   setLightZoomZ(z);
-  draw(ctx, 800, 600, [], nodes(), new Map(), { x: 0, y: 0, k });
+  draw(ctx, 800, 600, links, nodes(), new Map(), { x: 0, y: 0, k });
 }
 
 beforeEach(() => {
@@ -104,6 +109,71 @@ describe("draw() with the cluster layer", () => {
     expect(fillTextCalls(ctx)).toContain("Семантика");
   });
 
+  it("paints clouds and names before links, and links before nodes", () => {
+    setLightClusterModel(vm);
+    const ctx = createMockCanvasContext() as ReturnType<typeof createMockCanvasContext> &
+      Record<string, any>;
+    const events: string[] = [];
+    const radialEvents: Array<{ index: number; gradient: any }> = [];
+    let pathHasQuadratic = false;
+    let lastArcRadius = 0;
+
+    const wrap = (name: string, record: (args: any[], result?: any) => void) => {
+      const original = ctx[name] as (...args: any[]) => any;
+      ctx[name] = vi.fn((...args: any[]) => {
+        const result = original.apply(ctx, args);
+        record(args, result);
+        return result;
+      });
+    };
+    wrap("createRadialGradient", (_args, gradient) => {
+      radialEvents.push({ index: events.length, gradient });
+      events.push("radial-gradient");
+    });
+    wrap("beginPath", () => {
+      pathHasQuadratic = false;
+      lastArcRadius = 0;
+      events.push("begin-path");
+    });
+    wrap("quadraticCurveTo", () => {
+      pathHasQuadratic = true;
+      events.push("quadratic");
+    });
+    wrap("arc", (args) => {
+      lastArcRadius = Number(args[2]) || 0;
+      events.push("arc");
+    });
+    wrap("stroke", () => {
+      events.push(pathHasQuadratic ? "link-stroke" : "other-stroke");
+    });
+    wrap("fill", () => {
+      const smallDisc =
+        typeof ctx.fillStyle === "string" && lastArcRadius > 0 && lastArcRadius < 30;
+      events.push(smallDisc ? "node-fill" : "fill");
+    });
+    wrap("fillText", (args) => events.push(`text:${String(args[0])}`));
+
+    drawFrame(ctx, 1, 0.7, [{ source: "n1", target: "n2", link_type: "manual", weight: 1 }]);
+
+    const cloudIndexes = radialEvents
+      .filter(({ gradient }) => {
+        const stops = gradient.getColorStops();
+        if (stops.length !== 3) return false;
+        const alpha = (color: string) => parseFloat(color.match(/,([\d.]+)\)$/)?.[1] ?? "1");
+        return alpha(stops[0].color) <= 0.05 && alpha(stops[2].color) === 0;
+      })
+      .map(({ index }) => index);
+    const firstCloud = Math.min(...cloudIndexes);
+    const firstLink = events.indexOf("link-stroke");
+    const firstNode = events.indexOf("node-fill");
+    const clusterName = events.indexOf("text:Семантика");
+
+    expect(firstCloud).toBeGreaterThanOrEqual(0);
+    expect(clusterName).toBeGreaterThan(firstCloud);
+    expect(firstLink).toBeGreaterThan(clusterName);
+    expect(firstNode).toBeGreaterThan(firstLink);
+  });
+
   it("keeps the classic view free of clouds and cluster names", () => {
     setGraphStyle("classic");
     setLightClusterModel(vm);
@@ -113,6 +183,16 @@ describe("draw() with the cluster layer", () => {
     const texts = fillTextCalls(ctx);
     expect(texts).not.toContain("Семантика");
     expect(texts).not.toContain("Вектора");
+  });
+
+  it("a stale cluster filter does not follow the user into the classic view", () => {
+    setGraphStyle("classic");
+    setLightClusterModel(vm);
+    setLightClusterFilter("c1", new Set(["n1", "n2"]));
+    const ctx = createMockCanvasContext();
+    drawFrame(ctx, 1, 0.7, [{ source: "n1", target: "n3", link_type: "manual", weight: 1 }]);
+    expect(vi.mocked(ctx.moveTo).mock.calls.some(([x, y]) => x === 100 && y === 100)).toBe(true);
+    expect(vi.mocked(ctx.lineTo).mock.calls.some(([x, y]) => x === 420 && y === 260)).toBe(true);
   });
 
   it("draws neither clouds nor names without cluster data — unchanged output", () => {
@@ -172,9 +252,10 @@ describe("draw() with the cluster layer", () => {
   });
 
   it("captions follow the semantic-zoom ladder through draw() — criterion 7 table", () => {
-    // The spec's far plane is «заметки — мелкие точки без подписей»: at z 0.7
-    // only the galaxy keeps its caption; stars enter with the middle plane,
-    // tier-1 bodies deeper inside it, and the near plane captions everything.
+    setLightClusterModel(vm);
+    // The spec's far plane is «заметки — мелкие точки без подписей»: no note
+    // caption rests there; main bodies enter with the middle plane, tier-1
+    // bodies deeper inside it, and the near plane captions everything.
     // A regression here cannot hide behind the unit ladder test: this reads
     // the captions the real pipeline actually placed.
     const ladderNodes = (): SimulationNode[] => [
@@ -191,7 +272,7 @@ describe("draw() with the cluster layer", () => {
     };
 
     const far = drawLadder(0.7);
-    expect(far).toContain("Galaxis");
+    expect(far).not.toContain("Galaxis");
     expect(far).not.toContain("Stellar");
     expect(far).not.toContain("Planetary");
     expect(far).not.toContain("Asteroidal");
@@ -238,6 +319,55 @@ describe("draw() with the cluster layer", () => {
       "st1"
     );
     expect(fillTextCalls(ctx)).toContain("Stellar");
+  });
+
+  it("without cluster data the pre-P11-4 label selection is unchanged", () => {
+    // F0: the semantic ladder belongs to the clustered view only. A light
+    // graph without a partition keeps the old selective-label contract — an
+    // explicitly empty labeled set means no caption, even for a galaxy.
+    setLightClusterModel(null);
+    setLightZoomZ(0.7);
+    const ctx = createMockCanvasContext();
+    drawAllNodes(
+      ctx,
+      [{ id: "g0", title: "Legacy Galaxy", type: "galaxy", x: 100, y: 100 }],
+      new Map(),
+      false,
+      undefined,
+      false,
+      0,
+      null,
+      null,
+      false,
+      undefined,
+      undefined,
+      false,
+      undefined,
+      new Set()
+    );
+    expect(fillTextCalls(ctx)).not.toContain("Legacy Galaxy");
+  });
+
+  it("the cluster filter hides links whose other end is outside the cluster", () => {
+    setLightClusterModel(vm);
+    setLightClusterFilter("c1", new Set(["n1", "n2"]));
+    const ctx = createMockCanvasContext();
+    drawFrame(ctx, 1, 0.7, [
+      { id: "l-cross", source: "n1", target: "n3", link_type: "related", weight: 0.8 },
+    ]);
+    expect(vi.mocked(ctx.quadraticCurveTo).mock.calls).toHaveLength(0);
+  });
+
+  it("fog culling keeps its own rule: one visible end is enough for a link", () => {
+    setLightClusterModel(vm);
+    // No cluster filter here — only viewport culling. n1 is visible, n3 is
+    // far outside the viewport; the fog contract still draws the partial edge.
+    setLightClusterFilter(null, null);
+    const ctx = createMockCanvasContext();
+    drawFrame(ctx, 1, 0.7, [
+      { id: "l-fog", source: "n1", target: "n3", link_type: "related", weight: 0.8 },
+    ]);
+    expect(vi.mocked(ctx.lineTo).mock.calls.length).toBeGreaterThan(0);
   });
 
   it("the filter hides non-member nodes in place", () => {

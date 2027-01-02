@@ -217,7 +217,9 @@
     max-width: 300px;
     color: white;
     font-size: 13px;
-    pointer-events: auto;
+    /* Transient information must not swallow canvas pan/zoom underneath;
+     * action buttons below explicitly opt back into hit testing. */
+    pointer-events: none;
     z-index: 1000;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
     backdrop-filter: blur(8px);
@@ -341,6 +343,7 @@
   }
 
   .action-btn {
+    pointer-events: auto;
     flex: 1;
     padding: 6px 12px;
     border: none;

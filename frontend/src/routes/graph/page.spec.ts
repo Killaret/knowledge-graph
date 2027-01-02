@@ -139,6 +139,26 @@ describe("Graph page - Cosmic Cockpit integration", () => {
     expect(getNote).toHaveBeenCalledWith(KNOWLEDGE_CORE_ID);
   });
 
+  it("passes cluster metadata to the canvas so the legend and filter exist on /graph", async () => {
+    vi.mocked(getFullGraphData).mockResolvedValue({
+      nodes: [{ ...mockGraphNode, cluster_id: "c1" }],
+      links: [],
+      clusters: [{ id: "c1", name: "Route cluster", color: "#4cc9f0", size: 1 }],
+      subclusters: [],
+      hash: "cluster-hash",
+    });
+
+    render(Page);
+
+    await waitFor(
+      () => {
+        expect(screen.getByTestId("cluster-row-c1")).toBeInTheDocument();
+      },
+      { timeout: 2000 }
+    );
+    expect(screen.getByTestId("cluster-row-c1")).toHaveTextContent("Route cluster");
+  });
+
   it("toggles to local graph view and loads centered graph", async () => {
     render(Page);
 

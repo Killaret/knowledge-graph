@@ -9,6 +9,8 @@
  * flat card grid stays exactly as before: the function returns null.
  */
 
+import { getGraphStyle, type GraphStyle } from "$entities/graph-canvas/lib/light/style";
+
 export interface ClusterListNote {
   id: string;
   title?: string;
@@ -93,4 +95,30 @@ export function groupNotesByCluster<T extends ClusterListNote>(
       if (b.id === "") return -1;
       return (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0);
     });
+}
+
+/**
+ * Cluster columns are part of the P11-4 light-style list morph. In the
+ * classic visual language the list keeps its pre-P11-4 flat grid even when
+ * the API supplies cluster metadata (VISUAL_LANGUAGE classic boundary).
+ */
+export function groupNotesByClusterForStyle<T extends ClusterListNote>(
+  notes: readonly T[],
+  nodes: readonly ClusterListNode[],
+  clusters: readonly ClusterListMeta[] | undefined,
+  style: GraphStyle = getGraphStyle()
+): ClusterColumn<T>[] | null {
+  if (style !== "light") return null;
+  return groupNotesByCluster(notes, nodes, clusters);
+}
+
+/** Selecting a note outside the active cluster filter is an explicit request
+ * to look at that note; keeping the filter would hide the selection. */
+export function selectionEscapesClusterFilter(
+  nodes: readonly ClusterListNode[],
+  filterId: string | null,
+  noteId: string
+): boolean {
+  if (!filterId) return false;
+  return nodes.find((node) => node.id === noteId)?.cluster_id !== filterId;
 }

@@ -19,6 +19,10 @@ export const en: Record<string, string> = {
   "clusterLegend.renameSave": "Save",
   "clusterLegend.renameCancel": "Cancel",
   "clusterLegend.renamePlaceholder": "Cluster name",
+  "clusterLegend.renameErrorTooLong": "Cluster names may contain at most 200 characters.",
+  "clusterLegend.renameErrorEmpty": "Cluster name must not be empty.",
+  "clusterLegend.renameErrorUnknownCluster":
+    "This cluster is no longer in the current graph. Reload the graph and try again.",
   "clusterLegend.empty": "No clusters yet",
   "clusterLegend.unclustered": "No cluster",
   "graphView.label": "Graph source",
@@ -270,6 +274,10 @@ export const ru: Record<string, string> = {
   "clusterLegend.renameSave": "Сохранить",
   "clusterLegend.renameCancel": "Отмена",
   "clusterLegend.renamePlaceholder": "Имя кластера",
+  "clusterLegend.renameErrorTooLong": "Имя кластера может содержать не более 200 символов.",
+  "clusterLegend.renameErrorEmpty": "Имя кластера не должно быть пустым.",
+  "clusterLegend.renameErrorUnknownCluster":
+    "Этого кластера уже нет в текущем графе. Обновите граф и попробуйте ещё раз.",
   "clusterLegend.empty": "Кластеров пока нет",
   "clusterLegend.unclustered": "Без кластера",
   "graphView.label": "Источник графа",

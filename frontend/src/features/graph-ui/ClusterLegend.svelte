@@ -82,6 +82,17 @@
     renameBusy = false;
   }
 
+  /** Server validation strings are API vocabulary, not user interface copy. */
+  function localizedRenameError(error: unknown): string {
+    const message = error instanceof Error ? error.message : "";
+    if (message === "name too long") return t("clusterLegend.renameErrorTooLong");
+    if (message === "name must not be empty") return t("clusterLegend.renameErrorEmpty");
+    if (message === "cluster id not found in this scope") {
+      return t("clusterLegend.renameErrorUnknownCluster");
+    }
+    return t("graph.renameError");
+  }
+
   async function submitRename(id: string) {
     const name = renameDraft.trim();
     if (!name || renameBusy) return;
@@ -92,7 +103,7 @@
       renamingId = null;
       onRenamed?.();
     } catch (error) {
-      renameError = error instanceof Error ? error.message : t("graph.renameError");
+      renameError = localizedRenameError(error);
     } finally {
       renameBusy = false;
     }
@@ -163,7 +174,7 @@
                   data-testid="cluster-rename-input"
                   bind:value={renameDraft}
                   placeholder={t("clusterLegend.renamePlaceholder")}
-                  maxlength="80"
+                  maxlength="200"
                   disabled={renameBusy}
                   onkeydown={(e) => handleRenameKeydown(e, cluster.id)}
                 />
@@ -186,9 +197,15 @@
                 class:active
                 role="button"
                 tabindex="0"
+                aria-pressed={active}
                 data-testid="cluster-row-{cluster.id}"
                 onclick={() => handleRowClick(cluster.id)}
-                onkeydown={(e) => e.key === "Enter" && handleRowClick(cluster.id)}
+                onkeydown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    handleRowClick(cluster.id);
+                  }
+                }}
               >
                 <span class="cluster-swatch" style:background-color={cluster.color ?? "#8c96aa"}
                 ></span>
@@ -204,6 +221,7 @@
                     title={t("clusterLegend.rename")}
                     aria-label={t("clusterLegend.rename")}
                     onclick={(e) => startRename(cluster, e)}
+                    onkeydown={(e) => e.stopPropagation()}
                   >
                     ✎
                   </button>

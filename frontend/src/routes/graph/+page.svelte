@@ -5,9 +5,16 @@
   import { initAuth, isAuthenticated } from "$shared/stores/auth.svelte";
   import { graphView } from "$shared/stores/graph-view.svelte";
   import { graphStore } from "$shared/stores/graph.svelte";
-  import { createNote, deleteNote, restoreNote, type Note } from "$shared/api/notes";
-  import { type GraphData } from "$shared/api/graph";
+  import { createNote, deleteNote, getNotes, restoreNote, type Note } from "$shared/api/notes";
+  import { type GraphData, type GraphDeltaData } from "$shared/api/graph";
   import { loadGraph } from "$shared/services/graphLoader";
+  import {
+    getPreloadedGraph,
+    hasPreloadedData,
+    seedGraph,
+    updateGraphWithDelta,
+  } from "$shared/services/PreloadService";
+  import { subscribeGraphEvents, type GraphEventsHandle } from "$shared/services/graphEvents";
   import { createLink, updateLink, deleteLink } from "$shared/api/links";
   import { GraphPageShell } from "$widgets/graph-page";
   import GraphCanvas from "$widgets/graph-canvas/GraphCanvas.svelte";
@@ -29,6 +36,9 @@
     formatMessage(key, locale, params);
 
   let graphData: GraphData = $state({ nodes: [], links: [] });
+  // SYNC-1: a background delta lands in the live canvas instead of rebuilding
+  // the layout; null after full reloads/resyncs.
+  let graphDelta = $state<GraphDeltaData | null>(null);
   let allNotes: Note[] = $state([]);
   let knowledgeCore: Note | null = $state(null);
   let searchQuery = $state("");
@@ -63,6 +73,10 @@
       }
     | undefined = $state(undefined);
   let authReady = $state(false);
+  let deltaInterval: ReturnType<typeof setInterval> | undefined;
+  let graphEventsHandle: GraphEventsHandle | null = null;
+  let handleFocus: (() => void) | undefined;
+  let lastRefreshAt = 0;
   let requestVersion = 0;
   let lastScopeKey: string | null = null;
   let showFullGraphInitialized = false;
@@ -83,6 +97,48 @@
   const filterState = $derived(new FilterState({ selectedType, searchQuery }));
   const filteredGraphData = $derived(filterState.filterGraphData(graphData, allNotes, getNoteType));
   const canCreateNote = $derived(isAuthenticated() && graphView.mode === "personal");
+
+  /**
+   * Background sync for the full personal graph. Own mutations still refresh
+   * explicitly; SSE and the slow poll cover changes arriving from elsewhere.
+   */
+  async function refreshAfterMutation() {
+    if (!isAuthenticated() || loading || graphView.mode !== "personal" || !showFullGraph) return;
+    lastRefreshAt = Date.now();
+    const requestId = ++requestVersion;
+    const scopeKey = graphView.scopeKey;
+    const isCurrent = () => requestId === requestVersion && scopeKey === graphView.scopeKey;
+
+    if (graphData.hash && hasPreloadedData()) {
+      const previousHash = graphData.hash;
+      const delta = await updateGraphWithDelta();
+      if (!isCurrent()) return;
+      if (delta) {
+        const updated = getPreloadedGraph();
+        const hasChanges =
+          (delta.added_nodes?.length ?? 0) > 0 ||
+          (delta.updated_nodes?.length ?? 0) > 0 ||
+          (delta.removed_nodes?.length ?? 0) > 0 ||
+          (delta.added_links?.length ?? 0) > 0 ||
+          (delta.removed_links?.length ?? 0) > 0 ||
+          (delta.added_clusters?.length ?? 0) > 0 ||
+          (delta.updated_clusters?.length ?? 0) > 0 ||
+          (delta.removed_clusters?.length ?? 0) > 0 ||
+          (delta.added_subclusters?.length ?? 0) > 0 ||
+          (delta.updated_subclusters?.length ?? 0) > 0 ||
+          (delta.removed_subclusters?.length ?? 0) > 0;
+        if (updated && (hasChanges || updated.hash !== previousHash)) {
+          const notes = await getNotes();
+          if (!isCurrent()) return;
+          graphData = updated;
+          allNotes = notes;
+          graphDelta = delta.resync ? null : delta;
+        }
+        return;
+      }
+    }
+    if (isCurrent()) await loadGraphData({ nocache: true });
+  }
 
   async function loadGraphData({
     full = showFullGraph,
@@ -107,7 +163,20 @@
       if (isCurrent()) {
         knowledgeCore = result.knowledgeCore;
         graphData = result.graph;
+        graphDelta = null;
         allNotes = result.notes;
+        // The dedicated graph page uses the same delta service as home. Seed a
+        // shallow copy: PreloadService mutates its cache in place, while the
+        // canvas must receive a changed object identity for Svelte reactivity.
+        if (full && mode === "personal" && isAuthenticated()) {
+          seedGraph({
+            ...result.graph,
+            nodes: [...result.graph.nodes],
+            links: [...result.graph.links],
+            clusters: result.graph.clusters ? [...result.graph.clusters] : undefined,
+            subclusters: result.graph.subclusters ? [...result.graph.subclusters] : undefined,
+          });
+        }
       }
 
       if (import.meta.env.DEV && isCurrent()) {
@@ -150,12 +219,36 @@
       }
     })();
 
-    // Expose flag for E2E tests to assert background sync is gated by auth.
-    // This page never polls for delta updates, so the flag is always false.
-    (window as unknown as Record<string, unknown>).__kgGraphPollingActive = false;
+    // Same live-sync contract as the home page: SSE is the fast path, the
+    // 30-second poll is the fallback. Public/anonymous scopes have no private
+    // delta stream and therefore stay inert.
+    if (graphView.mode === "personal" && isAuthenticated()) {
+      deltaInterval = setInterval(() => {
+        void refreshAfterMutation();
+      }, 30000);
+      handleFocus = () => {
+        void refreshAfterMutation();
+      };
+      window.addEventListener("focus", handleFocus);
+      graphEventsHandle = subscribeGraphEvents({
+        onGraphChanged: () => {
+          if (Date.now() - lastRefreshAt > 1000) void refreshAfterMutation();
+        },
+      });
+      (window as unknown as Record<string, unknown>).__kgGraphPollingActive = true;
+    } else {
+      (window as unknown as Record<string, unknown>).__kgGraphPollingActive = false;
+    }
     return () => {
       disposed = true;
       authReady = false;
+      if (deltaInterval) clearInterval(deltaInterval);
+      deltaInterval = undefined;
+      if (handleFocus) window.removeEventListener("focus", handleFocus);
+      handleFocus = undefined;
+      graphEventsHandle?.stop();
+      graphEventsHandle = null;
+      (window as unknown as Record<string, unknown>).__kgGraphPollingActive = false;
       requestVersion += 1;
     };
   });
@@ -178,6 +271,7 @@
 
     untrack(() => {
       graphData = { nodes: [], links: [] };
+      graphDelta = null;
       allNotes = [];
       knowledgeCore = null;
       selectedNodeId = null;
@@ -445,30 +539,31 @@
 >
   <div class="graph-cockpit-content">
     {#if graphData.nodes.length > 0}
-      {#key graphData.nodes.length + "-" + graphData.links.length}
-        <div class="graph-view-wrapper">
-          <GraphCanvas
-            nodes={filteredGraphData.nodes}
-            links={filteredGraphData.links}
-            readonly={graphView.mode === "community"}
-            onNodeClick={(node: { id: string }) => handleNodeSelect(node.id)}
-            onViewDetails={(node: { id: string }) =>
-              handleNodeSelect(node.id, { openDetails: true })}
-            onBackgroundClick={() => handleNodeSelect(null)}
-            onNoteDelete={handleDeleteRequest}
-            onNoteRestore={handleNoteRestore}
-            onNoteCreate={handleNoteCreate}
-            onCreateChildNote={handleCreateChildNote}
-            onLinkCreate={handleLinkCreate}
-            onLinkEdit={handleLinkEdit}
-            onLinkDelete={handleLinkDelete}
-            onLinkConfirm={handleLinkConfirm}
-            helpContent={knowledgeCore?.content}
-            showLinkTypeLegend={true}
-            bind:controller={canvasController}
-          />
-        </div>
-      {/key}
+      <div class="graph-view-wrapper">
+        <GraphCanvas
+          nodes={filteredGraphData.nodes}
+          links={filteredGraphData.links}
+          clusters={filteredGraphData.clusters}
+          subclusters={filteredGraphData.subclusters}
+          delta={graphDelta ?? undefined}
+          readonly={graphView.mode === "community"}
+          onNodeClick={(node: { id: string }) => handleNodeSelect(node.id)}
+          onViewDetails={(node: { id: string }) => handleNodeSelect(node.id, { openDetails: true })}
+          onBackgroundClick={() => handleNodeSelect(null)}
+          onNoteDelete={handleDeleteRequest}
+          onNoteRestore={handleNoteRestore}
+          onNoteCreate={handleNoteCreate}
+          onCreateChildNote={handleCreateChildNote}
+          onLinkCreate={handleLinkCreate}
+          onLinkEdit={handleLinkEdit}
+          onLinkDelete={handleLinkDelete}
+          onLinkConfirm={handleLinkConfirm}
+          helpContent={knowledgeCore?.content}
+          showLinkTypeLegend={true}
+          onClusterRenamed={() => void refreshAfterMutation()}
+          bind:controller={canvasController}
+        />
+      </div>
       <!-- UX-1: a refresh after a mutation must not blank the canvas — a
            corner chip, never a covering layer (same contract as the home
            page's loading-chip). -->

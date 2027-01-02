@@ -52,9 +52,9 @@ type LayoutLink struct {
 }
 
 // ClusterMetadata is the API-facing description of one cluster or
-// subcluster. Name is intentionally empty in the integration slice: automatic
-// lemma names and user renames are a later P11-4 slice. Color is deterministic
-// from the stable id, so it survives recalculation together with the id.
+// subcluster. Name is the present-time projection (automatic TF-IDF overlaid
+// by the user rename), not a partition fact. Color is deterministic from the
+// stable id, so it survives recalculation together with the id.
 type ClusterMetadata struct {
 	ID       string `json:"id"`
 	ParentID string `json:"parent_id,omitempty"`

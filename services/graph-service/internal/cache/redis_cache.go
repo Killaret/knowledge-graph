@@ -72,8 +72,8 @@ func (c *RedisCache) SaveNoteLayout(ctx context.Context, userID, noteID string, 
 	return c.client.Set(ctx, key, payload, ttl).Err()
 }
 
-func (c *RedisCache) LoadFullLayout(ctx context.Context, userID string) (*engine.LayoutResponse, string, error) {
-	key := c.cacheKey("full", userID)
+func (c *RedisCache) loadFullLayout(ctx context.Context, cacheKind, userID string) (*engine.LayoutResponse, string, error) {
+	key := c.cacheKey(cacheKind, userID)
 	raw, err := c.client.Get(ctx, key).Bytes()
 	if err != nil {
 		return nil, "", err
@@ -88,8 +88,19 @@ func (c *RedisCache) LoadFullLayout(ctx context.Context, userID string) (*engine
 	return stored.Layout, stored.Hash, nil
 }
 
-func (c *RedisCache) SaveFullLayout(ctx context.Context, userID string, layout *engine.LayoutResponse, hash string) error {
-	key := c.cacheKey("full", userID)
+func (c *RedisCache) LoadFullLayout(ctx context.Context, userID string) (*engine.LayoutResponse, string, error) {
+	return c.loadFullLayout(ctx, "full", userID)
+}
+
+// gRPC layout responses do not carry the HTTP clustering contract. Their cache
+// entries are therefore a separate namespace: a warmup or delta on one protocol
+// must never poison the other's served data shape.
+func (c *RedisCache) LoadFullLayoutGRPC(ctx context.Context, userID string) (*engine.LayoutResponse, string, error) {
+	return c.loadFullLayout(ctx, "grpc-full", userID)
+}
+
+func (c *RedisCache) saveFullLayout(ctx context.Context, cacheKind, userID string, layout *engine.LayoutResponse, hash string) error {
+	key := c.cacheKey(cacheKind, userID)
 	payload, err := json.Marshal(map[string]interface{}{
 		"layout": layout,
 		"hash":   hash,
@@ -104,8 +115,16 @@ func (c *RedisCache) SaveFullLayout(ctx context.Context, userID string, layout *
 	return c.client.Set(ctx, key, payload, ttl).Err()
 }
 
-func (c *RedisCache) LoadDelta(ctx context.Context, userID, lastHash string) (*engine.DeltaResponse, error) {
-	key := c.cacheKey("delta", userID, lastHash)
+func (c *RedisCache) SaveFullLayout(ctx context.Context, userID string, layout *engine.LayoutResponse, hash string) error {
+	return c.saveFullLayout(ctx, "full", userID, layout, hash)
+}
+
+func (c *RedisCache) SaveFullLayoutGRPC(ctx context.Context, userID string, layout *engine.LayoutResponse, hash string) error {
+	return c.saveFullLayout(ctx, "grpc-full", userID, layout, hash)
+}
+
+func (c *RedisCache) loadDelta(ctx context.Context, cacheKind, userID, lastHash string) (*engine.DeltaResponse, error) {
+	key := c.cacheKey(cacheKind, userID, lastHash)
 	raw, err := c.client.Get(ctx, key).Bytes()
 	if err != nil {
 		return nil, err
@@ -117,8 +136,16 @@ func (c *RedisCache) LoadDelta(ctx context.Context, userID, lastHash string) (*e
 	return &delta, nil
 }
 
-func (c *RedisCache) SaveDelta(ctx context.Context, userID, lastHash string, delta *engine.DeltaResponse) error {
-	key := c.cacheKey("delta", userID, lastHash)
+func (c *RedisCache) LoadDelta(ctx context.Context, userID, lastHash string) (*engine.DeltaResponse, error) {
+	return c.loadDelta(ctx, "delta", userID, lastHash)
+}
+
+func (c *RedisCache) LoadDeltaGRPC(ctx context.Context, userID, lastHash string) (*engine.DeltaResponse, error) {
+	return c.loadDelta(ctx, "grpc-delta", userID, lastHash)
+}
+
+func (c *RedisCache) saveDelta(ctx context.Context, cacheKind, userID, lastHash string, delta *engine.DeltaResponse) error {
+	key := c.cacheKey(cacheKind, userID, lastHash)
 	payload, err := json.Marshal(delta)
 	if err != nil {
 		return err
@@ -128,6 +155,14 @@ func (c *RedisCache) SaveDelta(ctx context.Context, userID, lastHash string, del
 		ttl = 1 * time.Minute
 	}
 	return c.client.Set(ctx, key, payload, ttl).Err()
+}
+
+func (c *RedisCache) SaveDelta(ctx context.Context, userID, lastHash string, delta *engine.DeltaResponse) error {
+	return c.saveDelta(ctx, "delta", userID, lastHash, delta)
+}
+
+func (c *RedisCache) SaveDeltaGRPC(ctx context.Context, userID, lastHash string, delta *engine.DeltaResponse) error {
+	return c.saveDelta(ctx, "grpc-delta", userID, lastHash, delta)
 }
 
 // Snapshot is an immutable served-layout record keyed by the data hash the
@@ -140,15 +175,15 @@ type Snapshot struct {
 	LayoutKind string                 `json:"layout_kind"`
 }
 
-func (c *RedisCache) snapshotKey(userID, hash string) string {
-	return c.cacheKey("snapshot", userID, hash)
+func (c *RedisCache) snapshotKey(cacheKind, userID, hash string) string {
+	return c.cacheKey(cacheKind, userID, hash)
 }
 
 // LoadSnapshot returns the layout previously served under hash, or nil when no
 // snapshot exists (expired or never stored). A nil snapshot means the caller
 // must answer resync — never fall back to the current full cache.
-func (c *RedisCache) LoadSnapshot(ctx context.Context, userID, hash string) (*Snapshot, error) {
-	raw, err := c.client.Get(ctx, c.snapshotKey(userID, hash)).Bytes()
+func (c *RedisCache) loadSnapshot(ctx context.Context, cacheKind, userID, hash string) (*Snapshot, error) {
+	raw, err := c.client.Get(ctx, c.snapshotKey(cacheKind, userID, hash)).Bytes()
 	if err == redis.Nil {
 		return nil, nil
 	}
@@ -162,7 +197,15 @@ func (c *RedisCache) LoadSnapshot(ctx context.Context, userID, hash string) (*Sn
 	return &snap, nil
 }
 
-func (c *RedisCache) SaveSnapshot(ctx context.Context, userID, hash, layoutKind string, layout *engine.LayoutResponse) error {
+func (c *RedisCache) LoadSnapshot(ctx context.Context, userID, hash string) (*Snapshot, error) {
+	return c.loadSnapshot(ctx, "snapshot", userID, hash)
+}
+
+func (c *RedisCache) LoadSnapshotGRPC(ctx context.Context, userID, hash string) (*Snapshot, error) {
+	return c.loadSnapshot(ctx, "grpc-snapshot", userID, hash)
+}
+
+func (c *RedisCache) saveSnapshot(ctx context.Context, cacheKind, userID, hash, layoutKind string, layout *engine.LayoutResponse) error {
 	payload, err := json.Marshal(Snapshot{Layout: layout, LayoutKind: layoutKind})
 	if err != nil {
 		return err
@@ -173,7 +216,15 @@ func (c *RedisCache) SaveSnapshot(ctx context.Context, userID, hash, layoutKind 
 		// getting real deltas instead of a silent "everything added".
 		ttl = 15 * time.Minute
 	}
-	return c.client.Set(ctx, c.snapshotKey(userID, hash), payload, ttl).Err()
+	return c.client.Set(ctx, c.snapshotKey(cacheKind, userID, hash), payload, ttl).Err()
+}
+
+func (c *RedisCache) SaveSnapshot(ctx context.Context, userID, hash, layoutKind string, layout *engine.LayoutResponse) error {
+	return c.saveSnapshot(ctx, "snapshot", userID, hash, layoutKind, layout)
+}
+
+func (c *RedisCache) SaveSnapshotGRPC(ctx context.Context, userID, hash, layoutKind string, layout *engine.LayoutResponse) error {
+	return c.saveSnapshot(ctx, "grpc-snapshot", userID, hash, layoutKind, layout)
 }
 
 // ClusteringStateRecord is the durable previous-partition state used for ID
@@ -275,15 +326,22 @@ func (c *RedisCache) InvalidateAll(ctx context.Context) error {
 // graph events; the manual clustering-recalc command uses it after a forced
 // recomputation so clients actually receive the fresh partition.
 func (c *RedisCache) InvalidateScopeLayouts(ctx context.Context, scope string) error {
-	if err := c.client.Del(ctx, c.cacheKey("full", scope)).Err(); err != nil {
-		return err
-	}
-	pattern := c.cacheKey("delta", scope, "*")
-	iter := c.client.Scan(ctx, 0, pattern, 100).Iterator()
-	for iter.Next(ctx) {
-		if err := c.client.Del(ctx, iter.Val()).Err(); err != nil {
+	for _, fullKind := range []string{"full", "grpc-full"} {
+		if err := c.client.Del(ctx, c.cacheKey(fullKind, scope)).Err(); err != nil {
 			return err
 		}
 	}
-	return iter.Err()
+	for _, deltaKind := range []string{"delta", "grpc-delta"} {
+		pattern := c.cacheKey(deltaKind, scope, "*")
+		iter := c.client.Scan(ctx, 0, pattern, 100).Iterator()
+		for iter.Next(ctx) {
+			if err := c.client.Del(ctx, iter.Val()).Err(); err != nil {
+				return err
+			}
+		}
+		if err := iter.Err(); err != nil {
+			return err
+		}
+	}
+	return nil
 }

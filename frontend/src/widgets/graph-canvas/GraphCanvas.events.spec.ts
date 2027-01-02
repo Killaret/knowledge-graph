@@ -794,6 +794,25 @@ describe("GraphCanvas events", () => {
     expect(after1!.y).toBe(pos1.y);
   });
 
+  it("marks the graph unstable while an incremental delta reheats the simulation", async () => {
+    const { rerender } = renderResult;
+    window.__graphCanvas!.stopSimulation!();
+    expect(window.__graphCanvas!.isStable!()).toBe(true);
+
+    const delta: GraphDeltaData = {
+      added_nodes: [{ id: "5", title: "Delta Node", type: "star" }],
+    };
+    rerender({
+      nodes: [...mockNodes, { id: "5", title: "Delta Node", type: "star" }] as GraphNode[],
+      links: mockLinks as GraphLink[],
+      delta,
+    });
+    await flushMicrotasks();
+
+    expect(window.__graphCanvas!.getSimulationNodes().length).toBe(5);
+    expect(window.__graphCanvas!.isStable!()).toBe(false);
+  });
+
   it("does not inject delta nodes outside the filtered view", async () => {
     const { rerender } = renderResult;
     // The delta names a node the filtered props do not contain (e.g. a type

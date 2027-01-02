@@ -15,7 +15,7 @@ import {
   resetClusterGeometryCache,
 } from "./clusters";
 import { hexToRgb, lightTypeColor } from "./palette";
-import { setLightClusterModel } from "./style";
+import { beginLightFrame, setLightClusterModel } from "./style";
 import type { SimulationNode } from "../types";
 
 const cfg = DEFAULT_CLUSTER_LAYER_CONFIG;
@@ -47,7 +47,10 @@ function fillTextCalls(ctx: ReturnType<typeof createMockCanvasContext>): string[
   return vi.mocked(ctx.fillText).mock.calls.map((c) => String(c[0]));
 }
 
-beforeEach(() => resetClusterGeometryCache());
+beforeEach(() => {
+  beginLightFrame(1, 0, false);
+  resetClusterGeometryCache();
+});
 afterEach(() => {
   setLightClusterModel(null);
   resetClusterGeometryCache();
@@ -191,6 +194,22 @@ describe("drawClusterNames — semantic zoom planes", () => {
     expect(farTexts).not.toContain("Базы данных");
     const midTexts = drawAt(1.35, "c2");
     expect(midTexts).not.toContain("Эмбеддинги");
+  });
+
+  it("cluster names colliding with each other are placed once, not stacked", () => {
+    const overlappingNodes = [
+      node("n1", 0, 0, "c1"),
+      node("n2", 4, 2, "c1"),
+      node("n3", 0, 0, "c2"),
+    ];
+    const ctx = createMockCanvasContext();
+    const geometry = clusterGeometryForFrame(overlappingNodes, vm, false);
+    drawClusterNames(ctx, geometry, vm, 0.6, cfg, {
+      k: 1,
+      focusDimming: 1,
+      layerVisible: true,
+    });
+    expect(fillTextCalls(ctx)).toHaveLength(1);
   });
 
   it("never invents names: clusters without a name draw nothing", () => {

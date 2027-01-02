@@ -5,7 +5,7 @@
  * notes missing from the graph (deleted, filtered out), are skipped.
  */
 import type { SimulationNode } from "../types";
-import { lightFrame } from "./style";
+import { lightClusterFilterAllowsNode, lightFrame } from "./style";
 import { mixRgb, rgba, RECOMMENDATION, WHITE, type Rgb } from "./palette";
 import { lightNodeColor } from "./clusters";
 
@@ -18,7 +18,11 @@ export function recommendationDash(score: number): [number, number] {
 /** Ids of the hovered note's recommendations that are drawn this frame. */
 export function activeRecommendationIds(hoveredId: string | null): Set<string> {
   if (!hoveredId || lightFrame.recommendationsFor !== hoveredId) return new Set();
-  return new Set(lightFrame.recommendations.map((r) => r.id).filter((id) => id !== hoveredId));
+  return new Set(
+    lightFrame.recommendations
+      .map((r) => r.id)
+      .filter((id) => id !== hoveredId && lightClusterFilterAllowsNode(id))
+  );
 }
 
 export function drawLightRecommendations(
@@ -41,6 +45,7 @@ export function drawLightRecommendations(
   for (const rec of lightFrame.recommendations) {
     const target = nodeMap.get(rec.id);
     if (!target || target.id === hovered.id || neighborIds?.has(target.id)) continue;
+    if (!lightClusterFilterAllowsNode(target.id)) continue;
     if (target.x == null || target.y == null) continue;
     ctx.setLineDash(recommendationDash(rec.score));
     ctx.beginPath();

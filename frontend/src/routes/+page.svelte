@@ -3,7 +3,10 @@
   import { graphStore } from "$shared/stores/graph.svelte";
   import { graphView } from "$shared/stores/graph-view.svelte";
   import { createHomePageState } from "$features/home-page";
-  import { groupNotesByCluster } from "$features/home-page/cluster-list";
+  import {
+    groupNotesByClusterForStyle,
+    selectionEscapesClusterFilter,
+  } from "$features/home-page/cluster-list";
   import { cockpitStore } from "$features/cosmic-cockpit";
   import { GraphPageShell } from "$widgets/graph-page";
   import CreateNoteModal from "$widgets/notes/CreateNoteModal.svelte";
@@ -82,7 +85,7 @@
   // without it the flat card grid stays exactly as before. Membership comes
   // off the graph nodes — the notes themselves carry no cluster fields.
   const clusterColumns = $derived.by(() =>
-    groupNotesByCluster(
+    groupNotesByClusterForStyle(
       homePage.filteredNotes,
       homePage.filteredGraphData.nodes,
       homePage.filteredGraphData.clusters
@@ -154,6 +157,11 @@
 
   /** A click on a card selects the note; in the light style the graph gathers around it. */
   function openFromList(id: string) {
+    // The filter must never swallow an explicit selection: opening a card of
+    // another cluster ends the "only this cluster" view before flying back.
+    if (selectionEscapesClusterFilter(homePage.graphData.nodes, graphStore.clusterFilterId, id)) {
+      graphStore.clusterFilterId = null;
+    }
     graphStore.selectedNodeId = id;
     if (isLightStyle() && !homePage.selectionMode) void toggleView("graph", id);
   }
@@ -301,22 +309,28 @@
                 {/if}
               {/if}
             </div>
-            <div class="list-sort">
-              <label for="sort-select" class="sort-label">{t("page.sortBy")}</label>
-              <select
-                id="sort-select"
-                class="sort-select"
-                value={homePage.sortBy}
-                onchange={(e) => {
-                  handleSortChange(e.currentTarget.value as typeof homePage.sortBy);
-                }}
-                aria-label={t("page.sortAriaLabel")}
-              >
-                {#each homePage.sortOptions as opt}
-                  <option value={opt.id}>{opt.label}</option>
-                {/each}
-              </select>
-            </div>
+            {#if !clusterColumns}
+              <div class="list-sort">
+                <label for="sort-select" class="sort-label">{t("page.sortBy")}</label>
+                <select
+                  id="sort-select"
+                  class="sort-select"
+                  value={homePage.sortBy}
+                  onchange={(e) => {
+                    handleSortChange(e.currentTarget.value as typeof homePage.sortBy);
+                  }}
+                  aria-label={t("page.sortAriaLabel")}
+                >
+                  {#each homePage.sortOptions as opt}
+                    <option value={opt.id}>{opt.label}</option>
+                  {/each}
+                </select>
+              </div>
+            {:else}
+              <div class="list-sort cluster-sort-note" data-testid="cluster-sort-note">
+                {t("page.clusterSortFixed")}
+              </div>
+            {/if}
           </div>
 
           {#if homePage.filteredNotes.length === 0}

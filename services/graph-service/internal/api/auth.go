@@ -46,7 +46,7 @@ func AuthMiddleware(cfg *config.Config, public bool, next http.HandlerFunc) http
 
 		userID, ok := authenticateRequest(r, cfg)
 		if !ok || userID == "" {
-			http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+			writeError(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
 

@@ -362,10 +362,10 @@ export interface GraphDeltaData {
   /** P11-4: cluster metadata changes. Membership itself travels on the
    * nodes' cluster_id fields; these lists carry identity/name/color/size. */
   added_clusters?: ClusterMetadata[];
-  removed_clusters?: ClusterMetadata[];
+  removed_clusters?: string[];
   updated_clusters?: ClusterMetadata[];
   added_subclusters?: ClusterMetadata[];
-  removed_subclusters?: ClusterMetadata[];
+  removed_subclusters?: string[];
   updated_subclusters?: ClusterMetadata[];
   // Hash of the graph version this delta transitions to
   current_hash?: string;
