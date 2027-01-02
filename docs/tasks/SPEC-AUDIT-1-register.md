@@ -1011,6 +1011,7 @@ src/widgets/cosmic-cockpit/CockpitNoteDetails.test.ts src/widgets/graph-canvas/G
 | OWNER-NOTES-1-personal-learning-notes.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
 | OWNER-NOTES-1-implementation-report.md | не начат (добавлено после сдачи аудита, 2027-01-01) |
 | FB-69-note-detail-login-flow.md | не начат (добавлено после сдачи аудита, 2027-01-02) |
+| P11-4-OWNER-CHECK-1-learning-notes-cluster.md | не начат (добавлено после сдачи аудита, 2027-01-02) |
 
 
 ### Этап E — процесс, обвязка, VERIFY и открытые управленческие работы

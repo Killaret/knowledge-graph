@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2027-01-02 — 4805fd7
-Прочитано: Devin — 2027-01-02 — f728492
+Прочитано: Devin — 2027-01-02 — 7a08ad9
 ```
 
 ---
@@ -131,6 +131,7 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **DEPLOY-2:** публиковать проверенные образы из CI | [`tasks/DEPLOY-2-review-findings.md`](tasks/DEPLOY-2-review-findings.md) | **бэклог** — после 1.0 · Devin: креды сняты, публикация на Hub подтверждена; остаётся доверифицировать deploy-compose/OpenAPI | 2026-12-13 |
 | **SKILLS-REVIEW-FULL-1:** полное ревью проектных скиллов: каноны/указатели, команды, триггеры, harness; заменяет SKILLS-GUARD-1 | [`tasks/SKILLS-AUDIT-1-skills-and-commands.md`](tasks/SKILLS-AUDIT-1-skills-and-commands.md) | **бэклог** — после 1.0 · держатель не назначен (решение 138) | 2026-12-13 |
 | **JAVA-PARSER-RESOLVER-1:** решить слой и имя parser selector/resolver после инвентаризации связей `ImportTask→ParsedDocument→chunking` и обсуждения с разработчиком; `TemplateParser` под вопросом — это не Template Method | — | **бэклог** — после 1.0 · владелец | 2026-12-20 |
+| **P11-4-OWNER-CHECK-1:** проверить видимый кластер 7 учебных заметок после кластеризации | [`tasks/P11-4-OWNER-CHECK-1-learning-notes-cluster.md`](tasks/P11-4-OWNER-CHECK-1-learning-notes-cluster.md) | **бэклог** — владелец: ждёт приёмки P11-4 и доступного контура; затем ручной вердикт | 2027-01-02 |
 | **AGENT-WORKTREE-CLEANUP-1:** разбор предупреждений check-board — старые agent-worktree без строки на доске и AI_LOG > 400: инвентаризация без удаления, деструктивное — по подтверждению владельца | — | **бэклог** — после 1.0 · Devin | 2026-12-20 |
 | **AI-LOG-ARCHIVE-1:** безопасная ротация AI_LOG.md — контур `docs/archive/log/YYYY-MM.md`, перенос старых строк перед сокращением, поддержка generate-tasks-index | — | **бэклог** — после 1.0 · Devin: доработка по замечанию владельца 2026-12-20 | 2026-12-20 |
 | **MSW-MIGRATE-1:** миграция слоя моков на msw 3 — перехват v2 молча не работает на v3 (77/1756 тестов красные, эксперимент 2026-12-21), переписывание обвязки в 7+ файлах; до закрытия стоит ignore `msw >= 3.0.0` | [`tasks/MSW-MIGRATE-1-msw3-migration.md`](tasks/MSW-MIGRATE-1-msw3-migration.md) | **бэклог** — Devin | 2026-12-21 |
