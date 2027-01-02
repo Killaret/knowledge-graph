@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2027-01-02 — 4805fd7
-Прочитано: Devin — 2027-01-02 — 34aa133
+Прочитано: Devin — 2027-01-02 — 2a2af73
 ```
 
 ---
@@ -28,6 +28,7 @@
 | **CI-GREEN-1:** зелёные сторожа triage/SPEC/licenses и integration stub graph-service | [tasks/CI-GREEN-1-current-guards-and-graph-integration.md](tasks/CI-GREEN-1-current-guards-and-graph-integration.md) | **на ревью** — после 1.0 · DeepSeek: integration graph-service восстановлен; triage 52/52 закрыт содержательными строками, axe-core MPL-2.0 внесён, целевые сторожа зелёные · [отчёт](tasks/CI-GREEN-1-current-guards-and-graph-integration.md) | 2027-01-02 |
 | **FB-69:** 404 заметки уводил со страницы входа и не давал явного действия | [`tasks/FB-69-note-detail-login-flow.md`](tasks/FB-69-note-detail-login-flow.md) | **на ревью** — DeepSeek: detail `/notes/{id}` публичен по PUB-1, new/edit защищены; таймер убран, в 404 есть login с redirect и home, Create child скрыт; мутации красные · [отчёт](tasks/FB-69-note-detail-login-flow.md) | 2027-01-02 |
 | **SEC-CREDS-1:** убрать предсказуемые пароли и DSN-fallback, секреты из crontab, закрыть Mongo auth | [tasks/SEC-CREDS-1-default-credentials-and-secrets.md](tasks/SEC-CREDS-1-default-credentials-and-secrets.md) | **в работе** — после 1.0 · Devin (kg-devin-sec-creds): fail-fast секреты compose/graph-service/backup, чистый crontab, Mongo auth в non-test; ротация реальных секретов — с владельцем | 2027-01-02 |
+| **VERIFY-MASTER-1** и VERIFY-PLAN-1, VERIFY-PLAN-2, VERIFY-PLAN-3: этап 4 обкатки | [`tasks/VERIFY-MASTER-1-evidence-testing-master.md`](tasks/VERIFY-MASTER-1-evidence-testing-master.md) | **в работе** — 1.0 · Devin (kg-devin-queue): этап 3 принят частями; дальше обкатка 2–3 инвариантов полного уровня | 2027-01-02 |
 
 ## На DeepSeek
 
@@ -89,7 +90,6 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 | **CLOUD-PREP-1:** решения и блокеры перед публичным облачным деплоем; итоги инспекции площадок | [`tasks/CLOUD-PREP-1-cloud-deploy-blockers.md`](tasks/CLOUD-PREP-1-cloud-deploy-blockers.md) | **бэклог** — владелец: 4 решения (регистрация, домен/TLS, h3llo до 11.01, аккаунт YC); затем YC-DEPLOY-1 | 2027-01-01 |
 | **YC-DEPLOY-1:** пробный боевой деплой в Yandex Cloud на бесплатном/trial периоде: VM, Docker, TLS, секреты, бюджет и rollback | — | **бэклог** — после 1.0 · владелец: trial-аккаунт, доступ и бюджет; затем постановка облачного деплоя | 2026-12-12 |
 | **MAIN-SYNC-1:** перемотка `main` в `D:\knowledge-graph` до `origin/main`: разобрать расходящиеся незакоммиченные файлы, затем ff-pull | [`tasks/MAIN-SYNC-1-owner-main-checkout.md`](tasks/MAIN-SYNC-1-owner-main-checkout.md) | **бэклог** — владелец: main отстаёт на 150+ коммитов, окна читают устаревшие конфиги и скиллы | 2026-12-28 |
-| **VERIFY-MASTER-1** и VERIFY-PLAN-1, VERIFY-PLAN-2, VERIFY-PLAN-3: этап 1 — разведка и анализ разрывов | [`tasks/VERIFY-MASTER-1-evidence-testing-master.md`](tasks/VERIFY-MASTER-1-evidence-testing-master.md) | **бэклог** — 1.0 · Devin: постановки B/E/D/G приняты (ревью №81–84); этап 3 — обвязка и триаж | 2026-12-28 |
 | **RELEASE-TEST-2:** прогон 1.0 по инвариантам — ручной прогон под `verify-by-spec` | [`tasks/RELEASE-TEST-2-verify-by-spec-rework.md`](tasks/RELEASE-TEST-2-verify-by-spec-rework.md) | **бэклог** — 1.0 · Devin: после VERIFY-инфраструктуры; сверка с 135–137 выполнена (DeepSeek, 2026-12-30) | 2026-12-30 |
 | **RELEASE-TEST-1:** прогон 1.0 — сложить, связать, найти, не потерять, 2D и 3D, кластеры, напоминания; два прохода | [`tasks/RELEASE-TEST-1-manual-run-1.0.md`](tasks/RELEASE-TEST-1-manual-run-1.0.md) | **бэклог** — 1.0 · DeepSeek: после RELEASE-TEST-2 (инварианты и обвязка); прогон на кандидате в выпуск | 2026-12-05 |
 | **FACE-1:** лицо проекта из интервью с владельцем | [`tasks/FACE-1-project-face-from-interview.md`](tasks/FACE-1-project-face-from-interview.md) | **бэклог** — 1.0 · DeepSeek: пишется последним, после состава (решения 15, 67) | 2026-09-26 |
