@@ -39,6 +39,7 @@
 ## Неблокирующие замечания
 
 - Rename `PUT /graph/clusters/{id}/name` валидирует принадлежность id текущему partition и возвращает `404` вне его; тесты `http_server_rename_test.go` покрывают unknown/out-of-partition id.
+- Rename проверен end-to-end на живом стенде после снятия evidence (2027-01-02): `PUT` → 200, full отдаёт новое имя с новым served hash; delta против до-rename hash несёт ровно `updated_clusters` с переименованной записью без node/link-шума, `current_hash` совпадает с новым hash full; кириллическое имя с `·` проходит round-trip корректно (единственная кракозябра пробы была артефактом shell-кодировки curl, не продукта — воспроизводится `curl --data-binary` с UTF-8 файлом). После пробы кластер возвращён к исходному автоматическому имени, стенд соответствует снимкам.
 - Клавиатурная модель легенды: нативный button для rename, остановка всплытия клавиш, `aria-pressed` у layer-toggle; регрессия Enter-on-rename добавлена.
 - `maxlength` согласован с API (200 рун); известные API-ошибки rename локализуются вместо сырого английского текста.
 - `LinkTooltip` получил `pointer-events:none` с opt-in `pointer-events:auto` у action-кнопок. Без этого ближний план capture был недостижим: wheel/pan попадали в невидимый overlay над canvas. CSS-контракт покрыт тестом.
