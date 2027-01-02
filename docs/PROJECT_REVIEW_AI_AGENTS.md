@@ -1612,3 +1612,22 @@ interfaces/api/  → Gin handlers, middleware, DTOs
   и [`verify/owner-notes-1-2027-01-01/verification.md`](verify/owner-notes-1-2027-01-01/verification.md).
 
 **Статус:** на ревью у DeepSeek.
+
+## 46. FB-69 — 404 заметки и явный переход на login (2027-01-02)
+
+- По прямому замечанию владельца исправлен поток анонимного прямого открытия `/notes/{id}`:
+  detail-маршрут публичен по PUB-1/ADR-018, `/notes/new` и `/notes/{id}/edit` остаются
+  за login guard, private/foreign/nonexistent notes продолжают неразличимо скрываться backend 404.
+- Дефект воспроизведён на Personal без остановки стека: layout уводил анонима на login за 500 мс,
+  а переживший разрушение страницы таймер 404 через 4 секунды уводил уже со страницы login на `/`.
+  Таймер удалён; 404-состояние теперь даёт явные **Log in** с возвратом на тот же URL и **Go home**.
+  Create child скрыт вместе с Edit/Delete для анонимного читателя публичной заметки.
+- Доказательства: полный frontend unit 1997/1997, svelte-check/lint/circular/build зелёные,
+  3/3 мутации реального пути красные; живой read-only probe текущего фронтенда против Personal
+  backend подтвердил отсутствие автоперехода и оба действия. Isolated e2e честно не запускался,
+  потому что норма требует остановить Personal, а владелец просил его не останавливать.
+- Полный отчёт — [`tasks/FB-69-note-detail-login-flow.md`](tasks/FB-69-note-detail-login-flow.md);
+  дефект зарегистрирован как FB-69 в
+  [`tasks/DEFECT-BACKLOG-1-found-defects-and-risks.md`](tasks/DEFECT-BACKLOG-1-found-defects-and-risks.md).
+
+**Статус:** на ревью у DeepSeek.

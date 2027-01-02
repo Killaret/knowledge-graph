@@ -2,11 +2,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/svelte";
 import LayoutTestWrapper from "./LayoutTestWrapper.svelte";
 import { page } from "$app/state";
+import { goto } from "$app/navigation";
 import {
   announceExclusiveOverlay,
   EXCLUSIVE_OVERLAY_EVENT,
   overlayEventId,
 } from "$shared/utils/exclusive-overlay";
+import { startPreload } from "$shared/services/PreloadService";
 
 vi.mock("$shared/stores/auth.svelte.js", () => ({
   initAuth: vi.fn(),
@@ -57,6 +59,7 @@ function dispatchCtrlF(target: EventTarget = window): KeyboardEvent {
 describe("root layout global search shortcut", () => {
   beforeEach(() => {
     Object.assign(page, { url: new URL("http://localhost/graph") });
+    vi.mocked(goto).mockClear();
   });
 
   afterEach(() => {
@@ -159,5 +162,43 @@ describe("root layout global search shortcut", () => {
 
     await waitFor(() => expect(existing).toHaveFocus());
     expect(screen.queryByTestId("global-search-overlay")).not.toBeInTheDocument();
+  });
+});
+
+describe("root layout route protection", () => {
+  beforeEach(() => {
+    vi.mocked(goto).mockClear();
+    vi.mocked(startPreload).mockClear();
+  });
+
+  afterEach(() => {
+    cleanup();
+    document.body.innerHTML = "";
+  });
+
+  it("redirects an anonymous user away from note creation", async () => {
+    Object.assign(page, { url: new URL("http://localhost/notes/new") });
+    render(LayoutTestWrapper);
+
+    await waitFor(() => {
+      expect(goto).toHaveBeenCalledWith("/auth/login?redirect=%2Fnotes%2Fnew");
+    });
+  });
+
+  it("redirects an anonymous user away from note editing", async () => {
+    Object.assign(page, { url: new URL("http://localhost/notes/note-1/edit") });
+    render(LayoutTestWrapper);
+
+    await waitFor(() => {
+      expect(goto).toHaveBeenCalledWith("/auth/login?redirect=%2Fnotes%2Fnote-1%2Fedit");
+    });
+  });
+
+  it("does not redirect an anonymous user away from note detail", async () => {
+    Object.assign(page, { url: new URL("http://localhost/notes/note-1") });
+    render(LayoutTestWrapper);
+
+    await waitFor(() => expect(startPreload).toHaveBeenCalled());
+    expect(goto).not.toHaveBeenCalled();
   });
 });

@@ -401,6 +401,7 @@ When verifying the `GraphPageShell`, `GraphLoader`, `readonly NoteCard`, and sha
 | Home page — anonymous | Open `http://127.0.0.1:3002/` in incognito. | Notes list and graph are derived from public graph; `NoteCard` hover shows no edit/delete. |
 | Home page — authenticated | Log in on `/`. | List/graph loads from `getNotes()` + `getGraphWithPreload()`; full CRUD available. |
 | Note detail — anonymous | Open a public note's detail URL directly while logged out. | Page shows note body, connected notes, but no **Edit / Delete / Create child** buttons. |
+| Note detail — anonymous 404 | Open a private or nonexistent note detail URL directly while logged out. | The concealed 404 state stays on screen (no timed redirect) and offers explicit **Log in** with return to the same URL plus **Go home**. |
 | Note detail — authenticated | Open the same note after logging in. | Edit, delete, and create-child actions visible and functional. |
 | Import page guard | Visit `/import` or `/import/bookmarks` in incognito. | Browser redirects to `/auth/login?redirect=...`. |
 | Auth pages guard | Visit `/auth/login` while authenticated. | Redirect to `/`. |

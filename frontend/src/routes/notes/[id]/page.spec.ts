@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/svelte";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, waitFor, fireEvent } from "@testing-library/svelte";
 import { goto } from "$app/navigation";
 import { isAuthenticated } from "$shared/stores/auth.svelte";
 
@@ -59,6 +59,10 @@ describe("Note detail page", () => {
     vi.mocked(getGraphData).mockReset().mockResolvedValue({ nodes: [], links: [] });
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("renders a loaded note with links and suggestions", async () => {
     setNoteResponse({
       id: "note-1",
@@ -99,18 +103,64 @@ describe("Note detail page", () => {
     expect(strip!.getAttribute("title")).toContain("connected");
   });
 
-  it("shows a 404 error and redirects", async () => {
-    const error = Object.assign(new Error("Not found"), {
-      response: { status: 404 },
+  it("hides edit, delete, and create-child actions from an anonymous reader of a public note", async () => {
+    vi.mocked(isAuthenticated).mockReturnValue(false);
+    setNoteResponse({
+      id: "note-1",
+      title: "Public note",
+      content: "Public body",
+      type: "star",
+      is_public: true,
+      created_at: "2025-01-01T00:00:00Z",
+      updated_at: "2025-01-02T00:00:00Z",
+      metadata: {},
     });
-    vi.mocked(getNote).mockRejectedValue(error);
 
     const Page = (await import("./+page.svelte")).default;
     render(Page);
 
     await waitFor(() => {
-      expect(screen.getByText(/not found/i)).toBeInTheDocument();
+      expect(screen.getByTestId("note-detail-title")).toHaveTextContent("Public note");
     });
+    expect(screen.queryByTestId("edit-note-btn")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("delete-note-btn")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("create-child-note-btn")).not.toBeInTheDocument();
+  });
+
+  it("shows a 404 error with explicit actions and does not navigate away automatically", async () => {
+    const error = Object.assign(new Error("Not found"), {
+      response: { status: 404 },
+    });
+    vi.mocked(isAuthenticated).mockReturnValue(false);
+    vi.mocked(getNote).mockRejectedValue(error);
+    vi.useFakeTimers();
+
+    const Page = (await import("./+page.svelte")).default;
+    render(Page);
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(screen.getByText(/not found/i)).toBeInTheDocument();
+    expect(screen.getByTestId("note-login-button")).toBeInTheDocument();
+    expect(screen.getByTestId("note-home-button")).toBeInTheDocument();
+
+    await vi.advanceTimersByTimeAsync(3500);
+    expect(goto).not.toHaveBeenCalled();
+  });
+
+  it("sends an anonymous reader from the 404 state to login with the note URL as redirect", async () => {
+    const error = Object.assign(new Error("Not found"), {
+      response: { status: 404 },
+    });
+    vi.mocked(isAuthenticated).mockReturnValue(false);
+    vi.mocked(getNote).mockRejectedValue(error);
+
+    const Page = (await import("./+page.svelte")).default;
+    render(Page);
+
+    const loginButton = await screen.findByTestId("note-login-button");
+    await fireEvent.click(loginButton);
+
+    expect(goto).toHaveBeenCalledWith("/auth/login?redirect=%2Fnotes%2Fnote-1");
   });
 
   // UI-QUICK-1: Delete must not sit flush next to Edit — it is moved to the

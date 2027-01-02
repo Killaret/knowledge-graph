@@ -29,7 +29,7 @@
     EXCLUSIVE_OVERLAY_EVENT,
     shouldCloseExclusiveOverlay,
   } from "$shared/utils/exclusive-overlay";
-  import { isPublicRoute } from "$shared/utils/route-match";
+  import { isNoteDetailPath, isPublicRoute } from "$shared/utils/route-match";
   import {
     setInAppNotificationsArrivalHandler,
     startInAppNotificationsPolling,
@@ -121,6 +121,7 @@
       isInitialized() &&
       !isLoading() &&
       !isPublicRoute(currentPath, publicRoutes) &&
+      !isNoteDetailPath(currentPath) &&
       !isAuthenticated() &&
       !isSkipAuth
     ) {

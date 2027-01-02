@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isPublicRoute } from "./route-match";
+import { isPublicRoute, isNoteDetailPath } from "./route-match";
 
 const publicRoutes = ["/", "/graph", "/auth/login", "/auth/yandex/callback"];
 
@@ -28,5 +28,21 @@ describe("isPublicRoute", () => {
     expect(isPublicRoute("/auth", publicRoutes)).toBe(false);
     expect(isPublicRoute("/auth/register-now", publicRoutes)).toBe(false);
     expect(isPublicRoute("/graphite", publicRoutes)).toBe(false);
+  });
+});
+
+describe("isNoteDetailPath", () => {
+  it("matches only the note detail route shape", () => {
+    expect(isNoteDetailPath("/notes/note-1")).toBe(true);
+    expect(isNoteDetailPath("/notes/00000000-0000-0000-0000-000000000000")).toBe(true);
+    expect(isNoteDetailPath("/notes/note-1/")).toBe(true);
+  });
+
+  it("does not match the list, creation, edit, or other routes", () => {
+    expect(isNoteDetailPath("/notes")).toBe(false);
+    expect(isNoteDetailPath("/notes/new")).toBe(false);
+    expect(isNoteDetailPath("/notes/new/")).toBe(false);
+    expect(isNoteDetailPath("/notes/note-1/edit")).toBe(false);
+    expect(isNoteDetailPath("/graph/note-1")).toBe(false);
   });
 });

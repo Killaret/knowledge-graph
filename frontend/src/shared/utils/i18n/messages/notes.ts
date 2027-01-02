@@ -111,6 +111,8 @@ export const en: Record<string, string> = {
   "note.newTitle": "New Note",
   "note.openNote": "Open note",
   "note.notFoundShort": "Note not found",
+  "note.notFoundSignInHint": "If you have access to this note, sign in and return to this page.",
+  "note.goHome": "Go home",
   "note.deleteConfirm": "Delete this note?",
   "note.createdLabel": "Created: ",
   "note.updatedLabel": "Updated: ",
@@ -316,6 +318,9 @@ export const ru: Record<string, string> = {
   "note.newTitle": "Новая заметка",
   "note.openNote": "Открыть заметку",
   "note.notFoundShort": "Заметка не найдена",
+  "note.notFoundSignInHint":
+    "Если у вас есть доступ к этой заметке, войдите и вернитесь на эту страницу.",
+  "note.goHome": "На главную",
   "note.deleteConfirm": "Удалить эту заметку?",
   "note.createdLabel": "Создано: ",
   "note.updatedLabel": "Обновлено: ",

@@ -36,6 +36,7 @@
   let suggestions = $state<Suggestion[]>([]);
   let loading = $state(true);
   let error = $state("");
+  let notFound = $state(false);
   let editModalOpen = $state(false);
   let createChildModalOpen = $state(false);
   let deleteConfirmOpen = $state(false);
@@ -116,8 +117,8 @@
       note = await getNote(id);
     } catch (e: unknown) {
       if (getErrorStatus(e) === 404) {
+        notFound = true;
         error = t("note.notFoundShort");
-        setTimeout(() => goto("/"), 3000);
       } else {
         error = t("note.loadError");
       }
@@ -141,6 +142,15 @@
         .finally(() => (graphLoading = false)),
     ]);
   });
+
+  function goHome() {
+    goto("/");
+  }
+
+  function goLogin() {
+    const returnUrl = encodeURIComponent(page.url.pathname);
+    goto(`/auth/login?redirect=${returnUrl}`);
+  }
 
   async function handleDeleteConfirm() {
     if (!browser || !note) return;
@@ -166,8 +176,23 @@
   </div>
 {:else if error}
   <div class="note-error" in:fade={{ duration: 300 }}>
-    <StateIllustration type={error === t("note.notFoundShort") ? "404" : "error"} />
+    <StateIllustration type={notFound ? "404" : "error"} />
     <p class="error-message">{error}</p>
+    {#if notFound}
+      {#if !isAuthenticated()}
+        <p class="error-hint">{t("note.notFoundSignInHint")}</p>
+      {/if}
+      <div class="error-actions">
+        {#if !isAuthenticated()}
+          <Button variant="primary" onClick={goLogin} data-testid="note-login-button">
+            {t("nav.login")}
+          </Button>
+        {/if}
+        <Button variant="secondary" onClick={goHome} data-testid="note-home-button">
+          {t("note.goHome")}
+        </Button>
+      </div>
+    {/if}
   </div>
 {:else if note}
   <div class="note-page">
@@ -218,9 +243,15 @@
                 </Button>
               {/if}
 
-              <Button variant="ghost" onClick={() => (createChildModalOpen = true)}>
-                {t("note.createChildButton")}
-              </Button>
+              {#if isAuthenticated()}
+                <Button
+                  variant="ghost"
+                  onClick={() => (createChildModalOpen = true)}
+                  data-testid="create-child-note-btn"
+                >
+                  {t("note.createChildButton")}
+                </Button>
+              {/if}
 
               <Button
                 variant="secondary"
@@ -438,6 +469,21 @@
   .error-message {
     color: var(--carbon-glow-red, #ff3a2f);
     font-weight: 500;
+  }
+
+  .error-hint {
+    max-width: 32rem;
+    margin: 0;
+    color: var(--carbon-text-muted, #8b8b9e);
+    line-height: 1.5;
+    text-align: center;
+  }
+
+  .error-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
   }
 
   .note-article {

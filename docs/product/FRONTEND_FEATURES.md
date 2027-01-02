@@ -262,7 +262,8 @@ The note detail page (`frontend/src/routes/notes/[id]/+page.svelte`) was rebuilt
   - Celestial body type emoji
   - Link weight visual bar
 - **Similar notes:** powered by `getSuggestions` with similarity score.
-- **Actions:** Edit, Delete, Create child note, Open 2D graph, Open 3D constellation.
+- **Actions:** Edit, Delete and Create child note are authenticated-only; Open 2D graph and Open 3D constellation remain available to anonymous readers of public notes.
+- **Anonymous access:** public note detail pages are readable without login. A private, foreign, deleted, or nonexistent note stays behind the backend-concealed 404 state: it does not auto-redirect, and an anonymous reader gets explicit **Log in** (with return to the same URL) and **Go home** actions.
 - **Transitions:** page and section fly/fade animations using Svelte transitions.
 - **i18n:** all labels use `frontend/src/shared/utils/i18n.ts` keys in Russian and English.
 
