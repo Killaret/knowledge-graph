@@ -118,8 +118,9 @@
 | 116 | MODEL-2-REGEN-1 | 2027-01-01 | DeepSeek | [`../tasks/MODEL-2-REGEN-1-review-findings.md`](../tasks/MODEL-2-REGEN-1-review-findings.md) |
 | 117 | P11-4 | 2027-01-01 | DeepSeek | [`../tasks/P11-4-review-findings.md`](../tasks/P11-4-review-findings.md) |
 | 118 | P11-4 | 2027-01-01 | DeepSeek | [`../tasks/P11-4-review-findings.md`](../tasks/P11-4-review-findings.md) |
+| 119 | RULES-UNIFY-1 | 2027-01-02 | Devin | [`../tasks/RULES-UNIFY-1-review-findings.md`](../tasks/RULES-UNIFY-1-review-findings.md) |
 
-Следующий свободный номер: **119**.
+Следующий свободный номер: **120**.
 
 ## Исторические исключения
 
