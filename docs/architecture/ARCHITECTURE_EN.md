@@ -48,8 +48,9 @@ The system is built on **Clean Architecture** with 4 layers:
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-(¹) Server-push channel — not implemented (DOC-AUDIT-2, 2026-09-26). ADR 014 prescribes SSE;
-tracked in SYNC-1 stage C. Updates currently reach the client via polling. [see ADR 014](decisions/014-event-driven-cache-invalidation.md)
+(¹) Server-push channel is implemented: `GET /api/v1/graph/events` is an SSE stream
+(SYNC-1 stage C); the 30-second polling refresh remains as a fallback. See the Graph Service
+API below and [ADR 014](decisions/014-event-driven-cache-invalidation.md).
 - Redis is used for caching user's private graph alongside existing tokens, sessions, and queue data.
 - Route `/api/v1/me/graph/cached` returns instant graph from Redis.
 - Route `/api/v1/me/graph/fresh` computes fresh graph and can return `delta` for incremental UI updates.

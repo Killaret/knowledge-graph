@@ -163,6 +163,23 @@
    истории; `check-docs-links` и затронутые сторожа зелёные; в отчёте — таблица
    доказательств.
 
+## Прогресс
+
+**2027-01-02.** По пунктам 131–133 промежуточного ревью Gordon исправлены документы
+(кода не требовалось):
+
+- `docs/architecture/ARCHITECTURE_EN.md` — сноска в начале больше не говорит, что
+  server-push не реализован: SSE `GET /api/v1/graph/events` описан как действующий
+  (SYNC-1 stage C), 30-секундный polling — как fallback;
+- `docs/operations/DEPLOYMENT_EN.md` — из таблицы health endpoints удалена строка
+  несуществующего `GET /db-check` (выше в том же файле уже сказано, что такого endpoint
+  нет; в `backend/cmd/server/router.go` зарегистрирован `/health`);
+- `docs/operations/DEPLOYMENT_EN.md` — в production Compose-пример backend добавлен
+  `- JWT_SECRET=${JWT_SECRET}`: без него backend не стартует
+  (`backend/internal/config/config.go:634-635`).
+
+Остальные пункты DOC-AUDIT-3 остаются открытыми; новых задач по 131–133 не требуется.
+
 ## Связи
 
 - [`DOC-AUDIT-2-register.md`](DOC-AUDIT-2-register.md) — исторический срез 2026-12-06.

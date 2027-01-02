@@ -295,6 +295,7 @@ services:
       dockerfile: Dockerfile
     environment:
       - DATABASE_URL=${DATABASE_URL}
+      - JWT_SECRET=${JWT_SECRET}
       - REDIS_URL=${REDIS_URL}
       - NLP_SERVICE_URL=${NLP_SERVICE_URL}
       - NLP_INTERNAL_TOKEN=${NLP_INTERNAL_TOKEN}
@@ -731,7 +732,6 @@ curl http://localhost:18086/health
 | Endpoint | Description | Status Codes |
 |----------|-------------|--------------|
 | `GET /health` | Comprehensive health check | 200 (healthy), 503 (unhealthy) |
-| `GET /db-check` | Database only | 200 (ok), 500 (error) |
 | `GET /health` (NLP) | NLP service health | 200 (healthy), 503 (unhealthy) |
 
 ### Monitoring Integration
