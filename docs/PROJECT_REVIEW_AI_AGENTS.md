@@ -215,7 +215,8 @@ interfaces/api/  → Gin handlers, middleware, DTOs
 ### Внутренний периметр сервисов
 
 - SEC-ACCESS-1: вычислительные маршруты NLP (`/extract_keywords`, `/embed`, `/normalize`, `/similarity`) требуют общий `NLP_INTERNAL_TOKEN` в `X-Internal-Auth`; `/health` остаётся открытым, пустая конфигурация токена запрещает старт.
-- Host-публикации PostgreSQL/MongoDB/NLP в dev/personal/test только loopback; в `docker-compose.deploy.yml` PostgreSQL/MongoDB/NLP не публикуются на хост вовсе.
+- Изолированный test-контур использует отдельный источник `TEST_NLP_INTERNAL_TOKEN` (process/`.env.test`/deterministic non-secret default) и не наследует dev/personal `NLP_INTERNAL_TOKEN` из корневого `.env`; preflight повторяет тот же порядок разрешения.
+- Host-публикации PostgreSQL/MongoDB/NLP в dev/personal/test только loopback; в `docker-compose.deploy.yml` PostgreSQL/MongoDB/NLP не публикуются на хост вовсе. Сторожа compose/deploy fail-closed отклоняют inline-comment/host-network обходы, YAML merge/extends и shell-laundering `docker exec`.
 
 ---
 
@@ -1629,5 +1630,16 @@ interfaces/api/  → Gin handlers, middleware, DTOs
 - Полный отчёт — [`tasks/FB-69-note-detail-login-flow.md`](tasks/FB-69-note-detail-login-flow.md);
   дефект зарегистрирован как FB-69 в
   [`tasks/DEFECT-BACKLOG-1-found-defects-and-risks.md`](tasks/DEFECT-BACKLOG-1-found-defects-and-risks.md).
+
+**Статус:** на ревью у DeepSeek.
+
+## 47. SEC-ACCESS-1 — повторная доработка ревью №121 (2027-01-02)
+
+- Тестовый NLP token отделён от секретов владельца: `docker-compose.test.yml` интерполирует `TEST_NLP_INTERNAL_TOKEN`, а preflight разрешает process `TEST_NLP_INTERNAL_TOKEN` → `.env.test` → deterministic `test-nlp-internal-token`. Legacy `NLP_INTERNAL_TOKEN` в `.env.test` сознательно игнорируется, чтобы test-контур не наследовал dev/personal secret.
+- Реальная машинная проверка на машине владельца без печати секрета: root `.env` содержит `NLP_INTERNAL_TOKEN`, `.env.test` отсутствует, а `docker compose -f docker-compose.test.yml config` рендерит только default test token во все три сервиса; owner token в rendered config отсутствует.
+- `check-compose-port-exposure` теперь ловит `network_mode` с inline-комментарием и fail-closed запрещает YAML merge keys/Compose `extends` в storage/NLP-сервисах. `check-deploy-workflow-nlp-probe` принимает только непосредственный `docker exec kg-nlp curl|wget`, поэтому `docker exec true && curl`, `docker exec` после URL и quoted echo не отмывают host probe.
+- Архивный `work-w1/make_synthetic.py` требует `NLP_INTERNAL_TOKEN` и ставит `X-Internal-Auth`; committed NLP OpenAPI документирует фактические `422` validation и `503` missing-token-configuration для compute endpoints.
+- Доказательства в постановке: born-red регрессии до правки, pytest NLP 156 passed + 4 skipped, targeted 14/14, guards/mutation suites зелёные и 7/7 мутаций реального пути красные. Важная методическая находка: первая deploy-мутация была красной по ложной причине, потому что fixture терял container-health proof; hostile fixtures усилены сохранением валидного proof.
+- Test-стек не пересоздавался, потому что Personal запущен и владелец запретил его останавливать; текущий контур проверен read-only preflight — все проверки зелёные, кроме ожидаемого `no-foreign-stack`. Это ограничение явно записано в отчёте.
 
 **Статус:** на ревью у DeepSeek.

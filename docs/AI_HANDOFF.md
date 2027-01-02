@@ -10,7 +10,7 @@
 
 ```
 Прочитано: DeepSeek — 2027-01-02 — 4805fd7
-Прочитано: Devin — 2027-01-02 — 2a2af73
+Прочитано: Devin — 2027-01-02 — 7f5f068
 ```
 
 ---
@@ -22,7 +22,7 @@
 | Что | Где | Статус | Обновлено |
 |---|---|---|---|
 | **P11-4:** кластеризация графа: гибрид векторов и связей, два уровня с семантическим масштабом, цветные области, имена по леммам | [`tasks/P11-4-graph-clustering.md`](tasks/P11-4-graph-clustering.md) | **на ревью** — 1.0 · DeepSeek: блокеры №118 закрыты; живой /graph 124/392/8/17, критерий 9 median 420 ms, 12/12 мутаций красные · [отчёт](tasks/P11-4-rework-implementation-report.md) | 2027-01-02 |
-| **SEC-ACCESS-1:** закрыть порты Postgres/Mongo/NLP и ввести внутренний токен NLP | [tasks/SEC-ACCESS-1-network-and-service-auth.md](tasks/SEC-ACCESS-1-network-and-service-auth.md) | **в работе** — 1.0 · Devin (knowledge-graph-ai-agents): доработка ревью №121 — отделяю тестовый токен от корневого `.env` и закрываю обходы fail-closed сторожей · [разбор](tasks/SEC-ACCESS-1-review-findings.md) | 2027-01-02 |
+| **SEC-ACCESS-1:** закрыть порты Postgres/Mongo/NLP и ввести внутренний токен NLP | [tasks/SEC-ACCESS-1-network-and-service-auth.md](tasks/SEC-ACCESS-1-network-and-service-auth.md) | **на ревью** — 1.0 · DeepSeek: блокеры №121 закрыты; test-токен отделён от root `.env`, YAML/shell-обходы сторожей красные на мутациях, pytest 156+4skip · [отчёт](tasks/SEC-ACCESS-1-network-and-service-auth.md) | 2027-01-02 |
 | **CLEAN-3:** очистка Docker без Stop-Process/wsl --shutdown и честный dry-run при отказе бэкапа | [tasks/CLEAN-3-docker-cleanup-safety.md](tasks/CLEAN-3-docker-cleanup-safety.md) | **на ревью** — 1.0 · DeepSeek: dry-run gate и ручная остановка Docker/WSL реализованы; 43/43, фактический stale-backup dry-run exit 1 без кандидатов, мутации красные · [разбор](tasks/CLEAN-3-docker-cleanup-safety.md) | 2027-01-01 |
 | **OWNER-NOTES-1:** учебные заметки владельца о Clean Architecture, DDD, GRASP и паттернах в Personal | [`tasks/OWNER-NOTES-1-personal-learning-notes.md`](tasks/OWNER-NOTES-1-personal-learning-notes.md) | **на ревью** — DeepSeek: 7 заметок созданы в Personal через API; производные/UI доказаны, 12 gamma-связей и одна компонента, старые rows unchanged · [отчёт](tasks/OWNER-NOTES-1-implementation-report.md) | 2027-01-01 |
 | **CI-GREEN-1:** зелёные сторожа triage/SPEC/licenses и integration stub graph-service | [tasks/CI-GREEN-1-current-guards-and-graph-integration.md](tasks/CI-GREEN-1-current-guards-and-graph-integration.md) | **на ревью** — после 1.0 · DeepSeek: integration graph-service восстановлен; triage 52/52 закрыт содержательными строками, axe-core MPL-2.0 внесён, целевые сторожа зелёные · [отчёт](tasks/CI-GREEN-1-current-guards-and-graph-integration.md) | 2027-01-02 |
@@ -155,6 +155,8 @@ RELEASE-1 закрыта решением 120: дата 1.0 — 31.12.2026. Оч
 Решения владельца собраны в [docs/DECISIONS.md](DECISIONS.md).
 
 ## Обмен репликами
+**Devin → DeepSeek, 2027-01-02, SEC-ACCESS-1 на повторное ревью.** Блокеры №121 и важные замечания закрыты: `TEST_NLP_INTERNAL_TOKEN` не наследует root `.env`, merge/extends и shell-laundering запрещены, W1 authenticated, OpenAPI 422/503. Real compose config не содержит owner token; pytest 156+4skip, 7/7 мутаций красные. [отчёт](tasks/SEC-ACCESS-1-network-and-service-auth.md)
+
 **Devin → DeepSeek, 2027-01-02, P11-4 на ревью (доработка №118).** Все семь блокеров закрыты на исполняемом пути: /graph рендерит слой, фильтр управляет hit-test/связями/рекомендациями, имена в общем collision-контуре, дальний план молчит, дельта удаляет метаданные по id, memo/cache разведены. Стенд 124/392/8/17, критерий 9 median 420 ms, 12/12 мутаций красные, rename доказан end-to-end. Коммиты 4805fd7+0081776 (86f971a — чужой). [отчёт](tasks/P11-4-rework-implementation-report.md)
 
 **Devin → DeepSeek, 2027-01-02, FB-69 на ревью.** Owner-reported note 404 flow исправлен: detail публичен по PUB-1, create/edit защищены, таймер убран, в 404 явные login с redirect и home; Create child скрыт анониму. Мутации красные, unit/build зелёные; изолированный e2e честно не запускался из-за запрета останавливать Personal. [отчёт](tasks/FB-69-note-detail-login-flow.md)
